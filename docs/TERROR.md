@@ -21,7 +21,7 @@ Los valores están en `CONFIG.director`.
 | `second_place` | La mesa de la cocina aparece puesta para dos, y se queda así | Haber visto la cocina y no estar en ella | 1 |
 | `front_door` | La puerta principal no está como se dejó | Haber entrado; no estar mirándola | 3 |
 | `television` | El televisor se enciende y muestra la casa desde fuera, con alguien cada vez más cerca | Estar en otra habitación | 1 |
-| `knocking` | Tres golpes en la puerta pequeña | Estar quieto dentro | 1 |
+| `knocking` | Tres golpes en la puerta pequeña | Estar quieto dentro, con ella cerrada | 1 |
 
 Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 

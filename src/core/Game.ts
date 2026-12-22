@@ -286,6 +286,7 @@ export class Game {
     const b = this.hills.burrow;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
     b.bedroomDoor.set(c.changes.bedroomDoor ?? 0.3);
+    b.smallDoor.set(c.changes.smallDoor ?? 0);
     b.setSecondPlace(c.changes.secondPlace === 1);
     for (const [k, v] of Object.entries(c.changes)) if (v === 1 && k.startsWith('visited:')) this.visited.add(k.slice(8));
     this.director.restore(c.director);
@@ -364,7 +365,7 @@ export class Game {
     if (this.runId === 0 && !this.save.persistent) return;
     if (this.mode === 'title' || this.opening) return;
     const p = this.player.feet, b = this.hills.burrow;
-    const changes: Record<string, number> = { frontDoor: b.frontDoor.isOpen ? 1 : 0, bedroomDoor: b.bedroomDoor.isOpen ? 1 : 0, secondPlace: b.hasSecondPlace ? 1 : 0 };
+    const changes: Record<string, number> = { frontDoor: b.frontDoor.isOpen ? 1 : 0, bedroomDoor: b.bedroomDoor.isOpen ? 1 : 0, smallDoor: b.smallDoor.isOpen ? 1 : 0, secondPlace: b.hasSecondPlace ? 1 : 0 };
     for (const v of this.visited) changes[`visited:${v}`] = 1;
     void this.save.saveCheckpoint({
       runId: this.runId, time: this.time, zone: this.world.current.id, x: p.x, y: p.y, z: p.z, yaw: this.rig.yaw, pitch: this.rig.pitch,

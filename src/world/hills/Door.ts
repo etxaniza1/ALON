@@ -15,6 +15,8 @@ export interface DoorOptions {
   width: number;
   height: number;
   bus: Bus;
+  /** How generously it can be aimed at. */
+  size?: number;
 }
 
 /** Half thickness of the collider: thicker than it looks, so that nobody runs through it. */
@@ -24,7 +26,7 @@ const UP = new Vector3(0, 1, 0);
 /** A leaf on a hinge. It never pushes the player: it waits for them to get out of the way. */
 export class Door implements Interactable {
   readonly position = new Vector3();
-  readonly size = 0.55;
+  readonly size: number;
   /** 0 shut, 1 fully open. */
   amount = 0;
   private target = 0;
@@ -43,6 +45,7 @@ export class Door implements Interactable {
     this.audio = audio;
     this.events = events;
     this.o = o;
+    this.size = o.size ?? 0.55;
     node.getWorldPosition(this.base);
     const { along, width, height } = o;
     this.body = physics.addHingedBox(this.base, [(along.x * width) / 2, height / 2, (along.z * width) / 2],
@@ -100,6 +103,6 @@ export class Door implements Interactable {
     this.physics.rotate(this.body, this.q);
     // Aim for the handle side of the leaf, wherever it is now.
     const [x, z] = this.tip(this.amount);
-    this.position.set(this.base.x + (x - this.base.x) * 0.62, this.base.y + 1.05, this.base.z + (z - this.base.z) * 0.62);
+    this.position.set(this.base.x + (x - this.base.x) * 0.62, this.base.y + Math.min(1.05, this.o.height * 0.55), this.base.z + (z - this.base.z) * 0.62);
   }
 }

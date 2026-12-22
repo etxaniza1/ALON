@@ -258,7 +258,7 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
         vec2 q = p.xz;
         float kitchen = smoothstep(4.55, 4.75, p.x), bed = smoothstep(4.65, 4.8, -p.x);
         float hall = smoothstep(4.9, 5.05, -p.z) * (1.0 - bed) * (1.0 - kitchen);
-        float bath = hall * smoothstep(1.0, 1.1, -p.x);
+        float bath = hall * smoothstep(1.0, 1.1, -p.x) * step(-9.4, p.z);
         float porch = smoothstep(3.4, 3.6, p.z);
         // Walls
         vec3 wall = mural(p, vec3(0.36, 0.62, 0.84), vec3(0.16, 0.42, 0.08), vec3(0.32, 0.57, 0.13), atan(q.y + 0.8, q.x) + 3.1416);

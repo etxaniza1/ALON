@@ -13,7 +13,7 @@ import { Door } from './Door.ts';
 import { SITE, moundHeight } from './site.ts';
 import { Television } from './Television.ts';
 
-export type Room = 'living' | 'kitchen' | 'bedroom' | 'bathroom' | 'hall' | 'entry';
+export type Room = 'living' | 'kitchen' | 'bedroom' | 'bathroom' | 'hall' | 'nook' | 'entry';
 
 interface Services { assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
 
@@ -24,8 +24,8 @@ export class Burrow {
   readonly group = new Group();
   readonly frontDoor: Door;
   readonly bedroomDoor: Door;
+  readonly smallDoor: Door;
   readonly television: Television;
-  readonly smallDoor = world(anchors.smallDoor);
   readonly table = world(anchors.table);
   readonly light: BurrowLighting = {
     daylight: new Color(1, 1, 1), lamps: new Color(1, 0.7, 0.4), television: new Color(0, 0, 0), doorway: { value: 0 },
@@ -54,11 +54,11 @@ export class Burrow {
     part('shell');
     part('fittings');
     this.inside.push(part('furniture'));
-    const front = part('front_door'), bed = part('bedroom_door');
+    const front = part('front_door'), bed = part('bedroom_door'), small = part('small_door');
     this.secondPlace = part('second_place');
     this.secondPlace.visible = false;
     const screen = part('tv_screen');
-    this.inside.push(bed, screen);
+    this.inside.push(bed, small, screen);
     this.group.updateMatrixWorld(true);
 
     for (const name of ['collider_shell', 'collider_furniture', 'collider_fittings']) {
@@ -67,21 +67,19 @@ export class Burrow {
     }
     this.frontDoor = new Door(front, physics, s.audio, s.events, { id: 'front', along: { x: 1, z: 0 }, swing: 1.52, width: 1.44, height: 1.98, bus: 'direct' });
     this.bedroomDoor = new Door(bed, physics, s.audio, s.events, { id: 'bedroom', along: { x: 0, z: -1 }, swing: 1.6, width: 1.06, height: 1.95, bus: 'indoor' });
+    this.smallDoor = new Door(small, physics, s.audio, s.events, { id: 'small', along: { x: 1, z: 0 }, swing: 1.72, width: 1.08, height: 1.18, bus: 'indoor', size: 0.3 });
     this.television = new Television(screen, world(anchors.tv), this.light.television, s.audio, s.quality.televisionSize);
     s.interactions.add(this.frontDoor);
     s.interactions.add(this.bedroomDoor);
+    s.interactions.add(this.smallDoor);
     s.interactions.add(this.television);
-    s.interactions.add({
-      position: this.smallDoor, size: 0.4,
-      label: () => 'open',
-      use: () => { s.audio.play('door_locked', { bus: 'indoor', position: this.smallDoor, volume: 0.6 }); },
-    });
     this.reset();
   }
 
   reset(): void {
     this.frontDoor.set(0);
     this.bedroomDoor.set(0.3);
+    this.smallDoor.set(0);
     this.television.set(false, false);
     this.setSecondPlace(false);
   }
@@ -103,6 +101,7 @@ export class Burrow {
   update(dt: number, player: Vector3): void {
     this.frontDoor.update(dt, player);
     this.bedroomDoor.update(dt, player);
+    this.smallDoor.update(dt, player);
     this.television.update(dt);
     this.light.doorway.value = 0.05 + 0.95 * smoothstep(0, 0.8, this.frontDoor.amount);
     const far = Math.hypot(player.x, player.z) > 60;
@@ -128,6 +127,7 @@ export class Burrow {
     if (p.z > 3.4) return 'entry';
     if (p.x > 4.6) return 'kitchen';
     if (p.x < -4.72 && p.z > -5.4) return 'bedroom';
+    if (p.z < -9.6) return 'nook';
     if (p.z < -4.9) return p.x < -1.05 ? 'bathroom' : 'hall';
     return 'living';
   }

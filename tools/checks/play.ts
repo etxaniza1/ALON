@@ -96,16 +96,40 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     for (const [k, want] of [['kitchen', 'kitchen'], ['bedroom', 'bedroom'], ['hall', 'hall'], ['bath', 'bathroom'], ['outside', 'garden']] as const) check(`reaches ${want} on foot`, place(k) === want, tour[k]);
   },
 
+  async nook(page) {
+    await start(page);
+    await run(page, `alon.go(0, -7.4, 0, -0.45, 4.55); alon.run(0.5)`);
+    await hold(page, ['w'], 3);
+    const shut = await run<number>(page, 'return f.z');
+    check('the small door stops you', shut > -9.35, shut);
+    check('and is offered', (await page.locator('.verb.on').innerText()).includes('Abrir'));
+    await page.keyboard.press('e');
+    await run(page, 'alon.run(2.5)');
+    check('E opens it', await run(page, 'return b.smallDoor.amount === 1'), await run(page, 'return b.smallDoor.amount'));
+    await hold(page, ['w'], 2);
+    check('too low to walk in', (await run<number>(page, 'return f.z')) > -9.6, await run(page, 'return f.z'));
+    await page.keyboard.press('c');
+    await hold(page, ['w'], 3);
+    const inside = await run<{ z: number; place: string }>(page, 'return { z: f.z, place: g.world.placeAt(f) }');
+    check('crouching gets in', inside.place === 'nook' && inside.z < -10.2, inside);
+    await page.keyboard.press('c');
+    await run(page, 'alon.run(1)');
+    check('nobody stands up in there', (await run<number>(page, 'return g.player.height')) < 1.1);
+    await run(page, `g.rig.face(Math.PI, 0)`);
+    await hold(page, ['w'], 3);
+    check('and out again', await run(page, `return g.world.placeAt(f) === 'hall' && g.player.height > 1.6`), await run(page, 'return [f.z, g.player.height]'));
+  },
+
   async walls(page) {
     await start(page);
     const r = await run<{ room: string; escaped: number; sunk: number; worst: string }[]>(page, `
-      b.frontDoor.set(0); b.bedroomDoor.set(0);
-      const spots = { living: [0.3, 0.3], kitchen: [5.6, -1.3], bedroom: [-6.4, -2.6], hall: [0, -6], bathroom: [-2.4, -7.2], entry: [0, 5.5] };
+      b.frontDoor.set(0); b.bedroomDoor.set(0); b.smallDoor.set(0);
+      const spots = { living: [0.3, 0.3], kitchen: [5.6, -1.3], bedroom: [-6.4, -2.6], hall: [0, -6], bathroom: [-2.4, -7.2], nook: [0.2, -10.6], entry: [0, 5.5] };
       const out = [];
       for (const [room, [x, z]] of Object.entries(spots)) {
         let escaped = 0, sunk = 0, worst = '';
         for (let a = 0; a < 24; a++) {
-          alon.go(x, z, a * Math.PI / 12, 0, room === 'entry' ? 5.4 : 4.55); alon.run(0.2);
+          g.input.crouch = room === 'nook'; alon.go(x, z, a * Math.PI / 12, 0, room === 'entry' ? 5.4 : 4.55); alon.run(0.2);
           g.input.moveY = 1; g.input.run = true;
           for (let i = 0; i < 8; i++) { if (i === 4) g.input.pressJump(); alon.run(0.25, 1 / 30); }
           g.input.moveY = 0; g.input.run = false; alon.run(0.6);

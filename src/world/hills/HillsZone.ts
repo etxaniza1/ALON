@@ -54,7 +54,7 @@ export class HillsZone implements Zone {
     this.landmarks = new Landmarks(s.assets, s.physics, s.audio, s.field);
     this.letter = new Letter(s.assets, s.audio, s.events, s.field);
     s.interactions.add(this.letter);
-    this.passages = [{ id: 'small-door', to: 'burrows', position: this.burrow.smallDoor }];
+    this.passages = [{ id: 'small-door', to: 'burrows', position: this.burrow.smallDoor.position }];
     this.outdoors.add(this.landmarks.group, this.letter.mesh);
     this.root.add(this.outdoors, this.burrow.group);
     this.setQuality(s.quality);

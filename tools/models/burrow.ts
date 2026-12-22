@@ -12,6 +12,8 @@ const LIVING = { x: 0, z: SITE.livingZ, r: 4.4, h: 3.1 };
 export const KITCHEN = { x: 7.5, z: -1.6, r: 2.7, h: 2.6 };
 export const BEDROOM = { x: -7.6, z: -2.4, r: 2.7, h: 2.6 };
 const BATH = { x: -2.9, z: -7.6, r: 1.6, h: 2.35 };
+/** Behind the small door. Nobody can stand up in it. */
+const NOOK = { x: 0, z: -10.75, r: 1.15, h: 1.32 };
 const DOOR_Z = SITE.doorZ;
 
 // ---------------------------------------------------------------- the dug-out space itself
@@ -31,7 +33,8 @@ const rooms = blend(
   passage(-3.8, -1.7, -5.8, -1.7, 0.55, 2.02),
   passage(0, -4.4, 0, -8.1, 0.78, 2.12),
   passage(0, -7.5, -2.0, -7.5, 0.5, 1.98),
-  passage(0, -8.2, 0, -9.7, 0.44, 1.08),
+  passage(0, -8.2, 0, -10.0, 0.52, 1.18),
+  room(NOOK),
 );
 export const cavity: Sdf = (x, y, z) => Math.max(rooms(x, y, z), burrowFloor(z) - y);
 
@@ -48,7 +51,7 @@ const shell = (): Mesh => {
     return Math.max(-c, Math.min(Math.max(c - 0.3, z - 8.8), porch(x, y, z)));
   };
   const look: Look = { color: '#ffffff', pattern: 1 };
-  const m = meshSdf(solid, [-11, F - 0.5, -10.6, 11, 3.4, 9.9], 0.1, look);
+  const m = meshSdf(solid, [-11, F - 0.5, -12.6, 11, 3.4, 9.9], 0.1, look);
   return filterTriangles(m, (x, y, z) => {
     if (cavity(x, y, z) < 0.06) return true;
     return z > 5.2 && y > moundHeight(x, z) - 0.7 && y > -0.3;
@@ -285,6 +288,7 @@ const bathroom = (): void => {
     add(ellipsoid(cx, F + h, cz, 0.17, 0.08, 0.17), around(cx, F + h, cz, 0.22, 0.12), 0.024, { color: '#ffe2b0', lampGlow: 0.9 });
   dome(x, z, BATH.h - 0.02);
   dome(0, -6.6, 2.1);
+  dome(NOOK.x, NOOK.z, NOOK.h - 0.01);
 };
 
 const outside = (): void => {
@@ -342,12 +346,22 @@ const bedroomDoor = (): Mesh => {
   );
 };
 
-/** The door at the end of the hall. It leads on to The Burrows, one day. For now it is shut. */
-const smallDoor = (): void => {
-  const at = (s: Sdf): Sdf => place(s, 0, -9.35, 0);
-  const b = around(0, F + 0.55, -9.35, 0.6, 0.65, 0.25);
-  add(at(leaf(0.46, 1.1, 0.04)), b, 0.026, { color: C.sky, pattern: 8, gloss: 0.3 });
-  add(at(sphere(0.27, 0.52, 0.08, 0.04)), b, 0.014, { color: C.butter, gloss: 0.9 });
+/** The door at the end of the hall. */
+const SMALL_DOOR_Z = -9.6;
+const smallDoor = (): Mesh => {
+  const at = (s: Sdf): Sdf => place(s, 0, SMALL_DOOR_Z, 0);
+  const b = around(0, F + 0.6, SMALL_DOOR_Z, 0.65, 0.7, 0.25);
+  return merge(
+    meshSdf(at(leaf(0.56, 1.2, 0.04)), b, 0.022, { color: C.sky, pattern: 8, gloss: 0.3 }),
+    meshSdf(at(union(sphere(0.34, 0.57, 0.08, 0.04), sphere(0.34, 0.57, -0.08, 0.04), limb(0.34, 0.57, -0.08, 0.34, 0.57, 0.08, 0.015))), b, 0.014, { color: C.butter, gloss: 0.9 }),
+  );
+};
+
+/** One chair, the size of the door, turned to face it. */
+const nook = (): void => {
+  const size = 0.6, z = NOOK.z - 0.55;
+  const small: Sdf = (x, y, dz) => chairShape(x / size, y / size, dz / size) * size;
+  add(place(small, NOOK.x, z, 0), around(NOOK.x, F + 0.3, z, 0.2, 0.34), 0.014, { color: C.sky });
 };
 
 const secondPlace = (): Mesh => merge(
@@ -358,7 +372,7 @@ const secondPlace = (): Mesh => merge(
 export interface BurrowParts { nodes: GlbNode[]; anchors: Record<string, [number, number, number]> }
 
 export const buildBurrow = (): BurrowParts => {
-  livingRoom(); kitchen(); bedroom(); bathroom(); smallDoor();
+  livingRoom(); kitchen(); bedroom(); bathroom(); nook();
   const inside = merge(...pieces.map((p) => meshSdf(p.sdf, p.bounds, p.cell, p.look)));
   pieces.length = 0;
   outside();
@@ -371,12 +385,13 @@ export const buildBurrow = (): BurrowParts => {
       { name: 'fittings', mesh: fittings, error: 0.005 },
       { name: 'front_door', mesh: frontDoor(), error: 0.002, pivot: [-0.72, 0, DOOR_Z - 0.06] },
       { name: 'bedroom_door', mesh: bedroomDoor(), error: 0.002, pivot: [BED_DOOR.x, F, BED_DOOR.z + 0.54] },
+      { name: 'small_door', mesh: smallDoor(), error: 0.002, pivot: [-0.54, F, SMALL_DOOR_Z] },
       { name: 'second_place', mesh: secondPlace(), error: 0.002 },
       { name: 'tv_screen', mesh: tvScreen() },
     ],
     anchors: {
       tv: [tv.x, F + 0.86, tv.z], clock: [clock.x, F + 1.05, clock.z], fridge: [fridge.x, F + 0.7, fridge.z],
-      smallDoor: [0, F + 0.6, -9.3], table: [TABLE.x, tableTop, TABLE.z],
+      table: [TABLE.x, tableTop, TABLE.z],
     },
   };
 };
@@ -388,6 +403,7 @@ export const LAMPS: { p: [number, number, number]; power: number; r: number }[] 
   { p: [BEDROOM.x - 0.95, F + 0.72, BEDROOM.z + 1.75], power: 1.3, r: 0.15 },
   { p: [BATH.x, F + BATH.h - 0.18, BATH.z], power: 1.5, r: 0.15 },
   { p: [0, F + 1.95, -6.6], power: 1.0, r: 0.15 },
+  { p: [NOOK.x, F + NOOK.h - 0.17, NOOK.z], power: 0.22, r: 0.12 },
 ];
 export const SKYLIGHT = { p: [0, F + LIVING.h - 0.12, LIVING.z] as [number, number, number], r: 0.7, power: 23 };
 export const TV_LIGHT = { p: [ring(LIVING, 2.95, 45).x, F + 0.86, ring(LIVING, 2.95, 45).z] as [number, number, number], power: 1.6, r: 0.25 };

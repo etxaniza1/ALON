@@ -86,11 +86,6 @@ const RECIPES = {
     mixInto(out, latch(rate, rng), 1.03, 0.45, rate);
     return tidy(normalise(out, 0.75), rate, 0.1);
   }),
-  door_locked: (rate, rng) => takes(2, () => {
-    const out = silence(0.7, rate);
-    for (const at of [0, 0.13, 0.3]) mixInto(out, mixInto(latch(rate, rng), thud(rate, rng, 150, 0.02), 0, 0.7, rate), at + rng() * 0.02, range(rng, 0.5, 1), rate);
-    return tidy(normalise(out, 0.55), rate);
-  }),
   paper: (rate, rng) => takes(3, () => {
     const out = silence(0.6, rate);
     for (let i = 0; i < 46; i++) {

@@ -35,7 +35,7 @@
 
 1. Implementar `Zone` en `src/world/<zona>/`.
 2. Registrarla con `world.register(zona)`.
-3. Unirla con un `Passage`. La puerta pequeña del pasillo ya declara uno hacia `burrows`.
+3. Unirla con un `Passage`. La puerta pequeña del pasillo ya declara uno hacia `burrows`; hoy da a un hueco cerrado (`nook`).
 
 `World.go` cambia hoy de zona de golpe. Cuando exista la segunda habrá que decidir cómo se solapan durante el paso.
 
