@@ -70,6 +70,13 @@ kbd { font: inherit; font-size: .85rem; min-width: 1.6rem; padding: 0 .35rem; te
 .letter.on .sheet { transform: rotate(-1.4deg); }
 .sheet p { margin: 0; }
 
+.picture { display: none; width: min(78vw, 98vh); height: auto; padding: 1.6vmin 1.6vmin 6vmin; background: #f7f3e8; box-shadow: 0 18px 60px rgb(0 0 0 / 40%); transform: rotate(1.1deg); }
+.letter.photo .sheet { display: none; }
+.letter.photo .picture { display: block; }
+.glass { position: fixed; inset: 0; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 4;
+  background: #000; mask: radial-gradient(circle at calc(50% - 26vmin) 50%, transparent 42vmin, #000 45vmin), radial-gradient(circle at calc(50% + 26vmin) 50%, transparent 42vmin, #000 45vmin); mask-composite: intersect; }
+.glass.on { opacity: 1; }
+
 /* Touch */
 .touch { position: fixed; inset: 0; display: none; z-index: 6; }
 .touch.on { display: block; }

@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 
-export type Surface = 'grass' | 'wood' | 'carpet' | 'tile' | 'stone';
+export type Surface = 'grass' | 'wood' | 'carpet' | 'tile' | 'stone' | 'sand' | 'water';
 
 /** Every place the world is planned to have. Only the ones in the registry exist so far. */
 export type ZoneId = 'hills' | 'burrows' | 'nursery' | 'neighborhood' | 'waterpark' | 'fair';

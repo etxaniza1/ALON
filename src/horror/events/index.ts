@@ -1,11 +1,27 @@
 import type { HorrorEvent } from '../types.ts';
+import { busArrives } from './busArrives.ts';
+import { doorAppears } from './doorAppears.ts';
+import { doorColour } from './doorColour.ts';
 import { extraSteps } from './extraSteps.ts';
+import { fieldTelevision } from './fieldTelevision.ts';
+import { footprints } from './footprints.ts';
 import { frontDoor } from './frontDoor.ts';
 import { knocking } from './knocking.ts';
 import { onTheHill } from './onTheHill.ts';
+import { otherLetter } from './otherLetter.ts';
+import { reflection, secondShadow } from './second.ts';
 import { secondPlace } from './secondPlace.ts';
 import { stillness } from './stillness.ts';
+import { stuckCloud } from './stuckCloud.ts';
 import { television } from './television.ts';
+import { theFirst } from './theFirst.ts';
+import { treeSwing } from './treeSwing.ts';
+import { tunnelMelody } from './tunnelMelody.ts';
+import { chairsTurn, flowersTurn } from './turned.ts';
 
 /** Everything that can happen. To add something, write it in its own file and list it here. */
-export const EVENTS: readonly HorrorEvent[] = [onTheHill, stillness, extraSteps, secondPlace, frontDoor, television, knocking];
+export const EVENTS: readonly HorrorEvent[] = [
+  onTheHill, stillness, extraSteps, secondPlace, frontDoor, television, knocking,
+  treeSwing, fieldTelevision, doorColour, footprints, secondShadow, reflection, stuckCloud, doorAppears,
+  theFirst, otherLetter, tunnelMelody, busArrives, flowersTurn, chairsTurn,
+];

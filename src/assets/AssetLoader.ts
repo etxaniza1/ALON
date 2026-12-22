@@ -2,7 +2,9 @@ import { Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, Text
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MANIFEST, type ModelKey, type TextureKey } from './manifest.ts';
 
-const url = (path: string): string => `${import.meta.env.BASE_URL}${path}`;
+/** The fingerprint changes with the files, so that a cached model never meets newer code. */
+declare const __ASSETS__: string;
+const url = (path: string): string => `${import.meta.env.BASE_URL}${path}?v=${__ASSETS__}`;
 
 /** Loads everything the current build needs, relative to wherever the game is hosted. */
 export class AssetLoader {

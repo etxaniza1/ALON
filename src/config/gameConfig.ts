@@ -20,13 +20,13 @@ export const CONFIG = {
   interaction: { reach: 2.3, cone: 0.9 },
   director: {
     /** Nothing at all happens before this much play time. */
-    calmOpening: 150,
+    calmOpening: 100,
     /** Quiet guaranteed after each event, picked at random in this range. */
-    quiet: [55, 130] as const,
+    quiet: [35, 85] as const,
     /** Extra quiet after something the player actually saw. */
-    quietAfterWitness: 60,
+    quietAfterWitness: 40,
     /** Chance per second that a permitted event is allowed to begin, once the quiet is over. */
-    pressure: 0.055,
+    pressure: 0.06,
   },
   save: { trailInterval: 2, trailLimit: 1800, keepRuns: 6, keepPhotos: 24, autosave: 15 },
 } as const;

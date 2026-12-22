@@ -7,8 +7,9 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 
 - **El lore está abierto.** Nada de conclusiones ni explicaciones explícitas, ni en textos, ni en objetos, ni en sonidos.
 - Los nombres de las entidades no se muestran nunca al jugador.
-- Texto de la carta: `Population: 1` y `...`.
-- Solo existe lo que se ha encargado. Hoy: The Hills, una vivienda y la figura lejana. Las demás zonas y entidades están previstas, no empezadas.
+- La carta dice `Population: 1` y `...` en la primera partida y siempre al empezar a jugar. Sus otras versiones están en `LETTERS` (`strings.ts`); ninguna explica nada.
+- Solo existe lo que se ha encargado, en cuatro fases ([docs/UNIVERSO.md](docs/UNIVERSO.md)). No se declara hecho nada que sea un hueco, ni se sustituye contenido que ya funciona.
+- Una opción que se ofrece («Abrir», «Sentarse») tiene que hacer lo que dice.
 
 ## Tono
 

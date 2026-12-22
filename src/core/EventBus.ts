@@ -7,7 +7,9 @@ export interface GameEvents {
   'player:land': { surface: Surface; speed: number };
   'world:wrapped': { dx: number; dz: number };
   'zone:indoors': { indoors: boolean };
-  'letter:read': Record<string, never>;
+  'letter:read': { lines: string[]; id: string };
+  'picture:looked': { index: number };
+  'station:taken': { id: string };
   'door:moved': { id: string; open: boolean; byPlayer: boolean };
   'horror:started': { id: string };
   'horror:ended': { id: string; witnessed: boolean };

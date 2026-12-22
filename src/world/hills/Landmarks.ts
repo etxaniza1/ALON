@@ -9,10 +9,9 @@ import { nearestImage, type HeightField } from './HeightField.ts';
 interface Placement { parts: string[]; x: number; z: number; yaw: number; scale?: number; sink?: number; shadow: number; collide: 'mesh' | 'trunk' }
 
 /** Where everything stands. Sparse on purpose: each thing should be found, not passed. */
-const LAYOUT: Placement[] = [
+export const LAYOUT: Placement[] = [
   { parts: ['swing_frame', 'swing_seat_a', 'swing_seat_b'], x: 104, z: 52, yaw: 0.5, shadow: 1.6, collide: 'mesh' },
   { parts: ['slide'], x: -132, z: 34, yaw: 2.2, shadow: 1.3, collide: 'mesh' },
-  { parts: ['doorway'], x: 38, z: -188, yaw: 0.35, shadow: 0.8, collide: 'mesh' },
   { parts: ['ring'], x: -238, z: -150, yaw: 0.9, scale: 2.1, sink: 1.7, shadow: 4.4, collide: 'mesh' },
   { parts: ['fence'], x: -48, z: 176, yaw: 0.3, shadow: 1, collide: 'mesh' },
   { parts: ['tree_a'], x: 47, z: 34, yaw: 0, shadow: 2, collide: 'trunk' },
@@ -22,7 +21,7 @@ const LAYOUT: Placement[] = [
   { parts: ['tree_b'], x: 179, z: -70, yaw: 1, shadow: 1.5, collide: 'trunk' },
   { parts: ['tree_c'], x: 168, z: -68, yaw: 3, shadow: 1.8, collide: 'trunk' },
   { parts: ['tree_a'], x: -108, z: -152, yaw: 2, shadow: 2, collide: 'trunk' },
-  { parts: ['tree_c'], x: -196, z: 142, yaw: 5, scale: 1.3, shadow: 2.4, collide: 'trunk' },
+  { parts: ['tree_c'], x: -214, z: 150, yaw: 5, scale: 1.3, shadow: 2.4, collide: 'trunk' },
   { parts: ['tree_b'], x: 92, z: 236, yaw: 5, shadow: 1.5, collide: 'trunk' },
   { parts: ['tree_a'], x: 100, z: 243, yaw: 3, scale: 0.9, shadow: 1.8, collide: 'trunk' },
 ];
@@ -33,7 +32,7 @@ export class Landmarks {
   readonly swing = new Vector3();
   private readonly placed: { node: Group; home: Placement }[] = [];
   private readonly seats: Mesh[] = [];
-  private readonly material: MeshLambertMaterial = createPropMaterial();
+  readonly material: MeshLambertMaterial = createPropMaterial();
   private readonly audio: AudioEngine;
   private swingTime = 0;
   private swingEnergy = 0;

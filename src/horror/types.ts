@@ -5,6 +5,10 @@ import type { Rng } from '../core/rng.ts';
 import type { Distant } from '../entities/distant/Distant.ts';
 import type { Figure } from '../entities/distant/Figure.ts';
 import type { Observer } from '../entities/Entity.ts';
+import type { First } from '../entities/first/First.ts';
+import type { Second } from '../entities/second/Second.ts';
+import type { SkyDome } from '../rendering/SkyDome.ts';
+import type { Traces } from '../contamination/Contamination.ts';
 import type { Memory } from '../save/SaveSystem.ts';
 import type { HillsZone } from '../world/hills/HillsZone.ts';
 import type { ZoneId } from '../world/Zone.ts';
@@ -24,6 +28,8 @@ export interface HorrorContext {
   walkingFor: number;
   stillFor: number;
   observer: Observer;
+  /** What the player is sitting on or looking through. */
+  station: string | null;
   /** Rooms entered at least once in this run. */
   visited: ReadonlySet<string>;
   /** How often something has already happened in this run. */
@@ -35,6 +41,11 @@ export interface HorrorContext {
   ambience: Ambience;
   audio: AudioEngine;
   distant: Distant;
+  first: First;
+  second: Second;
+  sky: SkyDome;
+  /** How far things have spread from one place to another. */
+  traces: Readonly<Traces>;
   /** A second body that only the television's camera can see. */
   televised: Figure;
 }

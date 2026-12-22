@@ -1,10 +1,17 @@
-import { BackSide, Mesh, ShaderMaterial, SphereGeometry, type Texture } from 'three';
+import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
+import { damp } from '../core/math.ts';
 import { shared } from './shared.ts';
 
 /** Drawn first, always centred on the camera. Clouds come from the offline panorama. */
 export class SkyDome {
   readonly mesh: Mesh;
   private readonly drift = { value: 0 };
+  /** Direction of the patch of sky that has stopped, and how firmly it holds. */
+  private readonly held = { value: new Vector4(0, 1, 0, 0) };
+  private readonly heldAt = { value: 0 };
+  private pace = 1;
+  private paceTarget = 1;
+  private hold = 0;
 
   constructor(clouds: Texture) {
     const material = new ShaderMaterial({
@@ -12,7 +19,7 @@ export class SkyDome {
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uSunDirection: shared.uSunDirection, uHaze: shared.uHaze },
+      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSunDirection: shared.uSunDirection, uHaze: shared.uHaze },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -22,8 +29,15 @@ export class SkyDome {
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
         uniform sampler2D uClouds;
-        uniform float uDrift;
+        uniform float uDrift, uHeldAt;
+        uniform vec4 uHeld;
         uniform vec3 uSunDirection, uHaze;
+        vec2 clouds(vec2 uv) {
+          // Derivatives by hand: the seam behind the wrap would otherwise pick the smallest mip.
+          vec2 dx = dFdx(uv), dy = dFdy(uv);
+          dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
+          return vec2(textureGrad(uClouds, vec2(uv.x, 1.0 - uv.y), dx, dy).g, textureGrad(uClouds, vec2(uv.x, 0.5 - uv.y), dx, dy).g);
+        }
         void main() {
           vec3 d = normalize(vDir);
           float h = max(d.y, 0.0);
@@ -33,12 +47,11 @@ export class SkyDome {
           sky += vec3(1.0, 0.93, 0.78) * (pow(mu, 900.0) * 9.0 + pow(mu, 42.0) * 0.2 + pow(mu, 6.0) * 0.07);
           float el = asin(clamp(d.y, -1.0, 1.0));
           float t = (1.5707963 - el) / 1.5907963;
-          vec2 uv = vec2(fract(atan(d.x, d.z) / 6.2831853 + uDrift), clamp(t * t, 0.0, 0.998) * 0.5);
-          // Derivatives by hand: the seam behind the wrap would otherwise pick the smallest mip.
-          vec2 dx = dFdx(uv), dy = dFdy(uv);
-          dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
-          float a = textureGrad(uClouds, vec2(uv.x, 1.0 - uv.y), dx, dy).g;
-          float s = textureGrad(uClouds, vec2(uv.x, 0.5 - uv.y), dx, dy).g * 1.3;
+          float around = atan(d.x, d.z) / 6.2831853, down = clamp(t * t, 0.0, 0.998) * 0.5;
+          vec2 both_ = clouds(vec2(fract(around + uDrift), down)), stopped = clouds(vec2(fract(around + uHeldAt), down));
+          // One part of the sky may stay where it was while the rest goes on.
+          both_ = mix(both_, stopped, uHeld.w * smoothstep(0.93, 0.965, dot(d, uHeld.xyz)));
+          float a = both_.x, s = both_.y * 1.3;
           a *= smoothstep(-0.015, 0.02, d.y);
           vec3 cloud = mix(vec3(0.36, 0.52, 0.78), vec3(1.16, 1.13, 1.07), smoothstep(0.55, 1.22, s));
           cloud = mix(uHaze * 1.25, cloud, smoothstep(0.0, 0.16, d.y) * 0.65 + 0.35);
@@ -53,8 +66,19 @@ export class SkyDome {
     this.mesh.renderOrder = -100;
   }
 
+  /** The clouds hurry, except for the ones in this direction. Pass null to let them go. */
+  keep(direction: Vector3 | null): void {
+    this.paceTarget = direction ? 16 : 1;
+    this.hold = direction ? 1 : 0;
+    if (!direction) return;
+    this.held.value.set(direction.x, direction.y, direction.z, this.held.value.w);
+    this.heldAt.value = this.drift.value;
+  }
+
   /** `wind` 0 freezes the sky as well. */
   update(dt: number, wind: number): void {
-    this.drift.value = (this.drift.value + dt * wind * 0.00022) % 1;
+    this.pace = damp(this.pace, this.paceTarget, 0.4, dt);
+    this.held.value.w = damp(this.held.value.w, this.hold, this.hold ? 6 : 0.35, dt);
+    this.drift.value = (this.drift.value + dt * wind * this.pace * 0.00022) % 1;
   }
 }

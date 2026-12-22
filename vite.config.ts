@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
+
+const fingerprint = createHash('sha256');
+for (const dir of ['public/models', 'public/textures']) for (const f of readdirSync(dir).sort()) fingerprint.update(readFileSync(`${dir}/${f}`));
 
 // `base: './'` keeps every asset URL relative, so the same build works at
 // https://<user>.github.io/ALON/, at a custom domain root and in `vite preview`.
 export default defineConfig({
   base: './',
+  define: { __ASSETS__: JSON.stringify(fingerprint.digest('hex').slice(0, 10)) },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 5000,

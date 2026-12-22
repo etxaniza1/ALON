@@ -65,6 +65,46 @@ const thud = (rate: number, rng: Rng, f: number, decay: number): Signal => {
   return out;
 };
 
+const sandStep = (rate: number, rng: Rng): Signal => {
+  const out = silence(0.4, rate);
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'band', range(rng, 1500, 2300), 0.6), rate, (t) => smoothstep(0, 0.03, t) * Math.exp(-t / 0.07)), 0, 1, rate);
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'low', 160), rate, strike(0.006, 0.035)), 0, 1.6, rate);
+  return tidy(normalise(out, 0.45), rate, 0.05);
+};
+
+const waterStep = (rate: number, rng: Rng): Signal => {
+  const out = silence(0.7, rate);
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'band', (t) => 700 + 1500 * Math.exp(-t / 0.08), 0.7), rate, (t) => smoothstep(0, 0.03, t) * Math.exp(-t / 0.13)), 0, 1, rate);
+  // Bubbles: short tones that rise as they close.
+  for (let i = 0; i < 9; i++) {
+    const f = range(rng, 420, 1300), len = range(rng, 0.02, 0.06), at = range(rng, 0.03, 0.42), b = silence(len * 3, rate);
+    let phase = 0;
+    for (let k = 0; k < b.length; k++) { const t = k / rate; phase += (f * (1 + t * 6)) / rate; b[k] = Math.sin(TAU * phase) * Math.exp(-t / len) * smoothstep(0, 0.002, t); }
+    mixInto(out, b, at, range(rng, 0.08, 0.3), rate);
+  }
+  return tidy(normalise(out, 0.55), rate, 0.1);
+};
+
+/** Semitones from A4, one per beat, null for a rest. It never comes to the note it is heading for. */
+const TUNE: readonly (number | null)[] = [3, 7, 10, 8, null, 7, 3, 5, 7, 5, null, null, 3, 7, 10, 12, null, 10, 7, 8, 5, 2, null, null, null, null];
+
+const musicBox = (rate: number, rng: Rng): Signal => {
+  const beat = 0.56, out = silence(TUNE.length * beat, rate);
+  const note = (semitone: number, at: number, gain: number): void => {
+    const f = 880 * 2 ** (semitone / 12) * range(rng, 0.997, 1.003);
+    mixInto(out, ring(2.2, rate, [{ f, decay: 0.5, gain: 1 }, { f: f * 2.01, decay: 0.16, gain: 0.22 }, { f: f * 5.42, decay: 0.05, gain: 0.16 }]), at, gain, rate);
+    mixInto(out, shape(whiteNoise(Math.floor(0.012 * rate), rng), rate, strike(0.0004, 0.002)), at, 0.08, rate);
+  };
+  TUNE.forEach((n, i) => {
+    if (n === null) return;
+    // The spring is nearly done: every note is a little later than it should be.
+    const at = i * beat + 0.02 + 0.03 * Math.sin(i * 1.3) + rng() * 0.02;
+    note(n, at, range(rng, 0.7, 1));
+    if (i % 6 === 0) note(n - 12, at + 0.01, 0.5);
+  });
+  return tidy(normalise(out, 0.6), rate, 0.4);
+};
+
 const RECIPES = {
   wind: (rate, rng) => takes(2, () => normalise(loop(pinkNoise(Math.floor(13 * rate), rng), rate, 1.5), 0.9)),
   step_grass: (rate, rng) => takes(8, () => grassStep(rate, rng)),
@@ -122,6 +162,29 @@ const RECIPES = {
     [0, 0.42, 0.79].forEach((at, i) => mixInto(out, thud(rate, rng, 118 + rng() * 6, 0.04), at + rng() * 0.03, 1 - i * 0.12, rate));
     return tidy(normalise(out, 0.8), rate, 0.1);
   }),
+  step_sand: (rate, rng) => takes(5, () => sandStep(rate, rng)),
+  step_water: (rate, rng) => takes(6, () => waterStep(rate, rng)),
+  /** A music box, made for nobody in particular. */
+  melody: (rate, rng) => takes(1, () => musicBox(rate, rng)),
+  /** A heavy old diesel, ticking over. */
+  bus_engine: (rate, rng) => takes(1, () => {
+    const n = Math.floor(5 * rate), x = silence(5, rate);
+    // Whole cycles in four seconds, so that the loop closes.
+    for (let i = 0; i < n; i++) {
+      const t = i / rate, p = (t * 11) % 1;
+      x[i] = Math.exp(-p * 7) * Math.sin(TAU * 46 * t) + 0.5 * Math.exp(-((p + 0.5) % 1) * 9) * Math.sin(TAU * 68.5 * t) + 0.18 * Math.sin(TAU * 23 * t);
+    }
+    const rattle = shape(filter(whiteNoise(n, rng), rate, 'band', 620, 1.4), rate, (t) => 0.25 + 0.75 * Math.exp(-((t * 11) % 1) * 6));
+    return normalise(loop(mixInto(x, rattle, 0, 0.8, rate), rate, 1), 0.7);
+  }),
+  bus_doors: (rate, rng) => takes(2, () => {
+    const out = silence(1.6, rate);
+    mixInto(out, shape(filter(whiteNoise(Math.floor(0.9 * rate), rng), rate, 'high', 1900), rate, (t) => smoothstep(0, 0.02, t) * Math.exp(-t / 0.22)), 0, 0.8, rate);
+    mixInto(out, shape(filter(pinkNoise(Math.floor(0.6 * rate), rng), rate, 'band', 500, 1.2), rate, (t) => Math.sin((Math.PI * Math.min(t, 0.6)) / 0.6)), 0.25, 0.8, rate);
+    mixInto(out, thud(rate, rng, 92, 0.05), 0.85, 1.2, rate);
+    return tidy(normalise(out, 0.7), rate, 0.1);
+  }),
+  switch: (rate, rng) => takes(2, () => tidy(normalise(latch(rate, rng), 0.4), rate)),
   /** Far things. They are made dry; distance and the open-air echo are added when they play. */
   far_metal: (rate, rng) => takes(3, () => tidy(normalise(hinge(rate, rng, range(rng, 1.4, 2.2), range(rng, 210, 260), range(rng, 150, 300)), 0.7), rate, 0.2)),
   far_thud: (rate, rng) => takes(2, () => tidy(normalise(thud(rate, rng, range(rng, 38, 48), 0.2), 0.9), rate, 0.2)),

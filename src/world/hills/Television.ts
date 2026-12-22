@@ -1,7 +1,7 @@
 import {
   LinearFilter, PerspectiveCamera, ShaderMaterial, Vector3, WebGLRenderTarget, type Color, type Mesh,
 } from 'three';
-import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
+import type { AudioEngine, Bus, Voice } from '../../audio/AudioEngine.ts';
 import type { StringId } from '../../config/strings.ts';
 import { damp } from '../../core/math.ts';
 import type { Interactable } from '../../interactions/InteractionSystem.ts';
@@ -28,12 +28,20 @@ export class Television implements Interactable {
   private readonly screen: Mesh;
   private readonly glow: Color;
   private readonly audio: AudioEngine;
+  private readonly bus: Bus;
+  /** Turned on by hand it already shows somewhere real. */
+  private readonly liveByHand: boolean;
+  /** Something else that can be heard under the programme. */
+  tune = false;
+  private tuneVoice: Voice | null = null;
   private voice: Voice | null = null;
   private power = 0;
   private time = 0;
   private sinceFrame = 1;
 
-  constructor(screen: Mesh, position: Vector3, glow: Color, audio: AudioEngine, size: [number, number]) {
+  constructor(screen: Mesh, position: Vector3, glow: Color, audio: AudioEngine, size: [number, number], o: { bus?: Bus; liveByHand?: boolean } = {}) {
+    this.bus = o.bus ?? 'indoor';
+    this.liveByHand = o.liveByHand ?? false;
     this.position = position;
     this.screen = screen;
     this.glow = glow;
@@ -90,14 +98,15 @@ export class Television implements Interactable {
 
   label(): StringId { return this.on ? 'turnOff' : 'turnOn'; }
 
-  use(): void { this.set(!this.on, false); }
+  use(): void { this.set(!this.on, !this.on && this.liveByHand); }
 
   set(on: boolean, live: boolean): void {
     if (on === this.on && live === this.live) return;
     if (on !== this.on) {
-      this.audio.play('tv_click', { bus: 'indoor', position: this.position, volume: 0.5 });
-      if (on) this.voice = this.audio.play('tv', { bus: 'indoor', position: this.position, loop: true, volume: 0.42, near: 1.6, echo: 0.35 });
-      else { this.voice?.stop(0.08); this.voice = null; }
+      this.audio.play('tv_click', { bus: this.bus, position: this.position, volume: 0.5 });
+      if (on) this.voice = this.audio.play('tv', { bus: this.bus, position: this.position, loop: true, volume: 0.42, near: 1.6, echo: 0.35 });
+      if (on && this.tune) this.tuneVoice = this.audio.play('melody', { bus: this.bus, position: this.position, loop: true, volume: 0.13, near: 1.6, lowpass: 1500, rate: 0.84, echo: 0.3 });
+      if (!on) { this.voice?.stop(0.08); this.tuneVoice?.stop(0.08); this.voice = this.tuneVoice = null; }
     }
     this.on = on;
     this.live = on && live;

@@ -65,11 +65,11 @@ const pieces: Piece[] = [];
 const add = (sdf: Sdf, bounds: Bounds, cell: number, look: Look): void => { pieces.push({ sdf, bounds, cell, look }); };
 
 /** Bounds around a point, for small things. */
-const around = (x: number, y: number, z: number, rx: number, ry = rx, rz = rx): Bounds =>
+export const around = (x: number, y: number, z: number, rx: number, ry = rx, rz = rx): Bounds =>
   [x - rx, y - ry, z - rz, x + rx, y + ry, z + rz];
 
 /** Place a shape modelled at the origin (its front facing +Z) at a point, turned by `a`. */
-const place = (s: Sdf, x: number, z: number, a: number, y: number = F): Sdf => move(turnY(s, a), x, y, z);
+export const place = (s: Sdf, x: number, z: number, a: number, y: number = F): Sdf => move(turnY(s, a), x, y, z);
 
 /** A point on a circle around a room's centre, plus the turn that makes a piece there face the centre. */
 const ring = (r: { x: number; z: number }, radius: number, degrees: number): { x: number; z: number; a: number } => {
@@ -193,7 +193,7 @@ const paintedWindow = (r: { x: number; z: number; r: number }, degrees: number):
 };
 
 /** A stool-like chair with a rounded back, facing +Z. */
-const chairShape = blend(0.04,
+export const chairShape = blend(0.04,
   box(0, 0.44, 0, 0.21, 0.035, 0.2, 0.03),
   limb(-0.16, 0.42, 0.15, -0.19, 0.02, 0.18, 0.024), limb(0.16, 0.42, 0.15, 0.19, 0.02, 0.18, 0.024),
   limb(-0.16, 0.42, -0.15, -0.19, 0.02, -0.2, 0.024), limb(0.16, 0.42, -0.15, 0.19, 0.02, -0.2, 0.024),
@@ -321,7 +321,7 @@ const outside = (): void => {
 
 // ---------------------------------------------------------------- moving parts
 
-const leaf = (w: number, h: number, thick: number): Sdf => (x, y, z) =>
+export const leaf = (w: number, h: number, thick: number): Sdf => (x, y, z) =>
   Math.hypot(Math.max(vault(x, y, w, h, 2.6) + 0.02, 0), Math.max(Math.abs(z) - thick + 0.02, 0), Math.max(0.032 - y, 0))
     + Math.min(Math.max(vault(x, y, w, h, 2.6) + 0.02, Math.abs(z) - thick + 0.02, 0.032 - y), 0) - 0.02;
 

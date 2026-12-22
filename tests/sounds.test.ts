@@ -4,7 +4,7 @@ import { SOUND_IDS, synthesise } from '../src/audio/library.ts';
 /** We cannot listen here, but we can make sure nothing is silent, broken, clipped or clicking. */
 describe('sound library', () => {
   it.each(SOUND_IDS)('%s is clean', (id) => {
-    const loops = ['wind', 'hum', 'room', 'tv'].includes(id);
+    const loops = ['wind', 'hum', 'room', 'tv', 'bus_engine'].includes(id);
     for (const s of synthesise(id, 24000)) {
       let peak = 0, sum = 0, bad = 0;
       for (const v of s) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); sum += v * v; }

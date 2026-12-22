@@ -1,7 +1,7 @@
-import { Color, Vector2, Vector3, Vector4 } from 'three';
+import { Color, Vector2, Vector3, Vector4, type Texture } from 'three';
 
 /** How many far, painted-on ground shadows the terrain shader can hold. */
-export const MAX_BLOBS = 20;
+export const MAX_BLOBS = 26;
 
 /** Direction towards the sun. The model baker and the cloud panorama use the same one. */
 export const SUN_DIRECTION = new Vector3(0.42, 0.74, 0.52).normalize();
@@ -21,7 +21,22 @@ export const shared = {
   uCloudShade: { value: 0.42 },
   uPlayer: { value: new Vector3() },
   uBlobs: { value: Array.from({ length: MAX_BLOBS }, () => new Vector4(0, 0, 0, 0)) },
+  /** What grows near the origin: red = bare of grass, green = open soil. Written once by the zone. */
+  uSoil: { value: null as Texture | null },
 };
+
+/** Side of the square around the origin that the soil texture covers, and its resolution. */
+export const SOIL_SPAN = 512;
+
+/** `size` is how often the world repeats. */
+export const glslSoil = (size: number): string => /* glsl */ `
+  uniform sampler2D uSoil;
+  vec2 soil(vec2 p) {
+    vec2 q = (mod(p + ${(size / 2).toFixed(1)}, ${size.toFixed(1)}) - ${(size / 2).toFixed(1)}) / ${SOIL_SPAN.toFixed(1)} + 0.5;
+    vec2 inside = step(vec2(0.002), q) * step(q, vec2(0.998));
+    return textureLod(uSoil, q, 0.0).rg * inside.x * inside.y;
+  }
+`;
 
 export const GLSL_NOISE = /* glsl */ `
   float hash12(vec2 p) {

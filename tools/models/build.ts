@@ -6,6 +6,7 @@ import { buildBurrow } from './burrow.ts';
 import { buildDistant } from './distant.ts';
 import { writeGlb, type GlbNode } from './glb.ts';
 import { buildLandmarks } from './landmarks.ts';
+import { buildPlaces } from './places.ts';
 
 await MeshoptSimplifier.ready;
 const only = process.argv.slice(2).find((a) => !a.startsWith('-'));
@@ -13,6 +14,7 @@ const OUT = 'public/models';
 
 if (!only || only === 'distant') writeGlb(`${OUT}/distant.glb`, buildDistant());
 if (!only || only === 'landmarks') writeGlb(`${OUT}/landmarks.glb`, buildLandmarks());
+if (!only || only === 'places') writeGlb(`${OUT}/places.glb`, buildPlaces());
 if (!only || only === 'burrow') {
   const { nodes, anchors } = buildBurrow();
   const statics = nodes.slice(0, 3), extras = nodes.slice(3);

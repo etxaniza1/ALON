@@ -3,7 +3,7 @@ import {
   type DataTexture, type IUniform, type Material, type Texture,
 } from 'three';
 import { SITE, HOLE } from '../world/hills/site.ts';
-import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, MAX_BLOBS, shared } from './shared.ts';
+import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, MAX_BLOBS, glslSoil, shared } from './shared.ts';
 
 type Uniforms = Record<string, IUniform>;
 
@@ -25,7 +25,7 @@ const DIFFUSE = '#include <color_fragment>';
 const LIGHTS_END = '#include <lights_fragment_end>';
 
 /** The lawn: every colour decision about grass seen from more than a few steps away is here. */
-export const createTerrainMaterial = (grass: Texture, blobs: boolean): MeshLambertMaterial =>
+export const createTerrainMaterial = (grass: Texture, size: number, blobs: boolean): MeshLambertMaterial =>
   extend(new MeshLambertMaterial(), `terrain-${blobs}`, { ...shared, uGrass: { value: grass } }, (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
@@ -36,7 +36,7 @@ export const createTerrainMaterial = (grass: Texture, blobs: boolean): MeshLambe
         uniform sampler2D uGrass;
         uniform vec3 uPlayer;
         uniform vec4 uBlobs[${MAX_BLOBS}];
-        ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE}`)
+        ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${glslSoil(size)}`)
       .replace(DIFFUSE, /* glsl */ `
         {
           vec3 h = vec3(abs(vWorld.x) / ${HOLE.halfWidth.toFixed(2)}, max(vWorld.y - ${SITE.base.toFixed(1)}, 0.0) / ${HOLE.height.toFixed(2)}, vWorld.z);
@@ -53,7 +53,10 @@ export const createTerrainMaterial = (grass: Texture, blobs: boolean): MeshLambe
         vec3 deep = vec3(0.052, 0.19, 0.02), lime = vec3(0.2, 0.4, 0.04);
         vec3 lawn = mix(deep, lime, smoothstep(0.2, 0.85, broad * 0.72 + fine * 0.28));
         lawn *= 0.45 + lum * 0.72 + lumFar * 0.38;
-        diffuseColor.rgb = lawn;`)
+        float grain = vnoise(wp * 3.1) * 0.6 + vnoise(wp * 9.7) * 0.4;
+        float open_ = smoothstep(0.3, 0.7, soil(wp).y + (grain - 0.5) * 0.35);
+        vec3 earth = mix(vec3(0.36, 0.24, 0.11), vec3(0.62, 0.47, 0.25), grain) * (0.82 + 0.3 * lum);
+        diffuseColor.rgb = mix(lawn, earth, open_);`)
       .replace(LIGHTS_END, /* glsl */ `${LIGHTS_END}
         {
           float shade = cloudShade(vWorld.xz);
@@ -88,7 +91,7 @@ export const createBladeMaterial = (heights: DataTexture, size: number, flower: 
         uniform vec3 uPlayer;
         varying vec3 vWorld;
         varying vec3 vBlade;
-        ${GLSL_NOISE}
+        ${GLSL_NOISE} ${glslSoil(size)}
         float cell(ivec2 p) { return texelFetch(uHeights, p & ${size - 1}, 0).r; }
         vec4 ground(vec2 p) {
           vec2 f = fract(p); ivec2 i = ivec2(floor(p));
@@ -110,6 +113,7 @@ export const createBladeMaterial = (heights: DataTexture, size: number, flower: 
         // Kept clear: the porch, its doorstep and the round windows.
         float bare = step(abs(at.x), 2.0) * step(6.4, at.y) * step(at.y, 11.75);
         bare = max(bare, step(distance(vec2(abs(at.x), at.y), vec2(4.5, 8.0)), 1.05));
+        bare = max(bare, smoothstep(0.35, 0.65, soil(at).x));
         keep *= 1.0 - bare;
         float patch_ = vnoise(at / 7.0) * 0.6 + vnoise(at / 2.1) * 0.4;
         float grow = keep * mix(0.7, 1.35, patch_) * (0.8 + 0.4 * aSeed.w) * ${flower ? 'step(0.56, vnoise(at / 17.0 + 3.0))' : 'mix(1.0, 1.35, smoothstep(6.0, 26.0, dist))'};
@@ -166,17 +170,27 @@ const TINT_VERTEX = /* glsl */ `
   attribute vec4 _tint; attribute vec4 _misc;
   varying vec3 vTint; varying vec4 vMisc; varying vec3 vWorld; varying vec3 vLocal;`;
 
-/** Painted objects standing outdoors, lit live. */
-export const createPropMaterial = (): MeshLambertMaterial =>
-  extend(new MeshLambertMaterial(), 'prop', { ...shared }, (s) => {
+/** The inside of a small house standing outdoors: a box around `centre`, with a lamp in it. */
+export interface RoomLight { centre: Vector3; half: Vector3; lamp: Vector3; on: { value: number } }
+
+/** Painted objects standing outdoors, lit live. With a room, what is in it gets its own light; `pipe` darkens towards the middle. */
+export const createPropMaterial = (room: RoomLight | null = null, pipe = false): MeshLambertMaterial =>
+  extend(new MeshLambertMaterial(), `prop-${room !== null}-${pipe}`, {
+    ...shared, ...(room && { uRoom: { value: room.centre }, uHalf: { value: room.half }, uLamp: { value: room.lamp }, uLampOn: room.on }),
+  }, (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${TINT_VERTEX}`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTint = _tint.rgb * _tint.rgb; vMisc = _misc; vLocal = position;
-        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;`);
+        vec4 standing = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          standing = instanceMatrix * standing;
+        #endif
+        vWorld = (modelMatrix * standing).xyz;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         varying vec3 vTint; varying vec4 vMisc; varying vec3 vWorld; varying vec3 vLocal;
+        ${room ? 'uniform vec3 uRoom, uHalf, uLamp; uniform float uLampOn;' : ''}
         ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE}`)
       .replace(DIFFUSE, /* glsl */ `
         diffuseColor.rgb = vTint;
@@ -185,6 +199,20 @@ export const createPropMaterial = (): MeshLambertMaterial =>
           // Foliage: clipped into dabs, lighter on top.
           float dab = vnoise(vLocal.xy * 7.0 + vLocal.z * 5.0) * 0.6 + vnoise(vLocal.zy * 15.0 + vLocal.x * 9.0) * 0.4;
           diffuseColor.rgb = mix(vec3(0.03, 0.17, 0.022), vec3(0.16, 0.44, 0.045), smoothstep(0.25, 0.75, dab));
+        } else if (kind == 10) {
+          // Turf laid over concrete: the same lawn as the land around it.
+          float broad = vnoise(vWorld.xz / 62.0) * 0.6 + vnoise(vWorld.xz / 23.0 + 4.0) * 0.4;
+          float fine = vnoise(vWorld.xz / 5.3);
+          diffuseColor.rgb = mix(vec3(0.052, 0.19, 0.02), vec3(0.2, 0.4, 0.04), smoothstep(0.2, 0.85, broad * 0.72 + fine * 0.28)) * (0.8 + 0.4 * vnoise(vWorld.xz * 9.0));
+        } else if (kind == 11) {
+          // Poured concrete, with the marks of its boards and of the rain.
+          float along = vLocal.z + vLocal.x * 0.21, seam = smoothstep(0.0, 0.012, abs(fract(along / 2.2) - 0.5) - 0.0);
+          float stain = vnoise(vec2(along * 1.7, vLocal.y * 0.35)) * 0.6 + vnoise(vLocal.xy * 1.3 + vLocal.z) * 0.4;
+          diffuseColor.rgb *= mix(0.62, 1.0, seam) * (0.62 + 0.5 * stain) * (0.94 + 0.12 * vnoise(vLocal.zy * 21.0 + vLocal.x * 17.0));
+        } else if (kind == 12) {
+          vec2 b = vec2(vLocal.x * 5.6, vLocal.z * 0.5 + hash12(vec2(floor(vLocal.x * 5.6), 1.0)) * 7.0);
+          float seam = min(smoothstep(0.0, 0.05, fract(b.x)), smoothstep(0.0, 0.006, fract(b.y)));
+          diffuseColor.rgb *= (0.78 + 0.34 * hash12(floor(b))) * mix(0.5, 1.0, seam);
         } else {
           diffuseColor.rgb *= 0.93 + 0.1 * vnoise(vLocal.xy * 3.0 + vLocal.z * 4.0);
         }`)
@@ -197,6 +225,21 @@ export const createPropMaterial = (): MeshLambertMaterial =>
           reflectedLight.directDiffuse += vec3(1.0, 0.96, 0.88) * shine * 0.5;
           // Green bounce from the lawn.
           reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.2, 0.04) * max(0.0, -n.y * 0.5 + 0.5) * smoothstep(3.0, 0.0, vLocal.y);
+          ${pipe ? /* glsl */ `
+          if (kind == 11 && abs(vLocal.x) < 2.0 && vLocal.y < 3.0) {
+            float depth = smoothstep(11.0, 2.0, abs(vLocal.z));
+            reflectedLight.indirectDiffuse = diffuseColor.rgb * mix(vec3(0.62, 0.72, 0.66), vec3(0.1, 0.13, 0.13), depth);
+          }` : ''}
+          ${room ? /* glsl */ `
+          vec3 inside = step(abs(vWorld - uRoom), uHalf);
+          if (inside.x * inside.y * inside.z > 0.5) {
+            // Daylight that has been round the walls a few times, thinner in the corners, and one warm lamp.
+            vec3 c = abs(vWorld - uRoom) / uHalf;
+            float corner = smoothstep(1.02, 0.7, c.x) + smoothstep(1.02, 0.7, c.y) + smoothstep(1.02, 0.7, c.z);
+            vec3 toLamp = uLamp - vWorld; float d2 = dot(toLamp, toLamp);
+            float lamp = uLampOn * (0.35 + 0.65 * max(0.0, dot(n, normalize(toLamp)))) / (0.35 + d2 * 0.55);
+            reflectedLight.indirectDiffuse = diffuseColor.rgb * (vec3(0.6, 0.62, 0.6) * (0.55 + 0.15 * corner) * (0.86 + 0.14 * n.y) + vec3(1.5, 0.92, 0.45) * lamp);
+          }` : ''}
         }`)
       .replace(OUT, `outgoingLight = applyAir(outgoingLight, distance(vWorld, cameraPosition));\n${OUT}`);
   });

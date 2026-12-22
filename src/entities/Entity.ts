@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 
-export type EntityId = 'distant' | 'unfinished' | 'happy' | 'first' | 'other';
+export type EntityId = 'distant' | 'unfinished' | 'happy' | 'first' | 'second' | 'other';
 
 /** What an entity may know about the player each frame. */
 export interface Observer {

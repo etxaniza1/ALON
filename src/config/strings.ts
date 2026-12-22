@@ -8,7 +8,7 @@ const es = {
   eraseYes: 'Borrar', eraseNo: 'Conservar', on: 'Sí', off: 'No', loading: 'Cargando', headphones: 'Mejor con auriculares',
   keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · F pantalla completa · Esc pausa',
   crouchKeys: 'Ctrl o C',
-  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar',
+  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', stand: 'Levantarse',
   noWebgl: 'Este navegador no puede mostrar gráficos 3D (WebGL 2).', failed: 'No se ha podido cargar el juego. Recarga la página para volver a intentarlo.',
 };
 
@@ -22,7 +22,7 @@ const en: Record<StringId, string> = {
   eraseYes: 'Erase', eraseNo: 'Keep', on: 'On', off: 'Off', loading: 'Loading', headphones: 'Best with headphones',
   keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · F full screen · Esc pause',
   crouchKeys: 'Ctrl or C',
-  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down',
+  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', stand: 'Stand up',
   noWebgl: 'This browser cannot show 3D graphics (WebGL 2).', failed: 'The game could not load. Reload the page to try again.',
 };
 
@@ -35,5 +35,15 @@ export const setLanguage = (l: Language): void => {
 };
 export const t = (id: StringId): string => TABLES[current][id];
 
-/** What the letter says. Fixed by the design; not translated. */
-export const LETTER_LINES = ['Population: 1', '...'] as const;
+/** What the letter says. The first is fixed by the design; none are translated, none explain. */
+export const LETTERS = {
+  first: ['Population: 1', '...'],
+  second: ['Population: 2', '...'],
+  turned: ['...', 'Population: 1'],
+  bare: ['Population:'],
+  blank: [],
+} as const satisfies Record<string, readonly string[]>;
+export type LetterId = keyof typeof LETTERS;
+
+/** The sheet in the wardrobe. */
+export const NOTE_LINES = ['Population: 0'] as const;

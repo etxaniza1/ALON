@@ -23,6 +23,8 @@ export class Ambience {
   private time = 0;
   /** The menu and the opening keep far sounds to themselves. */
   farSounds = false;
+  /** How far the tune from the tunnel has travelled. */
+  melody = 0;
 
   constructor(audio: AudioEngine, rng: Rng) {
     this.audio = audio;
@@ -69,6 +71,10 @@ export class Ambience {
     const r = this.rng();
     const id: SoundId = r < 0.5 ? 'far_metal' : r < 0.93 ? 'far_thud' : 'far_call';
     const a = this.rng() * Math.PI * 2, d = range(this.rng, 90, 190);
+    if (this.rng() < Math.min(0.45, this.melody * 0.1)) {
+      this.audio.play('melody', { position: { x: player.x + Math.cos(a) * d, y: player.y + 4, z: player.z + Math.sin(a) * d }, near: 14, volume: 0.35, lowpass: 1900, echo: 0.9, rate: range(this.rng, 0.62, 0.8) });
+      return;
+    }
     this.audio.play(id, {
       position: { x: player.x + Math.cos(a) * d, y: player.y + 6, z: player.z + Math.sin(a) * d },
       near: 26, volume: id === 'far_thud' ? 0.8 : 0.4, lowpass: id === 'far_call' ? 520 : 1300, echo: 0.8, rate: range(this.rng, 0.85, 1.1),

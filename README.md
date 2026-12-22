@@ -28,6 +28,7 @@ npm run dev
 
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Terror: director, acontecimientos y entidades](docs/TERROR.md)
+- [Universo: mundos, contaminación y fases](docs/UNIVERSO.md)
 - [Arte y sonido](docs/ARTE_Y_SONIDO.md)
 - [Limitaciones conocidas](docs/LIMITACIONES.md)
 

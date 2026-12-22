@@ -1,4 +1,4 @@
-import { LETTER_LINES, t, type StringId } from '../config/strings.ts';
+import { t, type StringId } from '../config/strings.ts';
 import { h } from './dom.ts';
 
 /** What is drawn over the game while playing: almost nothing. */
@@ -8,6 +8,9 @@ export class Hud {
   private readonly lids: HTMLElement;
   private readonly fade: HTMLElement;
   private readonly letter: HTMLElement;
+  private readonly sheet: HTMLElement;
+  private readonly picture: HTMLCanvasElement;
+  private readonly glass: HTMLElement;
   private label: StringId | null = null;
   private open = 1;
 
@@ -19,8 +22,12 @@ export class Hud {
     this.verb = h('div', { class: 'verb' });
     this.lids = h('div', { class: 'lids' }, h('i', {}), h('i', {}));
     this.fade = h('div', { class: 'fade' });
-    this.letter = h('div', { class: 'letter' }, h('div', { class: 'sheet' }, ...LETTER_LINES.map((l) => h('p', {}, l))));
-    host.append(this.dot, this.verb, this.lids, this.fade, this.letter);
+    this.sheet = h('div', { class: 'sheet' });
+    this.picture = document.createElement('canvas');
+    this.picture.className = 'picture';
+    this.letter = h('div', { class: 'letter' }, this.sheet, this.picture);
+    this.glass = h('div', { class: 'glass' });
+    host.append(this.glass, this.dot, this.verb, this.lids, this.fade, this.letter);
   }
 
   /** Name the thing being looked at. Touch players get a button instead of this. */
@@ -47,5 +54,22 @@ export class Hud {
     this.fade.style.opacity = String(v);
   }
 
-  showLetter(v: boolean): void { this.letter.classList.toggle('on', v); }
+  /** A sheet of paper with these lines on it, held up to read. */
+  showLetter(lines: readonly string[]): void {
+    this.sheet.replaceChildren(...lines.map((l) => h('p', {}, l)));
+    this.letter.classList.remove('photo');
+    this.letter.classList.add('on');
+  }
+
+  showPicture(source: HTMLCanvasElement): void {
+    this.picture.width = source.width;
+    this.picture.height = source.height;
+    this.picture.getContext('2d')?.drawImage(source, 0, 0);
+    this.letter.classList.add('photo', 'on');
+  }
+
+  putDown(): void { this.letter.classList.remove('on'); }
+
+  /** Two round windows with nothing outside them. */
+  setGlass(on: boolean): void { this.glass.classList.toggle('on', on); }
 }

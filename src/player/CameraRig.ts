@@ -17,6 +17,13 @@ export class CameraRig {
   private kick = 0;
   private step = 0;
   private eyeY = NaN;
+  /** Left over from moving into or out of a seat; fades away. */
+  private readonly ease = new Vector3();
+  private easeFrom: Vector3 | null = null;
+  /** Fixed place for the eyes while settled somewhere, and what is being looked through. */
+  held: Vector3 | null = null;
+  zoom: number | null = null;
+  private turning: { yaw: number; pitch: number } | null = null;
   private readonly euler = new Euler(0, 0, 0, 'YXZ');
   readonly camera: PerspectiveCamera;
   readonly forward = new Vector3();
@@ -28,8 +35,16 @@ export class CameraRig {
   face(yaw: number, pitch: number): void {
     this.yaw = this.smoothYaw = yaw;
     this.pitch = this.smoothPitch = pitch;
+    this.turning = null;
     this.eyeY = NaN;
+    this.ease.set(0, 0, 0);
   }
+
+  /** The next change of place is a movement, not a cut. */
+  glide(): void { this.easeFrom = this.camera.position.clone(); }
+
+  /** Turn there without haste. Looking around by hand takes over. */
+  turnTo(yaw: number, pitch: number): void { this.turning = { yaw: this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch }; }
 
   shift(): void {
     this.eyeY = NaN;
@@ -40,12 +55,19 @@ export class CameraRig {
   }
 
   look(dx: number, dy: number, settings: Settings): void {
-    this.yaw -= dx * settings.sensitivity;
-    this.pitch = clamp(this.pitch - dy * settings.sensitivity * (settings.invertY ? -1 : 1), -1.52, 1.52);
+    if (Math.abs(dx) + Math.abs(dy) > 0.004) this.turning = null;
+    const k = settings.sensitivity * (this.zoom === null ? 1 : this.zoom / 60);
+    this.yaw -= dx * k;
+    this.pitch = clamp(this.pitch - dy * k * (settings.invertY ? -1 : 1), -1.52, 1.52);
   }
 
   update(dt: number, player: PlayerController, settings: Settings): void {
     const k = CONFIG.camera.smoothing;
+    if (this.turning) {
+      this.yaw = damp(this.yaw, this.turning.yaw, 5, dt);
+      this.pitch = damp(this.pitch, this.turning.pitch, 5, dt);
+      if (Math.abs(this.yaw - this.turning.yaw) < 0.004) this.turning = null;
+    }
     this.smoothYaw = damp(this.smoothYaw, this.yaw, k, dt);
     this.smoothPitch = damp(this.smoothPitch, this.pitch, k, dt);
 
@@ -71,9 +93,13 @@ export class CameraRig {
     const sway = Math.sin(this.step) * 0.02 * amp, lift = -Math.abs(Math.sin(this.step)) * 0.036 * amp;
     const c = this.camera;
     c.position.set(player.position.x + Math.cos(this.smoothYaw) * sway, this.eyeY + lift + this.dip, player.position.z - Math.sin(this.smoothYaw) * sway);
+    if (this.held) c.position.copy(this.held);
+    if (this.easeFrom) { this.ease.subVectors(this.easeFrom, c.position); this.easeFrom = null; }
+    this.ease.multiplyScalar(Math.exp(-dt * 6));
+    if (this.ease.lengthSq() > 1e-6) c.position.add(this.ease);
     this.euler.set(this.smoothPitch + Math.sin(this.step * 2) * 0.0022 * amp, this.smoothYaw, this.roll + Math.sin(this.step) * 0.0028 * amp);
     c.quaternion.setFromEuler(this.euler);
-    const fov = this.verticalFov(settings.fieldOfView + this.kick);
+    const fov = this.zoom ?? this.verticalFov(settings.fieldOfView + this.kick);
     if (Math.abs(fov - c.fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
     c.updateMatrixWorld();
     c.getWorldDirection(this.forward);

@@ -5,7 +5,7 @@ export const knocking: HorrorEvent = {
   id: 'knocking',
   limit: 1,
   cooldown: 0,
-  weight: (c) => (c.indoors && !c.hills.burrow.smallDoor.isOpen && c.visited.has('hall') && c.place !== 'hall' && c.place !== 'nook' && c.stillFor > 1.5 && c.time > 300 ? 1.4 : 0),
+  weight: (c) => (c.indoors && !c.hills.burrow.smallDoor.isOpen && c.visited.has('hall') && c.place !== 'hall' && c.place !== 'nook' && c.place !== 'yellow' && c.stillFor > 1.5 && c.time > 300 ? 1.4 : 0),
   begin: (c) => {
     c.audio.play('knock', { bus: 'indoor', position: c.hills.burrow.smallDoor.position, volume: 0.95, near: 2.4, echo: 0.8, lowpass: 2600 });
     let t = 0;

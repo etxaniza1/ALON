@@ -1,6 +1,7 @@
 import { CONFIG } from '../config/gameConfig.ts';
 import { defaultSettings, type Settings } from '../config/settings.ts';
 import { Database } from './Database.ts';
+import type { Traces } from '../contamination/Contamination.ts';
 import type { Checkpoint, EventRecord, PhotoRecord, RunRecord, TrailRecord } from './types.ts';
 
 /** What earlier runs left behind, summarised for the systems that react to it. */
@@ -20,6 +21,8 @@ export class SaveSystem {
   private checkpoint: Checkpoint | null = null;
   memory: Memory = { runs: 0, witnessed: {} };
   openingSeen = false;
+  /** What has spread between places, over all runs. */
+  traces: Partial<Traces> = {};
 
   async open(): Promise<Settings> {
     const settings = defaultSettings();
@@ -28,6 +31,7 @@ export class SaveSystem {
       Object.assign(settings, await this.db.get<Partial<Settings>>('kv', 'settings'));
       this.checkpoint = (await this.db.get<Checkpoint>('kv', 'checkpoint')) ?? null;
       this.openingSeen = (await this.db.get<boolean>('kv', 'openingSeen')) ?? false;
+      this.traces = (await this.db.get<Partial<Traces>>('kv', 'traces')) ?? {};
       await this.recall();
     } catch (e) {
       console.info('Progress will not be kept in this browser:', e);
@@ -65,6 +69,11 @@ export class SaveSystem {
   markOpeningSeen(): void {
     this.openingSeen = true;
     void this.attempt((db) => db.put('kv', true, 'openingSeen'));
+  }
+
+  saveTraces(t: Traces): void {
+    this.traces = t;
+    void this.attempt((db) => db.put('kv', t, 'traces'));
   }
 
   async beginRun(): Promise<number> {
@@ -119,6 +128,7 @@ export class SaveSystem {
     this.checkpoint = null;
     this.openingSeen = false;
     this.memory = { runs: 0, witnessed: {} };
+    this.traces = {};
     await this.attempt(async (db) => {
       const settings = await db.get<Settings>('kv', 'settings');
       await db.clear(['kv', 'runs', 'events', 'trails', 'photos']);

@@ -3,6 +3,7 @@ export const MANIFEST = {
   models: {
     burrow: 'models/burrow.glb',
     landmarks: 'models/landmarks.glb',
+    places: 'models/places.glb',
     distant: 'models/distant.glb',
   },
   textures: {
