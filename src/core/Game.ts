@@ -192,8 +192,8 @@ export class Game {
         if (this.world.current.id === 'hills') this.renderer.warm(root);
         this.warm = true;
       };
-      if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(root, camera, scene).then(done, done);
-      else { gl.compile(root, camera, scene); done(); }
+      if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(scene, camera).then(done, done);
+      else { gl.compile(scene, camera); done(); }
     };
     this.burrows.onLeave = () => { this.warm = false; this.happy.detach(); };
     this.happy.onTouch = () => this.taken();
