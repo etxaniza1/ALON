@@ -122,9 +122,11 @@ const tunnel = (): GlbNode => {
   const T = TUNNEL;
   const bore: Sdf = (x, y) => vault(x, y, T.inner, T.innerTop, 2.6);
   const outer: Sdf = (x, y) => vault(x, y, T.outer, T.outerTop, 2.6);
-  const pipe: Sdf = (x, y, z) => Math.max(outer(x, y, z), -bore(x, y, z), Math.abs(z) - T.half, -0.4 - y);
+  // Half way along, a mouth in the west wall. Something hangs in it that is not concrete.
+  const mouth: Sdf = (x, y, z) => Math.max(vault(z, y, 1.02, 2.28, 2.8), x + 1.2);
+  const pipe: Sdf = (x, y, z) => Math.max(outer(x, y, z), -bore(x, y, z), -mouth(x, y, z), Math.abs(z) - T.half, -0.4 - y);
   const plate = (s: number): Sdf => (x, y, z) => Math.max(vault(x, y, 8.6, 6.7, 2.4), -bore(x, y, z), Math.abs(z - s * 10.75) - 0.3, -0.6 - y);
-  const cap: Sdf = (x, y, z) => Math.max((y - tunnelMound(x, 0) - 0.04) * 0.8, Math.abs(x) - T.cap, Math.abs(z) - 10.6, 2.2 - y, -outer(x, y, z) - 0.05);
+  const cap: Sdf = (x, y, z) => Math.max((y - tunnelMound(x, 0) - 0.04) * 0.8, Math.abs(x) - T.cap, Math.abs(z) - 10.6, (x < 0 && Math.abs(z) < 1.5 ? 2.7 : 2.2) - y, -outer(x, y, z) - 0.05);
   const concrete: Look = { color: '#c9c4b6', pattern: 11 };
   return {
     name: 'tunnel', error: 0.012,

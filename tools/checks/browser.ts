@@ -22,7 +22,7 @@ export const open = async (options: { url?: string; width?: number; height?: num
   const page = await context.newPage();
   const problems: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
-  page.on('pageerror', (e) => problems.push(`exception: ${e.message}`));
+  page.on('pageerror', (e) => problems.push(`exception: ${e.message} ${(e.stack ?? '').split('\n').slice(1, 6).join(' <')}`));
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
   await page.goto(`${options.url ?? server!.url}?debug`);

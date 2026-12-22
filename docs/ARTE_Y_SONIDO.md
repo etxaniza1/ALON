@@ -12,7 +12,7 @@ Se puede sustituir cualquier pieza por un GLB hecho en Blender si conserva el no
 | `_MISC` | Brillo de lámpara, brillo de día, número de dibujo / 255, lustre |
 | `_LIGHT` | Luz precalculada, solo en la casa |
 
-La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes que el juego puede apagar por separado: día, lámparas, televisor y claridad que entra por la puerta. Si se mueve un mueble hay que repetir `npm run models`.
+La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes que el juego puede apagar por separado: día, lámparas, televisor y claridad que entra por la puerta. The Burrows usa el mismo método, con su luz agrupada por salas para poder apagar cada una. Si se mueve un mueble hay que repetir `npm run models`.
 
 ## Paisaje
 
@@ -24,5 +24,5 @@ No hay grabaciones. `src/audio/library.ts` sintetiza todo al arrancar, con varia
 
 - Cuatro buses: exterior, interior, cuerpo del jugador y directo.
 - Dentro, el exterior llega apagado; una puerta abierta deja pasar parte.
-- Dos reverberaciones: habitación pequeña y campo abierto.
+- Tres reverberaciones: habitación pequeña, sala grande y campo abierto.
 - El viento sale de tres bandas que siguen las mismas rachas; cuando el director lo detiene, el silencio es real.

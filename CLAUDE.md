@@ -26,14 +26,16 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - `HeightField` es la única fuente de alturas; `site.ts` es la única definición del terreno de la casa. Lo usan el juego y las herramientas de modelado.
 - Aleatoriedad del juego: siempre con el `Rng` que se recibe.
 - Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
+- Cada mundo es una `Zone` que se carga al acercarse a ella y se libera al alejarse. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
+- Ninguna herramienta es un arma ni elimina a nadie para siempre. Perder una nunca bloquea nada.
 - Rutas de assets siempre relativas (`import.meta.env.BASE_URL`): el juego vive en `/ALON/`.
 
 ## Antes de dar algo por hecho
 
 ```
-npm test              # reglas del terreno, del director y de la biblioteca de sonido
+npm test              # reglas del terreno, del director, de los dos mundos y de la biblioteca de sonido
 npm run build         # tipos y compilación
-npm run check:play    # juega de verdad en Chrome: andar, casa, paredes, acontecimientos, guardado, consola
+npm run check:play    # juega de verdad en Chrome: los dos mundos, herramientas, entidades, guardado, consola (`-- --only=dens,tools` para una parte)
 npm run check:touch   # versión móvil, vertical y horizontal
 npm run check:live    # unos segundos en tiempo real, midiendo el sonido que sale
 npm run check:fullscreen  # pantalla completa y Ctrl+W con teclas reales (xvfb, openbox, xdotool)

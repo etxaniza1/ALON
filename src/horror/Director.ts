@@ -1,7 +1,10 @@
 import { CONFIG } from '../config/gameConfig.ts';
 import { range } from '../core/rng.ts';
 import type { DirectorMemory } from '../save/types.ts';
-import type { HorrorContext, HorrorEvent, RunningEvent } from './types.ts';
+import { comfort } from '../config/comfort.ts';
+import type { HorrorContext, HorrorEvent, Rarity, RunningEvent } from './types.ts';
+
+const RARITY: Record<Rarity, number> = { common: 1, uncommon: 0.55, rare: 0.24, exceptional: 0.07 };
 
 export interface DirectorHooks {
   started(id: string): void;
@@ -46,15 +49,21 @@ export class Director {
 
   count(id: string): number { return this.counts[id] ?? 0; }
   get current(): string | null { return this.running?.event.id ?? null; }
+  get witnessed(): boolean { return this.running?.state.witnessed ?? false; }
 
   /** Relative chance of each event right now, with limits, cooldowns and history applied. */
   weigh(c: HorrorContext): { event: HorrorEvent; weight: number }[] {
     return this.pool.map((event) => {
+      if ((event.zone ?? 'hills') !== (c.zone ?? 'hills') || (event.intense && comfort.calm)) return { event, weight: 0 };
       const last = this.lastAt[event.id];
       if (this.count(event.id) >= event.limit || (last !== undefined && c.time - last < event.cooldown)) return { event, weight: 0 };
       // Prefer what this player has met least, in this run and in earlier ones.
       const familiar = 1 / (1 + this.count(event.id) * 0.7 + Math.min(3, c.memory.witnessed[event.id] ?? 0) * 0.35);
-      return { event, weight: Math.max(0, event.weight(c)) * familiar };
+      // The rare grows a little less so with every run, and with everything that has spread.
+      const seldom = event.rarity ?? 'common', spread = Object.values(c.traces ?? {}).reduce((n, v) => n + v, 0);
+      const chance = RARITY[seldom] * (seldom === 'common' ? 1 : 1 + 0.12 * Math.min(6, c.memory.runs) + 0.03 * spread);
+      const rest = event.entity ? Math.min(1, Math.max(0.12, (c.sinceEntity ?? 1e3) / 180)) : 1;
+      return { event, weight: Math.max(0, event.weight(c)) * familiar * chance * rest };
     });
   }
 
@@ -78,7 +87,9 @@ export class Director {
   }
 
   private choose(c: HorrorContext): void {
-    const options = this.weigh(c).filter((o) => o.weight > 0);
+    let options = this.weigh(c).filter((o) => o.weight > 0);
+    const top = Math.max(0, ...options.map((o) => o.event.priority ?? 0));
+    if (top > 0 && c.rng() < 0.3) options = options.filter((o) => (o.event.priority ?? 0) === top);
     let roll = c.rng() * options.reduce((s, o) => s + o.weight, 0);
     for (const { event, weight } of options) {
       roll -= weight;

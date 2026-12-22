@@ -25,11 +25,16 @@ Al tocar un lugar o presenciar algo, un rastro empieza a extenderse a otros. Se 
 | `flowers` | Pisar el campo de flores | Las mismas filas crecen hacia la puerta de la casa |
 | `door` | Cruzar una puerta blanca | Aparecen más puertas, y llevan más lejos |
 
+| `applause` | Oír el programa o los aplausos | Aplausos lejanos en las colinas; desde el nivel 3, el televisor de la casa emite el programa |
+| `dolls` | Ver los muñecos vueltos | Aparecen muñecos por las colinas |
+
+Lo de las colinas también baja: sillas, flores y melodía se notan en The Burrows.
+
 Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
 ## Fases
 
-1. The Hills (hecho); herramientas, The Burrows y la unión entre ambos (sin empezar).
+1. The Hills, las siete herramientas, The Burrows y la unión entre ambos (hecho).
 2. The Nursery y The Neighborhood.
 3. The Waterpark y The Fair.
 4. The Inbetween, The Unwritten, The Goodnight y The Broadcast.

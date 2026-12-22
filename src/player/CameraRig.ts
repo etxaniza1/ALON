@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config/gameConfig.ts';
+import { comfort } from '../config/comfort.ts';
 import type { Settings } from '../config/settings.ts';
 import { clamp, damp } from '../core/math.ts';
 import type { PlayerController } from './PlayerController.ts';
@@ -41,7 +42,7 @@ export class CameraRig {
   }
 
   /** The next change of place is a movement, not a cut. */
-  glide(): void { this.easeFrom = this.camera.position.clone(); }
+  glide(): void { if (!comfort.stillCamera) this.easeFrom = this.camera.position.clone(); }
 
   /** Turn there without haste. Looking around by hand takes over. */
   turnTo(yaw: number, pitch: number): void { this.turning = { yaw: this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch }; }
@@ -51,6 +52,7 @@ export class CameraRig {
   }
 
   land(speed: number): void {
+    if (comfort.stillCamera) return;
     this.dipSpeed -= Math.min(2.2, speed * 0.28);
   }
 
@@ -71,8 +73,9 @@ export class CameraRig {
     this.smoothYaw = damp(this.smoothYaw, this.yaw, k, dt);
     this.smoothPitch = damp(this.smoothPitch, this.pitch, k, dt);
 
+    const carried = comfort.stillCamera ? 0 : settings.headBob;
     const speed = player.speed, moving = player.grounded && speed > 0.3 ? 1 : 0;
-    this.bob = damp(this.bob, moving * Math.min(1, speed / CONFIG.player.walk) * settings.headBob, 7, dt);
+    this.bob = damp(this.bob, moving * Math.min(1, speed / CONFIG.player.walk) * carried, 7, dt);
     const run = clamp((speed - CONFIG.player.walk) / (CONFIG.player.run - CONFIG.player.walk), 0, 1);
     this.step += (dt * speed * Math.PI) / (CONFIG.player.stride.walk + (CONFIG.player.stride.run - CONFIG.player.stride.walk) * run);
     const amp = this.bob * (1 + run * 0.7);
@@ -82,8 +85,8 @@ export class CameraRig {
     this.dip += this.dipSpeed * dt;
 
     const sideways = player.velocity.x * Math.cos(this.smoothYaw) - player.velocity.z * Math.sin(this.smoothYaw);
-    this.roll = damp(this.roll, -sideways * 0.0035 * settings.headBob, 6, dt);
-    this.kick = damp(this.kick, run * 5, 4, dt);
+    this.roll = damp(this.roll, -sideways * 0.0035 * carried, 6, dt);
+    this.kick = damp(this.kick, comfort.stillCamera ? 0 : run * 5, 4, dt);
 
     // Small vertical steps (stairs, door sills) are eased; falls and jumps are not.
     const target = player.position.y + player.height - CONFIG.player.eyeDrop;
@@ -104,6 +107,9 @@ export class CameraRig {
     c.updateMatrixWorld();
     c.getWorldDirection(this.forward);
   }
+
+  /** From side to side with the steps, for what is being carried. */
+  get sway(): number { return Math.sin(this.step) * 0.03 * this.bob; }
 
   /** On a phone held upright, keep enough of the view sideways. */
   verticalFov(fov: number): number {

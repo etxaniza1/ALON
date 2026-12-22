@@ -10,7 +10,7 @@ geometry.setAttribute('position', new BufferAttribute(job.occPosition, 3));
 geometry.setIndex(new BufferAttribute(job.occIndex, 1));
 const bvh = new MeshBVH(geometry, { indirect: true });
 
-const { position: P, normal: N, rays, lights, sun, doorZ } = job;
+const { position: P, normal: N, rays, lights, sun, doorZ, reach: REACH } = job;
 const count = Math.ceil((job.total - job.from) / job.stride);
 const direct = new Float32Array(count * 4), hits = new Int32Array(count * rays);
 const rng = createRng(977 + job.from);
@@ -18,6 +18,8 @@ const ray = new Ray(), dir = new Vector3(), t1 = new Vector3(), t2 = new Vector3
 
 const blocked = (far: number): boolean => bvh.raycastFirst(ray, DoubleSide, 0, far) !== null;
 const SUN_POWER = 1.75, SKY_POWER = 0.95, DOOR_POWER = 8;
+
+const open = Number.isFinite(doorZ);
 
 for (let v = 0; v < count; v++) {
   const i = job.from + v * job.stride;
@@ -30,10 +32,13 @@ for (let v = 0; v < count; v++) {
   for (const l of lights) {
     if (outside) break;
     const reach = Math.hypot(l.p[0] - o.x, l.p[1] - o.y, l.p[2] - o.z);
-    if (reach > 11) continue;
+    if (reach > REACH) continue;
+    // Under the ground there are dozens of lamps, and most of them are behind a wall.
+    if (!open && l.power / (3 * reach * reach) < 0.006) continue;
     const S = l.down ? 20 : 10;
     let sum = 0;
     for (let s = 0; s < S; s++) {
+      if (!open && s === 3 && sum === 0) break;
       const a = rng() * Math.PI * 2, q = Math.sqrt(rng()) * l.r;
       const u = rng() * 2 - 1;
       dir.set(l.p[0] + Math.cos(a) * q, l.p[1] + (l.down ? 0 : u * l.r), l.p[2] + Math.sin(a) * q).sub(o);
@@ -50,7 +55,7 @@ for (let v = 0; v < count; v++) {
 
   // Sun, softened over a small disc.
   let sunlight = 0;
-  for (let s = 0; s < 6; s++) {
+  for (let s = 0; s < 6 && open; s++) {
     dir.set(sun[0] + (rng() - 0.5) * 0.05, sun[1] + (rng() - 0.5) * 0.05, sun[2] + (rng() - 0.5) * 0.05).normalize();
     const facing = dir.dot(n);
     ray.direction.copy(dir);
@@ -70,7 +75,7 @@ for (let v = 0; v < count; v++) {
     ray.direction.copy(dir);
     const hit = bvh.raycastFirst(ray, DoubleSide);
     let id = -1;
-    if (!hit) sky += dir.y > -0.05 ? (outside ? SKY_POWER : DOOR_POWER) : 0.3;
+    if (!hit) sky += !open ? 0 : dir.y > -0.05 ? (outside ? SKY_POWER : DOOR_POWER) : 0.3;
     else if (hit.faceIndex! >= job.terrainStart) sky += outside ? 0.42 : 1.6;
     else {
       // A hit on the back of a surface means the ray started inside something: treat it as dark.

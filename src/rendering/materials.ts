@@ -2,8 +2,8 @@ import {
   Color, DoubleSide, MeshLambertMaterial, ShaderMaterial, Vector3,
   type DataTexture, type IUniform, type Material, type Texture,
 } from 'three';
-import { SITE, HOLE } from '../world/hills/site.ts';
-import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, MAX_BLOBS, glslSoil, shared } from './shared.ts';
+import { SITE, HOLE, MOUTH } from '../world/hills/site.ts';
+import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, GLSL_TORCH, MAX_BLOBS, glslSoil, shared } from './shared.ts';
 
 type Uniforms = Record<string, IUniform>;
 
@@ -36,12 +36,14 @@ export const createTerrainMaterial = (grass: Texture, size: number, blobs: boole
         uniform sampler2D uGrass;
         uniform vec3 uPlayer;
         uniform vec4 uBlobs[${MAX_BLOBS}];
+        uniform float uMouth;
         ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${glslSoil(size)}`)
       .replace(DIFFUSE, /* glsl */ `
         {
           vec3 h = vec3(abs(vWorld.x) / ${HOLE.halfWidth.toFixed(2)}, max(vWorld.y - ${SITE.base.toFixed(1)}, 0.0) / ${HOLE.height.toFixed(2)}, vWorld.z);
           if (pow(h.x, 2.4) + pow(h.y, 2.4) < 1.0 && h.z > ${HOLE.minZ.toFixed(2)} && h.z < ${HOLE.maxZ.toFixed(2)}) discard;
         }
+        if (abs(vWorld.x - ${MOUTH.x.toFixed(2)}) < ${MOUTH.halfX.toFixed(2)} && abs(vWorld.z + ${(-MOUTH.z).toFixed(2)}) < ${MOUTH.halfZ.toFixed(2)} && vWorld.y < uMouth + ${MOUTH.height.toFixed(2)}) discard;
         float eyeDist = distance(vWorld, cameraPosition);
         vec2 wp = vWorld.xz;
         float broad = vnoise(wp / 62.0) * 0.6 + vnoise(wp / 23.0 + 4.0) * 0.4;
@@ -191,7 +193,7 @@ export const createPropMaterial = (room: RoomLight | null = null, pipe = false):
       .replace('#include <common>', /* glsl */ `#include <common>
         varying vec3 vTint; varying vec4 vMisc; varying vec3 vWorld; varying vec3 vLocal;
         ${room ? 'uniform vec3 uRoom, uHalf, uLamp; uniform float uLampOn;' : ''}
-        ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE}`)
+        ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}`)
       .replace(DIFFUSE, /* glsl */ `
         diffuseColor.rgb = vTint;
         int kind = int(vMisc.z * 255.0 + 0.5);
@@ -240,6 +242,7 @@ export const createPropMaterial = (room: RoomLight | null = null, pipe = false):
             float lamp = uLampOn * (0.35 + 0.65 * max(0.0, dot(n, normalize(toLamp)))) / (0.35 + d2 * 0.55);
             reflectedLight.indirectDiffuse = diffuseColor.rgb * (vec3(0.6, 0.62, 0.6) * (0.55 + 0.15 * corner) * (0.86 + 0.14 * n.y) + vec3(1.5, 0.92, 0.45) * lamp);
           }` : ''}
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * torchLight(vWorld, n);
         }`)
       .replace(OUT, `outgoingLight = applyAir(outgoingLight, distance(vWorld, cameraPosition));\n${OUT}`);
   });
@@ -274,7 +277,7 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
       uniform vec3 uDaylight, uLamps, uTelevision, uSite, uSunDirection;
       uniform float uDoorway;
-      ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE}
+      ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}
 
       const vec3 CREAM = vec3(0.86, 0.76, 0.55);
 
@@ -365,7 +368,7 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
         vec4 L = vLight * vLight * 4.0;
         float outside = smoothstep(8.2, 8.7, p.z) + step(1.75, p.y);
         float shade = mix(1.0, cloudShade(vWorld.xz), clamp(outside, 0.0, 1.0));
-        vec3 light = uDaylight * L.r * shade + uLamps * L.g + uTelevision * L.b + uDaylight * L.a * uDoorway + vec3(0.012, 0.014, 0.02);
+        vec3 light = uDaylight * L.r * shade + uLamps * L.g + uTelevision * L.b + uDaylight * L.a * uDoorway + vec3(0.012, 0.014, 0.02) + torchLight(vWorld, n);
         vec3 color = albedo * light;
 
         // Gloss: a soft reflection of whatever light reaches this point.

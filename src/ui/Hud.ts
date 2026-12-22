@@ -1,5 +1,7 @@
 import { t, type StringId } from '../config/strings.ts';
+import type { ToolId } from '../tools/catalogue.ts';
 import { h } from './dom.ts';
+import { TOOL_ICONS } from './toolIcons.ts';
 
 /** What is drawn over the game while playing: almost nothing. */
 export class Hud {
@@ -11,6 +13,9 @@ export class Hud {
   private readonly sheet: HTMLElement;
   private readonly picture: HTMLCanvasElement;
   private readonly glass: HTMLElement;
+  private readonly bag: HTMLElement;
+  private readonly flash: HTMLElement;
+  private bagTimer = 0;
   private label: StringId | null = null;
   private open = 1;
 
@@ -27,7 +32,9 @@ export class Hud {
     this.picture.className = 'picture';
     this.letter = h('div', { class: 'letter' }, this.sheet, this.picture);
     this.glass = h('div', { class: 'glass' });
-    host.append(this.glass, this.dot, this.verb, this.lids, this.fade, this.letter);
+    this.bag = h('div', { class: 'bag' });
+    this.flash = h('div', { class: 'flash' });
+    host.append(this.glass, this.flash, this.bag, this.dot, this.verb, this.lids, this.fade, this.letter);
   }
 
   /** Name the thing being looked at. Touch players get a button instead of this. */
@@ -39,7 +46,22 @@ export class Hud {
     if (label && !this.touch) this.verb.replaceChildren(h('kbd', {}, 'E'), t(label));
   }
 
-  setVisible(v: boolean): void { this.dot.classList.toggle('live', v); if (!v) this.setFocus(null); }
+  /** What is carried, shown for a moment after it changes. */
+  showBag(owned: readonly ToolId[], held: ToolId | null): void {
+    this.bag.innerHTML = owned.map((id) => `<i class="${id === held ? 'on' : ''}">${TOOL_ICONS[id]}</i>`).join('');
+    this.bag.classList.add('on');
+    clearTimeout(this.bagTimer);
+    this.bagTimer = window.setTimeout(() => this.bag.classList.remove('on'), 2200);
+  }
+
+  /** The bulb of the camera. */
+  showFlash(): void {
+    this.flash.classList.remove('on');
+    void this.flash.offsetWidth;
+    this.flash.classList.add('on');
+  }
+
+  setVisible(v: boolean): void { if (!v) this.bag.classList.remove('on'); this.dot.classList.toggle('live', v); if (!v) this.setFocus(null); }
 
   /** 0 shut, 1 fully open. */
   setEyelids(v: number): void {

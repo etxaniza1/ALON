@@ -23,7 +23,24 @@ export const shared = {
   uBlobs: { value: Array.from({ length: MAX_BLOBS }, () => new Vector4(0, 0, 0, 0)) },
   /** What grows near the origin: red = bare of grass, green = open soil. Written once by the zone. */
   uSoil: { value: null as Texture | null },
+  /** Height of the ground at the mouth in the tunnel's side. */
+  uMouth: { value: -1e4 },
+  /** The torch in the hand: where it is, where it points, and how bright (0 when it is off). */
+  uTorchAt: { value: new Vector3() },
+  uTorchTo: { value: new Vector3(0, 0, -1) },
+  uTorch: { value: 0 },
 };
+
+/** A soft cone from the hand. Materials that light themselves add it to their own light. */
+export const GLSL_TORCH = /* glsl */ `
+  uniform vec3 uTorchAt, uTorchTo; uniform float uTorch;
+  vec3 torchLight(vec3 at, vec3 n) {
+    if (uTorch <= 0.0) return vec3(0.0);
+    vec3 to = uTorchAt - at; float d2 = dot(to, to); to *= inversesqrt(d2);
+    float along = dot(-to, uTorchTo), cone = smoothstep(0.86, 0.965, along) * (0.72 + 0.28 * smoothstep(0.985, 0.995, along));
+    return vec3(1.0, 0.93, 0.76) * uTorch * cone * max(0.08, dot(n, to)) * 9.0 / (1.6 + d2);
+  }
+`;
 
 /** Side of the square around the origin that the soil texture covers, and its resolution. */
 export const SOIL_SPAN = 512;

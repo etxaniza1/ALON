@@ -1,6 +1,6 @@
 import { Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, TextureLoader, type Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MANIFEST, type ModelKey, type TextureKey } from './manifest.ts';
+import { MANIFEST, type LaterKey, type ModelKey, type TextureKey } from './manifest.ts';
 
 /** The fingerprint changes with the files, so that a cached model never meets newer code. */
 declare const __ASSETS__: string;
@@ -33,6 +33,23 @@ export class AssetLoader {
       }),
     ]);
   }
+
+  /** Bring in a model that does not come with the rest. */
+  async fetch(key: LaterKey): Promise<void> {
+    if (!this.models.has(key)) this.models.set(key, (await new GLTFLoader().loadAsync(url(MANIFEST.later[key]))).scene);
+  }
+
+  /** Forget it again, in the page and on the graphics card. Nothing may be using it any more. */
+  release(key: LaterKey): void {
+    this.models.get(key)?.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      for (const m of [o.material].flat()) m.dispose();
+    });
+    this.models.delete(key);
+  }
+
+  names(key: ModelKey): string[] { return this.models.get(key)?.children.map((c) => c.name) ?? []; }
 
   texture(key: TextureKey): Texture {
     const t = this.textures.get(key);

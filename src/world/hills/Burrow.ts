@@ -86,7 +86,7 @@ export class Burrow {
 
   startSounds(): void {
     if (this.voices.length) return;
-    this.voices.push(this.audio.play('hum', { bus: 'indoor', position: world(anchors.fridge), loop: true, volume: 0.16, near: 1.2, echo: 0.2 }));
+    this.voices.push(this.audio.play('hum', { bus: 'indoor', group: 'ambience', position: world(anchors.fridge), loop: true, volume: 0.16, near: 1.2, echo: 0.2 }));
   }
 
   get hasSecondPlace(): boolean { return this.secondPlace.visible; }
@@ -109,13 +109,14 @@ export class Burrow {
     this.untilTick -= dt;
     if (this.untilTick <= 0) {
       this.untilTick += 1;
-      if (!far) this.audio.play('tick', { bus: 'indoor', position: world(anchors.clock), volume: 0.22, near: 1.1, echo: 0.5 });
+      if (!far) this.audio.play('tick', { bus: 'indoor', group: 'ambience', position: world(anchors.clock), volume: 0.22, near: 1.1, echo: 0.5 });
     }
   }
 
   /** How buried the player is: 0 on the lawn, 1 past the porch. */
   static enclosure(p: Vector3): number {
     const y = p.y - SITE.base;
+    if (y < -4) return 0;
     if (Math.abs(p.x) < 1.2 && p.z > 3.8 && p.z < 9.6 && y < 1.2) return 1 - smoothstep(7.2, 9.4, p.z);
     // Under the turf by a clear margin, so that feet and eyes give the same answer in every room.
     if (p.z <= 3.8 && y < 1.75 && Math.hypot(p.x - SITE.moundX, p.z - SITE.moundZ) < SITE.moundRadius && y < moundHeight(p.x, p.z) - 0.35) return 1;

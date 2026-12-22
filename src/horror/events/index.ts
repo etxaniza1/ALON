@@ -1,4 +1,7 @@
 import type { HorrorEvent } from '../types.ts';
+import { heFaces, heVisits, heWatches, theShow } from './dens/host.ts';
+import { dollsTurn, extraBed, furniture, hillsInside, lampsOut, otherView, pantry, visitor } from './dens/rooms.ts';
+import { applause, denFeed, denTelevision } from './dens/screens.ts';
 import { busArrives } from './busArrives.ts';
 import { doorAppears } from './doorAppears.ts';
 import { doorColour } from './doorColour.ts';
@@ -24,4 +27,7 @@ export const EVENTS: readonly HorrorEvent[] = [
   onTheHill, stillness, extraSteps, secondPlace, frontDoor, television, knocking,
   treeSwing, fieldTelevision, doorColour, footprints, secondShadow, reflection, stuckCloud, doorAppears,
   theFirst, otherLetter, tunnelMelody, busArrives, flowersTurn, chairsTurn,
+  // The Burrows
+  denTelevision, denFeed, applause, furniture, extraBed, dollsTurn, visitor, hillsInside, otherView, lampsOut, pantry,
+  theShow, heWatches, heFaces, heVisits,
 ];

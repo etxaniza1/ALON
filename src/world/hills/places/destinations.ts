@@ -1,14 +1,15 @@
 import type { Rng } from '../../../core/rng.ts';
 import { START, type HeightField } from '../HeightField.ts';
+import { DENS_Y, ROOMS } from '../../burrows/layout.ts';
 import { SITE } from '../site.ts';
 import { PLACES, groundOf } from './layout.ts';
 
-export type DestinationId = 'start' | 'living' | 'circle' | 'tunnel' | 'yellow' | 'tower' | 'far';
+export type DestinationId = 'start' | 'living' | 'circle' | 'tunnel' | 'yellow' | 'tower' | 'far' | 'dens';
 
 export interface Destination { id: DestinationId; x: number; y: number; z: number; yaw: number }
 
 /** What the door knows about the player when they step through it. */
-export interface Crossing { crossings: number; contamination: number; visited: ReadonlySet<string>; runs: number }
+export interface Crossing { crossings: number; contamination: number; visited: ReadonlySet<string>; runs: number; /** Is there an underground to go to at this moment? */ dens?: boolean }
 
 /** Weights only: which places are possible, and how much each one wants this player. */
 export const weighDestinations = (c: Crossing): Record<DestinationId, number> => ({
@@ -19,6 +20,7 @@ export const weighDestinations = (c: Crossing): Record<DestinationId, number> =>
   tower: c.visited.has('tower') ? 1 : 0.4,
   living: c.visited.has('living') ? 2 : 0,
   yellow: c.visited.has('yellow') ? 1.5 : 0,
+  dens: c.dens ? 1.6 : 0,
   far: c.crossings === 0 && c.runs === 0 ? 0 : 0.6 + 0.35 * c.contamination,
 });
 
@@ -32,6 +34,8 @@ const SPOTS: Record<DestinationId, (field: HeightField, rng: Rng) => Omit<Destin
   tower: (f) => at('tower', f, 2.35, 7.25, 0.2, -1.4),
   living: () => ({ x: 0.4, y: SITE.base + SITE.floorY + 0.05, z: 1.6, yaw: 0.2 }),
   yellow: (f) => at('yellow', f, 0.4, 0.1, 0.9, 0),
+  // The door of a room below, with its back to it.
+  dens: () => ({ x: ROOMS.hub.x, y: DENS_Y + 0.05, z: ROOMS.hub.z + 0.4, yaw: 0 }),
   // Half a world away, where the hills are only hills. The door comes too.
   far: (f, rng) => {
     const a = rng() * Math.PI * 2;

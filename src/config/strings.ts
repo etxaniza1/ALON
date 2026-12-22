@@ -3,12 +3,13 @@ import type { Language } from './settings.ts';
 const es = {
   start: 'Empezar', resume: 'Continuar', restart: 'Empezar de nuevo', settings: 'Ajustes', back: 'Volver', leave: 'Salir al menú',
   graphics: 'Gráficos', low: 'Bajos', medium: 'Medios', high: 'Altos', sensitivity: 'Sensibilidad', invertY: 'Invertir eje vertical',
-  headBob: 'Movimiento al caminar', fieldOfView: 'Campo de visión', volume: 'Volumen', language: 'Idioma', fullscreen: 'Pantalla completa', leaveFullscreen: 'Salir de pantalla completa',
+  headBob: 'Movimiento al caminar', fieldOfView: 'Campo de visión', volume: 'Volumen general', ambienceVolume: 'Ambiente', effectsVolume: 'Efectos', stepsVolume: 'Pasos',
+  reduceMotion: 'Reducir movimiento de cámara', reduceFlashes: 'Reducir destellos', calmVisuals: 'Evitar momentos visuales intensos', language: 'Idioma', fullscreen: 'Pantalla completa', leaveFullscreen: 'Salir de pantalla completa',
   erase: 'Borrar todo el progreso', eraseSure: 'Esto borra tu partida y todo lo que este lugar recuerda de las anteriores. No se puede deshacer.',
   eraseYes: 'Borrar', eraseNo: 'Conservar', on: 'Sí', off: 'No', loading: 'Cargando', headphones: 'Mejor con auriculares',
-  keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · F pantalla completa · Esc pausa',
+  keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · clic o Q usar lo que llevas · rueda o 1–7 cambiar · F pantalla completa · Esc pausa',
   crouchKeys: 'Ctrl o C',
-  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', stand: 'Levantarse',
+  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse',
   noWebgl: 'Este navegador no puede mostrar gráficos 3D (WebGL 2).', failed: 'No se ha podido cargar el juego. Recarga la página para volver a intentarlo.',
 };
 
@@ -17,12 +18,13 @@ export type StringId = keyof typeof es;
 const en: Record<StringId, string> = {
   start: 'Begin', resume: 'Continue', restart: 'Begin again', settings: 'Settings', back: 'Back', leave: 'Leave to menu',
   graphics: 'Graphics', low: 'Low', medium: 'Medium', high: 'High', sensitivity: 'Sensitivity', invertY: 'Invert vertical look',
-  headBob: 'Walking movement', fieldOfView: 'Field of view', volume: 'Volume', language: 'Language', fullscreen: 'Full screen', leaveFullscreen: 'Leave full screen',
+  headBob: 'Walking movement', fieldOfView: 'Field of view', volume: 'Overall volume', ambienceVolume: 'Ambience', effectsVolume: 'Effects', stepsVolume: 'Footsteps',
+  reduceMotion: 'Reduce camera movement', reduceFlashes: 'Reduce flashes', calmVisuals: 'Avoid intense visual moments', language: 'Language', fullscreen: 'Full screen', leaveFullscreen: 'Leave full screen',
   erase: 'Erase all progress', eraseSure: 'This erases your game and everything this place remembers from earlier ones. It cannot be undone.',
   eraseYes: 'Erase', eraseNo: 'Keep', on: 'On', off: 'Off', loading: 'Loading', headphones: 'Best with headphones',
-  keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · F full screen · Esc pause',
+  keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · click or Q use what you carry · wheel or 1–7 switch · F full screen · Esc pause',
   crouchKeys: 'Ctrl or C',
-  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', stand: 'Stand up',
+  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up',
   noWebgl: 'This browser cannot show 3D graphics (WebGL 2).', failed: 'The game could not load. Reload the page to try again.',
 };
 

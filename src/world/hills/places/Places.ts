@@ -41,6 +41,8 @@ export class Places {
   readonly wandering: WhiteDoor;
   /** Middle of the tunnel, at ear height. */
   readonly tunnel: Vector3;
+  /** Where its floor is. */
+  readonly tunnelFloor: Vector3;
   readonly treeSwing = new Vector3();
   readonly bus: Vector3;
   private readonly swing: Mesh;
@@ -95,6 +97,7 @@ export class Places {
     const tunnel = stage.at('tunnel');
     stage.build(tunnel, 'tunnel')[0]!.material = createPropMaterial(null, true);
     this.tunnel = stage.point(tunnel, 0, 1.4, 0);
+    this.tunnelFloor = stage.point(tunnel, 0, 0, 0);
 
     const tower = stage.at('tower');
     stage.build(tower, 'tower');

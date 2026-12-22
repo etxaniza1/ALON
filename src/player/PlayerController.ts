@@ -53,8 +53,8 @@ export class PlayerController {
   }
 
   /** Move without breaking interpolation or momentum. */
-  shift(dx: number, dz: number): void {
-    for (const v of [this.feet, this.previous, this.position]) { v.x += dx; v.z += dz; }
+  shift(dx: number, dz: number, dy = 0): void {
+    for (const v of [this.feet, this.previous, this.position]) { v.x += dx; v.y += dy; v.z += dz; }
     this.sync();
   }
 

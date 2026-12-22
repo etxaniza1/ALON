@@ -105,6 +105,54 @@ const musicBox = (rate: number, rng: Rng): Signal => {
   return tidy(normalise(out, 0.6), rate, 0.4);
 };
 
+/** One pair of hands, meeting once. */
+const clap = (rate: number, rng: Rng): Signal => {
+  const f = range(rng, 750, 1900), out = silence(0.09, rate);
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'band', f, 1.1), rate, strike(0.0006, range(rng, 0.006, 0.014))), 0, 1, rate);
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'low', 420), rate, strike(0.0008, 0.007)), 0, 0.5, rate);
+  return out;
+};
+
+/** A full house, from a tape. It swells, holds, and is faded out by somebody's hand. */
+const applause = (rate: number, rng: Rng): Signal => {
+  const seconds = 6.5, out = silence(seconds, rate), hands = takes(18, () => clap(rate, rng));
+  for (let person = 0; person < 34; person++) {
+    const pace = range(rng, 0.19, 0.29), level = range(rng, 0.12, 0.6);
+    for (let t = range(rng, 0, 0.5); t < seconds - 0.2; t += pace * range(rng, 0.9, 1.12)) mixInto(out, hands[Math.floor(rng() * hands.length)]!, t, level * smoothstep(0, 0.9, t) * (1 - smoothstep(4.6, 6.4, t)), rate);
+  }
+  const tape = filter(filter(out, rate, 'low', 4200), rate, 'high', 260);
+  return tidy(normalise(mixInto(tape, shape(pinkNoise(tape.length, rng), rate, (t) => 0.02 * (1 - smoothstep(6, 6.5, t))), 0, 1, rate), 0.7), rate, 0.1);
+};
+
+/** Eight bars that open a programme. The last chord is missing its third. */
+const jingle = (rate: number, rng: Rng): Signal => {
+  const beat = 0.21, out = silence(6.2, rate), tune = [0, 4, 7, null, 9, 7, 4, null, 5, 9, 12, null, 11, 7, 2, null, 0, 4, 7, 12, null, 7, 12, null], bass = [-24, -17, -19, -17, -24, -12];
+  const reed = (semi: number, at: number, len: number, gain: number): void => {
+    const f = 523.25 * 2 ** (semi / 12), x = silence(len + 0.08, rate);
+    for (let i = 0; i < x.length; i++) { const t = i / rate, v = f * t * (1 + 0.0012 * Math.sin(t * 34)); x[i] = (Math.sin(TAU * v) + 0.42 * Math.sin(TAU * 2 * v) + 0.3 * Math.sin(TAU * 3 * v) + 0.14 * Math.sin(TAU * 5 * v)) * smoothstep(0, 0.012, t) * (1 - smoothstep(len, len + 0.07, t)); }
+    mixInto(out, x, at, gain, rate);
+  };
+  tune.forEach((n, i) => { if (n !== null) { reed(n, i * beat, beat * 0.85, 0.5); mixInto(out, ring(0.5, rate, [{ f: 1046.5 * 2 ** (n / 12), decay: 0.14, gain: 0.5 }]), i * beat, 0.5, rate); } });
+  bass.forEach((n, i) => { reed(n, i * beat * 4, beat * 1.4, 0.5); mixInto(out, shape(filter(whiteNoise(Math.floor(0.08 * rate), rng), rate, 'high', 4200), rate, strike(0.001, 0.02)), i * beat * 4 + beat * 2, 0.25, rate); });
+  for (const n of [0, 7, 12]) reed(n, tune.length * beat, 0.8, 0.32);
+  return tidy(normalise(filter(out, rate, 'low', 5200), 0.6), rate, 0.1);
+};
+
+/** Three birds on a loop of tape, and the place where it was joined. */
+const tapeBirds = (rate: number, rng: Rng): Signal => {
+  const out = silence(7, rate);
+  for (const [at, f, n] of [[0.4, 3100, 4], [2.1, 2500, 2], [2.9, 3100, 4], [4.6, 3900, 6], [5.7, 2500, 2]] as const)
+    for (let k = 0; k < n; k++) {
+      const x = silence(0.1, rate);
+      let phase = 0;
+      for (let i = 0; i < x.length; i++) { const t = i / rate; phase += (f * (1 + 0.28 * Math.sin((t / 0.09) * Math.PI) - 0.1 * k)) / rate; x[i] = Math.sin(TAU * phase) * Math.sin(Math.min(1, t / 0.09) * Math.PI) ** 2; }
+      mixInto(out, x, at + k * 0.13, 0.5 - 0.05 * k, rate);
+    }
+  mixInto(out, filter(pinkNoise(out.length, rng), rate, 'band', 2600, 0.5), 0, 0.09, rate);
+  mixInto(out, shape(whiteNoise(Math.floor(0.03 * rate), rng), rate, strike(0.0004, 0.004)), 6.9, 0.35, rate);
+  return tidy(normalise(filter(out, rate, 'high', 700), 0.5), rate, 0.01);
+};
+
 const RECIPES = {
   wind: (rate, rng) => takes(2, () => normalise(loop(pinkNoise(Math.floor(13 * rate), rng), rate, 1.5), 0.9)),
   step_grass: (rate, rng) => takes(8, () => grassStep(rate, rng)),
@@ -200,6 +248,37 @@ const RECIPES = {
       out[i] = (Math.sin(TAU * p1) + 0.35 * Math.sin(TAU * 2 * p1) + 0.22 * Math.sin(TAU * p2) + 0.12 * Math.sin(TAU * 3 * p1)) * e;
     }
     return tidy(normalise(mixInto(out, shape(filter(pinkNoise(out.length, rng), rate, 'band', 420, 1), rate, (t) => 0.6 * Math.sin((Math.PI * t) / seconds)), 0, 0.5, rate), 0.7), rate, 0.2);
+  }),
+  birds: (rate, rng) => takes(1, () => tapeBirds(rate, rng)),
+  applause: (rate, rng) => takes(2, () => applause(rate, rng)),
+  jingle: (rate, rng) => takes(1, () => jingle(rate, rng)),
+  /** Large rubber shoes on a clean floor. */
+  step_squeak: (rate, rng) => takes(4, () => {
+    const out = hardStep(rate, rng, [[74, 0.05, 1], [128, 0.03, 0.6]], 0.2, 800), x = silence(0.16, rate), f = range(rng, 620, 880);
+    let phase = 0;
+    for (let i = 0; i < x.length; i++) { const t = i / rate; phase += (f * (1 + 1.6 * t + 0.03 * Math.sin(t * 700))) / rate; x[i] = (2 * (phase % 1) - 1) * Math.sin((Math.PI * t) / 0.16) ** 1.5; }
+    return tidy(normalise(mixInto(out, filter(x, rate, 'band', f * 2, 1.4), 0.05, 0.35, rate), 0.6), rate, 0.05);
+  }),
+  /** Between stations. */
+  static: (rate, rng) => takes(1, () => {
+    const n = Math.floor(6 * rate), a = filter(whiteNoise(n, rng), rate, 'band', (t) => 1700 + 700 * Math.sin((t * TAU) / 3), 0.7);
+    for (let i = 0; i < n; i++) { const t = i / rate; a[i] = a[i]! * (0.7 + 0.3 * Math.sin(TAU * 0.5 * t)) + 0.05 * Math.sin(TAU * (940 * t + 14 * Math.sin((TAU * t) / 3))); }
+    for (let k = 0; k < 26; k++) mixInto(a, shape(whiteNoise(Math.floor(0.02 * rate), rng), rate, strike(0.0003, 0.003)), rng() * 5.8, range(rng, 0.2, 0.9), rate);
+    return normalise(loop(a, rate, 0.5), 0.5);
+  }),
+  shutter: (rate, rng) => takes(2, () => {
+    const out = silence(1.7, rate);
+    mixInto(out, latch(rate, rng), 0, 0.9, rate);
+    // The motor that pushes the picture out.
+    const n = Math.floor(1.1 * rate), motor = silence(1.1, rate);
+    for (let i = 0; i < n; i++) { const t = i / rate; motor[i] = (((t * 178) % 1) - 0.5) * (0.7 + 0.3 * Math.sin(TAU * 22 * t)) * smoothstep(0, 0.05, t) * (1 - smoothstep(0.95, 1.08, t)); }
+    mixInto(out, body(motor, rate, [{ f: 720, q: 3, gain: 1 }, { f: 1650, q: 4, gain: 0.6 }]), 0.28, 0.9, rate);
+    return tidy(normalise(out, 0.55), rate, 0.1);
+  }),
+  rub: (rate, rng) => takes(2, () => {
+    const out = silence(1.1, rate);
+    for (let i = 0; i < 7; i++) mixInto(out, shape(filter(whiteNoise(Math.floor(0.13 * rate), rng), rate, 'band', i % 2 ? 1500 : 1100, 1.1), rate, (t) => Math.sin((Math.PI * Math.min(t, 0.12)) / 0.12)), i * 0.135, 0.8, rate);
+    return tidy(normalise(out, 0.5), rate, 0.1);
   }),
   cloth: (rate, rng) => takes(3, () => tidy(normalise(shape(filter(pinkNoise(Math.floor(0.5 * rate), rng), rate, 'band', 1300, 0.6), rate, (t) => Math.sin((Math.PI * t) / 0.5) ** 2), 0.25), rate, 0.05)),
 } satisfies Record<string, Recipe>;

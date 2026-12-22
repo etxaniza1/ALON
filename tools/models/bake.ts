@@ -20,7 +20,7 @@ const ALBEDO = 0.62;
 export interface BakeLight { p: [number, number, number]; r: number; power: number; channel: number; down: boolean }
 export interface BakeJob {
   position: Float32Array; normal: Float32Array; occPosition: Float32Array; occIndex: Uint32Array;
-  terrainStart: number; doorZ: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number;
+  terrainStart: number; doorZ: number; reach: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number;
 }
 export interface BakePart { from: number; direct: Float32Array; hits: Int32Array }
 
@@ -41,8 +41,22 @@ const terrainPatch = (): { position: number[]; index: number[] } => {
   return { position, index };
 };
 
+/** What surrounds the models and what shines on them. */
+export interface Setting { lights: BakeLight[]; terrain: boolean; doorZ: number; reach: number; rays: number }
+
+const HOUSE: Setting = {
+  terrain: true, doorZ: SITE.doorZ, reach: 11, rays: RAYS,
+  lights: [
+    { ...SKYLIGHT, channel: 0, down: true },
+    ...WINDOWS.map((w) => ({ ...w, channel: 0, down: false })),
+    ...LAMPS.map((l) => ({ ...l, channel: 1, down: false })),
+    { ...TV_LIGHT, channel: 2, down: false },
+  ],
+};
+
 /** `statics` block light; `extras` only receive it. Returns one encoded light array per mesh. */
-export const bakeLight = async (statics: Mesh[], extras: Mesh[]): Promise<Float32Array[]> => {
+export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Setting = HOUSE): Promise<Float32Array[]> => {
+  const { lights, doorZ, reach, rays: RAYS } = setting;
   const all = [...statics, ...extras];
   const counts = all.map((m) => m.position.length / 3);
   const total = counts.reduce((a, b) => a + b, 0);
@@ -56,25 +70,19 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[]): Promise<Float3
     if (n < statics.length) for (const i of m.index) occIndex.push(i + base);
     base += counts[n]!;
   });
-  const terrain = terrainPatch();
+  const terrain = setting.terrain ? terrainPatch() : { position: [], index: [] };
   const terrainStart = occIndex.length / 3;
   for (const i of terrain.index) occIndex.push(i + total);
   const occPosition = new Float32Array(total * 3 + terrain.position.length);
   occPosition.set(position);
   occPosition.set(terrain.position, total * 3);
 
-  const lights: BakeLight[] = [
-    { ...SKYLIGHT, channel: 0, down: true },
-    ...WINDOWS.map((w) => ({ ...w, channel: 0, down: false })),
-    ...LAMPS.map((l) => ({ ...l, channel: 1, down: false })),
-    { ...TV_LIGHT, channel: 2, down: false },
-  ];
   const workers = 4;
   const direct = new Float32Array(total * 4), hits = new Int32Array(total * RAYS);
   console.log(`  baking ${total} vertices x ${RAYS} rays`);
   await Promise.all(Array.from({ length: workers }, (_, w) => new Promise<void>((done, fail) => {
     const job: BakeJob = {
-      position, normal, occPosition, occIndex: new Uint32Array(occIndex), terrainStart, doorZ: SITE.doorZ, sun: SUN, lights,
+      position, normal, occPosition, occIndex: new Uint32Array(occIndex), terrainStart, doorZ, reach, sun: SUN, lights,
       from: w, stride: workers, total, rays: RAYS,
     };
     const worker = new Worker(new URL('./bakeWorker.ts', import.meta.url), { workerData: job });
@@ -94,12 +102,12 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[]): Promise<Float3
   for (let b = 0; b < BOUNCES; b++) {
     const next = direct.slice();
     for (let i = 0; i < total; i++) {
-      const inside = position[i * 3 + 2]! < SITE.doorZ;
+      const inside = position[i * 3 + 2]! < doorZ;
       const sum = [0, 0, 0, 0];
       for (let r = 0; r < RAYS; r++) {
         const h = hits[i * RAYS + r]!;
         if (h < 0 || emitter[h]) continue;
-        const outside = position[h * 3 + 2]! > SITE.doorZ;
+        const outside = position[h * 3 + 2]! > doorZ;
         for (let c = 0; c < 4; c++) {
           const v = light[h * 4 + c]!;
           if (c === 0 && inside && outside) sum[3]! += v;

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { open } from './browser.ts';
 
 const begin = `alon.game.begin(); alon.run(21); `;
+const den = (x: number, z: number, yaw: number, pitch = 0, more = ''): string => `${begin} await alon.below(); alon.den(${x}, ${z}, ${yaw}, ${pitch}); alon.game.director.quietUntil = 1e9; ${more} alon.run(1.2)`;
 const SHOTS: Record<string, string> = {
   title: `alon.run(2)`,
   lying: `alon.game.begin(); alon.run(9)`,
@@ -68,6 +69,23 @@ const SHOTS: Record<string, string> = {
   letterui: `${begin} alon.game.events.emit('letter:read', { lines: ['Population: 1', '...'], id: 'first' }); alon.run(1)`,
   settings: `alon.game.leave(); alon.game.menu.go('settings')`,
   pause: `${begin} alon.game.pause()`,
+  den_parlour: den(0, 4.3, 0, -0.08), den_parlour2: den(3.6, -2.6, 2.4, -0.1), den_kitchen: den(9.6, -0.6, -1.3, -0.1), den_beds: den(-9.4, -1, 1.5, -0.12), den_hub: den(0, -10, 0, 0),
+  den_sets: den(-7.2, -13.6, 1.5, -0.1, 'alon.game.burrows.screens.slice(1).forEach((t) => t.set(true, false));'), den_shop: den(7.6, -13.4, -1.6, -0.1), den_garden: den(0, -19, 0, 0.02), den_portraits: den(18.4, -18.6, -2.1, 0),
+  den_studio: den(-13.4, -25.6, 1.57, 0.02, 'alon.game.burrows.setStage(true); alon.run(4);'), den_studiodark: den(-13.4, -25.6, 1.57, 0.02), den_bare: den(16.6, -29.8, 0.9, 0), den_vast: den(12.6, 70.3, 1.57, 0.12), den_way: den(0, 6.4, 2.6, 0), den_bend: den(6.4, 8.6, 2.9, 0),
+  den_sill: den(0, -8.8, 0, -0.75), den_vast2: den(5.2, 70, 0, 0), den_vast3: den(5.2, 76, 0, 0.1), den_bend2: den(4.6, 8.5, -1.57, 0), den_bend3: den(6.5, 10.4, 0, 0),
+  happy_stage: den(-18.4, -25.6, 1.57, 0, "alon.game.burrows.setStage(true); alon.den(0,0,0); alon.run(0.1); alon.game.context.observer.refresh(); alon.game.happy.perform(alon.game.context.observer); alon.den(-17.4, -25.6, 1.57, 0.05); alon.run(3);"),
+  happy_visit: den(0, 4.3, 0, 0, "{ const h = alon.game.happy; h.arrive('visit', 0, -3.6, 0.1); h.patience = 60; } alon.run(1);"), happy_close: den(0, 4.3, 0, 0, "{ const h = alon.game.happy; h.arrive('regard', 0, 2.7, 0.0); h.patience = 60; } alon.run(1);"),
+  happy_sets: den(-7.0, -13.5, 1.5, -0.05, "alon.game.burrows.screens.slice(1).forEach((t) => t.set(true, false)); { const h = alon.game.happy; alon.game.context.observer.refresh(); alon.den(0,0,0); alon.run(0.1); alon.game.context.observer.refresh(); h.watch(alon.game.context.observer); alon.den(-6.4, -13.2, 1.5, -0.1); }"),
+  ...Object.fromEntries(['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'].flatMap((t) => [[`tool_${t}`, `${begin} alon.go(20, 100, 0.7, -0.05); alon.game.tools.take('${t}'); alon.run(1)`], [`use_${t}`, den(0, 4.3, 0, -0.08, `alon.game.tools.take('${t}'); alon.run(1); alon.game.tools.use(); alon.run(${t === 'camera' ? 6 : 0.6});`)]])),
+  gate: `${begin} await alon.below(); alon.go(97.8, -25.6, 0.75, -0.1); alon.run(1)`, gateopen: `${begin} await alon.below(); alon.go(97.6, -28, 1.57, 0); alon.game.bends.gate.set(1); alon.run(1)`,
+  den_counter: den(10.9, -13.5, 3.14, -0.5, "alon.game.tools.take('radio'); alon.game.tools.lose(); alon.game.tools.take('torch'); alon.game.tools.lose(); alon.game.tools.take('camera'); alon.game.tools.lose(); alon.game.tools.take('eraser'); alon.game.tools.lose();"),
+  den_bed: den(-11.6, -3, 2.4, -0.2, "alon.game.burrows.setExtraBed(true);"), den_moved: den(3.4, 1.4, 1.2, -0.12, "alon.game.burrows.setMoved(true);"), den_dolls: den(10.4, -14.4, 2.0, -0.05, "alon.game.burrows.setDolls(true);"),
+  den_view: den(2.4, -2.4, 2.4, 0, "alon.game.burrows.light.view.value = 1;"), den_view3: den(9.6, -0.6, -1.9, 0, "alon.game.burrows.light.view.value = 3;"), den_visitor: den(21.2, -20.4, -0.6, 0, "alon.game.burrows.portraits.forEach((p, i) => p.setVisitor(i % 4));"), den_visitor2: den(21.2, -20.4, -2.2, 0, "alon.game.burrows.portraits.forEach((p, i) => p.setVisitor(i % 4));"),
+  den_torch: den(13.6, -29.6, 0, -0.05, "alon.game.tools.take('torch'); alon.run(0.8); alon.game.tools.use();"), den_flowers: den(0, 4.2, 0, -0.2, "Object.assign(alon.game.contamination.levels, { chairs: 6, flowers: 6 }); alon.game.burrows.spread(alon.game.contamination.levels, null);"), den_grass: den(0, -19.4, 0.4, -0.15, "Object.assign(alon.game.contamination.levels, { chairs: 6, flowers: 6 }); alon.game.burrows.spread(alon.game.contamination.levels, null);"),
+  den_feed: den(-0.8, -0.8, 0.785, -0.05, "{ const b = alon.game.burrows, tv = b.screens[0], h = alon.game.happy.televised; tv.set(true, true); h.root.position.set(0.8, 0, 0.6); h.root.rotation.y = 3.9; h.root.visible = true; h.settle(); h.update(0); } alon.run(1); alon.draw(); alon.draw();"),
+  film: `${begin} await alon.below(); alon.den(-20.6, -25.5, -1.57, 0.02); alon.game.tools.take('camera'); alon.run(0.8); alon.game.tools.use(); alon.run(8)`,
+  hatch: `${begin} await alon.below(); alon.game.hills.burrow.smallDoor.set(1); alon.game.input.crouch = true; alon.go(-0.4, -10.6, -1.57, 0, 4.6); alon.run(1); alon.game.input.crouch = false`,
+  hole: `${begin} await alon.below(); alon.go(96.6, -28, 1.57, 0.7); alon.game.bends.gate.set(1); alon.run(1)`, hole2: `${begin} await alon.below(); alon.go(95.2, -28, 1.57, 0.5); alon.game.bends.gate.set(1); alon.run(0.1)`, hole3: `${begin} await alon.below(); alon.go(94, -28, -1.57, 0.3); alon.game.bends.gate.set(1); alon.run(0.1)`,
   sun: `${begin} alon.go(11, 122, 3.8, 0.2)`,
 };
 
@@ -77,7 +95,7 @@ mkdirSync('.shots', { recursive: true });
 const s = await open({ quality });
 for (const name of names.length ? names : Object.keys(SHOTS)) {
   const started = Date.now();
-  await s.page.evaluate(`{ alon.game.save.openingSeen = false; ${SHOTS[name]}; alon.draw(); alon.draw(); }`);
+  await s.page.evaluate(`(async () => { alon.game.save.openingSeen = false; ${SHOTS[name]}; alon.draw(); alon.draw(); })()`);
   if (/glass|letterui/.test(name)) await s.page.waitForTimeout(500);
   await s.page.screenshot({ path: `.shots/${name}.jpg`, type: 'jpeg', quality: 88 });
   console.log(name, `${Date.now() - started} ms`);

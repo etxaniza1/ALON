@@ -6,6 +6,9 @@ export class Renderer {
   readonly gl: WebGLRenderer;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(72, 1, 0.05, 4200);
+  /** What the player holds: drawn over everything, with an eye of its own, so that no wall cuts it. */
+  readonly near = new Scene();
+  private readonly nearEye = new PerspectiveCamera(50, 1, 0.02, 4);
   private maxPixelRatio = 1.5;
   private scale = 1;
   private slow = 0;
@@ -36,6 +39,8 @@ export class Renderer {
     this.gl.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.nearEye.aspect = w / h;
+    this.nearEye.updateProjectionMatrix();
   };
 
   /** Trade resolution for smoothness: down when frames stay slow, back up when there is room. */
@@ -56,6 +61,22 @@ export class Renderer {
 
   render(): void {
     this.gl.render(this.scene, this.camera);
+    if (!this.near.visible) return;
+    this.gl.autoClear = false;
+    this.gl.clearDepth();
+    this.gl.render(this.near, this.nearEye);
+    this.gl.autoClear = true;
+  }
+
+  /** What a camera in the player's hand would see now, including what only film is given. A square. */
+  snap(size: number, layers: readonly number[]): HTMLCanvasElement {
+    const { camera, gl } = this, mask = camera.layers.mask, view = gl.domElement, side = Math.min(view.width, view.height), out = document.createElement('canvas');
+    for (const l of layers) camera.layers.enable(l);
+    gl.render(this.scene, camera);
+    camera.layers.mask = mask;
+    out.width = out.height = size;
+    out.getContext('2d')?.drawImage(view, (view.width - side) / 2, (view.height - side) / 2, side, side, 0, 0, size, size);
+    return out;
   }
 
   renderTo(target: WebGLRenderTarget, camera: PerspectiveCamera): void {

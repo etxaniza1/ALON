@@ -4,7 +4,12 @@ import { SOUND_IDS, impulse, synthesise, type SoundId } from './library.ts';
 
 export type Bus = 'outdoor' | 'indoor' | 'player' | 'direct';
 
+/** What the player can turn up or down apart from the rest. */
+export type Group = 'ambience' | 'effects' | 'steps';
+
 export interface PlayOptions {
+  /** Which volume it obeys. Without one: steps for the player's own body, effects for everything else. */
+  group?: Group;
   volume?: number;
   rate?: number;
   bus?: Bus;
@@ -48,7 +53,10 @@ export class AudioEngine {
   private readonly indoorFilter: BiquadFilterNode;
   private readonly roomSend: GainNode;
   private readonly airSend: GainNode;
+  private readonly hallSend: GainNode;
   private readonly hrtf: boolean;
+  private readonly levels: Record<Group, number> = { ambience: 1, effects: 1, steps: 1 };
+  private readonly mixes = new Map<string, { group: Group; node: GainNode }>();
   private volume = 0.8;
   private enclosure = 0;
 
@@ -69,6 +77,7 @@ export class AudioEngine {
 
     this.roomSend = gain(0);
     this.airSend = gain(1);
+    this.hallSend = gain(0);
     const reverb = (seconds: number, brightness: number, early: number[], seed: number, level: number): ConvolverNode => {
       const [l, r] = impulse(c.sampleRate, seconds, brightness, early, seed);
       const b = c.createBuffer(2, l.length, c.sampleRate);
@@ -79,6 +88,7 @@ export class AudioEngine {
       return node;
     };
     this.roomSend.connect(reverb(0.85, 3600, [0.007, 0.011, 0.017, 0.023, 0.031], 3, 0.75));
+    this.roomSend.connect(this.hallSend).connect(reverb(2.3, 2400, [0.019, 0.034, 0.052, 0.071], 5, 0.9));
     this.airSend.connect(reverb(3.4, 1300, [0.21, 0.38, 0.61, 0.97], 9, 0.9));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void c.suspend();
@@ -114,6 +124,23 @@ export class AudioEngine {
     this.fadeMaster(1, 0.1);
   }
 
+  setLevels(levels: Record<Group, number>): void {
+    Object.assign(this.levels, levels);
+    for (const m of this.mixes.values()) m.node.gain.setTargetAtTime(this.levels[m.group], this.context.currentTime, 0.05);
+  }
+
+  /** The way into a bus or an echo for one group: one knob each, made when first needed. */
+  private mix(group: Group, name: string, to: AudioNode): GainNode {
+    const key = `${group}>${name}`;
+    let m = this.mixes.get(key);
+    if (!m) {
+      m = { group, node: new GainNode(this.context, { gain: this.levels[group] }) };
+      m.node.connect(to);
+      this.mixes.set(key, m);
+    }
+    return m.node;
+  }
+
   /** Overall fade, for the opening and the menu. */
   fadeMaster(level: number, seconds: number): void {
     this.master.gain.setTargetAtTime(this.volume * level, this.context.currentTime, Math.max(0.01, seconds / 3));
@@ -134,7 +161,7 @@ export class AudioEngine {
   }
 
   /** `opening` is how much an open door lets through, 0..1. */
-  setEnclosure(enclosure: number, opening: number): void {
+  setEnclosure(enclosure: number, opening: number, size = 0): void {
     this.enclosure = enclosure;
     const t = this.context.currentTime, through = clamp01(opening);
     const out = 1 - enclosure * (1 - through * 0.45);
@@ -143,6 +170,7 @@ export class AudioEngine {
     const into = clamp01(enclosure + through * 0.35);
     this.indoorFilter.frequency.setTargetAtTime(lerp(350, 20000, into ** 3), t, 0.12);
     this.buses.indoor.gain.setTargetAtTime(lerp(0.12, 1, into), t, 0.12);
+    this.hallSend.gain.setTargetAtTime(size, t, 0.3);
     this.roomSend.gain.setTargetAtTime(enclosure, t, 0.15);
     this.airSend.gain.setTargetAtTime(1 - enclosure * 0.85, t, 0.15);
   }
@@ -167,14 +195,14 @@ export class AudioEngine {
       });
       tail = tail.connect(panner);
     }
-    const bus = o.bus ?? 'outdoor';
-    tail.connect(this.buses[bus]);
+    const bus = o.bus ?? 'outdoor', group = o.group ?? (bus === 'player' ? 'steps' : 'effects');
+    tail.connect(this.mix(group, bus, this.buses[bus]));
     const echo = o.echo ?? (bus === 'indoor' ? 0.4 : bus === 'player' ? 0.22 : 0);
     if (echo > 0) {
       const send = new GainNode(c, { gain: echo });
       tail.connect(send);
-      if (bus !== 'outdoor') send.connect(this.roomSend);
-      if (bus === 'outdoor') send.connect(this.airSend);
+      if (bus === 'outdoor') send.connect(this.mix(group, 'air', this.airSend));
+      else send.connect(this.mix(group, 'room', this.roomSend));
     }
     source.start(start, o.loop ? Math.random() * set[take]!.duration : 0);
     source.onended = () => { source.disconnect(); tone.disconnect(); gain.disconnect(); panner?.disconnect(); };

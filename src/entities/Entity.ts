@@ -21,11 +21,19 @@ export interface Observer {
 export interface Entity {
   readonly id: EntityId;
   readonly active: boolean;
+  readonly position?: Vector3;
   update(dt: number, observer: Observer): void;
   /** The world repeated and everything moved with the player. */
   shift(dx: number, dz: number): void;
   dismiss(): void;
+  /** Something was done to it, or near it, with a thing from the player's pocket. */
+  react?(to: Provocation, o: Observer): boolean;
+  /** A picture is being taken (`true`) or has been. Some do not come out. */
+  onFilm?(taking: boolean): void;
 }
+
+/** A picture taken, a light in the face, a tune wound up, or being rubbed out. */
+export type Provocation = 'photograph' | 'light' | 'music' | 'erase';
 
 export class EntityManager {
   private readonly entities = new Map<EntityId, Entity>();
@@ -35,5 +43,10 @@ export class EntityManager {
   get anyActive(): boolean { return [...this.entities.values()].some((e) => e.active); }
   update(dt: number, o: Observer): void { for (const e of this.entities.values()) if (e.active) e.update(dt, o); }
   shift(dx: number, dz: number): void { for (const e of this.entities.values()) e.shift(dx, dz); }
+  /** Tell everybody who is here. True if anyone took notice. */
+  provoke(to: Provocation, o: Observer): boolean { let any = false; for (const e of this.entities.values()) if (e.active && e.react?.(to, o)) any = true; return any; }
+  film(taking: boolean): void { for (const e of this.entities.values()) if (e.active) e.onFilm?.(taking); }
+  /** The nearest of those who are somewhere in particular. */
+  nearest(p: Vector3): number { let d = Infinity; for (const e of this.entities.values()) if (e.active && e.position) d = Math.min(d, e.position.distanceTo(p)); return d; }
   dismissAll(): void { for (const e of this.entities.values()) e.dismiss(); }
 }

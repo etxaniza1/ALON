@@ -54,6 +54,15 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: jump`, await run('const y = f.y; alon.run(0.3); return f.y - y > 0.3'));
   await s.page.locator('.touch-button.crouch').tap();
   check(`${label}: crouch`, await run('alon.run(1); return g.player.height < 1'));
+  await run(`alon.run(0.1); const T = g.tools; for (const id of ['torch', 'camera', 'mirror']) T.take(id); T.hold('torch'); alon.run(1); alon.draw()`);
+  await shot('tool');
+  const boxes = await s.page.evaluate(() => [...document.querySelectorAll('.touch-button')].filter((b) => getComputedStyle(b).opacity !== '0' && b.getBoundingClientRect().width).map((b) => { const r = b.getBoundingClientRect(); return { id: b.className, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
+  const clash = boxes.flatMap((p, i) => boxes.slice(i + 1).filter((q) => p.l < q.r - 1 && q.l < p.r - 1 && p.t < q.b - 1 && q.t < p.b - 1).map((q) => `${p.id} / ${q.id}`));
+  check(`${label}: no button on top of another, all on screen`, clash.length === 0 && boxes.every((b) => b.l >= 0 && b.t >= 0 && b.r <= width && b.b <= height), clash.length ? clash : boxes.length);
+  await s.page.locator('.touch-button.tool').tap();
+  check(`${label}: the tool button uses what is held`, await run('alon.run(0.5); return g.tools.held === "torch" && g.tools.tools.torch.busy'));
+  await s.page.locator('.touch-button.swap').tap();
+  check(`${label}: the other one changes it`, await run('alon.run(1); return g.tools.held !== "torch" && !g.tools.tools.torch.busy'));
   await s.page.locator('.touch-button.pause').tap();
   await run('alon.draw()');
   check(`${label}: pause`, await s.page.getByRole('button', { name: 'Ajustes' }).isVisible());

@@ -9,9 +9,13 @@ Su trabajo principal es decir que no.
 - Pasada la calma, cada segundo hay un 6 % de probabilidad de elegir algo.
 - La elección se pondera por condiciones, límite por partida, espera propia y por lo poco conocido que sea, contando partidas anteriores.
 
-Los valores están en `CONFIG.director`.
+- Cada acontecimiento tiene mundo, rareza (`common`, `uncommon`, `rare`, `exceptional`) y, si hace falta, prioridad. Lo raro lo es un poco menos en cada partida y cuanto más se ha extendido la contaminación.
+- Si alguien acaba de aparecer, es poco probable que aparezca otro: hacen falta unos tres minutos para volver a lo normal.
+- Con «Momentos visuales intensos» desactivado, los que llevan `intense` no ocurren.
 
-## Acontecimientos
+Los valores están en `CONFIG.director` y `RARITY`.
+
+## Acontecimientos de The Hills
 
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
@@ -37,6 +41,26 @@ Los valores están en `CONFIG.director`.
 | `flowers_turn` | Todas las flores miran al jugador | Sin mirarlas | 3 |
 | `chairs_turn` | Las sillas del claro se dan la espalda | Haber estado allí | 1 |
 
+## Acontecimientos de The Burrows
+
+| Id | Qué ocurre | Condición | Máximo |
+|---|---|---|---|
+| `den_television` | Un televisor se enciende en una sala vacía | No ver la sala | 4 |
+| `den_feed` | El televisor del salón muestra el salón, con alguien detrás de quien mira. Está más cerca cada vez que se aparta la vista | Haber salido del salón; intenso | 1 |
+| `applause` | Aplausos desde unas butacas vacías | Cerca del plató, o sobre el escenario encendido | 4 |
+| `furniture` | Los muebles del salón, la cocina y el vestíbulo están en otro sitio | Conocerlos y no verlos | 2 |
+| `extra_bed` | Una cama más, hecha y abierta | Haber visto los dormitorios | 1 |
+| `dolls_turn` | Los muñecos de la tienda miran a la puerta | Haber estado en ella | 1 |
+| `visitor` | Hay alguien al fondo de un retrato; cada vez menos al fondo. Al final nunca estuvo | Haber visto los retratos | 2 |
+| `hills_inside` | Viento y pasos en hierba dentro de una sala; callan al entrar | No verla | 3 |
+| `other_view` | Las ventanas pintadas muestran otro exterior | No verlas | 2 |
+| `lamps_out` | Se va la luz de la sala unos segundos | Estar en ella | 2 |
+| `pantry` | La despensa da a un pasillo, y el pasillo a un salón que no cabría ahí. Dura mientras haya alguien dentro | Conocer la cocina; raro, con prioridad | 2 |
+| `the_show` | El programa se emite como siempre | No ver el plató | 3 |
+| `he_watches` | Alguien muy cerca de los televisores | No ver esa sala | 2 |
+| `he_faces` | Alguien de cara a la pared | Pasados 200 s | 3 |
+| `he_visits` | Viene a ver quién es | Pasados 90 s sin nadie; intenso | 4 |
+
 Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
 ## La figura lejana (`src/entities/distant/`)
@@ -51,6 +75,26 @@ Asoma detrás de la línea de colinas, casi del color del aire. Gira la cabeza m
 
 No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retraso, o una figura que solo está en el reflejo.
 
+## El presentador (`src/entities/happy/`)
+
+Su sitio es el plató, donde hace el programa para butacas vacías. También mira televisores, se queda de cara a la pared o viene andando por los pasillos. Gesticula demasiado y aguanta cada gesto un momento de más; cuando nadie lo mira camina como cualquiera. No persigue a la carrera.
+
+Si llega hasta el jugador no hay muerte ni pantalla final. Los ojos se abren en otra parte (los dormitorios, frente a los televisores o la cama de casa) y a menudo falta una herramienta. Lo perdido está en el mostrador de la tienda.
+
+## Herramientas (`src/tools/`)
+
+No hay armas y ninguna elimina a nadie para siempre. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
+
+| Herramienta | Dónde, la primera vez | Para qué sirve | Cómo reaccionan |
+|---|---|---|---|
+| Linterna | Túnel | Alumbra; revela dibujos en algunas paredes. Falla cerca de alguien | El presentador aparta la cara |
+| Prismáticos | Torre | Acercan, y dejan ver figuras que a simple vista no están | |
+| Cámara | Casa amarilla | Foto que se revela en la mano y queda guardada. Capta lo que no se ve | El presentador posa; la figura lejana se marcha |
+| Radio | Parada del autobús | Capta el otro mundo. El ruido crece cuando hay alguien cerca | |
+| Caja de música | Tienda | Suena 15 s, y su melodía se extiende | El presentador baila; la figura lejana se queda a escuchar |
+| Espejo | The Burrows | Muestra lo que hay detrás. A veces, a alguien que no está | |
+| Borrador | The Burrows | Tres usos. Hace desaparecer un rato a quien se tenga delante, o corta lo que esté pasando | Vuelve al cabo de un par de minutos |
+
 ## Previstas, sin implementar
 
-`unfinished`, `happy` y `other` existen solo como identificadores en `EntityId`.
+`unfinished` y `other` existen solo como identificadores en `EntityId`.

@@ -55,7 +55,7 @@ export class Door implements Interactable {
 
   get isOpen(): boolean { return this.target > 0.5; }
 
-  label(): StringId { return this.isOpen ? 'close' : 'open'; }
+  label(): StringId | null { return this.isOpen ? 'close' : 'open'; }
 
   use(): void { this.move(!this.isOpen, true); }
 
@@ -96,6 +96,8 @@ export class Door implements Interactable {
       }
     }
   }
+
+  dispose(): void { this.physics.removeBody(this.body); }
 
   private place(): void {
     this.q.setFromAxisAngle(UP, this.amount * this.o.swing);

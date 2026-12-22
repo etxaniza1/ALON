@@ -1,10 +1,13 @@
 /** Sculpts every model in the game and writes the GLB files: `npm run models`. */
 import { writeFileSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { buildBag } from './bag.ts';
 import { bakeLight } from './bake.ts';
 import { buildBurrow } from './burrow.ts';
+import { DEN_LIGHTS, buildDens } from './dens.ts';
 import { buildDistant } from './distant.ts';
-import { writeGlb, type GlbNode } from './glb.ts';
+import { thin, writeGlb, type GlbNode } from './glb.ts';
+import { buildHappy, buildShades } from './happy.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { buildPlaces } from './places.ts';
 
@@ -28,3 +31,18 @@ if (!only || only === 'burrow') {
   writeGlb(`${OUT}/burrow.glb`, [...nodes, ...colliders]);
   writeFileSync('src/world/hills/burrowAnchors.json', `${JSON.stringify(anchors, null, 2)}\n`);
 }
+if (!only || only === 'dens') {
+  const { shells, furniture: sets, extras, bends, joined, anchors } = buildDens();
+  // Things that move or come and go take light but do not stop it.
+  const furniture = sets.map(thin), statics = [...shells, ...bends, ...furniture], others = [...extras, ...joined], every = [...statics, ...others];
+  const light = await bakeLight(statics.map((n) => n.mesh), others.map((n) => n.mesh), {
+    lights: DEN_LIGHTS.map((l) => ({ ...l, down: false })), terrain: false, doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72,
+  });
+  every.forEach((n, i) => { n.light = light[i]; });
+  const collider = (n: GlbNode, error: number): GlbNode => ({ name: `collider_${n.name}`, mesh: n.mesh, error, positionOnly: true });
+  writeGlb(`${OUT}/dens.glb`, [...shells, ...furniture, ...extras, ...shells.map((n) => collider(n, 0.03)), ...furniture.map((n) => collider(n, 0.03))]);
+  writeGlb(`${OUT}/bends.glb`, [...bends, ...joined, ...bends.map((n) => collider(n, 0.03))]);
+  writeFileSync('src/world/burrows/anchors.json', `${JSON.stringify(anchors)}\n`);
+}
+if (!only || only === 'happy') writeGlb(`${OUT}/happy.glb`, buildHappy());
+if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades()]);

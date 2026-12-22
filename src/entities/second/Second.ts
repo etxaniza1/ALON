@@ -2,7 +2,7 @@ import { Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import { SUN_DIRECTION } from '../../rendering/shared.ts';
 import type { Pond } from '../../world/hills/places/Pond.ts';
-import type { Entity, Observer } from '../Entity.ts';
+import type { Entity, Observer, Provocation } from '../Entity.ts';
 
 /** Draws nothing. Only its shadow reaches the grass. */
 const unseen = (): MeshBasicMaterial => new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -89,6 +89,8 @@ export class Second implements Entity {
   shift(dx: number, dz: number): void {
     for (const p of [...this.trail, this.shadow.position]) { p.x += dx; p.z += dz; }
   }
+
+  react(to: Provocation): boolean { if (to !== 'erase') return false; this.dismiss(); return true; }
 
   dismiss(): void {
     this.mode = 'absent';

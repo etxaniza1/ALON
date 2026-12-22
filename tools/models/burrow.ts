@@ -36,7 +36,9 @@ const rooms = blend(
   passage(0, -8.2, 0, -10.0, 0.52, 1.18),
   room(NOOK),
 );
-export const cavity: Sdf = (x, y, z) => Math.max(rooms(x, y, z), burrowFloor(z) - y);
+/** From the lowest room towards the bend that leads out of this world. It stops where the hatch hangs. */
+const stub: Sdf = (x, y, z) => Math.max(vault(segmentDistance(x, z, 0.5, -10.75, 2.4, -10.75), y - F, 0.64, 1.26, 2.8), x - 1.5);
+export const cavity: Sdf = (x, y, z) => Math.max(Math.min(rooms(x, y, z), stub(x, y, z)), burrowFloor(z) - y);
 
 const porch: Sdf = (x, y, z) => {
   const lip = 0.16 * Math.exp(-(((z - 9.28) / 0.2) ** 2));
@@ -53,6 +55,7 @@ const shell = (): Mesh => {
   const look: Look = { color: '#ffffff', pattern: 1 };
   const m = meshSdf(solid, [-11, F - 0.5, -12.6, 11, 3.4, 9.9], 0.1, look);
   return filterTriangles(m, (x, y, z) => {
+    if (x > 1.47 && x < 1.6 && Math.abs(z + 10.75) < 0.66 && y < F + 1.28) return false;
     if (cavity(x, y, z) < 0.06) return true;
     return z > 5.2 && y > moundHeight(x, z) - 0.7 && y > -0.3;
   });
@@ -362,6 +365,11 @@ const nook = (): void => {
   const size = 0.6, z = NOOK.z - 0.55;
   const small: Sdf = (x, y, dz) => chairShape(x / size, y / size, dz / size) * size;
   add(place(small, NOOK.x, z, 0), around(NOOK.x, F + 0.3, z, 0.2, 0.34), 0.014, { color: C.sky });
+  // The frame of the hatch covers the seam between this house and the passage behind it.
+  const ring = (inner: number, x0: number, x1: number): Sdf => (x, y, z) => Math.max(
+    vault(z - NOOK.z, y - F, 0.76, 1.37, 2.8), -vault(z - NOOK.z, y - F, inner, inner + 0.6, 2.8), x0 - x, x - x1, F - 0.03 - y);
+  add(union(ring(0.62, 1.34, 1.56), ring(0.565, 1.34, 1.43), box(1.45, F - 0.02, NOOK.z, 0.11, 0.035, 0.66, 0.012)),
+    [1.28, F - 0.08, NOOK.z - 0.82, 1.62, F + 1.43, NOOK.z + 0.82], 0.03, { color: C.white });
 };
 
 const secondPlace = (): Mesh => merge(

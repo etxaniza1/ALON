@@ -12,6 +12,8 @@ export interface GlbNode {
   /** Largest geometric error allowed when simplifying, in metres. 0 keeps every vertex. */
   error?: number;
   positionOnly?: boolean;
+  /** Keep open edges exactly where they are, for pieces that meet other pieces. */
+  lockBorder?: boolean;
 }
 
 interface Attribute {
@@ -43,9 +45,25 @@ const simplify = (node: GlbNode): Uint32Array => {
   }
   const weights = node.positionOnly ? new Array<number>(stride).fill(0) : [0.4, 0.4, 0.4, 1, 1, 1, 1.4, 1.4, 1, 1];
   const [out] = MeshoptSimplifier.simplifyWithAttributes(
-    index, pos, 3, attr, stride, weights, null, 0, node.error, ['ErrorAbsolute'],
+    index, pos, 3, attr, stride, weights, null, 0, node.error, node.lockBorder ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'],
   );
   return out;
+};
+
+/** Thin a dense mesh out now, before anything expensive is worked out for each of its vertices. */
+export const thin = (node: GlbNode): GlbNode => {
+  const index = simplify(node), m = node.mesh, remap = new Map<number, number>();
+  const out: Mesh = { position: [], normal: [], color: [], misc: [], index: [] };
+  for (const i of index) {
+    let j = remap.get(i);
+    if (j === undefined) {
+      remap.set(i, (j = remap.size));
+      out.position.push(...m.position.slice(i * 3, i * 3 + 3)); out.normal.push(...m.normal.slice(i * 3, i * 3 + 3));
+      out.color.push(...m.color.slice(i * 3, i * 3 + 3)); out.misc.push(...m.misc.slice(i * 4, i * 4 + 4));
+    }
+    out.index.push(j);
+  }
+  return { ...node, mesh: out, error: 0 };
 };
 
 export const writeGlb = (path: string, nodes: GlbNode[]): void => {

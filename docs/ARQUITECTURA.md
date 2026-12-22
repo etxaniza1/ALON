@@ -9,8 +9,9 @@
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
 | `player` | Movimiento, cámara y secuencia inicial |
-| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda |
-| `entities` | Contrato `Entity` y la figura lejana |
+| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `burrows/`, el segundo mundo; `Bends`, los dos pasos entre ambos |
+| `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
+| `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
 | `audio` | Síntesis, grafo de Web Audio, ambiente y pasos |
 | `interactions` | Qué se puede usar y hacia dónde se está mirando; `Station`, sitios donde el jugador se acomoda (asientos, prismáticos) |
@@ -32,13 +33,27 @@
 - `GrassField` coloca la hierba en la GPU leyendo las alturas de una textura.
 - La casa no es otro nivel. Está excavada en la colina a escala real; el terreno tiene un hueco solo bajo el porche.
 
+### Dos mundos y el paso entre ellos
+
+The Burrows vive 200 m por debajo, en otras coordenadas, y no comparte luz ni horizonte con las colinas. `burrows/layout.ts` es la única definición de sus salas, pasillos y recodos; la usan el juego, las pruebas y las herramientas de modelado.
+
+Se pasa andando por un recodo (`Bends`): el mismo pasillo curvo existe en los dos mundos, igual hasta la última sombra. En su mitad no se ve ninguno de los dos extremos, y ahí se cambia uno por otro conservando posición, velocidad y mirada.
+
+| Recodo | En The Hills | En The Burrows |
+|---|---|---|
+| `tunnel` | Puerta azul en la pared del túnel | Salón |
+| `crawl` | Trampilla del cuarto bajo de la casa | Pasillo bajo, junto al plató |
+
+La puerta del túnel no ofrece «Abrir» hasta que lo de abajo está cargado. La trampilla solo se abre desde dentro; una vez usada, funciona por los dos lados.
+
+`Game.updateBelow` carga `dens.glb`, `happy.glb` y sus colisiones al acercarse a un paso, y los libera al alejarse un buen rato.
+
 ### Añadir una zona
 
-1. Implementar `Zone` en `src/world/<zona>/`.
-2. Registrarla con `world.register(zona)`.
-3. Unirla con un `Passage`. La puerta pequeña del pasillo ya declara uno hacia `burrows`; hoy da a un hueco cerrado (`nook`).
-
-`World.go` cambia hoy de zona de golpe. Cuando exista la segunda habrá que decidir cómo se solapan durante el paso.
+1. Un `layout.ts` con su forma, y sus modelos en `tools/models/`.
+2. Implementar `Zone` en `src/world/<zona>/`, con su carga y su liberación.
+3. Registrarla con `world.register(zona)` y unirla con un recodo en `BENDS`.
+4. Sus acontecimientos llevan `zone: '<zona>'`; sus rastros van en `TRACE_IDS`.
 
 ### Los lugares de The Hills
 
@@ -50,7 +65,7 @@ Base de datos `alon`:
 
 | Almacén | Contenido |
 |---|---|
-| `kv` | Ajustes, última partida, si ya se vio el despertar, contaminación (`traces`) |
+| `kv` | Ajustes, última partida, si ya se vio el despertar, contaminación (`traces`). La partida incluye mundo, herramientas y todo lo que haya cambiado de sitio |
 | `runs` | Partidas |
 | `events` | Qué ocurrió, dónde, cuándo y si se presenció |
 | `trails` | Recorridos: posición y dirección cada 2 s, de las 6 últimas partidas |

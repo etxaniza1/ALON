@@ -3,7 +3,7 @@ import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import type { Rng } from '../../core/rng.ts';
 import { shared } from '../../rendering/shared.ts';
-import type { Entity, Observer } from '../Entity.ts';
+import type { Entity, Observer, Provocation } from '../Entity.ts';
 
 const FAR = 1150, SCALE = 150;
 
@@ -89,6 +89,9 @@ export class First implements Entity {
   }
   private life = 0;
 
+  /** The hills come out very well. */
+  onFilm(taking: boolean): void { this.mesh.visible = !taking; }
+  react(to: Provocation): boolean { if (to !== 'erase' || this.state !== 'there') return false; this.state = 'sinking'; this.life = 14; return true; }
   shift(dx: number, dz: number): void { this.mesh.position.x += dx; this.mesh.position.z += dz; }
   dismiss(): void { this.state = 'absent'; this.mesh.visible = false; }
 }

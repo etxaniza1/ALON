@@ -10,6 +10,7 @@ export class KeyboardMouse {
   private readonly view: HTMLElement;
   private crouchToggle = false;
   private dragging = false;
+  private wheeled = 0;
 
   constructor(input: InputState, view: HTMLElement, onRelease: () => void, onEscape: () => void, onFullscreen: () => void) {
     this.input = input;
@@ -24,6 +25,9 @@ export class KeyboardMouse {
       input.pressAny();
       if (e.code === 'Space') input.pressJump();
       if (e.code === 'KeyE' || e.code === 'Enter') input.pressInteract();
+      if (e.code === 'KeyQ') input.pressUse();
+      const digit = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
+      if (digit) input.pick(Number(digit[1]) - 1);
       if (e.code === 'KeyC') this.crouchToggle = !this.crouchToggle;
       this.apply();
     });
@@ -35,8 +39,11 @@ export class KeyboardMouse {
       if (!this.enabled) return;
       input.pressAny();
       if (!this.locked) { this.dragging = true; this.capture(); }
-      else if (e.button === 0) input.pressInteract();
+      else if (e.button === 0) input.pressPrimary();
+      else if (e.button === 2) input.pressUse();
     });
+    view.addEventListener('contextmenu', (e) => e.preventDefault());
+    view.addEventListener('wheel', (e) => { if (this.enabled && Math.abs(e.deltaY) > 3 && e.timeStamp - this.wheeled > 140) { this.wheeled = e.timeStamp; input.cycle(Math.sign(e.deltaY)); } }, { passive: true });
     window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled || (!this.locked && !this.dragging)) return;

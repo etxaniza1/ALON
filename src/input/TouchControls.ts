@@ -1,4 +1,6 @@
 import { CONFIG } from '../config/gameConfig.ts';
+import { TOOL_ICONS } from '../ui/toolIcons.ts';
+import type { ToolId } from '../tools/catalogue.ts';
 import type { InputState } from './InputState.ts';
 
 const el = (cls: string, parent: HTMLElement): HTMLElement => {
@@ -11,6 +13,7 @@ const el = (cls: string, parent: HTMLElement): HTMLElement => {
 const ICONS = {
   jump: '<path d="M12 19V6M6 11.5 12 5l6 6.5"/>',
   crouch: '<path d="M12 5v13M6 12.5 12 19l6-6.5"/>',
+  swap: '<path d="M6 9h11l-3-3M18 15H7l3 3"/>',
   act: '<circle cx="12" cy="12" r="4.5"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
 };
@@ -18,7 +21,7 @@ const icon = (k: keyof typeof ICONS): string => `<svg viewBox="0 0 24 24" aria-h
 
 /**
  * Left half: a stick that appears where the thumb lands; pushed to its rim, it runs.
- * Right half: look. Buttons: jump, crouch, pause, and one that only exists when there is something to do.
+ * Right half: look. Buttons: jump, crouch, pause, what is carried, and one that only exists when there is something to do.
  */
 export class TouchControls {
   readonly root: HTMLElement;
@@ -27,6 +30,8 @@ export class TouchControls {
   private readonly knob: HTMLElement;
   private readonly act: HTMLButtonElement;
   private readonly crouchButton: HTMLButtonElement;
+  private readonly tool: HTMLButtonElement;
+  private readonly bag: HTMLButtonElement;
   private stick: { id: number; x: number; y: number } | null = null;
   private look: { id: number; x: number; y: number } | null = null;
 
@@ -52,6 +57,8 @@ export class TouchControls {
     });
     button('pause', icon('pause'), 'Pause', onPause);
     this.act = button('act', '', 'Interact', () => input.pressInteract());
+    this.tool = button('tool', '', 'Use', () => input.pressUse());
+    this.bag = button('swap', icon('swap'), 'Change', () => input.cycle(1));
     this.setAction(null);
 
     area.addEventListener('pointerdown', (e) => {
@@ -109,6 +116,13 @@ export class TouchControls {
   setAction(label: string | null): void {
     this.act.classList.toggle('on', label !== null);
     if (label !== null && this.act.textContent !== label) this.act.textContent = label;
+  }
+
+  /** What the hand holds, and whether there is anything to change it for. */
+  setTool(held: ToolId | null, any: boolean): void {
+    this.bag.classList.toggle('on', any);
+    this.tool.classList.toggle('on', held !== null);
+    this.tool.innerHTML = held ? TOOL_ICONS[held] : '';
   }
 
   setVisible(v: boolean): void {

@@ -40,8 +40,12 @@ export const moundHeight = (x: number, z: number): number => {
  */
 export const HOLE = { halfWidth: 1.3, height: 2.5, minZ: 4.4, maxZ: 9.4 } as const;
 
+/** The gap in the side of the tunnel's bank, behind its concrete. */
+export const MOUTH = { x: 98 - 2.5, z: -28, halfX: 0.65, halfZ: 1.05, height: 2.35 } as const;
+
 /** For whole one-metre cells, by their centre. */
 export const inTerrainHole = (x: number, z: number): boolean =>
+  (Math.abs(x - MOUTH.x) < 0.6 && Math.abs(z - MOUTH.z) < 1.1) ||
   Math.abs(x) < HOLE.halfWidth + 0.5 && z > HOLE.minZ - 0.5 && z < HOLE.maxZ + 0.5 && moundHeight(x, z) < HOLE.height + 0.15;
 
 /** Floor height inside the burrow, in burrow space: level rooms and one ramp up to the door. */

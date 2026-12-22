@@ -26,6 +26,15 @@ export class PhysicsWorld {
     return this.world.createCollider(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(x, y, z));
   }
 
+  /** Something upright that walks about and is not walked through. */
+  move(c: Collider, x: number, y: number, z: number): void { c.setTranslation({ x, y, z }); }
+
+  /** Height of the first solid thing under a point, or null. */
+  below(x: number, y: number, z: number, reach: number): number | null {
+    const hit = this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), reach, true);
+    return hit ? y - hit.timeOfImpact : null;
+  }
+
   addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0): Collider {
     return this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }),
@@ -46,6 +55,8 @@ export class PhysicsWorld {
   remove(c: Collider): void {
     this.world.removeCollider(c, false);
   }
+
+  removeBody(b: RigidBody): void { this.world.removeRigidBody(b); }
 
   createCapsule(halfHeight: number, radius: number): { body: RigidBody; collider: Collider } {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());

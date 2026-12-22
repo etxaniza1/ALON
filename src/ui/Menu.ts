@@ -97,7 +97,7 @@ export class Menu {
       }
       page.append(h('div', { class: 'row' }, h('span', {}, t(id)), group));
     };
-    const slider = (id: StringId, key: 'sensitivity' | 'headBob' | 'fieldOfView' | 'volume', min: number, max: number, step: number, show: (v: number) => string): void => {
+    const slider = (id: StringId, key: 'sensitivity' | 'headBob' | 'fieldOfView' | 'volume' | 'ambienceVolume' | 'effectsVolume' | 'stepsVolume', min: number, max: number, step: number, show: (v: number) => string): void => {
       const out = h('output', {}, show(s[key]));
       const input = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), oninput: () => { s[key] = Number(input.value); out.textContent = show(s[key]); changed(); } });
       input.value = String(s[key]);
@@ -109,7 +109,8 @@ export class Menu {
     choice('invertY', [['no', t('off')], ['yes', t('on')]], s.invertY ? 'yes' : 'no', (v) => { s.invertY = v === 'yes'; });
     slider('headBob', 'headBob', 0, 1, 0.05, percent);
     slider('fieldOfView', 'fieldOfView', 55, 95, 1, (v) => `${v}°`);
-    slider('volume', 'volume', 0, 1, 0.02, percent);
+    for (const key of ['volume', 'ambienceVolume', 'effectsVolume', 'stepsVolume'] as const) slider(key, key, 0, 1, 0.02, percent);
+    for (const key of ['reduceMotion', 'reduceFlashes', 'calmVisuals'] as const) choice(key, [['no', t('off')], ['yes', t('on')]], s[key] ? 'yes' : 'no', (v) => { s[key] = v === 'yes'; });
     choice('language', [['es', 'Español'], ['en', 'English']], s.language, (v) => { s.language = v; setLanguage(v); });
     if (canFullscreen()) choice('fullscreen', [['no', t('off')], ['yes', t('on')]], isFullscreen() ? 'yes' : 'no', (v) => this.actions.fullscreen(v === 'yes'));
     page.append(h('div', { class: 'foot' }, this.item('back', () => this.go('main')), this.paused ? null : this.item('erase', () => this.go('erase'), 'quiet')));

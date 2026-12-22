@@ -3,7 +3,7 @@ import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { EventBus } from '../../core/EventBus.ts';
 import { damp } from '../../core/math.ts';
 import { range, type Rng } from '../../core/rng.ts';
-import type { Entity, Observer } from '../Entity.ts';
+import type { Entity, Observer, Provocation } from '../Entity.ts';
 import { Figure } from './Figure.ts';
 import { findVantage, type Ground, type Spot } from './vantage.ts';
 
@@ -32,6 +32,7 @@ export class Distant implements Entity {
   private away = 0;
   private life = 0;
   private moves = 0;
+  private going = 0;
   private sinceRoute = 0;
   private readonly heading = new Vector3();
 
@@ -103,7 +104,9 @@ export class Distant implements Entity {
       f.walk = damp(f.walk, 1, 2, dt);
       this.sinceRoute += dt;
       if (this.sinceRoute > 1.5) this.chooseWayOut(o);
-      const speed = distance < 45 ? 6.5 : 2.6;
+      // Followed for long, it gets further ahead, until there is a hill between them.
+      this.going = Math.min(20, this.going + dt);
+      const speed = distance < 45 + this.going * 3 ? 6.5 + this.going * 0.22 : 2.6;
       p.x += this.heading.x * speed * dt * f.walk;
       p.z += this.heading.z * speed * dt * f.walk;
       p.y = this.ground.height(p.x, p.z) - 0.03;
@@ -133,7 +136,7 @@ export class Distant implements Entity {
 
   private leave(o: Observer): void {
     this.state = 'leaving';
-    this.away = 0;
+    this.away = this.going = 0;
     this.chooseWayOut(o);
     if (!o.facing(this.head)) this.dismiss();
   }
@@ -148,6 +151,18 @@ export class Distant implements Entity {
       const d = this.position.distanceTo(o.eye), spot = this.find(o, Math.max(60, d * 0.62), Math.max(84, d * 0.9));
       if (spot) { this.stare = 0; this.figure.wave = 0; this.settle(spot, o); }
     } else this.figure.wave = 1;
+  }
+
+  /** It has no interest in pictures of itself, and some in music. */
+  react(to: Provocation, o: Observer): boolean {
+    if (this.state !== 'watching') return false;
+    const inView = o.sees(this.head);
+    if (to === 'music') { if (o.indoors) return false; this.life = Math.max(this.life, 25); this.figure.headTilt = damp(this.figure.headTilt, 0.5, 1.2, 0.25); return true; }
+    if (!inView) return false;
+    if (to === 'photograph') this.leave(o);
+    else if (to === 'erase') this.dismiss();
+    else return false;
+    return true;
   }
 
   shift(dx: number, dz: number): void {

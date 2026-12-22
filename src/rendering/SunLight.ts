@@ -24,6 +24,9 @@ export class SunLight {
     scene.add(this.sun, this.sun.target, this.sky);
   }
 
+  /** There is no sky under the ground. */
+  setVisible(on: boolean): void { this.sun.visible = this.sky.visible = on; }
+
   setShadowSize(size: number): void {
     this.sun.castShadow = size > 0;
     if (size > 0 && this.sun.shadow.mapSize.x !== size) {

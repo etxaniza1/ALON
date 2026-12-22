@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, Group, LinearFilter, NearestFilter, RGFormat, RedFormat, RepeatWrapping, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import { type Color, DataTexture, FloatType, Group, LinearFilter, Mesh, NearestFilter, RGFormat, RedFormat, RepeatWrapping, Vector3, type BufferGeometry, type PerspectiveCamera, type Scene } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import type { QualityProfile } from '../../config/quality.ts';
@@ -14,8 +14,12 @@ import { Burrow } from './Burrow.ts';
 import { GrassField } from './GrassField.ts';
 import { WORLD_SIZE, type HeightField } from './HeightField.ts';
 import { Landmarks } from './Landmarks.ts';
+import type { Station } from '../../interactions/Station.ts';
+import type { Television } from './Television.ts';
 import { Letter } from './Letter.ts';
 import { soil } from './places/layout.ts';
+import { Dolls } from './places/Dolls.ts';
+import { Unseen } from './places/Unseen.ts';
 import { Places } from './places/Places.ts';
 import { SITE } from './site.ts';
 import { TerrainCollider } from './TerrainCollider.ts';
@@ -50,6 +54,8 @@ export class HillsZone implements Zone {
   readonly landmarks: Landmarks;
   readonly letter: Letter;
   readonly places: Places;
+  readonly unseen: Unseen;
+  readonly dolls: Dolls;
   /** 0 when the air stands still. Set by the game from the ambience. */
   wind = 1;
   /** What the player is sitting on, if anything. */
@@ -78,7 +84,9 @@ export class HillsZone implements Zone {
     this.letter = new Letter(s.assets, s.audio, s.events, s.field);
     s.interactions.add(this.letter);
     this.passages = [{ id: 'small-door', to: 'burrows', position: this.burrow.smallDoor.position }, { id: 'tunnel', to: 'burrows', position: this.places.tunnel }];
-    this.outdoors.add(this.landmarks.group, this.places.stage.group, this.letter.mesh);
+    this.unseen = new Unseen(s.assets, s.field);
+    this.dolls = new Dolls(s.assets, s.field);
+    this.outdoors.add(this.unseen.group, this.dolls.group, this.landmarks.group, this.places.stage.group, this.letter.mesh);
     this.root.add(this.outdoors, this.burrow.group);
     this.setQuality(s.quality);
 
@@ -112,7 +120,15 @@ export class HillsZone implements Zone {
   }
 
   enter(): void { this.s.scene.add(this.root); }
-  exit(): void { this.root.removeFromParent(); }
+  exit(): void {
+    this.root.removeFromParent();
+    for (const t of this.screens) t.set(false, false);
+  }
+
+  /** Off the graphics card, but not out of memory: it is all sent there again on the way back. */
+  rest(): void {
+    this.root.traverse((o) => { if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose(); });
+  }
 
   update(dt: number, player: Vector3): void {
     this.collider.update(player.x, player.z);
@@ -123,14 +139,35 @@ export class HillsZone implements Zone {
   }
 
   /** Scenery that depends on the final camera of this frame. */
-  updateView(eye: Vector3): void {
+  updateView(eye: Vector3, camera = this.s.camera): void {
     const room = Burrow.room(eye);
     // Under the hill with the door shut there is no outside to draw.
     this.outdoors.visible = room === null || this.burrow.frontDoor.amount > 0.01;
     if (!this.outdoors.visible) return;
     this.terrain.update(eye.x, eye.z);
-    for (const g of this.grass) g.update(eye.x, eye.z, this.s.camera);
+    for (const g of this.grass) g.update(eye.x, eye.z, camera);
   }
+
+  get floor(): number { return SITE.base + SITE.floorY; }
+  get screens(): Television[] { return [this.burrow.television, this.places.television]; }
+  station(id: string): Station | null { return this.places.stage.stations.get(id) ?? null; }
+  picture(index: number): HTMLCanvasElement | null { return this.places.yellow.pictures[index]?.canvas ?? null; }
+  floorAt(x: number, z: number): number { return this.field.height(x, z); }
+  size(): number { return 0; }
+
+  clear(e: Vector3, p: Vector3): boolean {
+    const a = Burrow.room(e), b = Burrow.room(p);
+    if (a !== null || b !== null) {
+      // Between rooms: only the same room, or looking straight along the way in.
+      if (a === b) return true;
+      const pair = [a, b];
+      if (pair.includes('entry') && (pair.includes('living') || pair.includes(null))) return pair.includes('living') || this.burrow.frontDoor.amount > 0.4 || (e.z > SITE.doorZ && p.z > SITE.doorZ - 0.4);
+      return pair.includes('living') && (pair.includes('kitchen') || pair.includes('hall')) && Math.abs(e.z - p.z) < 3.2;
+    }
+    return this.field.clearLine(e.x, e.y, e.z, p.x, p.y, p.z);
+  }
+
+  lightAt(p: Vector3, out: Color): void { const k = this.enclosure(p); out.setRGB(1 - 0.42 * k, 0.99 - 0.5 * k, 0.94 - 0.6 * k); }
 
   surfaceAt(p: Vector3): Surface { return Burrow.surface(p) ?? this.places.surface(p) ?? 'grass'; }
   enclosure(p: Vector3): number { return Math.max(Burrow.enclosure(p), this.places.enclosure(p)); }

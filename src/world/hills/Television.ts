@@ -2,6 +2,7 @@ import {
   LinearFilter, PerspectiveCamera, ShaderMaterial, Vector3, WebGLRenderTarget, type Color, type Mesh,
 } from 'three';
 import type { AudioEngine, Bus, Voice } from '../../audio/AudioEngine.ts';
+import { comfort } from '../../config/comfort.ts';
 import type { StringId } from '../../config/strings.ts';
 import { damp } from '../../core/math.ts';
 import type { Interactable } from '../../interactions/InteractionSystem.ts';
@@ -26,7 +27,7 @@ export class Television implements Interactable {
   private readonly target: WebGLRenderTarget;
   private readonly material: ShaderMaterial;
   private readonly screen: Mesh;
-  private readonly glow: Color;
+  readonly glow: Color;
   private readonly audio: AudioEngine;
   private readonly bus: Bus;
   /** Turned on by hand it already shows somewhere real. */
@@ -34,6 +35,8 @@ export class Television implements Interactable {
   /** Something else that can be heard under the programme. */
   tune = false;
   private tuneVoice: Voice | null = null;
+  /** What is on: 0 hills, 1 an empty stage with somebody on it, 2 a face, 3 nothing. */
+  programme = 0;
   private voice: Voice | null = null;
   private power = 0;
   private time = 0;
@@ -50,7 +53,7 @@ export class Television implements Interactable {
     this.camera.layers.enable(TV_LAYER);
     this.material = new ShaderMaterial({
       name: 'television',
-      uniforms: { uFeed: { value: this.target.texture }, uLive: { value: 0 }, uPower: { value: 0 }, uTime: { value: 0 } },
+      uniforms: { uFeed: { value: this.target.texture }, uLive: { value: 0 }, uPower: { value: 0 }, uTime: { value: 0 }, uProgramme: { value: 0 } },
       vertexShader: /* glsl */ `
         varying vec2 vUv; varying vec3 vN; varying vec3 vW;
         void main() {
@@ -61,7 +64,17 @@ export class Television implements Interactable {
       fragmentShader: /* glsl */ `
         varying vec2 vUv; varying vec3 vN; varying vec3 vW;
         uniform sampler2D uFeed;
-        uniform float uLive, uPower, uTime;
+        uniform float uLive, uPower, uTime, uProgramme;
+        float n1(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
+        vec3 host(vec2 p, float k) {
+          vec3 c = mix(vec3(0.62, 0.3, 0.36), vec3(0.72, 0.42, 0.44), step(0.5, fract(p.x * 7.0)));
+          vec2 q = (p - vec2(0.5 + 0.02 * sin(uTime * 0.9), 0.5 + 0.012 * abs(sin(uTime * 2.6)))) * vec2(1.33, 1.0) / k;
+          c = mix(vec3(0.93, 0.7, 0.2), c, smoothstep(0.0, 0.008, length((q + vec2(0.0, 0.5)) * vec2(0.8, 1.0)) - 0.3));
+          c = mix(vec3(0.95, 0.8, 0.62), c, smoothstep(0.0, 0.008, length(q) - 0.25));
+          for (int i = 0; i < 2; i++) { vec2 e = q - vec2(i == 0 ? -0.085 : 0.085, 0.05); c = mix(vec3(0.98), c, smoothstep(0.0, 0.006, length(e) - 0.058)); c = mix(vec3(0.03), c, smoothstep(0.0, 0.006, length(e) - 0.03)); }
+          float a = atan(q.x, -q.y); float m = abs(length(q * vec2(0.8, 1.0)) - 0.135) - 0.008; if (abs(a) < 1.05) c = mix(vec3(0.3, 0.06, 0.05), c, smoothstep(0.0, 0.006, m));
+          return c;
+        }
         vec3 card(vec2 p) {
           vec3 c = mix(vec3(0.5, 0.78, 0.95), vec3(0.16, 0.42, 0.86), p.y);
           float sun = length((p - vec2(0.74, 0.72)) * vec2(1.33, 1.0));
@@ -79,7 +92,10 @@ export class Television implements Interactable {
             vec2 u = vec2(p.x + hold, p.y);
             c = vec3(texture2D(uFeed, u + vec2(0.0025, 0.0)).r, texture2D(uFeed, u).g, texture2D(uFeed, u - vec2(0.0025, 0.0)).b);
             c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.62);
-          } else c = card(p + vec2(hold, 0.0));
+          } else if (uProgramme < 0.5) c = card(p + vec2(hold, 0.0));
+          else if (uProgramme < 1.5) c = host(p + vec2(hold, 0.0), 0.62);
+          else if (uProgramme < 2.5) c = host(p + vec2(hold, 0.0), 1.9);
+          else c = vec3(0.16, 0.18, 0.2) + 0.16 * n1(floor(p * vec2(160.0, 120.0)) + floor(uTime * 12.0));
           c *= 0.86 + 0.14 * sin(p.y * 520.0);
           c *= 1.0 - 0.1 * smoothstep(0.0, 0.2, fract(p.y * 0.5 - uTime * 0.11)) * step(fract(p.y * 0.5 - uTime * 0.11), 0.2);
           float edge = smoothstep(1.02, 0.9, max(abs(q.x), abs(q.y)));
@@ -117,13 +133,21 @@ export class Television implements Interactable {
     this.time += dt;
     this.power = damp(this.power, this.on ? 1 : 0, this.on ? 3.2 : 16, dt);
     if (this.power < 0.002) this.power = 0;
-    const flicker = 0.88 + 0.07 * Math.sin(this.time * 13.1) + 0.05 * Math.sin(this.time * 31.7);
+    const flicker = comfort.noFlashes ? 0.92 : 0.88 + 0.07 * Math.sin(this.time * 13.1) + 0.05 * Math.sin(this.time * 31.7);
     if (this.live) this.glow.setRGB(0.95, 1.15, 0.95).multiplyScalar(this.power * flicker);
     else this.glow.setRGB(0.75, 1.05, 1.25).multiplyScalar(this.power * flicker);
     const u = this.material.uniforms;
     u.uLive!.value = this.live ? 1 : 0;
     u.uPower!.value = this.power;
+    u.uProgramme!.value = this.programme;
     u.uTime!.value = this.time % 1000;
+  }
+
+  dispose(): void {
+    this.set(false, false);
+    this.voice?.stop();
+    this.target.dispose();
+    this.material.dispose();
   }
 
   /** Refresh the picture a few times a second. An old camera, and a cheap one to run. */

@@ -12,6 +12,9 @@ Videojuego de terror psicológico en primera persona, bajo un cielo perfecto. Se
 | Agacharse | C (también Ctrl en pantalla completa, con Chrome o Edge) | Botón ↓ |
 | Saltar | Espacio | Botón ↑ |
 | Interactuar | E o clic | Botón que aparece |
+| Coger lo que hay por ahí | E o clic mirándolo | Botón que aparece |
+| Usar lo que se lleva en la mano | Q, clic derecho, o clic sin nada delante | Botón con su dibujo |
+| Cambiar de herramienta | Rueda o 1-7 (el mismo número la guarda) | Botón de cambio |
 | Pantalla completa | F, o en el menú | Automática |
 | Pausa | Esc | Botón de pausa |
 
@@ -24,7 +27,7 @@ npm install
 npm run dev
 ```
 
-`npm run models` vuelve a esculpir los modelos y a calcular la luz de la casa (algo más de un minuto; `-- burrow --draft` para una versión rápida). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
+`npm run models` vuelve a esculpir los modelos y a calcular la luz de los interiores. Tarda varios minutos; se puede pedir una parte (`places`, `burrow`, `dens`, `happy`, `bag`) y una versión rápida (`-- dens --draft`). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
 
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Terror: director, acontecimientos y entidades](docs/TERROR.md)

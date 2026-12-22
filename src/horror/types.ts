@@ -6,10 +6,12 @@ import type { Distant } from '../entities/distant/Distant.ts';
 import type { Figure } from '../entities/distant/Figure.ts';
 import type { Observer } from '../entities/Entity.ts';
 import type { First } from '../entities/first/First.ts';
+import type { Happy } from '../entities/happy/Happy.ts';
 import type { Second } from '../entities/second/Second.ts';
 import type { SkyDome } from '../rendering/SkyDome.ts';
-import type { Traces } from '../contamination/Contamination.ts';
+import type { TraceId, Traces } from '../contamination/Contamination.ts';
 import type { Memory } from '../save/SaveSystem.ts';
+import type { BurrowsZone } from '../world/burrows/BurrowsZone.ts';
 import type { HillsZone } from '../world/hills/HillsZone.ts';
 import type { ZoneId } from '../world/Zone.ts';
 
@@ -37,7 +39,11 @@ export interface HorrorContext {
   memory: Memory;
   rng: Rng;
   entitiesActive: boolean;
+  /** Seconds since anybody was last here. */
+  sinceEntity: number;
   hills: HillsZone;
+  burrows: BurrowsZone;
+  happy: Happy;
   ambience: Ambience;
   audio: AudioEngine;
   distant: Distant;
@@ -46,6 +52,8 @@ export interface HorrorContext {
   sky: SkyDome;
   /** How far things have spread from one place to another. */
   traces: Readonly<Traces>;
+  /** The player has been in contact with something that spreads. */
+  touch(id: TraceId): void;
   /** A second body that only the television's camera can see. */
   televised: Figure;
 }
@@ -59,10 +67,26 @@ export interface RunningEvent {
   abort(c: HorrorContext): void;
 }
 
+/** Whether he came, or could not. */
+export type HappyVisit = (c: HorrorContext) => boolean;
+
+/** How often something should be met, however suitable the moment. */
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'exceptional';
+
 export interface HorrorEvent {
   readonly id: string;
   /** Most times it may happen in one run. */
   readonly limit: number;
+  /** The world it belongs to; the hills unless it says otherwise. */
+  readonly zone?: ZoneId;
+  /** Common unless it says otherwise. */
+  readonly rarity?: Rarity;
+  /** When several are possible, the highest are usually considered first. */
+  readonly priority?: number;
+  /** Somebody comes. Not so soon after the last time. */
+  readonly entity?: boolean;
+  /** Left out for those who asked for no intense visual moments. */
+  readonly intense?: boolean;
   /** Seconds before it may happen again. */
   readonly cooldown: number;
   /** Relative likelihood now; 0 when conditions are not met. */

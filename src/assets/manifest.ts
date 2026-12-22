@@ -5,11 +5,19 @@ export const MANIFEST = {
     landmarks: 'models/landmarks.glb',
     places: 'models/places.glb',
     distant: 'models/distant.glb',
+    bends: 'models/bends.glb',
+    bag: 'models/bag.glb',
+  },
+  /** Fetched when somebody is on the way there, and let go when they are far from it. */
+  later: {
+    dens: 'models/dens.glb',
+    happy: 'models/happy.glb',
   },
   textures: {
     clouds: 'textures/clouds.webp',
   },
 } as const;
 
-export type ModelKey = keyof typeof MANIFEST.models;
+export type ModelKey = keyof typeof MANIFEST.models | LaterKey;
+export type LaterKey = keyof typeof MANIFEST.later;
 export type TextureKey = keyof typeof MANIFEST.textures;

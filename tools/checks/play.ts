@@ -24,6 +24,151 @@ const hold = async (page: Page, keys: string[], seconds: number): Promise<void> 
 const start = (page: Page, lively = false): Promise<void> => run(page, `g.save.openingSeen = false; g.begin(); alon.run(0.2); g.opening?.skip(); alon.run(0.3); g.director.stop(g.context); g.director.quietUntil = ${lively ? 100 : 1e9};`);
 
 const SCENES: Record<string, (page: Page) => Promise<void>> = {
+  /** Down by the tunnel, on foot, and back up through the house. */
+  async below(page) {
+    await start(page);
+    const closed = await run<string | null>(page, `alon.go(98.2, -27.9, Math.PI / 2, 0); alon.run(0.2); g.burrows.free(); return g.bends.gate.label()`);
+    check('the door in the tunnel offers nothing before it leads somewhere', closed === null, String(closed));
+    await run(page, 'alon.run(0.3)');
+    check('coming near is enough to have what is below ready', await page.evaluate('alon.below()') === true);
+    await run(page, `alon.run(0.2); g.rig.face(Math.PI / 2, 0); alon.run(0.2)`);
+    check('then it can be opened', await page.locator('.verb.on').innerText().then((t) => t.includes('Abrir'), () => false));
+    await page.keyboard.press('e');
+    const a = await run<{ zone: string; x: number; y: number; jump: number; open: boolean; t: number }>(page, `
+      alon.run(2); const open = g.bends.gate.isOpen, cam = g.renderer.camera.position; let jump = 0, t = 0, zone = g.world.current.id, ly = cam.y;
+      const walk = (x, z) => { const o = g.world.current.id === 'burrows' ? [0, 0] : [85, -41.5]; const yaw = Math.atan2(-(x + o[0] - f.x), -(z + o[1] - f.z)); g.rig.face(yaw, 0); };
+      g.input.moveY = 1;
+      for (const [x, z] of [[6.5, 13.4], [6.5, 8.6], [2, 8.5], [0, 6.6], [0, 2.6]]) for (let i = 0; i < 400; i++) { walk(x, z); alon.run(1 / 30); t += 1 / 30; const o = g.world.current.id === 'burrows' ? [0, 0] : [85, -41.5]; if (zone === g.world.current.id) jump = Math.max(jump, Math.abs(cam.y - ly)); zone = g.world.current.id; ly = cam.y; if (Math.hypot(x + o[0] - f.x, z + o[1] - f.z) < 0.35) break; }
+      g.input.moveY = 0; return { zone: g.world.current.id, x: f.x, y: f.y, z: f.z, jump, open, t }`);
+    check('the way bends down into a parlour', a.open && a.zone === 'burrows' && Math.abs(a.y + 200) < 0.3 && a.t < 30, a);
+    check('without a step in it', a.jump < 0.12, a.jump);
+    const r = await run<{ zone: string; crossed: boolean }>(page, `
+      alon.den(-17.6, -1, Math.PI / 2, 0); g.input.crouch = true; alon.run(1); g.input.moveY = 1;
+      const go = (x, z) => { for (let i = 0; i < 500; i++) { const o = g.world.current.id === 'burrows' ? [0, 0] : [23.9, -12.2]; const dx = x + o[0] - f.x, dz = z + o[1] - f.z; if (Math.hypot(dx, dz) < 0.25) return; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 30); } };
+      go(-20.6, -0.9); go(-20.7, 1.4); go(-21.9, 1.45); g.input.moveY = 0; alon.run(0.3); return { zone: g.world.current.id, crossed: g.world.current.id === 'hills' && Math.abs(f.y - g.hills.floor) < 0.6, x: f.x, y: f.y, z: f.z }`);
+    check('another way ends behind a small hatch', r.crossed, r);
+    const h = await run<{ label: string | null; room: boolean; x: number }>(page, `
+      g.rig.face(Math.PI / 2, -0.2); alon.run(0.2); const label = g.bends.hatch.label(); g.interactions.use(); alon.run(2.5); g.input.moveY = 1; alon.run(3.5); g.input.moveY = 0; g.input.crouch = false; return { label, room: f.x < 1, x: f.x, z: f.z, open: g.bends.hatch.isOpen }`);
+    check('which opens from inside, into the lowest room of the house', h.label === 'open' && h.room, h);
+  },
+
+  /** Rooms, furniture and what is done with them. */
+  async dens(page) {
+    await start(page);
+    await page.evaluate('alon.below()');
+    const w = await run<{ out: string[]; falls: number }>(page, `
+      const out = []; let falls = 0;
+      for (const [x, z] of [[0, 3], [9.6, -1], [-9.4, -1], [0, -11], [-7.4, -13.4], [7.6, -13.4], [0, -19.4], [18.6, -18.7], [-13.6, -25.6], [16.2, -29.8], [12.6, 70.4]]) {
+        for (let a = 0; a < 6; a++) { alon.den(x, z, a * 1.047); g.input.moveY = 1; g.input.run = true; alon.run(4, 1 / 30); g.input.moveY = 0; g.input.run = false; if (Math.abs(f.y + 200) > 0.9) falls++; const at = g.world.placeAt(f); if (!at) out.push([x, z, a, f.x.toFixed(1), f.z.toFixed(1)].join(' ')); }
+      } return { out, falls }`);
+    check('66 runs at the walls stay inside, on the floor', w.out.length === 0 && w.falls === 0, w);
+    const s = await run<{ taken: string[]; missing: string[] }>(page, `
+      const taken = [], missing = [];
+      for (const id of ['seat_parlour', 'seat_armchair', 'seat_sets', 'seat_bed', 'seat_garden', 'seat_portraits', 'audience_1_0']) { const st = g.burrows.station(id); if (!st) { missing.push(id); continue; } alon.den(st.o.exit.x, st.o.exit.z, 0); st.use(); alon.run(1); if (g.station === st) taken.push(id); g.input.moveY = 1; alon.run(0.3); g.input.moveY = 0; alon.run(0.5); if (!g.world.placeAt(f)) missing.push(id + ' exit'); }
+      return { taken, missing }`);
+    check('every seat can be taken and left', s.taken.length === 7 && s.missing.length === 0, s);
+    const d = await run<{ deep: string | null; shelves: boolean; back: string | null; home: string | null }>(page, `
+      const walk = (points) => { for (const [x, z] of points) for (let i = 0; i < 260; i++) { const wx = x, wz = z + (f.z > 40 ? 68 : 0); if (Math.hypot(wx - f.x, wz - f.z) < 0.3) break; g.rig.face(Math.atan2(-(wx - f.x), -(wz - f.z)), 0); g.input.moveY = 1; alon.run(1 / 30); } g.input.moveY = 0; alon.run(0.2); };
+      const p = g.burrows; p.setDeep(false); p.pantry.set(1); alon.den(15, -1.5, -1.57); walk([[18.5, -1.5]]); const shelves = f.x < 16.6;
+      alon.den(14.6, -1.5, -1.57); p.setDeep(true); walk([[18.6, -1.4], [18.6, 2.5], [14.5, 2.5]]); const deep = g.world.placeAt(f);
+      walk([[18.6, 2.5], [18.6, -1.4], [14.6, -1.5]]); return { shelves, deep, back: g.world.placeAt(f), home: f.z.toFixed(1) }`);
+    check('the pantry is a pantry', d.shelves, d);
+    check('except when it is not', d.deep === 'den:vast' && d.back === 'den:kitchen', d);
+  },
+
+  /** Whoever lives there. */
+  async host(page) {
+    await start(page);
+    await page.evaluate('alon.below()');
+    const v = await run<Record<string, unknown>>(page, `
+      const h = g.happy, o = g.context.observer; alon.den(0, 4.4, 0); alon.run(0.5); o.refresh();
+      let came = false; for (let i = 0; i < 20 && !came; i++) came = h.visit(o); const from = h.position.distanceTo(o.eye);
+      g.rig.face(Math.PI, 0); let nearest = 1e9; for (let i = 0; i < 90 && h.active && nearest > 2.3; i++) { alon.run(0.5); nearest = Math.min(nearest, h.position.distanceTo(o.eye)); }
+      const behind = h.active; g.rig.face(Math.atan2(f.x - h.position.x, f.z - h.position.z), 0); alon.run(0.2); const p = h.position.clone(); alon.run(1.5); const moved = p.distanceTo(h.position); return { came, from, nearest, behind, still: moved, seen: h.seen, doing: h.doing }`);
+    check('he comes nearer while nobody looks, and stands still when they do', v.came === true && (v.from as number) > 9 && (v.nearest as number) < 3.2 && (v.still as number) < 0.05 && v.seen === true, v);
+    const l = await run<{ gone: boolean; far: number }>(page, `for (let i = 0; i < 120 && g.happy.active; i++) alon.run(0.5); return { gone: !g.happy.active, far: 0 }`);
+    check('and goes away again', l.gone);
+    const c = await run<Record<string, unknown>>(page, `
+      g.tools.take('torch'); g.tools.take('radio'); g.happy.onTouch(); const lost = []; for (let i = 0; i < 12; i++) { alon.run(3); g.happy.onTouch(); } alon.run(3); return { zone: g.world.current.id, mode: g.mode, owned: g.tools.owned, y: f.y, place: g.world.placeAt(f), lids: getComputedStyle(document.querySelector('.lids')).display }`);
+    check('what he does is not the end of anything', c.mode === 'play' && c.lids === 'none', c);
+    await page.evaluate('alon.below()');
+    const t = await run<Record<string, unknown>>(page, `
+      const h = g.happy, o = g.context.observer; alon.den(0, 4.4, 0); alon.run(0.3); const set = (s) => { h.dismiss(); h.erasedUntil = -1; h.arrive(s, 0, -1, 0); h.patience = 99; alon.run(0.4); o.refresh(); };
+      set('visit'); h.react('photograph', o); const photo = h.doing; set('visit'); h.react('music', o); const music = h.doing; set('visit'); h.react('erase', o); alon.run(2); return { photo, music, erased: !h.active && !h.free }`);
+    check('he poses, dances, and can be rubbed out for a while', t.photo === 'posing' && t.music === 'dancing' && t.erased === true, t);
+  },
+
+  /** Everything that can happen down there, once. */
+  async denevents(page) {
+    await start(page, true);
+    await page.evaluate('alon.below()');
+    const r = await run<{ failed: string[]; hung: string[]; done: string[] }>(page, `
+      const failed = [], hung = [], done = [], spots = [[-9.4, -1], [0, -19.4], [18.6, -18.7], [0, 3], [9.7, -1]];
+      for (const [x, z] of spots) { alon.den(x, z, 0); alon.run(0.3); } for (const id of ['beds', 'shop', 'portraits', 'hub', 'kitchen', 'parlour', 'studio', 'sets']) g.context.visited.add('den:' + id);
+      for (const id of ['den_television', 'den_feed', 'applause', 'furniture', 'extra_bed', 'dolls_turn', 'visitor', 'hills_inside', 'other_view', 'lamps_out', 'pantry', 'the_show', 'he_watches', 'he_faces', 'he_visits']) {
+        let ok = false; for (let i = 0; i < 12 && !ok; i++) { const [x, z] = spots[i % spots.length]; g.director.stop(g.context); g.happy.dismiss(); alon.den(x, z, i); alon.run(0.2); ok = alon.force(id); }
+        if (!ok) { failed.push(id); continue; }
+        const tour = [[0, 3, 0], [-9.4, -1, 1.5], [9.7, -1, -1.5], [0, -11, 0], [7.6, -13.4, -1.5], [18.6, -18.7, -2], [-7.2, -13.6, 1.5], [-13.4, -25.6, 1.57], [0, -19.4, 0]];
+        for (let i = 0; i < 80 && g.director.current === id; i++) { const [x, z, y] = tour[i % tour.length]; alon.den(x, z, y); alon.run(6, 1 / 20); }
+        (g.director.current === id ? hung : done).push(id);
+      } return { failed, hung, done }`);
+    check('all fifteen begin, and end', r.failed.length === 0 && r.hung.length === 0, r);
+  },
+
+  /** The seven things. */
+  async tools(page) {
+    await start(page);
+    await page.evaluate('alon.below()');
+    const p = await run<Record<string, unknown>[]>(page, `
+      const T = g.tools, out = [];
+      for (const id of ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser']) {
+        const w = T.where(id), i = T.items[id], down = w.zone === 'burrows'; let ok = false, best = null;
+        for (let k = 0; k < 12 && !ok; k++) {
+          const a = k * 0.524, r = 0.95, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r;
+          if (down) alon.den(x, z, 0); else if (id === 'binoculars') alon.go(x, z, 0, 0, g.hills.field.height(w.x, w.z) + 7.3); else alon.go(x, z, 0);
+          alon.run(0.4, 1 / 30); const e = g.renderer.camera.position, q = i.position, d = Math.hypot(q.x - e.x, q.z - e.z);
+          if (d > 2) continue; g.rig.face(Math.atan2(e.x - q.x, e.z - q.z), Math.atan2(q.y - e.y, d)); alon.run(0.3, 1 / 30); best = g.interactions.focus?.id ?? best; if (g.interactions.focus === i) { g.interactions.use(); alon.run(0.5); ok = T.held === id; }
+        }
+        out.push({ id, ok, best, y: +(i.position.y - (down ? -200 : g.hills.field.height(w.x, w.z))).toFixed(2) });
+      } return out`);
+    check('each lies somewhere it can be reached, and can be taken', p.every((x) => x.ok), p.filter((x) => !x.ok).length ? p : p.map((x) => `${x.id} ${x.y}`).join(', '));
+    await run(page, `alon.den(0, 4.3, 0); alon.run(0.5)`);
+    const seen: string[] = [];
+    for (const k of ['1', '2', '3', '4', '5', '6', '7']) { await page.keyboard.press(k); seen.push(await run<string>(page, 'alon.run(0.8); return g.tools.held')); }
+    check('the number keys take out each one', new Set(seen).size === 7, seen);
+    const u = await run<Record<string, unknown>>(page, `
+      const T = g.tools, by = (id) => { T.hold(id); alon.run(0.8); g.input.pressUse(); alon.run(1); }, un = (n) => g.renderer.near; const r = {};
+      by('torch'); r.torch = g.renderer && T.tools.torch.busy; by('binoculars'); r.zoom = g.renderer.camera.fov; r.glass = document.querySelector('.glass').classList.contains('on'); r.torchOff = !T.tools.torch.busy;
+      by('camera'); alon.run(3); r.print = T.tools.camera.print.visible; by('radio'); r.radio = T.tools.radio.busy; r.fov = g.renderer.camera.fov; by('music'); alon.run(2); r.music = T.tools.music.busy; r.melody = g.contamination.levels.melody; by('mirror'); r.mirror = T.tools.mirror.busy;
+      const h = g.happy; h.erasedUntil = -1; h.arrive('visit', 0, 0.5, 0); h.patience = 99; alon.run(0.3); const c = T.tools.eraser.charge; by('eraser'); alon.run(3); r.erased = !h.active && T.tools.eraser.charge === c - 1; by('eraser'); alon.run(2); r.kept = T.tools.eraser.charge === c - 1; return r`);
+    check('each does what it is for', u.torch === true && (u.zoom as number) < 15 && u.glass === true && u.torchOff === true && u.print === true && u.radio === true && (u.fov as number) > 40 && u.music === true && (u.melody as number) >= 1 && u.mirror === true && u.erased === true && u.kept === true, u);
+    const k = await run<Record<string, unknown>>(page, `const T = g.tools; const lost = T.lose(); alon.run(0.5); const i = T.items[lost]; alon.den(10.3, -13.3, Math.PI); alon.run(0.5); return { lost, owned: T.owned.length, where: [i.position.x, i.position.y + 200, i.position.z], shown: i.mesh.visible, label: i.label() }`);
+    check('one that is lost turns up in the shop', k.owned === 6 && k.shown === true && k.label === 'take' && Math.abs((k.where as number[])[1]! - 1) < 0.3, k);
+  },
+
+  /** Left below, and come back to. */
+  async keep(page) {
+    await start(page);
+    await page.waitForFunction('alon.game.runId > 0');
+    await page.evaluate('alon.below()');
+    await run(page, `alon.den(9.7, -1, 1); g.tools.take('mirror'); g.burrows.setExtraBed(true); g.burrows.setMoved(true); g.contamination.touch('dolls'); alon.run(0.5); g.store()`);
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
+    await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
+    const r = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, x: f.x, y: f.y, held: g.tools.held, bed: g.burrows.hasExtraBed, moved: g.burrows.moved, dolls: g.contamination.levels.dolls }`);
+    check('continues underground with what was carried and changed', r.zone === 'burrows' && Math.abs((r.x as number) - 9.7) < 0.2 && r.held === 'mirror' && r.bed === true && r.moved === true && r.dolls === 1, r);
+    const m = await run<Record<string, unknown>>(page, `alon.go(98, -20, 0); alon.run(1); const near = g.burrows.state, before = g.burrows.root.children.length; alon.go(-60, 100, 0); alon.run(60, 1 / 20); alon.draw(); return { near, state: g.burrows.state, before, after: g.burrows.root.children.length }`);
+    check('and what is below is let go when far from it', m.near === 'ready' && m.state === 'away' && m.after === 0 && (m.before as number) > 20, m);
+  },
+
+  /** Starting over while what is below is still being fetched. */
+  async slow(page) {
+    await start(page);
+    const r = await run<Record<string, unknown>>(page, `if (g.burrows.state === 'ready') g.burrows.free(); const coming = g.burrows.prepare(); const during = g.burrows.state; let error = null; try { g.toTitle?.(); g.begin(); alon.run(0.5); } catch (e) { error = String(e); } return coming.then((there) => ({ during, there, error, mode: g.mode, pantry: g.burrows.pantry?.isOpen }))`);
+    check('a new game can begin while the other world is on its way', r.during === 'coming' && r.there === true && r.error === null && r.pantry === false, r);
+  },
+
   async opening(page) {
     await page.getByRole('button', { name: /^(Empezar|Begin)/ }).click();
     const a = await run<{ mode: string; lids: string }>(page, `alon.run(2); return { mode: g.mode, lids: getComputedStyle(document.querySelector('.lids')).getPropertyValue('--open') }`);
@@ -344,15 +489,15 @@ const url = arg('url') ?? server!.url;
 await Promise.all([0, 1, 2].map(async (lane) => {
   const mine = names.filter((_, i) => i % 3 === lane);
   if (!mine.length) return;
-  const s = await open({ url, quality: 'low', width: 480, height: 270 });
   for (const n of mine) {
-    const t = Date.now();
+    // A browser of its own: nothing kept by one scene reaches another.
+    const s = await open({ url, quality: 'low', width: 480, height: 270 }), t = Date.now();
     try { await SCENES[n]!(s.page); } catch (e) { check(n, false, String(e).slice(0, 600)); }
+    const real = s.problems.filter((p) => !p.includes('GL Driver Message'));
+    check(`console is clean (${n})`, real.length === 0, real.slice(0, 5));
     console.log(`------ ${n} ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    await s.close();
   }
-  const real = s.problems.filter((p) => !p.includes('GL Driver Message'));
-  check(`console is clean (${mine.join(', ')})`, real.length === 0, real.slice(0, 5));
-  await s.close();
 }));
 console.log(failures ? `${failures} checks failed` : 'all checks passed');
 await server?.stop();
