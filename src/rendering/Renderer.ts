@@ -40,8 +40,10 @@ export class Renderer {
 
   /** Trade resolution for smoothness: down when frames stay slow, back up when there is room. */
   adapt(dt: number): void {
+    // Gaps this long come from a hidden or covered window, not from a slow graphics card.
+    if (dt > 0.25) return;
     this.slow = dt > 1 / 40 ? this.slow + dt : Math.max(0, this.slow - dt);
-    this.fast = dt < 1 / 56 ? this.fast + dt : 0;
+    this.fast = dt < 1 / 56 ? this.fast + dt : Math.max(0, this.fast - dt * 4);
     let next = this.scale;
     if (this.slow > 1.5) next = clamp(this.scale - 0.12, 0.55, 1);
     else if (this.fast > 12) next = clamp(this.scale + 0.06, 0.55, 1);
