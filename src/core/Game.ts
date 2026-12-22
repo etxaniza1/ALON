@@ -294,11 +294,13 @@ export class Game {
   }
 
   private beforePause: Mode = 'play';
+  private pausedAt = -1e4;
 
   pause(): void {
     if (!this.playing) return;
     if (this.mode === 'reading') this.closeLetter();
     this.beforePause = this.mode;
+    this.pausedAt = performance.now();
     this.mode = 'paused';
     this.keys.enabled = false;
     this.keys.clear();
@@ -320,6 +322,8 @@ export class Game {
   }
 
   private escape(): void {
+    // Leaving pointer lock already paused the game; some browsers then deliver the same key press too.
+    if (performance.now() - this.pausedAt < 300) return;
     if (this.menu.visible) {
       if (!this.menu.back() && this.mode === 'paused') this.unpause();
     } else if (this.mode === 'reading') this.closeLetter();

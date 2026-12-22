@@ -13,7 +13,8 @@
     "sky": "node tools/sky/build.ts",
     "check:play": "node tools/checks/play.ts",
     "check:touch": "node tools/checks/touch.ts",
-    "shots": "node tools/checks/shots.ts"
+    "shots": "node tools/checks/shots.ts",
+    "check:live": "node tools/checks/live.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
