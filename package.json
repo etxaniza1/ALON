@@ -14,7 +14,8 @@
     "check:play": "node tools/checks/play.ts",
     "check:touch": "node tools/checks/touch.ts",
     "shots": "node tools/checks/shots.ts",
-    "check:live": "node tools/checks/live.ts"
+    "check:live": "node tools/checks/live.ts",
+    "check:fullscreen": "xvfb-run -a -s \"-screen 0 960x600x24\" node tools/checks/fullscreen.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

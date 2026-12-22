@@ -1,7 +1,7 @@
 import type { QualityLevel, Settings } from '../config/settings.ts';
 import { setLanguage, t, type StringId } from '../config/strings.ts';
 import { h } from './dom.ts';
-import { canFullscreen, isFullscreen, toggleFullscreen } from './fullscreen.ts';
+import { canFullscreen, isFullscreen, shortcutsHeld } from './fullscreen.ts';
 import { LOGO } from './logo.ts';
 
 export interface MenuActions {
@@ -10,6 +10,7 @@ export interface MenuActions {
   leave(): void;
   erase(): Promise<void>;
   changed(s: Settings): void;
+  fullscreen(on: boolean): void;
 }
 
 type Page = 'main' | 'settings' | 'erase';
@@ -74,7 +75,9 @@ export class Menu {
       if (this.canResume) nav.append(this.item('resume', () => this.actions.resume()));
       nav.append(this.item(this.canResume ? 'restart' : 'start', () => this.actions.begin()), this.item('settings', () => this.go('settings')));
     }
-    nav.append(h('p', { class: 'hint' }, this.touch ? t('headphones') : this.paused ? t('keys') : `${t('headphones')}. ${t('keys')}`));
+    if (canFullscreen()) nav.append(this.item(isFullscreen() ? 'leaveFullscreen' : 'fullscreen', () => this.actions.fullscreen(!isFullscreen())));
+    const keys = t('keys').replace('{crouch}', shortcutsHeld() ? t('crouchKeys') : 'C');
+    nav.append(h('p', { class: 'hint' }, this.touch ? t('headphones') : this.paused ? keys : `${t('headphones')}. ${keys}`));
     return nav;
   }
 
@@ -108,7 +111,7 @@ export class Menu {
     slider('fieldOfView', 'fieldOfView', 55, 95, 1, (v) => `${v}°`);
     slider('volume', 'volume', 0, 1, 0.02, percent);
     choice('language', [['es', 'Español'], ['en', 'English']], s.language, (v) => { s.language = v; setLanguage(v); });
-    if (canFullscreen()) choice('fullscreen', [['no', t('off')], ['yes', t('on')]], isFullscreen() ? 'yes' : 'no', () => { void toggleFullscreen(); });
+    if (canFullscreen()) choice('fullscreen', [['no', t('off')], ['yes', t('on')]], isFullscreen() ? 'yes' : 'no', (v) => this.actions.fullscreen(v === 'yes'));
     page.append(h('div', { class: 'foot' }, this.item('back', () => this.go('main')), this.paused ? null : this.item('erase', () => this.go('erase'), 'quiet')));
     return page;
   }

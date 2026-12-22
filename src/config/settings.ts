@@ -12,6 +12,8 @@ export interface Settings {
   fieldOfView: number;
   volume: number;
   language: Language;
+  /** Play in full screen: entered again whenever play begins or continues. */
+  fullscreen: boolean;
 }
 
 export const isTouchDevice = (): boolean =>
@@ -25,4 +27,5 @@ export const defaultSettings = (): Settings => ({
   fieldOfView: 72,
   volume: 0.8,
   language: navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en',
+  fullscreen: isTouchDevice(),
 });

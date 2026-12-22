@@ -9,9 +9,10 @@ Videojuego de terror psicológico en primera persona, bajo un cielo perfecto. Se
 | Moverse | WASD o flechas | Arrastrar en la mitad izquierda |
 | Mirar | Ratón | Arrastrar en la mitad derecha |
 | Correr | Mayús | Llevar el mando más allá del borde |
-| Agacharse | Ctrl o C | Botón ↓ |
+| Agacharse | C (también Ctrl en pantalla completa, con Chrome o Edge) | Botón ↓ |
 | Saltar | Espacio | Botón ↑ |
 | Interactuar | E o clic | Botón que aparece |
+| Pantalla completa | F, o en el menú | Automática |
 | Pausa | Esc | Botón de pausa |
 
 ## Desarrollo

@@ -7,3 +7,4 @@
 - **Puertas.** La que está sola en el campo y la pequeña del pasillo no se abren.
 - **Partidas anteriores.** Los recorridos y las fotos se guardan, pero todavía no aparecen en el juego.
 - **Columpio.** Sus asientos se mueven pero no chocan con el jugador ni se pueden usar.
+- **Ctrl+W.** Un navegador en ventana no deja que una página use esa combinación. En pantalla completa, Chrome y Edge sí la ceden al juego, y Ctrl sirve para agacharse. En ventana, y siempre en Firefox y Safari, se usa C, y si se pulsa Ctrl+W jugando el navegador pregunta antes de cerrar.

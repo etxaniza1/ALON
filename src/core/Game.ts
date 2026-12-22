@@ -28,7 +28,7 @@ import { SunLight } from '../rendering/SunLight.ts';
 import { SaveSystem } from '../save/SaveSystem.ts';
 import { TrailRecorder } from '../save/TrailRecorder.ts';
 import type { Checkpoint } from '../save/types.ts';
-import { enterFullscreen } from '../ui/fullscreen.ts';
+import { enterFullscreen, isFullscreen, leaveFullscreen } from '../ui/fullscreen.ts';
 import { Hud } from '../ui/Hud.ts';
 import { Menu } from '../ui/Menu.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -147,13 +147,14 @@ export class Game {
 
     this.hud = new Hud(host, touch);
     this.touch = touch ? new TouchControls(host, this.input, () => this.pause()) : null;
-    this.keys = new KeyboardMouse(this.input, this.renderer.gl.domElement, () => this.pause(), () => this.escape());
+    this.keys = new KeyboardMouse(this.input, this.renderer.gl.domElement, () => this.pause(), () => this.escape(), () => this.setFullscreen(!isFullscreen()));
     this.menu = new Menu(host, this.settings, {
       begin: () => void this.begin(),
       resume: () => (this.mode === 'paused' ? this.unpause() : void this.resume()),
       leave: () => this.leave(),
       erase: () => this.save.erase(),
       changed: () => this.applySettings(),
+      fullscreen: (on) => this.setFullscreen(on),
     }, touch);
     this.connect();
     this.audio.setVolume(this.settings.volume);
@@ -212,13 +213,20 @@ export class Game {
     }
   }
 
+  /** Asked for by the player, so it is also remembered. */
+  private setFullscreen(on: boolean): void {
+    this.settings.fullscreen = on;
+    this.save.saveSettings(this.settings);
+    void (on ? enterFullscreen(this.touch !== null) : leaveFullscreen());
+  }
+
   private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading'; }
 
   // -------------------------------------------------------------- moving between modes
 
   /** A new run, from the black screen. */
   async begin(): Promise<void> {
-    if (this.touch) void enterFullscreen(true);
+    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
     this.keys.capture();
     this.menu.hide();
     this.resetRun();
@@ -255,7 +263,7 @@ export class Game {
   async resume(): Promise<void> {
     const c = this.save.resumable;
     if (!c) return this.begin();
-    if (this.touch) void enterFullscreen(true);
+    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
     this.keys.capture();
     this.menu.hide();
     this.resetRun();
@@ -316,7 +324,7 @@ export class Game {
     this.menu.hide();
     this.mode = this.beforePause;
     this.keys.capture();
-    if (this.touch) void enterFullscreen(true);
+    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
     this.enterPlay();
     this.audio.fadeMaster(1, 0.5);
   }

@@ -35,10 +35,11 @@ npm run build         # tipos y compilación
 npm run check:play    # juega de verdad en Chrome: andar, casa, paredes, acontecimientos, guardado, consola
 npm run check:touch   # versión móvil, vertical y horizontal
 npm run check:live    # unos segundos en tiempo real, midiendo el sonido que sale
+npm run check:fullscreen  # pantalla completa y Ctrl+W con teclas reales (xvfb, openbox, xdotool)
 npm run shots -- living porch   # capturas en .shots/
 ```
 
-Las cuatro últimas necesitan `npm run build` antes, y Chrome en `/usr/bin/google-chrome` o en la variable `CHROME`.
+Las cinco últimas necesitan `npm run build` antes, y Chrome en `/usr/bin/google-chrome` o en la variable `CHROME`.
 No se da por terminado nada que no se haya comprobado. Lo que no se pueda comprobar se dice.
 
 Publicar es hacer push a `main`: `.github/workflows/deploy.yml` prueba, compila y publica en GitHub Pages.

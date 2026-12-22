@@ -1,4 +1,5 @@
 import { CONFIG } from '../config/gameConfig.ts';
+import { shortcutsHeld } from '../ui/fullscreen.ts';
 import type { InputState } from './InputState.ts';
 
 /** Keyboard by physical position (so WASD works on any layout) and mouse through pointer lock. */
@@ -10,11 +11,12 @@ export class KeyboardMouse {
   private crouchToggle = false;
   private dragging = false;
 
-  constructor(input: InputState, view: HTMLElement, onRelease: () => void, onEscape: () => void) {
+  constructor(input: InputState, view: HTMLElement, onRelease: () => void, onEscape: () => void, onFullscreen: () => void) {
     this.input = input;
     this.view = view;
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') { if (!e.repeat) onEscape(); return; }
+      if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) onFullscreen();
       if (!this.enabled) return;
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) || (e.ctrlKey && e.code !== 'KeyR')) e.preventDefault();
       if (e.repeat) return;
@@ -27,6 +29,8 @@ export class KeyboardMouse {
     });
     window.addEventListener('keyup', (e) => { this.held.delete(e.code); this.apply(); });
     window.addEventListener('blur', () => { this.held.clear(); this.apply(); });
+    // In a window the browser keeps Ctrl+W for itself and closes the page. Ask first if that is what is happening.
+    window.addEventListener('beforeunload', (e) => { if (this.enabled && this.control) e.preventDefault(); });
     view.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
       input.pressAny();
@@ -46,6 +50,10 @@ export class KeyboardMouse {
 
   get locked(): boolean {
     return document.pointerLockElement === this.view;
+  }
+
+  private get control(): boolean {
+    return this.held.has('ControlLeft') || this.held.has('ControlRight');
   }
 
   /** Ask for the mouse. If the browser refuses, dragging still looks around. */
@@ -74,6 +82,6 @@ export class KeyboardMouse {
     this.input.moveX = x / l;
     this.input.moveY = y / l;
     this.input.run = on('ShiftLeft', 'ShiftRight') === 1;
-    this.input.crouch = this.crouchToggle || on('ControlLeft', 'ControlRight') === 1;
+    this.input.crouch = this.crouchToggle || (this.control && shortcutsHeld());
   }
 }
