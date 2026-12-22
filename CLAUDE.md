@@ -1,0 +1,43 @@
+# ALON: reglas permanentes
+
+Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Lee también
+[docs/ARQUITECTURA.md](docs/ARQUITECTURA.md), [docs/TERROR.md](docs/TERROR.md) y [docs/ARTE_Y_SONIDO.md](docs/ARTE_Y_SONIDO.md).
+
+## Lo que no se toca sin aprobación del autor
+
+- **El lore está abierto.** Nada de conclusiones ni explicaciones explícitas, ni en textos, ni en objetos, ni en sonidos.
+- Los nombres de las entidades no se muestran nunca al jugador.
+- Texto de la carta: `Population: 1` y `...`.
+- Solo existe lo que se ha encargado. Hoy: The Hills, una vivienda y la figura lejana. Las demás zonas y entidades están previstas, no empezadas.
+
+## Tono
+
+- El miedo nace del contraste con un lugar feliz, a plena luz. Sin sustos constantes, sin abuso de VHS, ruido, niebla ni oscuridad.
+- La incertidumbre va primero. Un acontecimiento puede ocurrir sin que nadie lo vea.
+- Sin tutorial, NPC, voz en off, flechas, objetivos ni minimapa. Sin música constante.
+- Todo diseño, modelo y sonido es original. No se copian personajes ni assets protegidos.
+
+## Código
+
+- TypeScript estricto. Imports con extensión `.ts`. Sin `any` fuera de `tools/checks`.
+- Un sistema por carpeta de `src/`. Se comunican por `EventBus` o por interfaces, no importándose por dentro.
+- Los números de ajuste van en `src/config/`, los textos en `src/config/strings.ts` (español e inglés).
+- `HeightField` es la única fuente de alturas; `site.ts` es la única definición del terreno de la casa. Lo usan el juego y las herramientas de modelado.
+- Aleatoriedad del juego: siempre con el `Rng` que se recibe.
+- Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
+- Rutas de assets siempre relativas (`import.meta.env.BASE_URL`): el juego vive en `/ALON/`.
+
+## Antes de dar algo por hecho
+
+```
+npm test              # reglas del terreno, del director y de la biblioteca de sonido
+npm run build         # tipos y compilación
+npm run check:play    # juega de verdad en Chrome: andar, casa, paredes, acontecimientos, guardado, consola
+npm run check:touch   # versión móvil, vertical y horizontal
+npm run shots -- living porch   # capturas en .shots/
+```
+
+Las tres últimas necesitan `npm run build` antes, y Chrome en `/usr/bin/google-chrome` o en la variable `CHROME`.
+No se da por terminado nada que no se haya comprobado. Lo que no se pueda comprobar se dice.
+
+Publicar es hacer push a `main`: `.github/workflows/deploy.yml` prueba, compila y publica en GitHub Pages.

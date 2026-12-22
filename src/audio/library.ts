@@ -1,0 +1,171 @@
+import { TAU, clamp01, smoothstep } from '../core/math.ts';
+import { createRng, range, type Rng } from '../core/rng.ts';
+import {
+  body, filter, loop, mixInto, normalise, pinkNoise, ring, shape, silence, stickSlip, strike, tidy, whiteNoise, type Signal,
+} from './dsp.ts';
+
+/**
+ * The whole sound library, synthesised at start-up. No recordings, no downloads, nothing licensed.
+ * Each entry returns one or more takes; the engine never plays the same take twice in a row.
+ */
+type Recipe = (rate: number, rng: Rng) => Signal[];
+
+const takes = (n: number, f: (i: number) => Signal): Signal[] => Array.from({ length: n }, (_, i) => f(i));
+
+/** Dry stalks folding under a shoe: many tiny grains under one soft push. */
+const grassStep = (rate: number, rng: Rng): Signal => {
+  const out = silence(0.42, rate);
+  const press = shape(filter(whiteNoise(out.length, rng), rate, 'band', range(rng, 380, 560), 0.8), rate, (t) => smoothstep(0, 0.035, t) * Math.exp(-t / 0.075));
+  mixInto(out, press, 0, 1.3, rate);
+  const grains = 34 + Math.floor(rng() * 16);
+  for (let i = 0; i < grains; i++) {
+    const at = Math.abs(rng() + rng() - 0.75) * 0.24, len = range(rng, 0.004, 0.02);
+    const g = shape(filter(whiteNoise(Math.floor(len * 4 * rate), rng), rate, 'band', range(rng, 2200, 6800), 1.6), rate, strike(0.001, len));
+    mixInto(out, g, at, range(rng, 0.15, 0.7) * Math.exp(-at * 6), rate);
+  }
+  mixInto(out, shape(filter(whiteNoise(out.length, rng), rate, 'low', 110), rate, strike(0.008, 0.04)), 0.01, 1.4, rate);
+  return tidy(normalise(out, range(rng, 0.5, 0.62)), rate, 0.05);
+};
+
+const hardStep = (rate: number, rng: Rng, modes: [number, number, number][], scuff: number, bright: number): Signal => {
+  const out = silence(0.4, rate);
+  const detune = range(rng, 0.94, 1.06);
+  mixInto(out, ring(0.4, rate, modes.map(([f, d, g]) => ({ f: f * detune * range(rng, 0.98, 1.02), decay: d, gain: g }))), 0.004, 1, rate);
+  mixInto(out, shape(filter(whiteNoise(Math.floor(0.1 * rate), rng), rate, 'low', bright), rate, strike(0.001, 0.012)), 0, 0.9, rate);
+  const toe = range(rng, 0.07, 0.1);
+  mixInto(out, shape(filter(whiteNoise(Math.floor(0.12 * rate), rng), rate, 'band', bright * 0.8, 0.7), rate, strike(0.012, 0.025)), toe, scuff, rate);
+  return tidy(normalise(out, range(rng, 0.46, 0.58)), rate, 0.05);
+};
+
+const hinge = (rate: number, rng: Rng, seconds: number, from: number, to: number): Signal => {
+  const wobble = rng() * 10;
+  const pitch = (t: number): number => {
+    const k = clamp01(t / seconds);
+    return from + (to - from) * k + 22 * Math.sin(t * 5.2 + wobble) + 9 * Math.sin(t * 13 + wobble * 2);
+  };
+  const s = body(stickSlip(seconds, rate, rng, pitch, 0.16), rate, [
+    { f: 430, q: 6, gain: 1 }, { f: 910, q: 9, gain: 0.9 }, { f: 1480, q: 11, gain: 0.55 }, { f: 2600, q: 8, gain: 0.25 }, { f: 190, q: 4, gain: 0.5 },
+  ]);
+  return shape(s, rate, (t) => smoothstep(0, 0.12, t) * (1 - smoothstep(seconds - 0.25, seconds, t)) * (0.55 + 0.45 * Math.sin(t * 3.1 + wobble) ** 2));
+};
+
+const latch = (rate: number, rng: Rng): Signal => {
+  const out = silence(0.25, rate);
+  for (const [at, g] of [[0, 0.6], [0.055, 1]] as const) {
+    mixInto(out, ring(0.18, rate, [{ f: 2350, decay: 0.012, gain: 0.5 }, { f: 3900, decay: 0.008, gain: 0.35 }, { f: 820, decay: 0.02, gain: 0.5 }]), at, g, rate);
+    mixInto(out, shape(whiteNoise(Math.floor(0.02 * rate), rng), rate, strike(0.0005, 0.003)), at, 0.4 * g, rate);
+  }
+  return out;
+};
+
+const thud = (rate: number, rng: Rng, f: number, decay: number): Signal => {
+  const out = silence(decay * 6 + 0.1, rate);
+  mixInto(out, ring(decay * 6, rate, [{ f, decay, gain: 1 }, { f: f * 1.62, decay: decay * 0.6, gain: 0.6 }, { f: f * 2.71, decay: decay * 0.35, gain: 0.35 }, { f: f * 4.4, decay: decay * 0.2, gain: 0.2 }]), 0, 1, rate);
+  mixInto(out, shape(filter(whiteNoise(Math.floor(0.1 * rate), rng), rate, 'low', 900), rate, strike(0.001, 0.014)), 0, 0.8, rate);
+  return out;
+};
+
+const RECIPES = {
+  wind: (rate, rng) => takes(2, () => normalise(loop(pinkNoise(Math.floor(13 * rate), rng), rate, 1.5), 0.9)),
+  step_grass: (rate, rng) => takes(8, () => grassStep(rate, rng)),
+  step_wood: (rate, rng) => takes(6, () => hardStep(rate, rng, [[96, 0.05, 1], [173, 0.04, 0.8], [312, 0.025, 0.5], [540, 0.014, 0.3]], 0.16, 1900)),
+  step_tile: (rate, rng) => takes(5, () => hardStep(rate, rng, [[210, 0.012, 0.5], [1240, 0.01, 0.3], [2330, 0.007, 0.2]], 0.3, 4200)),
+  step_stone: (rate, rng) => takes(5, () => hardStep(rate, rng, [[130, 0.016, 0.8], [720, 0.008, 0.25]], 0.42, 3000)),
+  step_carpet: (rate, rng) => takes(5, () => hardStep(rate, rng, [[82, 0.035, 1], [140, 0.02, 0.5]], 0.12, 520)),
+  land: (rate, rng) => takes(2, () => tidy(normalise(mixInto(thud(rate, rng, 64, 0.05), grassStep(rate, rng), 0, 0.9, rate), 0.7), rate, 0.05)),
+  door_open: (rate, rng) => takes(3, () => {
+    const out = silence(2.1, rate);
+    mixInto(out, latch(rate, rng), 0, 0.5, rate);
+    mixInto(out, normalise(hinge(rate, rng, 1.55, range(rng, 62, 84), range(rng, 120, 165)), 0.6), 0.16, 1, rate);
+    return tidy(normalise(out, 0.6), rate, 0.1);
+  }),
+  door_close: (rate, rng) => takes(3, () => {
+    const out = silence(2.0, rate);
+    mixInto(out, normalise(hinge(rate, rng, 1.0, range(rng, 125, 160), range(rng, 58, 74)), 0.45), 0, 1, rate);
+    mixInto(out, normalise(thud(rate, rng, 74, 0.075), 0.9), 1.0, 1, rate);
+    mixInto(out, latch(rate, rng), 1.03, 0.45, rate);
+    return tidy(normalise(out, 0.75), rate, 0.1);
+  }),
+  door_locked: (rate, rng) => takes(2, () => {
+    const out = silence(0.7, rate);
+    for (const at of [0, 0.13, 0.3]) mixInto(out, mixInto(latch(rate, rng), thud(rate, rng, 150, 0.02), 0, 0.7, rate), at + rng() * 0.02, range(rng, 0.5, 1), rate);
+    return tidy(normalise(out, 0.55), rate);
+  }),
+  paper: (rate, rng) => takes(3, () => {
+    const out = silence(0.6, rate);
+    for (let i = 0; i < 46; i++) {
+      const at = rng() ** 1.4 * 0.45, len = range(rng, 0.002, 0.014);
+      mixInto(out, shape(filter(whiteNoise(Math.floor(len * 5 * rate), rng), rate, 'band', range(rng, 1800, 7500), 1.2), rate, strike(0.0008, len)), at, range(rng, 0.1, 1), rate);
+    }
+    return tidy(normalise(out, 0.4), rate, 0.05);
+  }),
+  tick: (rate, rng) => takes(2, (i) => tidy(normalise(mixInto(
+    ring(0.12, rate, [{ f: i ? 1720 : 2050, decay: 0.009, gain: 1 }, { f: i ? 3300 : 3900, decay: 0.005, gain: 0.5 }, { f: 410, decay: 0.02, gain: 0.35 }]),
+    shape(whiteNoise(Math.floor(0.01 * rate), rng), rate, strike(0.0003, 0.0015)), 0, 0.3, rate), 0.5), rate)),
+  hum: (rate, rng) => takes(1, () => {
+    const x = silence(4, rate);
+    for (let i = 0; i < x.length; i++) {
+      const t = i / rate;
+      x[i] = Math.sin(TAU * 50 * t) * 0.5 + Math.sin(TAU * 100 * t + 0.4) * 0.4 + Math.sin(TAU * 150 * t) * 0.16 + Math.sin(TAU * 200.5 * t) * 0.14 * (1 + 0.3 * Math.sin(TAU * 0.5 * t));
+    }
+    return normalise(loop(mixInto(x, filter(pinkNoise(x.length, rng), rate, 'band', 340, 1.2), 0, 0.5, rate), rate, 0.5), 0.6);
+  }),
+  room: (rate, rng) => takes(1, () => normalise(loop(filter(filter(pinkNoise(Math.floor(9 * rate), rng), rate, 'low', 190), rate, 'low', 260), rate, 1), 0.7)),
+  tv_click: (rate, rng) => takes(1, () => tidy(normalise(mixInto(latch(rate, rng), thud(rate, rng, 210, 0.02), 0.05, 0.8, rate), 0.6), rate)),
+  /** An untuned set: line whistle, mains, and the sound of a lawn that is not outside. */
+  tv: (rate, rng) => takes(1, () => {
+    const n = Math.floor(6 * rate), hiss = filter(pinkNoise(n, rng), rate, 'band', (t) => 900 + 420 * Math.sin((t * TAU) / 6), 0.6);
+    const out = silence(6, rate);
+    for (let i = 0; i < n; i++) {
+      const t = i / rate;
+      out[i] = hiss[i]! * (0.75 + 0.25 * Math.sin((TAU * t) / 3)) + Math.sin(TAU * 50 * t) * 0.05 + Math.sin(TAU * 100 * t) * 0.035 + Math.sin(TAU * 10400 * t) * 0.006;
+    }
+    return normalise(loop(out, rate, 0.8), 0.45);
+  }),
+  knock: (rate, rng) => takes(2, () => {
+    const out = silence(1.6, rate);
+    [0, 0.42, 0.79].forEach((at, i) => mixInto(out, thud(rate, rng, 118 + rng() * 6, 0.04), at + rng() * 0.03, 1 - i * 0.12, rate));
+    return tidy(normalise(out, 0.8), rate, 0.1);
+  }),
+  /** Far things. They are made dry; distance and the open-air echo are added when they play. */
+  far_metal: (rate, rng) => takes(3, () => tidy(normalise(hinge(rate, rng, range(rng, 1.4, 2.2), range(rng, 210, 260), range(rng, 150, 300)), 0.7), rate, 0.2)),
+  far_thud: (rate, rng) => takes(2, () => tidy(normalise(thud(rate, rng, range(rng, 38, 48), 0.2), 0.9), rate, 0.2)),
+  /** Neither a horn nor an animal. Kept rare. */
+  far_call: (rate, rng) => takes(2, () => {
+    const seconds = range(rng, 3.4, 4.4), base = range(rng, 116, 131), out = silence(seconds, rate);
+    let p1 = 0, p2 = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate, k = t / seconds;
+      const f = base * (1 - 0.05 * k + 0.006 * Math.sin(TAU * 4.1 * t));
+      p1 += f / rate; p2 += (f * 1.498) / rate;
+      const e = smoothstep(0, 0.35, k) * (1 - smoothstep(0.55, 1, k));
+      out[i] = (Math.sin(TAU * p1) + 0.35 * Math.sin(TAU * 2 * p1) + 0.22 * Math.sin(TAU * p2) + 0.12 * Math.sin(TAU * 3 * p1)) * e;
+    }
+    return tidy(normalise(mixInto(out, shape(filter(pinkNoise(out.length, rng), rate, 'band', 420, 1), rate, (t) => 0.6 * Math.sin((Math.PI * t) / seconds)), 0, 0.5, rate), 0.7), rate, 0.2);
+  }),
+  cloth: (rate, rng) => takes(3, () => tidy(normalise(shape(filter(pinkNoise(Math.floor(0.5 * rate), rng), rate, 'band', 1300, 0.6), rate, (t) => Math.sin((Math.PI * t) / 0.5) ** 2), 0.25), rate, 0.05)),
+} satisfies Record<string, Recipe>;
+
+export type SoundId = keyof typeof RECIPES;
+
+export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
+
+export const synthesise = (id: SoundId, rate: number): Signal[] => {
+  let seed = 7;
+  for (const c of id) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  return RECIPES[id](rate, createRng(seed));
+};
+
+/** Impulse response: decaying noise that loses its highs as it goes, with a few early echoes. */
+export const impulse = (rate: number, seconds: number, brightness: number, early: readonly number[], seed: number): [Signal, Signal] => {
+  const make = (s: number): Signal => {
+    const rng = createRng(s), n = Math.floor(seconds * rate);
+    const tail = shape(filter(whiteNoise(n, rng), rate, 'low', (t) => brightness * Math.exp((-2.2 * t) / seconds) + 200), rate, (t) => Math.exp((-6.2 * t) / seconds) * smoothstep(0, 0.012, t));
+    for (const e of early) {
+      const i = Math.floor((e + rng() * 0.002) * rate);
+      if (i < n) tail[i]! += (rng() > 0.5 ? 1 : -1) * 0.5 * Math.exp((-4 * e) / seconds);
+    }
+    return tail;
+  };
+  return [make(seed), make(seed + 1)];
+};

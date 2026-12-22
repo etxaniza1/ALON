@@ -1,0 +1,140 @@
+import { writeFileSync } from 'node:fs';
+import { MeshoptSimplifier } from 'meshoptimizer';
+import type { Mesh } from './mesher.ts';
+
+/** One named node with one mesh. `light` is the baked light, four channels, square-root encoded 0..1. */
+export interface GlbNode {
+  name: string;
+  mesh: Mesh;
+  light?: Float32Array | undefined;
+  /** Pivot: vertices are stored relative to it and the node is translated back. */
+  pivot?: [number, number, number] | undefined;
+  /** Largest geometric error allowed when simplifying, in metres. 0 keeps every vertex. */
+  error?: number;
+  positionOnly?: boolean;
+}
+
+interface Attribute {
+  name: string;
+  componentType: number;
+  type: string;
+  normalized: boolean;
+  count: number;
+  bytes: Uint8Array;
+  min?: number[];
+  max?: number[];
+}
+
+const FLOAT = 5126, UBYTE = 5121, BYTE = 5120, UINT = 5125, USHORT = 5123;
+const u8 = (v: number): number => Math.max(0, Math.min(255, Math.round(v * 255)));
+const s8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v * 127)));
+
+const simplify = (node: GlbNode): Uint32Array => {
+  const index = new Uint32Array(node.mesh.index);
+  if (!node.error) return index;
+  const count = node.mesh.position.length / 3;
+  const pos = new Float32Array(node.mesh.position);
+  const stride = 10;
+  const attr = new Float32Array(count * stride);
+  for (let i = 0; i < count; i++) {
+    for (let c = 0; c < 3; c++) attr[i * stride + c] = node.mesh.normal[i * 3 + c]!;
+    for (let c = 0; c < 3; c++) attr[i * stride + 3 + c] = node.mesh.color[i * 3 + c]!;
+    if (node.light) for (let c = 0; c < 4; c++) attr[i * stride + 6 + c] = node.light[i * 4 + c]!;
+  }
+  const weights = node.positionOnly ? new Array<number>(stride).fill(0) : [0.4, 0.4, 0.4, 1, 1, 1, 1.4, 1.4, 1, 1];
+  const [out] = MeshoptSimplifier.simplifyWithAttributes(
+    index, pos, 3, attr, stride, weights, null, 0, node.error, ['ErrorAbsolute'],
+  );
+  return out;
+};
+
+export const writeGlb = (path: string, nodes: GlbNode[]): void => {
+  const chunks: Uint8Array[] = [];
+  let offset = 0;
+  const bufferViews: object[] = [], accessors: object[] = [], meshes: object[] = [], gltfNodes: object[] = [];
+  const push = (bytes: Uint8Array, target: number): number => {
+    const pad = (4 - (bytes.length % 4)) % 4;
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.length, target });
+    chunks.push(bytes, new Uint8Array(pad));
+    offset += bytes.length + pad;
+    return bufferViews.length - 1;
+  };
+
+  for (const node of nodes) {
+    const full = simplify(node);
+    const remap = new Map<number, number>();
+    const order: number[] = [];
+    const index = full.map((i) => {
+      let j = remap.get(i);
+      if (j === undefined) { j = order.length; remap.set(i, j); order.push(i); }
+      return j;
+    });
+    const n = order.length;
+    const m = node.mesh;
+    const [px, py, pz] = node.pivot ?? [0, 0, 0];
+    const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4);
+    const misc = new Uint8Array(n * 4), light = new Uint8Array(n * 4), uv = new Float32Array(n * 2);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    order.forEach((i, j) => {
+      const p = [m.position[i * 3]! - px, m.position[i * 3 + 1]! - py, m.position[i * 3 + 2]! - pz];
+      for (let c = 0; c < 3; c++) {
+        pos[j * 3 + c] = p[c]!;
+        lo[c] = Math.min(lo[c]!, Math.fround(p[c]!)); hi[c] = Math.max(hi[c]!, Math.fround(p[c]!));
+        nor[j * 4 + c] = s8(m.normal[i * 3 + c]!);
+        // Square-root encoding keeps precision in the darks; the shaders square it back.
+        col[j * 4 + c] = u8(Math.sqrt(m.color[i * 3 + c]!));
+      }
+      col[j * 4 + 3] = 255;
+      for (let c = 0; c < 4; c++) {
+        misc[j * 4 + c] = u8(m.misc[i * 4 + c]!);
+        light[j * 4 + c] = node.light ? u8(node.light[i * 4 + c]!) : 255;
+      }
+      if (m.uv) { uv[j * 2] = m.uv[i * 2]!; uv[j * 2 + 1] = m.uv[i * 2 + 1]!; }
+    });
+
+    const raw = (a: ArrayBufferView): Uint8Array => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    const attributes: Attribute[] = [
+      { name: 'POSITION', componentType: FLOAT, type: 'VEC3', normalized: false, count: n, bytes: raw(pos), min: lo, max: hi },
+    ];
+    if (!node.positionOnly) {
+      attributes.push({ name: 'NORMAL', componentType: BYTE, type: 'VEC3', normalized: true, count: n, bytes: raw(nor) });
+      attributes.push({ name: '_TINT', componentType: UBYTE, type: 'VEC4', normalized: true, count: n, bytes: col });
+      attributes.push({ name: '_MISC', componentType: UBYTE, type: 'VEC4', normalized: true, count: n, bytes: misc });
+      attributes.push({ name: '_LIGHT', componentType: UBYTE, type: 'VEC4', normalized: true, count: n, bytes: light });
+      if (m.uv) attributes.push({ name: 'TEXCOORD_0', componentType: FLOAT, type: 'VEC2', normalized: false, count: n, bytes: raw(uv) });
+    }
+    const prim: Record<string, number> = {};
+    for (const a of attributes) {
+      const view = push(a.bytes, 34962);
+      if (a.name === 'NORMAL') (bufferViews[view] as { byteStride?: number }).byteStride = 4;
+      accessors.push({
+        bufferView: view, componentType: a.componentType, count: a.count, type: a.type, normalized: a.normalized,
+        ...(a.min ? { min: a.min, max: a.max } : {}),
+      });
+      prim[a.name] = accessors.length - 1;
+    }
+    const small = n < 65535;
+    const view = push(raw(small ? new Uint16Array(index) : index), 34963);
+    accessors.push({ bufferView: view, componentType: small ? USHORT : UINT, count: index.length, type: 'SCALAR' });
+    meshes.push({ name: node.name, primitives: [{ attributes: prim, indices: accessors.length - 1 }] });
+    gltfNodes.push({ name: node.name, mesh: meshes.length - 1, translation: [px, py, pz] });
+    console.log(`  ${node.name.padEnd(18)} ${String(n).padStart(7)} verts ${String(index.length / 3).padStart(7)} tris`);
+  }
+
+  const json = JSON.stringify({
+    asset: { version: '2.0', generator: 'ALON model tools' },
+    scene: 0,
+    scenes: [{ nodes: gltfNodes.map((_, i) => i) }],
+    nodes: gltfNodes, meshes, accessors, bufferViews,
+    buffers: [{ byteLength: offset }],
+  });
+  const text = Buffer.from(json.padEnd(Math.ceil(Buffer.byteLength(json) / 4) * 4, ' '));
+  const head = Buffer.alloc(20), binHead = Buffer.alloc(8);
+  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(20 + text.length + 8 + offset, 8);
+  head.writeUInt32LE(text.length, 12); head.writeUInt32LE(0x4e4f534a, 16);
+  binHead.writeUInt32LE(offset, 0); binHead.writeUInt32LE(0x004e4942, 4);
+  const file = Buffer.concat([head, text, binHead, ...chunks]);
+  writeFileSync(path, file);
+  console.log(`${path}  ${(file.length / 1024).toFixed(0)} KB`);
+};

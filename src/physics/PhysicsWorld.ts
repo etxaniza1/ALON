@@ -1,0 +1,80 @@
+import RAPIER, {
+  type Collider, type KinematicCharacterController, type RigidBody, type World as RapierWorld,
+} from '@dimforge/rapier3d-compat';
+import type { Quaternion, Vector3 } from 'three';
+
+/** Thin layer over Rapier: static meshes, moving doors and one character capsule. */
+export class PhysicsWorld {
+  readonly world: RapierWorld;
+
+  private constructor() {
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  }
+
+  static async create(): Promise<PhysicsWorld> {
+    await RAPIER.init();
+    return new PhysicsWorld();
+  }
+
+  addMesh(vertices: Float32Array, indices: Uint32Array, offset: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 }): Collider {
+    const desc = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+      .setTranslation(offset.x, offset.y, offset.z);
+    return this.world.createCollider(desc);
+  }
+
+  addCylinder(x: number, y: number, z: number, halfHeight: number, radius: number): Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(x, y, z));
+  }
+
+  addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0): Collider {
+    return this.world.createCollider(
+      RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }),
+    );
+  }
+
+  /** A box that is moved by the game, hung from a pivot. */
+  addHingedBox(pivot: Vector3, centre: [number, number, number], half: [number, number, number]): RigidBody {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pivot.x, pivot.y, pivot.z));
+    this.world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setTranslation(...centre), body);
+    return body;
+  }
+
+  rotate(body: RigidBody, q: Quaternion): void {
+    body.setNextKinematicRotation(q);
+  }
+
+  remove(c: Collider): void {
+    this.world.removeCollider(c, false);
+  }
+
+  createCapsule(halfHeight: number, radius: number): { body: RigidBody; collider: Collider } {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    const collider = this.world.createCollider(RAPIER.ColliderDesc.capsule(halfHeight, radius), body);
+    return { body, collider };
+  }
+
+  createCharacter(): KinematicCharacterController {
+    const c = this.world.createCharacterController(0.02);
+    c.setUp({ x: 0, y: 1, z: 0 });
+    c.enableAutostep(0.28, 0.12, false);
+    c.enableSnapToGround(0.35);
+    c.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    c.setMinSlopeSlideAngle((56 * Math.PI) / 180);
+    c.setSlideEnabled(true);
+    return c;
+  }
+
+  /** Free height above a point, up to `max`. Used to know whether there is room to stand up. */
+  headroom(x: number, y: number, z: number, radius: number, max: number, self: Collider): number {
+    const hit = this.world.castShape(
+      { x, y, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: 1, z: 0 }, new RAPIER.Ball(radius), 0, max, true,
+      undefined, undefined, self,
+    );
+    return hit ? hit.time_of_impact : max;
+  }
+
+  step(dt: number): void {
+    this.world.timestep = dt;
+    this.world.step();
+  }
+}

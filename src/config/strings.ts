@@ -1,0 +1,37 @@
+import type { Language } from './settings.ts';
+
+const es = {
+  start: 'Empezar', resume: 'Continuar', restart: 'Empezar de nuevo', settings: 'Ajustes', back: 'Volver', leave: 'Salir al menú',
+  graphics: 'Gráficos', low: 'Bajos', medium: 'Medios', high: 'Altos', sensitivity: 'Sensibilidad', invertY: 'Invertir eje vertical',
+  headBob: 'Movimiento al caminar', fieldOfView: 'Campo de visión', volume: 'Volumen', language: 'Idioma', fullscreen: 'Pantalla completa',
+  erase: 'Borrar todo el progreso', eraseSure: 'Esto borra tu partida y todo lo que este lugar recuerda de las anteriores. No se puede deshacer.',
+  eraseYes: 'Borrar', eraseNo: 'Conservar', on: 'Sí', off: 'No', loading: 'Cargando', headphones: 'Mejor con auriculares',
+  keys: 'WASD moverse · ratón mirar · Mayús correr · Ctrl o C agacharse · Espacio saltar · E interactuar · Esc pausa',
+  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar',
+  noWebgl: 'Este navegador no puede mostrar gráficos 3D (WebGL 2).', failed: 'No se ha podido cargar el juego. Recarga la página para volver a intentarlo.',
+};
+
+export type StringId = keyof typeof es;
+
+const en: Record<StringId, string> = {
+  start: 'Begin', resume: 'Continue', restart: 'Begin again', settings: 'Settings', back: 'Back', leave: 'Leave to menu',
+  graphics: 'Graphics', low: 'Low', medium: 'Medium', high: 'High', sensitivity: 'Sensitivity', invertY: 'Invert vertical look',
+  headBob: 'Walking movement', fieldOfView: 'Field of view', volume: 'Volume', language: 'Language', fullscreen: 'Full screen',
+  erase: 'Erase all progress', eraseSure: 'This erases your game and everything this place remembers from earlier ones. It cannot be undone.',
+  eraseYes: 'Erase', eraseNo: 'Keep', on: 'On', off: 'Off', loading: 'Loading', headphones: 'Best with headphones',
+  keys: 'WASD move · mouse look · Shift run · Ctrl or C crouch · Space jump · E interact · Esc pause',
+  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down',
+  noWebgl: 'This browser cannot show 3D graphics (WebGL 2).', failed: 'The game could not load. Reload the page to try again.',
+};
+
+const TABLES = { es, en };
+let current: Language = 'en';
+
+export const setLanguage = (l: Language): void => {
+  current = l;
+  document.documentElement.lang = l;
+};
+export const t = (id: StringId): string => TABLES[current][id];
+
+/** What the letter says. Fixed by the design; not translated. */
+export const LETTER_LINES = ['Population: 1', '...'] as const;
