@@ -24,8 +24,11 @@ export class SunLight {
     scene.add(this.sun, this.sun.target, this.sky);
   }
 
-  /** There is no sky under the ground. */
-  setVisible(on: boolean): void { this.sun.visible = this.sky.visible = on; }
+  /**
+   * Under the ground nothing is lit by the sun, and its shadows need not be drawn. The light itself
+   * stays: with another number of lights in the scene every material would be compiled again.
+   */
+  setActive(on: boolean): void { this.sun.shadow.autoUpdate = on; }
 
   setShadowSize(size: number): void {
     this.sun.castShadow = size > 0;

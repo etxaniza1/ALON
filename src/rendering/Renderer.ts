@@ -1,4 +1,4 @@
-import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type WebGLRenderTarget } from 'three';
+import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D, type WebGLRenderTarget } from 'three';
 import { clamp } from '../core/math.ts';
 
 /** Owns the WebGL context, the main camera and the resolution. */
@@ -66,6 +66,19 @@ export class Renderer {
     this.gl.clearDepth();
     this.gl.render(this.near, this.nearEye);
     this.gl.autoClear = true;
+  }
+
+  /** Draw something once where nobody can see it, so that the first time it is met it is all on the card. */
+  warm(what: Object3D): void {
+    const { gl, scene, camera } = this, visible = what.visible, culled: Object3D[] = [];
+    what.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
+    what.visible = true;
+    gl.setScissor(0, 0, 1, 1);
+    gl.setScissorTest(true);
+    gl.render(scene, camera);
+    gl.setScissorTest(false);
+    what.visible = visible;
+    for (const o of culled) o.frustumCulled = true;
   }
 
   /** What a camera in the player's hand would see now, including what only film is given. A square. */

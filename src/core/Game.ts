@@ -73,6 +73,8 @@ export class Game {
   readonly interactions = new InteractionSystem();
   readonly entities = new EntityManager();
   readonly world = new World(this.events);
+  /** Is everything of The Burrows on the graphics card, so that going in is not felt? */
+  private warm = false;
   readonly rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
   readonly renderer: Renderer;
   readonly settings: Settings;
@@ -162,7 +164,7 @@ export class Game {
     this.burrows = new BurrowsZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
     this.world.register(this.burrows);
     this.bends = new Bends({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.burrows.light, this.hills.places.tunnelFloor);
-    this.bends.ready = () => this.burrows.state === 'ready';
+    this.bends.ready = () => this.burrows.state === 'ready' && this.warm;
     scene.add(this.bends.group);
     shared.uMouth.value = this.hills.places.tunnelFloor.y;
 
@@ -184,10 +186,16 @@ export class Game {
       this.happy.attach(p.assets);
       // Nothing is compiled in the middle of a step through a door.
       const { gl } = this.renderer;
-      if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(this.burrows.root, camera, scene).catch(() => undefined);
-      else gl.compile(this.burrows.root, camera, scene);
+      const { root } = this.burrows, done = (): void => {
+        // Gone again in the meantime, or already inside.
+        if (this.burrows.state !== 'ready' || this.warm) return;
+        if (this.world.current.id === 'hills') this.renderer.warm(root);
+        this.warm = true;
+      };
+      if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(root, camera, scene).then(done, done);
+      else { gl.compile(root, camera, scene); done(); }
     };
-    this.burrows.onLeave = () => this.happy.detach();
+    this.burrows.onLeave = () => { this.warm = false; this.happy.detach(); };
     this.happy.onTouch = () => this.taken();
     for (const e of [this.distant, this.first, this.second, this.happy]) this.entities.add(e);
     this.contamination = new Contamination(this.rng, (t) => p.save.saveTraces(t));
@@ -368,7 +376,7 @@ export class Game {
   /** Through a white door. It is up to the door where that leads. */
   private cross(): void {
     if (this.blink || this.mode !== 'play') return;
-    const to = chooseDestination({ crossings: this.crossings, contamination: this.contamination.total, visited: this.visited, runs: this.save.memory.runs, dens: this.visited.has('den:parlour') && this.burrows.state === 'ready' }, this.field, this.rng);
+    const to = chooseDestination({ crossings: this.crossings, contamination: this.contamination.total, visited: this.visited, runs: this.save.memory.runs, dens: this.visited.has('den:parlour') && this.bends.ready() }, this.field, this.rng);
     this.blink = { time: 0, act: () => this.arrive(to) };
     this.crossings++;
     this.contamination.touch('door');
@@ -405,7 +413,7 @@ export class Game {
     const under = to === 'burrows';
     this.ambience.under = under;
     this.sky.mesh.visible = !under;
-    this.sun.setVisible(!under);
+    this.sun.setActive(!under);
     this.bends.group.visible = !under;
     this.awayFor = this.farFor = 0;
     this.sinceThreshold = 0;
