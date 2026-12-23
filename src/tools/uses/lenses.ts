@@ -70,22 +70,20 @@ export class Mirror implements Tool {
   private invite(): void {
     const { kit } = this, { x, z } = kit.rig.camera.position, yaw = kit.rig.yaw, d = 3 + kit.rng() * 2.5;
     if (kit.entities.anyActive || kit.arranging() !== null || kit.rng() > 0.3 || kit.world.current.id !== 'burrows') return;
-    const who = kit.burrows.happy?.televised, gx = x + Math.sin(yaw) * d, gz = z + Math.cos(yaw) * d;
+    const who = kit.burrows.televised, gx = x + Math.sin(yaw) * d, gz = z + Math.cos(yaw) * d;
     if (!who || !inSight(x, z, gx, gz)) return;
-    who.root.position.set(gx, 0, gz);
-    who.root.rotation.y = Math.atan2(x - gx, z - gz);
+    who.place(gx, 0, gz, Math.atan2(x - gx, z - gz));
     who.root.visible = true;
-    who.perform(null);
+    who.play('stand', { fade: 0 });
     who.gaze = 0;
     who.settle();
-    who.update(0);
     this.guest = true;
   }
 
   private dismiss(): void {
     if (!this.guest) return;
     this.guest = false;
-    const who = this.kit.burrows.happy?.televised;
+    const who = this.kit.burrows.televised;
     if (who) who.root.visible = false;
   }
 
@@ -101,7 +99,7 @@ export class Mirror implements Tool {
     if (this.guest) e.layers.enable(TV_LAYER); else e.layers.disable(TV_LAYER);
     world.current.updateView(e.position, e);
     renderer.renderTo(this.target, e);
-    if (this.guest) this.kit.burrows.happy?.televised?.update(dt * 2);
+    if (this.guest) this.kit.burrows.televised?.update(dt * 2);
   }
 
   stow(): void { this.up = false; this.shown = 0; this.glass.uniforms.uShown!.value = 0; this.dismiss(); }

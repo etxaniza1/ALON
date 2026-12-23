@@ -28,8 +28,9 @@ export const open = async (options: { url?: string; width?: number; height?: num
   await page.goto(`${options.url ?? server!.url}?debug`);
   await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
   // Step by hand from here: the software renderer is far too slow to run live.
-  await page.evaluate((q) => {
+  await page.evaluate(async (q) => {
     const { game } = (window as any).alon;
+    await game.company;
     game.manual = true;
     if (q) { game.settings.quality = q; game.applySettings(); }
   }, options.quality);

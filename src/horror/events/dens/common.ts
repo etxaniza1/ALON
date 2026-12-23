@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { HappyVisit } from '../../types.ts';
+import type { Coming } from '../../types.ts';
 import { DENS_Y, ROOMS, denAt, inSight, type DenId } from '../../../world/burrows/layout.ts';
 import type { HorrorContext, HorrorEvent } from '../../types.ts';
 
@@ -15,20 +15,15 @@ export const distance = (c: HorrorContext, id: DenId): number => Math.hypot(c.pl
 /** A point in a room, near its middle or off it. */
 export const inside = (id: DenId, dx = 0, y = 1.4, dz = 0): Vector3 => new Vector3(ROOMS[id].x + dx, DENS_Y + y, ROOMS[id].z + dz);
 
-/** Something of him that lasts as long as he does. */
-export const visit = (o: Pick<HorrorEvent, 'id' | 'limit' | 'cooldown' | 'weight'> & Partial<HorrorEvent>, come: HappyVisit, after?: (c: HorrorContext) => void): HorrorEvent => ({
+/** Something of the one who lives here, that lasts as long as its stay does. */
+export const visit = (o: Pick<HorrorEvent, 'id' | 'limit' | 'cooldown' | 'weight'> & Partial<HorrorEvent>, come: Coming): HorrorEvent => ({
   rarity: 'uncommon', ...o, zone: 'burrows', entity: true,
   begin: (c) => {
     if (!come(c)) return null;
     return {
       witnessed: false,
-      update(_dt, now) {
-        this.witnessed ||= now.happy.seen;
-        if (now.happy.active) return false;
-        after?.(now);
-        return true;
-      },
-      abort: (now) => { now.happy.dismiss(); after?.(now); },
+      update(_dt, now) { this.witnessed ||= now.mender.seen; return !now.mender.active; },
+      abort: (now) => now.mender.dismiss(),
     };
   },
 });

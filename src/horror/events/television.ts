@@ -12,13 +12,15 @@ export const television: HorrorEvent = {
   limit: 1,
   cooldown: 0,
   weight: (c) => {
-    if (!c.indoors || !c.visited.has('living') || c.hills.burrow.television.on || c.distant.active) return 0;
+    if (!c.indoors || !c.visited.has('living') || c.hills.burrow.television.on || c.entitiesActive || !c.televised) return 0;
     return c.place === 'kitchen' || c.place === 'bedroom' || c.place === 'bathroom' || c.place === 'hall' ? 3.2 : 0;
   },
   begin: (c) => {
     const { burrow, field } = c.hills, tv = burrow.television, figure = c.televised;
+    if (!figure) return null;
     let t = 0, watched = 0, unwatched = 0, stage = -1;
     figure.root.visible = false;
+    figure.play('stand', { fade: 0 });
     tv.set(true, true);
     const finish = (): void => { figure.root.visible = false; if (tv.live) tv.set(false, false); };
     return {
@@ -40,8 +42,8 @@ export const television: HorrorEvent = {
         if (spot) {
           figure.place(spot[0], field.height(spot[0], spot[1]), spot[1], Math.atan2(-spot[0], 8 - spot[1]));
           // Facing the house, but the head has found the camera.
-          if (stage === 2) figure.lookAt(tv.camera.position.x, tv.camera.position.z, dt);
-          else figure.headTurn = 0;
+          if (stage === 2) figure.lookAt(tv.camera.position.x, tv.camera.position.z);
+          else figure.gaze = 0;
           figure.update(dt);
         }
         const over = t > 150 || (!now.indoors && t > 3) || (stage >= STAGES.length && watched > 3) || (watched > 45);

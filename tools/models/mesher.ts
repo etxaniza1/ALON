@@ -36,9 +36,21 @@ const EDGES: readonly (readonly [number, number])[] = [
   [0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7],
 ];
 
+/** Solve a small symmetric system; null when it says nothing. */
+const solve = (m: readonly number[], b: readonly number[]): [number, number, number] | null => {
+  const [a, d, e, c, f, g] = m as [number, number, number, number, number, number];
+  const A = c * g - f * f, B = e * f - d * g, C = d * f - c * e, det = a * A + d * B + e * C;
+  if (Math.abs(det) < 1e-12) return null;
+  const [x, y, z] = b as [number, number, number];
+  return [(A * x + B * y + C * z) / det, (B * x + (a * g - e * e) * y + (d * e - a * f) * z) / det, (C * x + (d * e - a * f) * y + (a * c - d * d) * z) / det];
+};
+
+/** Normals further apart than this meet at an edge, and an edge is kept. */
+const CREASE = 0.82;
+
 /**
- * Naive surface nets, followed by projecting every vertex onto the true surface.
- * The projection is what removes the voxel look and lets a coarse grid read as a smooth cast.
+ * Dual contouring. One vertex per crossed cell, put where the planes of the surface around it meet:
+ * a corner gets its corner and a rim a clean line, and where all is smooth it is a smooth cast.
  */
 export const meshSdf = (sdf: Sdf, bounds: Bounds, cell: number, look: Look): Mesh => {
   const [x0, y0, z0, x1, y1, z1] = bounds;
@@ -54,7 +66,32 @@ export const meshSdf = (sdf: Sdf, bounds: Bounds, cell: number, look: Look): Mes
   const ids = new Int32Array(nx * ny * nz).fill(-1);
   const at = (a: number, j: number, k: number): number => a + nx * (j + ny * k);
   const [r, g, b] = linear(look.color);
-  const e = cell * 0.05;
+  const e = cell * 0.02;
+  const gradient = (x: number, y: number, z: number): [number, number, number, number] => {
+    const gx = (sdf(x + e, y, z) - sdf(x - e, y, z)) / (2 * e), gy = (sdf(x, y + e, z) - sdf(x, y - e, z)) / (2 * e), gz = (sdf(x, y, z + e) - sdf(x, y, z - e)) / (2 * e);
+    const l = Math.hypot(gx, gy, gz) || 1;
+    return [gx / l, gy / l, gz / l, l];
+  };
+  // Where each grid edge is crossed, and which way the surface faces there. Shared by four cells.
+  const crossings = new Map<number, readonly number[]>();
+  const crossing = (a: number, j: number, k: number, axis: 0 | 1 | 2, vp: number, vq: number): readonly number[] => {
+    const key = at(a, j, k) * 3 + axis, known = crossings.get(key);
+    if (known) return known;
+    const p = [x0 + a * cell, y0 + j * cell, z0 + k * cell] as [number, number, number], start = p[axis];
+    let lo = 0, hi = 1, flo = vp, fhi = vq, t = vp / (vp - vq);
+    for (let it = 0; it < 7; it++) {
+      p[axis] = start + t * cell;
+      const f = sdf(p[0], p[1], p[2]);
+      if (Math.abs(f) < cell * 1e-4) break;
+      if (f < 0 === flo < 0) { lo = t; flo = f; } else { hi = t; fhi = f; }
+      t = it % 2 ? (lo + hi) / 2 : lo + (hi - lo) * Math.min(0.95, Math.max(0.05, flo / (flo - fhi)));
+    }
+    p[axis] = start + t * cell;
+    const n = gradient(p[0], p[1], p[2]), out = [p[0], p[1], p[2], n[0], n[1], n[2]];
+    crossings.set(key, out);
+    return out;
+  };
+  const sharp: boolean[] = [];
 
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
@@ -64,37 +101,38 @@ export const meshSdf = (sdf: Sdf, bounds: Bounds, cell: number, look: Look): Mes
         let inside = 0;
         for (const s of v) if (s < 0) inside++;
         if (inside === 0 || inside === 8) continue;
-        let px = 0, py = 0, pz = 0, n = 0;
-        for (const [p, q] of EDGES) {
+        const hits: (readonly number[])[] = [];
+        EDGES.forEach(([p, q], n) => {
           const vp = v[p]!, vq = v[q]!;
-          if (vp < 0 === vq < 0) continue;
-          const t = vp / (vp - vq);
-          px += (p & 1) + ((q & 1) - (p & 1)) * t;
-          py += ((p >> 1) & 1) + (((q >> 1) & 1) - ((p >> 1) & 1)) * t;
-          pz += (p >> 2) + ((q >> 2) - (p >> 2)) * t;
-          n++;
+          if (vp < 0 !== vq < 0) hits.push(crossing(a + (p & 1), j + ((p >> 1) & 1), k + (p >> 2), (n >> 2) as 0 | 1 | 2, vp, vq));
+        });
+        let mx = 0, my = 0, mz = 0, sx = 0, sy = 0, sz = 0;
+        for (const h of hits) { mx += h[0]!; my += h[1]!; mz += h[2]!; sx += h[3]!; sy += h[4]!; sz += h[5]!; }
+        mx /= hits.length; my /= hits.length; mz /= hits.length;
+        let spread = 1;
+        for (const h of hits) for (const o of hits) spread = Math.min(spread, h[3]! * o[3]! + h[4]! * o[4]! + h[5]! * o[5]!);
+        const edge = spread < CREASE, soft = 0.03, m = [soft, 0, 0, soft, 0, soft], rhs = [0, 0, 0];
+        for (const [px, py, pz, hx, hy, hz] of hits as (readonly [number, number, number, number, number, number])[]) {
+          m[0]! += hx * hx; m[1]! += hx * hy; m[2]! += hx * hz; m[3]! += hy * hy; m[4]! += hy * hz; m[5]! += hz * hz;
+          const d = hx * (px - mx) + hy * (py - my) + hz * (pz - mz);
+          rhs[0]! += hx * d; rhs[1]! += hy * d; rhs[2]! += hz * d;
         }
-        let x = x0 + (a + px / n) * cell, y = y0 + (j + py / n) * cell, z = z0 + (k + pz / n) * cell;
-        const ox = x, oy = y, oz = z;
-        let gx = 0, gy = 0, gz = 0;
-        for (let it = 0; it < 4; it++) {
-          gx = (sdf(x + e, y, z) - sdf(x - e, y, z)) / (2 * e);
-          gy = (sdf(x, y + e, z) - sdf(x, y - e, z)) / (2 * e);
-          gz = (sdf(x, y, z + e) - sdf(x, y, z - e)) / (2 * e);
-          const gg = gx * gx + gy * gy + gz * gz;
-          if (gg < 1e-8 || it === 3) break;
-          const d = sdf(x, y, z) / gg;
-          x -= gx * d; y -= gy * d; z -= gz * d;
-          const m = Math.hypot(x - ox, y - oy, z - oz);
-          if (m > cell * 0.6) {
-            const s = (cell * 0.6) / m;
-            x = ox + (x - ox) * s; y = oy + (y - oy) * s; z = oz + (z - oz) * s;
+        const off = solve(m, rhs) ?? [0, 0, 0], lx = x0 + a * cell, ly = y0 + j * cell, lz = z0 + k * cell, slack = cell * 0.05;
+        const into = (value: number, low: number): number => Math.min(low + cell + slack, Math.max(low - slack, value));
+        let x = into(mx + off[0], lx), y = into(my + off[1], ly), z = into(mz + off[2], lz);
+        let n = gradient(x, y, z);
+        if (!edge) {
+          for (let it = 0; it < 2; it++) {
+            const d = Math.max(-cell * 0.4, Math.min(cell * 0.4, sdf(x, y, z) / n[3]));
+            x -= n[0] * d; y -= n[1] * d; z -= n[2] * d;
+            n = gradient(x, y, z);
           }
-        }
-        const gl = Math.hypot(gx, gy, gz) || 1;
+          if (n[0] * sx + n[1] * sy + n[2] * sz < 0) { const l = Math.hypot(sx, sy, sz) || 1; n = [sx / l, sy / l, sz / l, 1]; }
+        } else { const l = Math.hypot(sx, sy, sz) || 1; n = [sx / l, sy / l, sz / l, 1]; }
         ids[at(a, j, k)] = mesh.position.length / 3;
+        sharp.push(edge);
         mesh.position.push(x, y, z);
-        mesh.normal.push(gx / gl, gy / gl, gz / gl);
+        mesh.normal.push(n[0], n[1], n[2]);
         mesh.color.push(r, g, b);
         mesh.misc.push(look.lampGlow ?? 0, look.dayGlow ?? 0, (look.pattern ?? 0) / 255, look.gloss ?? 0);
       }
@@ -115,7 +153,41 @@ export const meshSdf = (sdf: Sdf, bounds: Bounds, cell: number, look: Look): Mes
         if (f !== field[at(a, j, k + 1)]! < 0)
           quad(ids[at(a - 1, j - 1, k)]!, ids[at(a, j - 1, k)]!, ids[at(a, j, k)]!, ids[at(a - 1, j, k)]!, !f);
       }
-  return mesh;
+  return crease(mesh, sharp, gradient);
+};
+
+/** Along an edge each side is lit as itself: its vertices are given once for every side that meets there. */
+const crease = (m: Mesh, sharp: readonly boolean[], gradient: (x: number, y: number, z: number) => readonly number[]): Mesh => {
+  const { position: p, normal, color, misc, index } = m, sides = new Map<number, { id: number; n: [number, number, number] }[]>();
+  for (let t = 0; t < index.length; t += 3) {
+    const tri = [index[t]!, index[t + 1]!, index[t + 2]!];
+    if (!tri.some((i) => sharp[i])) continue;
+    const c = [0, 1, 2].map((k) => (p[tri[0]! * 3 + k]! + p[tri[1]! * 3 + k]! + p[tri[2]! * 3 + k]!) / 3) as [number, number, number];
+    tri.forEach((i, corner) => {
+      if (!sharp[i]) return;
+      const at = [0, 1, 2].map((k) => p[i * 3 + k]! + (c[k]! - p[i * 3 + k]!) * 0.6) as [number, number, number], g = gradient(...at);
+      const list = sides.get(i) ?? [];
+      sides.set(i, list);
+      let side = list.find((s) => { const l = Math.hypot(...s.n) || 1; return (s.n[0] * g[0]! + s.n[1] * g[1]! + s.n[2] * g[2]!) / l > CREASE; });
+      if (!side) {
+        side = { id: list.length ? p.length / 3 : i, n: [0, 0, 0] };
+        if (list.length) {
+          p.push(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!);
+          normal.push(0, 0, 0);
+          color.push(color[i * 3]!, color[i * 3 + 1]!, color[i * 3 + 2]!);
+          misc.push(misc[i * 4]!, misc[i * 4 + 1]!, misc[i * 4 + 2]!, misc[i * 4 + 3]!);
+        }
+        list.push(side);
+      }
+      side.n[0] += g[0]!; side.n[1] += g[1]!; side.n[2] += g[2]!;
+      index[t + corner] = side.id;
+    });
+  }
+  for (const list of sides.values()) for (const { id, n } of list) {
+    const l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) normal[id * 3 + k] = n[k]! / l;
+  }
+  return m;
 };
 
 export const merge = (...meshes: Mesh[]): Mesh => {

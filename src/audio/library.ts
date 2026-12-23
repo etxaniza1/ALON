@@ -249,6 +249,25 @@ const RECIPES = {
     }
     return tidy(normalise(mixInto(out, shape(filter(pinkNoise(out.length, rng), rate, 'band', 420, 1), rate, (t) => 0.6 * Math.sin((Math.PI * t) / seconds)), 0, 0.5, rate), 0.7), rate, 0.2);
   }),
+  /** Something very large, asleep: in, a wait, and out. */
+  breath: (rate, rng) => takes(2, () => {
+    const n = Math.floor(6.4 * rate), draw = (t: number, from: number, to: number): number => (t < from || t > to ? 0 : Math.sin((Math.PI * (t - from)) / (to - from)) ** 1.4);
+    const air = shape(filter(pinkNoise(n, rng), rate, 'band', (t) => (t < 2.6 ? 190 + 70 * t : 330 - 38 * (t - 2.6)), 0.9), rate, (t) => draw(t, 0, 2.5) * 0.7 + draw(t, 3, 6.3));
+    const chest = shape(filter(pinkNoise(n, rng), rate, 'low', 85), rate, (t) => draw(t, 3, 6.2));
+    return tidy(normalise(mixInto(air, chest, 0, 0.8, rate), 0.6), rate, 0.1);
+  }),
+  /** A mouth getting ready for a word, and there being none. */
+  word: (rate, rng) => takes(3, () => {
+    const seconds = range(rng, 1.5, 2.1), base = range(rng, 88, 104), out = silence(seconds, rate);
+    let phase = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate, k = t / seconds;
+      phase += (base * (1 + 0.1 * Math.sin(Math.PI * k) + 0.012 * Math.sin(TAU * 5.3 * t))) / rate;
+      out[i] = (2 * (phase % 1) - 1) * smoothstep(0.05, 0.4, k) * (1 - smoothstep(0.55, 0.9, k));
+    }
+    const from = range(rng, 300, 420), voice = body(out, rate, [{ f: from, q: 6, gain: 1 }, { f: from * 2.6, q: 8, gain: 0.45 }, { f: 2500, q: 7, gain: 0.12 }]);
+    return tidy(normalise(mixInto(voice, shape(filter(pinkNoise(out.length, rng), rate, 'band', 900, 0.7), rate, (t) => 0.4 * Math.sin((Math.PI * t) / seconds)), 0, 0.5, rate), 0.6), rate, 0.15);
+  }),
   birds: (rate, rng) => takes(1, () => tapeBirds(rate, rng)),
   applause: (rate, rng) => takes(2, () => applause(rate, rng)),
   jingle: (rate, rng) => takes(1, () => jingle(rate, rng)),

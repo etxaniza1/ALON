@@ -114,6 +114,16 @@ export const vault = (dist: number, height: number, w: number, h: number, n: num
   return (q - 1) * min(w, h);
 };
 
+/**
+ * Everything a door goes through on its way open, and a little more. Cut from a wall it leaves room
+ * for the leaf. `along` points from hinge to handle; `swing` turns like the door in the game does.
+ */
+export const swept = (hinge: readonly [number, number, number], along: readonly [number, number], swing: number, w: number, h: number, room = 0.05): Sdf => (x, y, z) => {
+  const dx = x - hinge[0], dz = z - hinge[2], u = dx * along[0] + dz * along[1], v = (dx * along[1] - dz * along[0]) * Math.sign(swing);
+  const a = Math.min(abs(swing), max(0, Math.atan2(v, u))), r = u * Math.cos(a) + v * Math.sin(a), off = abs(v * Math.cos(a) - u * Math.sin(a));
+  return max(vault(r - w, y - hinge[1], w + room, h + room, 2.6), off - 0.05 - room, hinge[1] - 0.3 - y);
+};
+
 export const segmentDistance = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
   const dx = bx - ax, dz = bz - az;
   const t = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));

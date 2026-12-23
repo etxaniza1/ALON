@@ -35,6 +35,11 @@ export class PhysicsWorld {
     return hit ? y - hit.timeOfImpact : null;
   }
 
+  /** How far off the first solid thing is in a level direction, or null. */
+  ahead(x: number, y: number, z: number, dx: number, dz: number, reach: number): number | null {
+    return this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), reach, true)?.timeOfImpact ?? null;
+  }
+
   addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0): Collider {
     return this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }),
@@ -47,6 +52,8 @@ export class PhysicsWorld {
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setTranslation(...centre), body);
     return body;
   }
+
+  solid(body: RigidBody, on: boolean): void { for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(on); }
 
   rotate(body: RigidBody, q: Quaternion): void {
     body.setNextKinematicRotation(q);

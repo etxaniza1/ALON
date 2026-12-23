@@ -67,7 +67,7 @@ export class Burrow {
     }
     this.frontDoor = new Door(front, physics, s.audio, s.events, { id: 'front', along: { x: 1, z: 0 }, swing: 1.52, width: 1.44, height: 1.98, bus: 'direct' });
     this.bedroomDoor = new Door(bed, physics, s.audio, s.events, { id: 'bedroom', along: { x: 0, z: -1 }, swing: 1.6, width: 1.06, height: 1.95, bus: 'indoor' });
-    this.smallDoor = new Door(small, physics, s.audio, s.events, { id: 'small', along: { x: 1, z: 0 }, swing: 1.72, width: 1.08, height: 1.18, bus: 'indoor', size: 0.3 });
+    this.smallDoor = new Door(small, physics, s.audio, s.events, { id: 'small', along: { x: 1, z: 0 }, swing: 1.64, width: 1.08, height: 1.18, bus: 'indoor', size: 0.3 });
     this.television = new Television(screen, world(anchors.tv), this.light.television, s.audio, s.quality.televisionSize);
     s.interactions.add(this.frontDoor);
     s.interactions.add(this.bedroomDoor);

@@ -4,14 +4,16 @@ import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
 import { connectFootsteps } from '../audio/Footsteps.ts';
 import { setComfort } from '../config/comfort.ts';
+import { CREATURES } from '../config/creatures.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { QUALITY } from '../config/quality.ts';
 import { isTouchDevice, type QualityLevel, type Settings } from '../config/settings.ts';
 import { LETTERS, setLanguage, t, type LetterId } from '../config/strings.ts';
 import { Contamination } from '../contamination/Contamination.ts';
-import { Distant } from '../entities/distant/Distant.ts';
-import { Figure } from '../entities/distant/Figure.ts';
-import { Happy } from '../entities/happy/Happy.ts';
+import { Clay } from '../entities/clay/Clay.ts';
+import { Creature } from '../entities/creature/Creature.ts';
+import { Mender } from '../entities/mender/Mender.ts';
+import { HABITS, Wanderer } from '../entities/wanderer/Wanderer.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { First } from '../entities/first/First.ts';
 import { Second } from '../entities/second/Second.ts';
@@ -27,6 +29,7 @@ import { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { CameraRig } from '../player/CameraRig.ts';
 import { Opening, START_YAW } from '../player/Opening.ts';
 import { PlayerController } from '../player/PlayerController.ts';
+import { createCreatureMaterial } from '../rendering/creatureMaterial.ts';
 import { Renderer } from '../rendering/Renderer.ts';
 import { shared } from '../rendering/shared.ts';
 import { SkyDome } from '../rendering/SkyDome.ts';
@@ -85,12 +88,16 @@ export class Game {
   readonly hills: HillsZone;
   readonly burrows: BurrowsZone;
   readonly bends: Bends;
-  readonly happy: Happy;
+  readonly mender: Mender;
   readonly tools: Toolbox;
   readonly player: PlayerController;
   readonly rig: CameraRig;
   readonly director: Director;
-  readonly distant: Distant;
+  readonly animal: Wanderer;
+  readonly namer: Wanderer;
+  readonly clay: Clay;
+  /** Settled when those who live in the hills have arrived, or could not. */
+  readonly company: Promise<void>;
   readonly first: First;
   readonly second: Second;
   readonly contamination: Contamination;
@@ -175,15 +182,15 @@ export class Game {
     connectFootsteps(this.events, p.audio);
     this.trail = new TrailRecorder(p.save);
 
-    this.distant = new Distant(p.assets, p.field, this.events, this.rng);
-    const televised = new Figure(p.assets, TV_LAYER);
-    scene.add(this.distant.figure.root, televised.root);
-    this.first = new First(p.assets, (x, z) => p.field.height(x, z));
+    this.animal = new Wanderer('animal', HABITS.animal, p.field, this.events, this.rng);
+    this.namer = new Wanderer('namer', HABITS.namer, p.field, this.events, this.rng);
+    this.clay = new Clay(p.physics, this.rng);
+    this.first = new First((x, z) => p.field.height(x, z));
     this.second = new Second(p.assets, this.hills.places.pond, (x, z) => p.field.height(x, z));
     scene.add(this.first.mesh, this.second.own, this.second.shadow);
-    this.happy = this.burrows.happy = new Happy(this.burrows, this.rng, p.audio, p.physics);
+    this.mender = new Mender(this.burrows, this.rng, p.audio, p.physics);
     this.burrows.onReady = () => {
-      this.happy.attach(p.assets);
+      this.mender.attach(p.assets);
       // Nothing is compiled in the middle of a step through a door.
       const { gl } = this.renderer;
       const { root } = this.burrows, done = (): void => {
@@ -195,9 +202,9 @@ export class Game {
       if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(scene, camera).then(done, done);
       else { gl.compile(scene, camera); done(); }
     };
-    this.burrows.onLeave = () => { this.warm = false; this.happy.detach(); };
-    this.happy.onTouch = () => this.taken();
-    for (const e of [this.distant, this.first, this.second, this.happy]) this.entities.add(e);
+    this.burrows.onLeave = () => { this.warm = false; this.mender.detach(); };
+    this.mender.onTouch = () => this.taken();
+    for (const e of [this.animal, this.namer, this.clay, this.first, this.second, this.mender]) this.entities.add(e);
     this.contamination = new Contamination(this.rng, (t) => p.save.saveTraces(t));
     this.director = new Director(EVENTS, {
       started: (id) => this.events.emit('horror:started', { id }),
@@ -206,9 +213,11 @@ export class Game {
     this.context = {
       time: 0, zone: 'hills', place: null, indoors: false, sinceThreshold: 0, player: this.player.feet, speed: 0, walkingFor: 0, stillFor: 0,
       station: null, observer: this.observer, visited: this.visited, count: (id) => this.director.count(id), memory: p.save.memory, rng: this.rng, entitiesActive: false, sinceEntity: 1e4,
-      hills: this.hills, burrows: this.burrows, happy: this.happy, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio, distant: this.distant, televised,
+      hills: this.hills, burrows: this.burrows, mender: this.mender, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio, animal: this.animal, namer: this.namer, clay: this.clay, televised: null,
       first: this.first, second: this.second, sky: this.sky, traces: this.contamination.levels,
     };
+
+    this.company = this.gather(p.assets);
 
     this.hud = new Hud(host, touch);
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
@@ -531,9 +540,10 @@ export class Game {
     this.bends.reset();
     this.tools.reset(this.save.memory.runs > 0);
     this.hills.dolls.reset();
-    this.happy.known = Math.min(2, ['the_show', 'he_visits', 'he_faces', 'he_watches'].reduce((n, id) => n + (this.save.memory.witnessed[id] ?? 0), 0) * 0.34);
-    this.happy.lastMet = -1e4;
-    this.happy.tick(0);
+    this.mender.known = Math.min(2, ['it_mends', 'it_visits'].reduce((n, id) => n + (this.save.memory.witnessed[id] ?? 0), 0) * 0.34);
+    this.mender.lastMet = -1e4;
+    this.mender.tick(0);
+    this.clay.forget();
     this.lastEntity = -1e4;
     this.blink = null;
     this.crossings = 0;
@@ -555,6 +565,30 @@ export class Game {
     this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
     this.player.yaw = START_YAW;
     this.rig.face(START_YAW, 0);
+  }
+
+  /** Those who live in the hills are fetched behind the title, so that nobody has to wait for them. */
+  private async gather(assets: AssetLoader): Promise<void> {
+    const { scene } = this.renderer;
+    try {
+      await Promise.all((['clay', 'animal', 'namer', 'holder'] as const).map((k) => assets.fetch(k)));
+      const seen = new Creature(assets, 'clay', (m) => createCreatureMaterial(m, undefined, CREATURES.clay.wash), TV_LAYER);
+      this.clay.attach(assets, QUALITY[this.quality].company);
+      this.first.attach(assets);
+      scene.add(this.animal.attach(assets).root, this.namer.attach(assets).root, seen.root);
+      this.hills.add(this.clay.group);
+      this.context.televised = seen;
+      // The namer is heard, a little, by whoever is near enough.
+      this.namer.onAct = (what) => { const { x, y, z } = this.namer.position; if (what === 'point') this.audio.play('word', { bus: 'outdoor', position: { x, y: y + 2.7, z }, volume: 0.9, near: 9, delay: 1.6 }); };
+      // Drawn once now, very small, rather than for the first time when somebody turns round.
+      const all = [this.animal.creature!.root, this.namer.creature!.root, this.clay.group.children[0]!];
+      for (const o of all) this.renderer.warm(o);
+      this.clay.later?.();
+      this.clay.later = null;
+    } catch (e) {
+      // Without them it is only a lonelier place.
+      console.info('Nobody could be brought to the hills:', e);
+    }
   }
 
   /** Back to where the last run was left. */
@@ -585,6 +619,8 @@ export class Game {
       burrows.setMoved(c.changes['den:moved'] === 1);
       burrows.setExtraBed(c.changes['den:bed'] === 1);
       burrows.setDolls(c.changes['den:dolls'] === 1);
+      burrows.setAudience(c.changes['den:rows'] === 1);
+      burrows.setWatcher(c.changes['den:watcher'] === 1);
       burrows.setStage(c.changes['den:stage'] === 1, false);
       burrows.light.view.value = c.changes['den:view'] ?? 0;
       if (c.changes['den:deep'] === 1) burrows.setDeep(true);
@@ -609,6 +645,7 @@ export class Game {
     places.yellow.setColour(c.changes.yellowDoor ?? 0);
     places.chairs.turn(c.changes.chairsTurned === 1);
     if (c.changes.doorX !== undefined) places.wandering.place(c.changes.doorX, c.changes.doorY!, c.changes.doorZ!, c.changes.doorYaw!);
+    this.clay.restore(c.changes);
     this.contamination.resume(this.save.traces);
     this.spread(true);
     this.director.restore(c.director);
@@ -700,10 +737,11 @@ export class Game {
       yellowDoor: places.yellow.colour, chairsTurned: places.chairs.turned ? 1 : 0,
     });
     this.tools.save(changes);
+    this.clay.save(changes);
     changes.hatch = this.bends.known ? 1 : 0;
     if (this.world.current.id === 'burrows') {
       const w = this.burrows;
-      Object.assign(changes, { 'den:moved': +w.moved, 'den:bed': +w.hasExtraBed, 'den:dolls': +w.dollsTurned, 'den:stage': +w.stageOn, 'den:view': w.light.view.value, 'den:deep': +w.isDeep });
+      Object.assign(changes, { 'den:moved': +w.moved, 'den:bed': +w.hasExtraBed, 'den:dolls': +w.dollsTurned, 'den:stage': +w.stageOn, 'den:view': w.light.view.value, 'den:deep': +w.isDeep, 'den:rows': +w.audience, 'den:watcher': +w.watcher });
     }
     // Only worth keeping where it is the one way back.
     if (d.present && Math.hypot(d.position.x, d.position.z) > 400) Object.assign(changes, { doorX: d.group.position.x, doorY: d.group.position.y, doorZ: d.group.position.z, doorYaw: d.group.rotation.y });
@@ -838,7 +876,8 @@ export class Game {
     c.speed = p.speed;
     c.station = this.station?.id ?? null;
     const below = c.zone === 'burrows';
-    this.happy.tick(this.time);
+    this.mender.tick(this.time);
+    if (!below) this.clay.follow(dt, p.feet, this.rig.yaw, p.speed < 0.25, this.station?.o.zoom === undefined ? (this.station?.id ?? null) : null, c.indoors ? this.hills.floor : this.field.height(p.feet.x, p.feet.z), this.renderer.camera.position);
     this.updateBelow(dt);
     this.second.follow(dt, p.position, this.rig.yaw, p.height, !below && !this.station && Burrow.enclosure(p.feet) < 0.2);
     if (p.speed > 1) { c.walkingFor += dt; c.stillFor = 0; }

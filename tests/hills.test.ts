@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createRng } from '../src/core/rng.ts';
-import { findVantage } from '../src/entities/distant/vantage.ts';
+import { findVantage } from '../src/entities/wanderer/vantage.ts';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
 import { SITE, burrowFloor, inTerrainHole, moundHeight } from '../src/world/hills/site.ts';
 

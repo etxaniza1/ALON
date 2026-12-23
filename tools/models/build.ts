@@ -5,17 +5,15 @@ import { buildBag } from './bag.ts';
 import { bakeLight } from './bake.ts';
 import { buildBurrow } from './burrow.ts';
 import { DEN_LIGHTS, buildDens } from './dens.ts';
-import { buildDistant } from './distant.ts';
 import { thin, writeGlb, type GlbNode } from './glb.ts';
-import { buildHappy, buildShades } from './happy.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { buildPlaces } from './places.ts';
+import { buildShades } from './shades.ts';
 
 await MeshoptSimplifier.ready;
 const only = process.argv.slice(2).find((a) => !a.startsWith('-'));
 const OUT = 'public/models';
 
-if (!only || only === 'distant') writeGlb(`${OUT}/distant.glb`, buildDistant());
 if (!only || only === 'landmarks') writeGlb(`${OUT}/landmarks.glb`, buildLandmarks());
 if (!only || only === 'places') writeGlb(`${OUT}/places.glb`, buildPlaces());
 if (!only || only === 'burrow') {
@@ -44,5 +42,4 @@ if (!only || only === 'dens') {
   writeGlb(`${OUT}/bends.glb`, [...bends, ...joined, ...bends.map((n) => collider(n, 0.03))]);
   writeFileSync('src/world/burrows/anchors.json', `${JSON.stringify(anchors)}\n`);
 }
-if (!only || only === 'happy') writeGlb(`${OUT}/happy.glb`, buildHappy());
 if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades()]);

@@ -1,15 +1,16 @@
-import { Color, Mesh, MeshBasicMaterial, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, ShaderMaterial, Vector3 } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import type { Rng } from '../../core/rng.ts';
 import { shared } from '../../rendering/shared.ts';
 import type { Entity, Observer, Provocation } from '../Entity.ts';
 
-const FAR = 1150, SCALE = 150;
+/** How far off, how tall, and how much of that is under the hills: all but the arms and a bowed head. */
+const FAR = 1150, TALL = 270, BURIED = 0.66, FACING = -Math.PI / 2;
 
 /**
- * Behind the horizon, and larger than it. Never whole: the hills cover all but the head and part of
- * the shoulders, and the air has nearly taken its colour. Watched for long, it goes down.
+ * Behind the horizon, on its knees, with both hands to the sky. It was told to hold it up, and it
+ * was never told that it stays there by itself. The air has nearly taken its colour. Watched for long, it goes down.
  */
 export class First implements Entity {
   readonly id = 'first' as const;
@@ -22,7 +23,7 @@ export class First implements Entity {
   private stare = 0;
   private time = 0;
 
-  constructor(assets: AssetLoader, height: (x: number, z: number) => number) {
+  constructor(height: (x: number, z: number) => number) {
     this.height = height;
     const material = new ShaderMaterial({
       name: 'giant', transparent: true,
@@ -37,8 +38,7 @@ export class First implements Entity {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new Mesh(assets.mesh('places', 'giant').geometry, material);
-    this.mesh.scale.setScalar(SCALE);
+    this.mesh = new Mesh(new BufferGeometry(), material);
     // Depth first, so that it is one pale shape and not a glass one.
     const solid = new Mesh(this.mesh.geometry, new MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 16 }));
     solid.renderOrder = 1;
@@ -49,17 +49,42 @@ export class First implements Entity {
     this.mesh.visible = false;
   }
 
+  /** The body comes later than the rest. As it is packed in the file it cannot be moved about, so it is unpacked. */
+  attach(assets: AssetLoader): void {
+    const { scene } = assets.creature('holder'), g = new BufferGeometry(), position: number[] = [], normal: number[] = [], index: number[] = [], v = new Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const from = o.geometry as BufferGeometry, first = position.length / 3, p = from.attributes.position!, n = from.attributes.normal!;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+        position.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(n, i).transformDirection(o.matrixWorld);
+        normal.push(v.x, v.y, v.z);
+      }
+      for (let i = 0; i < from.index!.count; i++) index.push(first + from.index!.getX(i));
+    });
+    g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3));
+    g.setIndex(index);
+    g.rotateY(FACING).scale(TALL, TALL, TALL);
+    this.mesh.geometry = (this.mesh.children[0] as Mesh).geometry = g;
+    this.here = true;
+  }
+  private here = false;
+
   get active(): boolean { return this.state !== 'absent'; }
 
   /** Rise in a direction the player is not looking in. False when the hills would hide it, or show too much. */
   appear(o: Observer, rng: Rng): boolean {
+    if (!this.here) return false;
     const base = Math.atan2(o.forward.x, o.forward.z);
     for (let i = 0; i < 14; i++) {
       const a = base + (rng() < 0.5 ? 1 : -1) * (1.15 + rng() * 1.7), dx = Math.sin(a), dz = Math.cos(a);
       let skyline = -Infinity;
       for (let d = 40; d < FAR; d += 14) skyline = Math.max(skyline, (this.height(o.eye.x + dx * d, o.eye.z + dz * d) - o.eye.y) / d);
       if (skyline > 0.13) continue;
-      this.mesh.position.set(o.eye.x + dx * FAR, o.eye.y + skyline * FAR + SCALE * 0.3, o.eye.z + dz * FAR);
+      this.mesh.position.set(o.eye.x + dx * FAR, o.eye.y + skyline * FAR - TALL * BURIED, o.eye.z + dz * FAR);
       this.mesh.rotation.y = a + Math.PI + 0.5;
       this.state = 'there';
       this.stare = this.time = 0;
@@ -73,7 +98,7 @@ export class First implements Entity {
 
   update(dt: number, o: Observer): void {
     this.time += dt;
-    const p = this.mesh.position, facing = !o.indoors && o.facing(this.face.copy(p));
+    const p = this.mesh.position, facing = !o.indoors && o.facing(this.face.set(p.x, p.y + TALL * 0.8, p.z));
     this.opacity.value = 0.74 * smoothstep(0, 9, this.time);
     if (facing) this.stare += dt;
     if (this.stare > 1.2) this.seen = true;

@@ -4,7 +4,7 @@ import type { GlbNode } from './glb.ts';
 import { emptyMesh, merge, meshSdf, type Look, type Mesh } from './mesher.ts';
 import { C } from './palette.ts';
 import {
-  blend, both, box, cut, cylinder, cylinderZ, displace, ellipsoid, lathe, limb, move, sphere, torusY, torusZ, union, vault, type Sdf,
+  blend, both, box, cut, cylinder, cylinderZ, displace, ellipsoid, lathe, limb, move, sphere, swept, torusY, torusZ, union, vault, type Sdf,
 } from './sdf.ts';
 
 /** The places of The Hills. Modelled at the origin, standing on y = 0, in metres. */
@@ -76,7 +76,7 @@ const yellowHouse = (): GlbNode[] => {
   const { hx, hz, top } = YELLOW;
   const doorway: Sdf = (x, y, z) => Math.max(vault(x, y - 0.06, 0.56, 2.05, 2.6), Math.abs(z - hz) - 0.7, 0.06 - y);
   const windows = union(cylinderZ(-2.1, 1.5, hz, 0.5, 0.7, 0), cylinderZ(2.1, 1.5, hz, 0.5, 0.7, 0), cylinderX(-hx, 1.5, 0, 0.5, 0.7, 0));
-  const gaps = union(doorway, windows);
+  const gaps = union(doorway, windows, swept([-0.55, 0.06, hz + 0.1], [1, 0], 1.5, 0.55, 2.03));
   const inner = box(0, top / 2 + 0.03, 0, hx, top / 2, hz, 0.25);
   const walls = cut(cut(box(0, 1.25, 0, hx + 0.26, 1.6, hz + 0.26, 0.4), inner), gaps, 0.04);
   const lining = cut(cut((x, y, z) => inner(x, y, z) - 0.004, (x, y, z) => inner(x, y, z) + 0.05), gaps);
@@ -123,7 +123,8 @@ const tunnel = (): GlbNode => {
   const bore: Sdf = (x, y) => vault(x, y, T.inner, T.innerTop, 2.6);
   const outer: Sdf = (x, y) => vault(x, y, T.outer, T.outerTop, 2.6);
   // Half way along, a mouth in the west wall. Something hangs in it that is not concrete.
-  const mouth: Sdf = (x, y, z) => Math.max(vault(z, y, 1.02, 2.28, 2.8), x + 1.2);
+  const gate = swept([-2.25, 0.05, 0.86], [0, -1], 1.5, 0.86, 2.1);
+  const mouth: Sdf = (x, y, z) => Math.min(Math.max(vault(z, y, 1.02, 2.28, 2.8), x + 1.2), gate(x, y, z));
   const pipe: Sdf = (x, y, z) => Math.max(outer(x, y, z), -bore(x, y, z), -mouth(x, y, z), Math.abs(z) - T.half, -0.4 - y);
   const plate = (s: number): Sdf => (x, y, z) => Math.max(vault(x, y, 8.6, 6.7, 2.4), -bore(x, y, z), Math.abs(z - s * 10.75) - 0.3, -0.6 - y);
   const cap: Sdf = (x, y, z) => Math.max((y - tunnelMound(x, 0) - 0.04) * 0.8, Math.abs(x) - T.cap, Math.abs(z) - 10.6, (x < 0 && Math.abs(z) < 1.5 ? 2.7 : 2.2) - y, -outer(x, y, z) - 0.05);
@@ -243,14 +244,9 @@ const silhouette = (): GlbNode => ({ name: 'silhouette', error: 0.008, mesh: mes
   limb(-0.2, 1.3, 0, -0.27, 0.78, 0.04, 0.055, 0.04), limb(0.2, 1.3, 0, 0.27, 0.78, 0.04, 0.055, 0.04),
   limb(-0.09, 0.85, 0, -0.1, 0.04, 0, 0.085, 0.055), limb(0.09, 0.85, 0, 0.1, 0.04, 0, 0.085, 0.055)), [-0.4, -0.05, -0.25, 0.4, 1.75, 0.25], 0.045, { color: C.ink }) });
 
-/** Head and shoulders, in units of half a head. It is placed very far away. */
-const giant = (): GlbNode => ({ name: 'giant', error: 0.01, mesh: meshSdf(cut(blend(0.5,
-  ellipsoid(0, 0, 0, 0.95, 1.2, 0.95), limb(0, -0.9, 0, 0, -2.6, -0.1, 0.4, 0.55), ellipsoid(0, -3.5, -0.2, 2.7, 0.95, 1), limb(-2.3, -3.6, -0.2, -2.9, -6, 0, 0.6, 0.5), limb(2.3, -3.6, -0.2, 2.9, -6, 0, 0.6, 0.5)),
-union(ellipsoid(-0.34, 0.1, 0.95, 0.17, 0.24, 0.3), ellipsoid(0.34, 0.1, 0.95, 0.17, 0.24, 0.3)), 0.2), [-3.8, -6.2, -1.6, 3.8, 1.5, 1.6], 0.12, { color: C.sky }) });
-
 const size = 0.72;
 const smallChair = (): GlbNode => ({ name: 'chair', error: 0.003, mesh: meshSdf((x, y, z) => chairShape(x / size, y / size, z / size) * size, [-0.25, -0.02, -0.25, 0.25, 0.78, 0.25], 0.018, { color: C.sky, gloss: 0.3 }) });
 
 export const buildPlaces = (): GlbNode[] => [
-  ...bigTree(), ...park(), busStop(), ...yellowHouse(), tunnel(), ...tower(), ...fieldTv(), ...whiteDoor(), bloom(), silhouette(), giant(), smallChair(),
+  ...bigTree(), ...park(), busStop(), ...yellowHouse(), tunnel(), ...tower(), ...fieldTv(), ...whiteDoor(), bloom(), silhouette(), smallChair(),
 ];

@@ -1,5 +1,5 @@
 import type { Collider } from '@dimforge/rapier3d-compat';
-import { Color, Group, Mesh, MeshBasicMaterial, Vector3, type BufferGeometry, type Material, type Object3D, type PerspectiveCamera, type Scene } from 'three';
+import { Color, Group, Mesh, MeshBasicMaterial, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type PerspectiveCamera, type Scene } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
 import { comfort } from '../../config/comfort.ts';
@@ -12,12 +12,14 @@ import type { Interactable, InteractionSystem } from '../../interactions/Interac
 import { Station, seat } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { DenLighting, createDenMaterial } from '../../rendering/denMaterial.ts';
+import { CREATURES } from '../../config/creatures.ts';
+import { createDenCreatureMaterial } from '../../rendering/creatureMaterial.ts';
 import { createDollMaterial, createShadeMaterial } from '../../rendering/dollMaterial.ts';
 import { HIDDEN_LAYER } from '../../rendering/layers.ts';
-import type { Happy } from '../../entities/happy/Happy.ts';
+import { Creature } from '../../entities/creature/Creature.ts';
 import { Door } from '../hills/Door.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
-import { Television } from '../hills/Television.ts';
+import { TV_LAYER, Television } from '../hills/Television.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import anchors from './anchors.json';
 import { DENS_Y, PANTRY_SHIFT, ROOMS, denAt, inSight, type DenId } from './layout.ts';
@@ -39,6 +41,9 @@ const LOOSE = ['tall_chair', 'pouffe_a', 'pouffe_b'] as const;
 const ELSEWHERE = { tall_chair: [0, -11.6, 0.2], pouffe_a: [-3.8, -2.6, 0], pouffe_b: [-3.8, -2.6, 0.4] } as const;
 
 /** World 02. It is only in memory while somebody is in it or about to be. */
+/** Behind the pantry, against the far wall. */
+const SLEEPER = { x: 0.7, z: 70.2, tall: 6.2, wide: 2.6, facing: 0 } as const;
+
 export class BurrowsZone implements Zone {
   readonly id = 'burrows' as const;
   readonly passages: readonly Passage[] = [
@@ -52,8 +57,13 @@ export class BurrowsZone implements Zone {
   readonly root = new Group();
   pantry: Door | null = null;
   seated: string | null = null;
-  /** Whoever lives here, once there is a here. */
-  happy: Happy | null = null;
+  /** One of the first people that only the televisions and the mirror are shown. */
+  televised: Creature | null = null;
+  /** Some more of them, in the rows and in front of the sets. */
+  private readonly seats: Creature[] = [];
+  private readonly watching: Creature[] = [];
+  private sleeper: Group | null = null;
+  private sinceBreath = 0;
   /** Is there more behind the pantry than there should be? */
   private deep = false;
   private readonly stations = new Map<string, Station>();
@@ -94,7 +104,7 @@ export class BurrowsZone implements Zone {
   private async come(): Promise<boolean> {
     this.state = 'coming';
     try {
-      await Promise.all([this.s.assets.fetch('dens'), this.s.assets.fetch('happy')]);
+      await Promise.all([this.s.assets.fetch('dens'), this.s.assets.fetch('mender'), this.s.assets.fetch('sleeper'), this.s.assets.fetch('clay')]);
       this.build();
       this.state = 'ready';
       this.onReady();
@@ -189,6 +199,32 @@ export class BurrowsZone implements Zone {
       this.plants.push(mesh);
     }
 
+    // Taller than the room it sleeps in would be, if it stood.
+    const sleeper = (this.sleeper = new Group()), giant = assets.creature('sleeper').scene.clone();
+    giant.traverse((o) => { if (o instanceof Mesh) { o.material = createDenCreatureMaterial(o.material as MeshStandardMaterial, this.light); this.disposable.push(o.material as Material); } });
+    giant.scale.setScalar(SLEEPER.tall);
+    giant.rotation.y = SLEEPER.facing;
+    sleeper.position.set(SLEEPER.x, 0, SLEEPER.z);
+    sleeper.add(giant);
+    this.root.add(sleeper);
+    this.colliders.push(physics.addCylinder(SLEEPER.x, DENS_Y + 1.5, SLEEPER.z, 1.5, SLEEPER.wide));
+    const clay = (layer = 0): Creature => { const c = new Creature(assets, 'clay', (m) => createDenCreatureMaterial(m, this.light, undefined, CREATURES.clay.wash), layer); this.root.add(c.root); return c; };
+    this.televised = clay(TV_LAYER);
+    for (const [r, s, o] of [[0, 0, -0.5], [0, 1, 0.3], [1, 1, -0.5], [2, 0, 0.1]] as const) {
+      const [x, y, z, yaw] = anchors[`audience_${r}_${s}`] as [number, number, number, number], c = clay();
+      c.place(x, 0, z + o, yaw);
+      c.play('sit', { fade: 0, from: (r * 2 + s) * 0.17 });
+      c.settle();
+      c.sit(x, y, z + o);
+      this.seats.push(c);
+    }
+    const [wx, wy, wz, wyaw] = anchors.seat_sets as [number, number, number, number], one = clay();
+    one.place(wx, 0, wz, wyaw);
+    one.play('sit', { fade: 0 });
+    one.settle();
+    one.sit(wx + Math.sin(wyaw) * 0.14, wy + 0.06, wz + Math.cos(wyaw) * 0.14);
+    this.watching.push(one);
+
     // An audience, for whoever has the means to see one.
     const shade = createShadeMaterial();
     this.disposable.push(shade);
@@ -235,10 +271,13 @@ export class BurrowsZone implements Zone {
     this.root.clear();
     this.items.length = this.colliders.length = this.screens.length = this.portraits.length = this.disposable.length = this.chairs.length = this.plants.length = 0;
     this.nodes.clear(); this.stations.clear(); this.shades.clear();
-    this.pantry = null;
+    this.pantry = this.televised = this.sleeper = null;
+    this.seats.length = this.watching.length = 0;
     this.state = 'away';
     assets.release('dens');
-    assets.release('happy');
+    // The hills have some of the first people too, so their body is not let go.
+    assets.release('mender');
+    assets.release('sleeper');
   }
 
   reset(): void {
@@ -255,6 +294,8 @@ export class BurrowsZone implements Zone {
     this.setMoved(false);
     this.setDolls(false);
     this.setExtraBed(false);
+    this.setAudience(false);
+    this.setWatcher(false);
     for (const t of this.screens) t.set(false, false);
     // Two of them were never turned off.
     this.screens[2]!.set(true, false);
@@ -291,6 +332,13 @@ export class BurrowsZone implements Zone {
     if (on && !this.pantryBack) this.pantryBack = this.s.physics.addBox(16.5, DENS_Y + 1.05, -1.5, 0.16, 1.05, 0.85);
     if (!on && this.pantryBack) { this.s.physics.remove(this.pantryBack); this.pantryBack = null; }
   }
+
+  /** Are there any of the first people down here to be found? */
+  get company(): boolean { return this.seats.length > 0; }
+  get audience(): boolean { return this.seats.some((c) => c.root.visible); }
+  setAudience(on: boolean): void { for (const c of this.seats) c.root.visible = on; }
+  get watcher(): boolean { return this.watching.some((c) => c.root.visible); }
+  setWatcher(on: boolean): void { for (const c of this.watching) c.root.visible = on; }
 
   get hasExtraBed(): boolean { return this.extraBed !== null; }
   setExtraBed(on: boolean): void {
@@ -365,6 +413,16 @@ export class BurrowsZone implements Zone {
   update(dt: number, player: Vector3): void {
     this.time += dt;
     this.pantry!.update(dt, player);
+    // Nobody can be seen from two rooms away, and there are many bones.
+    for (const c of [...this.seats, ...this.watching]) if (c.root.visible && c.root.position.distanceToSquared(new Vector3(player.x, 0, player.z)) < 20 ** 2) c.update(dt);
+    if (player.z > 40) {
+      const k = (this.sinceBreath + dt) % 7.2;
+      if (k < this.sinceBreath) this.s.audio.play('breath', { bus: 'indoor', position: { x: SLEEPER.x, y: DENS_Y + 3, z: SLEEPER.z }, near: 4, volume: 0.8, echo: 0.6 });
+      this.sinceBreath = k;
+      // It fills with the first half of the sound and empties with the second.
+      const full = k < 2.6 ? Math.sin((k / 2.6) * (Math.PI / 2)) : Math.max(0, Math.cos(((k - 2.6) / 3.8) * (Math.PI / 2)));
+      this.sleeper!.scale.set(1 + full * 0.012, 1 + full * 0.02, 1 + full * 0.012);
+    }
     for (const t of this.screens) t.update(dt);
     // One amount of light for the wall of sets, by how many are on, and one for the parlour's.
     const { screens, parlour, stage, lamps } = this.light;

@@ -27,7 +27,7 @@ npm install
 npm run dev
 ```
 
-`npm run models` vuelve a esculpir los modelos y a calcular la luz de los interiores. Tarda varios minutos; se puede pedir una parte (`places`, `burrow`, `dens`, `happy`, `bag`) y una versión rápida (`-- dens --draft`). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
+`npm run models` vuelve a esculpir los modelos y a calcular la luz de los interiores. Tarda varios minutos; se puede pedir una parte (`places`, `burrow`, `dens`, `bag`) y una versión rápida (`-- dens --draft`). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
 
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Terror: director, acontecimientos y entidades](docs/TERROR.md)

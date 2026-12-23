@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 
-export type EntityId = 'distant' | 'unfinished' | 'happy' | 'first' | 'second' | 'other';
+export type EntityId = 'animal' | 'namer' | 'clay' | 'mender' | 'first' | 'second';
 
 /** What an entity may know about the player each frame. */
 export interface Observer {
@@ -22,6 +22,8 @@ export interface Entity {
   readonly id: EntityId;
   readonly active: boolean;
   readonly position?: Vector3;
+  /** Part of the place for as long as the run lasts: nobody waits for it to go, or sends it away. */
+  readonly still?: boolean;
   update(dt: number, observer: Observer): void;
   /** The world repeated and everything moved with the player. */
   shift(dx: number, dz: number): void;
@@ -40,7 +42,7 @@ export class EntityManager {
 
   add(e: Entity): void { this.entities.set(e.id, e); }
   get(id: EntityId): Entity | undefined { return this.entities.get(id); }
-  get anyActive(): boolean { return [...this.entities.values()].some((e) => e.active); }
+  get anyActive(): boolean { return [...this.entities.values()].some((e) => e.active && !e.still); }
   update(dt: number, o: Observer): void { for (const e of this.entities.values()) if (e.active) e.update(dt, o); }
   shift(dx: number, dz: number): void { for (const e of this.entities.values()) e.shift(dx, dz); }
   /** Tell everybody who is here. True if anyone took notice. */
@@ -48,5 +50,5 @@ export class EntityManager {
   film(taking: boolean): void { for (const e of this.entities.values()) if (e.active) e.onFilm?.(taking); }
   /** The nearest of those who are somewhere in particular. */
   nearest(p: Vector3): number { let d = Infinity; for (const e of this.entities.values()) if (e.active && e.position) d = Math.min(d, e.position.distanceTo(p)); return d; }
-  dismissAll(): void { for (const e of this.entities.values()) e.dismiss(); }
+  dismissAll(): void { for (const e of this.entities.values()) if (!e.still) e.dismiss(); }
 }

@@ -9,9 +9,10 @@ export const fieldTelevision: HorrorEvent = {
   id: 'field_television',
   limit: 2,
   cooldown: 500,
-  weight: (c) => (!c.indoors && between(distanceTo(c, 'tv'), 9, 55) && !c.hills.places.television.on && !c.distant.active ? 2.6 : 0),
+  weight: (c) => (!c.indoors && between(distanceTo(c, 'tv'), 9, 55) && !c.hills.places.television.on && !c.entitiesActive && c.televised ? 2.6 : 0),
   begin: (c) => {
     const tv = c.hills.places.television, figure = c.televised, { field } = c.hills;
+    if (!figure) return null;
     let t = 0, watched = 0;
     figure.root.visible = false;
     tv.set(true, true);
@@ -27,9 +28,9 @@ export const fieldTelevision: HorrorEvent = {
         if (watched > 7 && now.count('field_television') > 1) {
           // Between the camera and the place where the player is, with its back to the camera.
           const cam = tv.camera.position, k = 0.45, x = cam.x + (now.player.x - cam.x) * k, z = cam.z + (now.player.z - cam.z) * k;
+          if (!figure.root.visible) figure.play('stand', { fade: 0 });
           figure.root.visible = true;
-          figure.place(x, field.height(x, z) - 1.1, z, Math.atan2(now.player.x - x, now.player.z - z));
-          figure.headTurn = 0;
+          figure.place(x, field.height(x, z) - 0.02, z, Math.atan2(now.player.x - x, now.player.z - z));
           figure.update(dt);
         }
         if (t < 100 && watched < 24) return false;

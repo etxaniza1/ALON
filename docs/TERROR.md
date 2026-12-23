@@ -19,7 +19,10 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
-| `on_the_hill` | Alguien está de pie en una colina | Fuera | 5 |
+| `on_the_hill` | El animal pasta en una colina lejana | Fuera, pasados 210 s | 3 |
+| `no_word` | El que nombra señala algo y no le sale la palabra | Fuera, pasados 9 minutos | 2 |
+| `first_people` | Donde el jugador descansó hay ahora alguien de barro, en la misma postura. Se queda para siempre | Pasados 5 minutos, lejos y sin mirar | 4-6 |
+| `put_right` | La casa está como al principio: puertas cerradas, televisor apagado, mesa para uno | Haberla dejado revuelta y estar lejos | 2 |
 | `stillness` | El viento, la hierba y las nubes se detienen; el columpio se mueve | Fuera | 2 |
 | `extra_steps` | El jugador se para y se oyen dos o tres pasos más detrás | Fuera, tras andar un rato | 3 |
 | `second_place` | La mesa de la cocina aparece puesta para dos, y se queda así | Haber visto la cocina y no estar en ella | 1 |
@@ -56,20 +59,28 @@ Los valores están en `CONFIG.director` y `RARITY`.
 | `other_view` | Las ventanas pintadas muestran otro exterior | No verlas | 2 |
 | `lamps_out` | Se va la luz de la sala unos segundos | Estar en ella | 2 |
 | `pantry` | La despensa da a un pasillo, y el pasillo a un salón que no cabría ahí. Dura mientras haya alguien dentro | Conocer la cocina; raro, con prioridad | 2 |
-| `the_show` | El programa se emite como siempre | No ver el plató | 3 |
-| `he_watches` | Alguien muy cerca de los televisores | No ver esa sala | 2 |
-| `he_faces` | Alguien de cara a la pared | Pasados 200 s | 3 |
-| `he_visits` | Viene a ver quién es | Pasados 90 s sin nadie; intenso | 4 |
+| `the_rows` | Las butacas del plató están ocupadas, mirando un escenario vacío | No ver el plató, pasados 5 minutos | 1 |
+| `they_watch` | Uno de ellos, solo, frente a los televisores | Conocer el salón y no ver esa sala | 1 |
+| `it_mends` | Golpecitos de trabajo dos salas más allá | Pasados 180 s | 4 |
+| `it_visits` | Viene a ver qué se ha tocado | Haberla oído antes; intenso | 3 |
 
 Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
-## La figura lejana (`src/entities/distant/`)
+## Quién hay (`src/entities/`)
 
-Busca una cresta visible donde su silueta quede contra el cielo, siempre fuera de cámara. Mira al jugador. Si se la observa unos 7 segundos inclina la cabeza; a los 15 levanta un brazo. Si se deja de mirar puede cambiar de sitio o desaparecer. A menos de 52 m se da la vuelta y se marcha por donde antes se la pierda de vista. No se la puede alcanzar.
+El mundo está casi vacío. Nadie aparece al principio, nadie sale al paso y nadie explica nada. Cada uno tiene una sola tarea y está solo en ella. Los cuerpos y sus medidas están en `src/config/creatures.ts`; `Creature` mueve uno (esqueleto, animaciones y cuello) y no decide nada.
 
-## El gigante (`src/entities/first/`)
+| Quién | Qué hace | Cuándo se deja ver |
+|---|---|---|
+| **El animal** (`wanderer/`) | Pasta, respira, mira alrededor. Es todos los animales a la vez | Lejos, desde los tres minutos y medio |
+| **El que nombra** (`wanderer/`) | Se para ante una cosa, levanta el brazo y no encuentra la palabra | Lejos, desde los nueve minutos |
+| **Los de barro** (`clay/`) | Aprenden a ser alguien de quien haya cerca: están donde el jugador se sentó o se quedó quieto, haciendo lo mismo. No siguen a nadie. Se guardan con la partida | Desde los cinco minutos, uno a uno |
+| **La que repara** (`mender/`) | Arregla paredes donde no hay nadie. Se la oye mucho más de lo que se la ve | The Burrows |
+| **El que descansa** (`BurrowsZone`) | Duerme sentado y respira. No se despierta | Tras la despensa, cuando no es una despensa |
+| **El que sostiene** (`first/`) | Medio enterrado detrás de la última línea de colinas, con los brazos en alto. Si se lo mira unos 11 segundos, se hunde | Pasados ocho minutos; rarísimo |
 
-Asoma detrás de la línea de colinas, casi del color del aire. Gira la cabeza muy despacio. Si se lo mira unos 11 segundos, se hunde.
+- El animal y el que nombra llegan y desaparecen solo donde no se los mira. Si alguien se acerca se van sin prisa y no se los puede alcanzar; si el terreno no los tapa, acaban deshaciéndose a lo lejos.
+- La que repara se detiene a medio gesto cuando la miran y espera a que la dejen sola. Se acerca a ver qué se ha tocado, y como mucho queda detrás. A partir del tercer encuentro puede alargar una mano: no hay muerte ni pantalla final; los ojos se abren en otra parte y a menudo falta una herramienta, que está en el mostrador de la tienda.
 
 ## La presencia de más (`src/entities/second/`)
 
@@ -87,11 +98,11 @@ No hay armas y ninguna elimina a nadie para siempre. Cada una está siempre en e
 
 | Herramienta | Dónde, la primera vez | Para qué sirve | Cómo reaccionan |
 |---|---|---|---|
-| Linterna | Túnel | Alumbra; revela dibujos en algunas paredes. Falla cerca de alguien | El presentador aparta la cara |
+| Linterna | Túnel | Alumbra; revela dibujos en algunas paredes. Falla cerca de alguien | La que repara se queda quieta |
 | Prismáticos | Torre | Acercan, y dejan ver figuras que a simple vista no están | |
-| Cámara | Casa amarilla | Foto que se revela en la mano y queda guardada. Capta lo que no se ve | El presentador posa; la figura lejana se marcha |
+| Cámara | Casa amarilla | Foto que se revela en la mano y queda guardada. Capta lo que no se ve | La que repara se va; los de barro levantan una mano |
 | Radio | Parada del autobús | Capta el otro mundo. El ruido crece cuando hay alguien cerca | |
-| Caja de música | Tienda | Suena 15 s, y su melodía se extiende | El presentador baila; la figura lejana se queda a escuchar |
+| Caja de música | Tienda | Suena 15 s, y su melodía se extiende | Todos dejan lo que hacen y escuchan |
 | Espejo | The Burrows | Muestra lo que hay detrás. A veces, a alguien que no está | |
 | Borrador | The Burrows | Tres usos. Hace desaparecer un rato a quien se tenga delante, o corta lo que esté pasando | Vuelve al cabo de un par de minutos |
 

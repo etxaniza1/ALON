@@ -119,6 +119,9 @@ export class HillsZone implements Zone {
     this.outdoors.add(this.terrain.group, ...this.grass.map((g) => g.group));
   }
 
+  /** Somebody who belongs to the place. */
+  add(what: Group): void { this.outdoors.add(what); }
+
   enter(): void { this.s.scene.add(this.root); }
   exit(): void {
     this.root.removeFromParent();

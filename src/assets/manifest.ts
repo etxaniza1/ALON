@@ -4,14 +4,19 @@ export const MANIFEST = {
     burrow: 'models/burrow.glb',
     landmarks: 'models/landmarks.glb',
     places: 'models/places.glb',
-    distant: 'models/distant.glb',
     bends: 'models/bends.glb',
     bag: 'models/bag.glb',
   },
   /** Fetched when somebody is on the way there, and let go when they are far from it. */
   later: {
     dens: 'models/dens.glb',
-    happy: 'models/happy.glb',
+    mender: 'models/creatures/mender.glb',
+    sleeper: 'models/creatures/sleeper.glb',
+    // Whoever lives in the hills. On their way while the title is on screen.
+    clay: 'models/creatures/clay.glb',
+    animal: 'models/creatures/animal.glb',
+    namer: 'models/creatures/namer.glb',
+    holder: 'models/creatures/holder.glb',
   },
   textures: {
     clouds: 'textures/clouds.webp',

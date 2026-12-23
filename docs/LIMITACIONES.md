@@ -6,7 +6,7 @@
 - **Descarga.** Unos 6,3 MB al empezar, de los que 1,7 son el motor de físicas, y otros 4,3 al acercarse por primera vez al segundo mundo (medido en la web, que comprime los modelos).
 - **Mundos.** Existen The Hills y The Burrows. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
 - **Manos.** Las herramientas se ven en primera persona, pero sin manos que las sujeten.
-- **Presentador.** Su boca y sus dedos no se mueven, y no sale del segundo mundo.
+- **Seres.** No tienen expresión facial: no la necesitan, pero tampoco podrían. El animal solo tiene animación de andar; quieto, respira y mueve la cabeza sobre un paso detenido. La que repara no sale del segundo mundo. En el terreno inclinado los pies no se adaptan a la pendiente.
 - **Segundo mundo sin conexión.** Se descarga al acercarse a un paso. Si no llega, la puerta del túnel no se puede abrir; se reintenta en la siguiente visita.
 - **Memoria entre partidas.** Influye en qué ocurre, en dónde están las herramientas y en la contaminación. Los recorridos se guardan, pero todavía no aparecen en el juego.
 - **Parque.** Sus columpios se mueven pero no se pueden usar; el del árbol grande sí. El tiovivo y el balancín se empujan, pero no se montan.

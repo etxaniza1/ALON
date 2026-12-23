@@ -66,14 +66,19 @@ export class Television implements Interactable {
         uniform sampler2D uFeed;
         uniform float uLive, uPower, uTime, uProgramme;
         float n1(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
-        vec3 host(vec2 p, float k) {
-          vec3 c = mix(vec3(0.62, 0.3, 0.36), vec3(0.72, 0.42, 0.44), step(0.5, fract(p.x * 7.0)));
-          vec2 q = (p - vec2(0.5 + 0.02 * sin(uTime * 0.9), 0.5 + 0.012 * abs(sin(uTime * 2.6)))) * vec2(1.33, 1.0) / k;
-          c = mix(vec3(0.93, 0.7, 0.2), c, smoothstep(0.0, 0.008, length((q + vec2(0.0, 0.5)) * vec2(0.8, 1.0)) - 0.3));
-          c = mix(vec3(0.95, 0.8, 0.62), c, smoothstep(0.0, 0.008, length(q) - 0.25));
-          for (int i = 0; i < 2; i++) { vec2 e = q - vec2(i == 0 ? -0.085 : 0.085, 0.05); c = mix(vec3(0.98), c, smoothstep(0.0, 0.006, length(e) - 0.058)); c = mix(vec3(0.03), c, smoothstep(0.0, 0.006, length(e) - 0.03)); }
-          float a = atan(q.x, -q.y); float m = abs(length(q * vec2(0.8, 1.0)) - 0.135) - 0.008; if (abs(a) < 1.05) c = mix(vec3(0.3, 0.06, 0.05), c, smoothstep(0.0, 0.006, m));
-          return c;
+        // Somebody of clay before a curtain, very still, with nothing where a face goes.
+        vec3 sitter(vec2 p, float k) {
+          float fold = sin(p.x * 46.0 + 1.6 * sin(p.x * 9.0));
+          vec3 c = vec3(0.3, 0.34, 0.33) * (0.8 + 0.2 * fold) * (0.62 + 0.5 * p.y);
+          vec2 q = (p - vec2(0.5 + 0.004 * sin(uTime * 0.7), 0.52 + 0.004 * sin(uTime * 1.1))) * vec2(1.33, 1.0) / k;
+          float lump = 0.006 * sin(q.x * 31.0 + q.y * 17.0) + 0.004 * sin(q.y * 53.0 - q.x * 21.0);
+          float head = length(q * vec2(1.16, 0.92)) - 0.2 + lump, neck = max(abs(q.x) - 0.075 - 0.25 * max(0.0, -q.y - 0.24), q.y), shoulder = length((q + vec2(0.0, 0.74)) * vec2(0.86, 1.0)) - 0.4 + lump;
+          float d = min(min(head, max(neck, -q.y - 0.5)), shoulder), side = smoothstep(-0.24, 0.26, q.x + 0.25 * q.y);
+          vec3 clay = mix(vec3(0.72, 0.64, 0.55), vec3(0.3, 0.25, 0.22), side) * (1.0 + 7.0 * lump);
+          // Two thumbs were pressed there once, and that was as far as it went.
+          for (int i = 0; i < 2; i++) { vec2 e = (q - vec2(i == 0 ? -0.07 : 0.066, 0.035)) * vec2(1.0, 0.8); clay *= 1.0 - 0.4 * smoothstep(0.05, 0.012, length(e)); }
+          clay *= 1.0 - 0.45 * smoothstep(-0.15, -0.24, q.y) * step(shoulder, head + 0.3) * smoothstep(-0.42, -0.3, q.y);
+          return mix(clay, c * (1.0 - 0.35 * smoothstep(0.09, 0.0, d)), smoothstep(0.0, 0.008, d));
         }
         vec3 card(vec2 p) {
           vec3 c = mix(vec3(0.5, 0.78, 0.95), vec3(0.16, 0.42, 0.86), p.y);
@@ -93,8 +98,8 @@ export class Television implements Interactable {
             c = vec3(texture2D(uFeed, u + vec2(0.0025, 0.0)).r, texture2D(uFeed, u).g, texture2D(uFeed, u - vec2(0.0025, 0.0)).b);
             c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.62);
           } else if (uProgramme < 0.5) c = card(p + vec2(hold, 0.0));
-          else if (uProgramme < 1.5) c = host(p + vec2(hold, 0.0), 0.62);
-          else if (uProgramme < 2.5) c = host(p + vec2(hold, 0.0), 1.9);
+          else if (uProgramme < 1.5) c = sitter(p + vec2(hold, 0.0), 0.62);
+          else if (uProgramme < 2.5) c = sitter(p + vec2(hold, 0.0), 1.9);
           else c = vec3(0.16, 0.18, 0.2) + 0.16 * n1(floor(p * vec2(160.0, 120.0)) + floor(uTime * 12.0));
           c *= 0.86 + 0.14 * sin(p.y * 520.0);
           c *= 1.0 - 0.1 * smoothstep(0.0, 0.2, fract(p.y * 0.5 - uTime * 0.11)) * step(fract(p.y * 0.5 - uTime * 0.11), 0.2);

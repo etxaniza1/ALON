@@ -5,7 +5,7 @@ export const extraSteps: HorrorEvent = {
   id: 'extra_steps',
   limit: 3,
   cooldown: 260,
-  weight: (c) => (!c.indoors && c.walkingFor > 7 && !c.distant.active ? 2 : 0),
+  weight: (c) => (!c.indoors && c.walkingFor > 7 && !c.entitiesActive ? 2 : 0),
   begin: (c) => {
     let waiting = 0, steps = 0, next = 0, gap = 0.47;
     const total = c.rng() < 0.6 ? 2 : 3;

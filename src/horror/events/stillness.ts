@@ -16,7 +16,7 @@ export const stillness: HorrorEvent = {
       update(dt, now) {
         t += dt;
         if (t > 7 && !now.indoors) this.witnessed = true;
-        if (t > 8 && company && !joined) { joined = true; if (!now.indoors && !now.distant.active) now.distant.appear(now.observer, 90, 190); }
+        if (t > 8 && company && !joined) { joined = true; if (!now.indoors && !now.entitiesActive) now.animal.appear(now.observer, 90, 190); }
         if (t > swingAt && !swung) { swung = true; now.hills.landmarks.push(0.42); }
         if (t < hold) return false;
         now.ambience.setWind(1, 9);

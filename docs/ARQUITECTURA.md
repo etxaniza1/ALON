@@ -33,6 +33,12 @@
 - `GrassField` coloca la hierba en la GPU leyendo las alturas de una textura.
 - La casa no es otro nivel. Está excavada en la colina a escala real; el terreno tiene un hueco solo bajo el porche.
 
+### Los cuerpos
+
+Los de las colinas (`public/models/creatures/`) se piden detrás del título, en `Game.gather`: nadie espera por ellos, y si no llegan el mundo sigue, más vacío. `AssetLoader` quita a cada animación el avance propio; quien camina avanza en el juego a la velocidad a la que van sus pies (`pace`). Cuando un paso no se apoya bien, `gait` toma las piernas de otra animación. `check:play --only=feet` mide que no floten ni patinen.
+
+Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`) y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada.
+
 ### Dos mundos y el paso entre ellos
 
 The Burrows vive 200 m por debajo, en otras coordenadas, y no comparte luz ni horizonte con las colinas. `burrows/layout.ts` es la única definición de sus salas, pasillos y recodos; la usan el juego, las pruebas y las herramientas de modelado.
@@ -46,7 +52,7 @@ Se pasa andando por un recodo (`Bends`): el mismo pasillo curvo existe en los do
 
 La puerta del túnel no ofrece «Abrir» hasta que lo de abajo está cargado. La trampilla solo se abre desde dentro; una vez usada, funciona por los dos lados.
 
-`Game.updateBelow` carga `dens.glb`, `happy.glb` y sus colisiones al acercarse a un paso, y los libera al alejarse un buen rato.
+`Game.updateBelow` carga `dens.glb`, la que repara, el que descansa y sus colisiones al acercarse a un paso, y los libera al alejarse un buen rato.
 
 ### Añadir una zona
 

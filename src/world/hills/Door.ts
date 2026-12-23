@@ -103,6 +103,8 @@ export class Door implements Interactable {
     this.q.setFromAxisAngle(UP, this.amount * this.o.swing);
     this.node.quaternion.copy(this.q);
     this.physics.rotate(this.body, this.q);
+    // Wide open it lies in the wall made for it. Whoever comes past meets the wall, not the edge of the leaf.
+    this.physics.solid(this.body, this.amount < 1);
     // Aim for the handle side of the leaf, wherever it is now.
     const [x, z] = this.tip(this.amount);
     this.position.set(this.base.x + (x - this.base.x) * 0.62, this.base.y + Math.min(1.05, this.o.height * 0.55), this.base.z + (z - this.base.z) * 0.62);

@@ -3,7 +3,7 @@ import type { GlbNode } from './glb.ts';
 import { emptyMesh, filterTriangles, merge, meshSdf, type Bounds, type Look, type Mesh } from './mesher.ts';
 import {
   blend, both, box, cut, cylinder, cylinderZ, displace, ellipsoid, lathe, limb, move, segmentDistance,
-  sphere, torusY, torusZ, turnY, union, vault, type Sdf,
+  sphere, swept, torusY, torusZ, turnY, union, vault, type Sdf,
 } from './sdf.ts';
 import { C } from './palette.ts';
 
@@ -32,13 +32,20 @@ const rooms = blend(
   passage(3.6, -1.3, 5.6, -1.3, 0.95, 2.2),
   passage(-3.8, -1.7, -5.8, -1.7, 0.55, 2.02),
   passage(0, -4.4, 0, -8.1, 0.78, 2.12),
-  passage(0, -7.5, -2.0, -7.5, 0.5, 1.98),
+  passage(0, -7.5, -2.0, -7.5, 0.62, 2.02),
   passage(0, -8.2, 0, -10.0, 0.52, 1.18),
   room(NOOK),
 );
 /** From the lowest room towards the bend that leads out of this world. It stops where the hatch hangs. */
 const stub: Sdf = (x, y, z) => Math.max(vault(segmentDistance(x, z, 0.5, -10.75, 2.4, -10.75), y - F, 0.64, 1.26, 2.8), x - 1.5);
-export const cavity: Sdf = (x, y, z) => Math.max(Math.min(rooms(x, y, z), stub(x, y, z)), burrowFloor(z) - y);
+/** Room in the walls for each door to stand open. */
+const openings = union(
+  swept([-0.72, 0, DOOR_Z - 0.06], [1, 0], 1.52, 0.73, 2.01),
+  swept([-4.72, F, -1.7 + 0.54], [0, -1], 1.6, 0.54, 1.98),
+  swept([-0.54, F, -9.6], [1, 0], 1.72, 0.56, 1.2),
+  swept([1.48, F, -10.15], [0, -1], 1.45, 0.6, 1.2),
+);
+export const cavity: Sdf = (x, y, z) => Math.max(Math.min(rooms(x, y, z), stub(x, y, z), openings(x, y, z)), burrowFloor(z) - y);
 
 const porch: Sdf = (x, y, z) => {
   const lip = 0.16 * Math.exp(-(((z - 9.28) / 0.2) ** 2));

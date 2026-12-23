@@ -4,7 +4,7 @@ import type { GlbNode } from './glb.ts';
 import { ellipsoid, limb, lift, make, metal, set, sheet, span, sphere } from './kit.ts';
 import { filterTriangles, merge, meshSdf, type Mesh } from './mesher.ts';
 import { C } from './palette.ts';
-import { blend, both, box, cut, cylinder, cylinderZ, displace, lathe, torusY, torusZ, union, vault, type Sdf } from './sdf.ts';
+import { blend, both, box, cut, cylinder, cylinderZ, displace, lathe, swept, torusY, torusZ, union, vault, type Sdf } from './sdf.ts';
 
 /** The Burrows: rooms dug one into another, and everything that somebody has put in them. */
 
@@ -26,6 +26,13 @@ way(BENDS.pantry.points.map(([x, z]) => [x + PANTRY_SHIFT[0], z + PANTRY_SHIFT[1
 /** The cupboard as it usually is: a niche in front of the bend. */
 DUG.push({ sdf: box(16.2, 1, -1.5, 0.55, 1.08, 0.8, 0.06), box: [15.6, -2.4, 16.8, -0.6], h: 2.2 });
 
+/** Room in the walls for each door to stand open. */
+const OPENINGS: Dug[] = [
+  { sdf: swept([10.75, 0, 14.36], [0, -1], 1.5, 0.86, 2.1), box: [8.8, 12.4, 11.1, 14.7], h: 2.2 },
+  { sdf: swept([-22.42, 0, 2.05], [0, -1], 1.45, 0.6, 1.2), box: [-22.7, 0.6, -21, 2.4], h: 1.3 },
+  ...[[0, 0], PANTRY_SHIFT].map(([dx, dz]) => ({ sdf: swept([15.98 + dx!, 0, -2.18 + dz!], [0, 1], 1.55, 0.68, 1.98), box: [15.7 + dx!, -2.5 + dz!, 17.6 + dx!, -0.6 + dz!] as Dug['box'], h: 2.1 })),
+];
+
 const inBend = (x: number, z: number): 'tunnel' | 'crawl' | null => (x > 3.6 && z > 7.3 && z < 20 ? 'tunnel' : x < -18.4 && z > -4 ? 'crawl' : null);
 
 const CELL = 0.1, CHUNK = 80;
@@ -37,7 +44,7 @@ const shells = (): { name: string; mesh: Mesh }[] => {
       const lx = i * CHUNK * CELL, lz = k * CHUNK * CELL, hx = lx + CHUNK * CELL, hz = lz + CHUNK * CELL;
       const near = DUG.filter((d) => d.box[0] < hx + 0.8 && d.box[2] > lx - 0.8 && d.box[1] < hz + 0.8 && d.box[3] > lz - 0.8);
       if (!near.length) continue;
-      const open = blend(0.3, ...near.map((d) => d.sdf)), top = Math.max(...near.map((d) => d.h)) + 0.4;
+      const doors = OPENINGS.filter((d) => d.box[0] < hx + 0.8 && d.box[2] > lx - 0.8 && d.box[1] < hz + 0.8 && d.box[3] > lz - 0.8).map((d) => d.sdf), open = union(blend(0.3, ...near.map((d) => d.sdf)), ...doors), top = Math.max(...near.map((d) => d.h)) + 0.4;
       const solid: Sdf = (x, y, z) => -Math.max(open(x, y, z), -y, x - 11.06 + (z > 10 && z < 20 ? 0 : -1e3), -22.5 - x - (z > -4 && z < 6 ? 0 : 1e3));
       const m = meshSdf(solid, [lx - CELL, -0.3, lz - CELL, hx - 1e-6, top, hz - 1e-6], CELL, { color: '#ffffff', pattern: 1 });
       if (!m.index.length) continue;
@@ -69,7 +76,7 @@ const window_ = merge(
   make(0.032, span(0.75, -0.75, 0.75, 0.3), [union(torusZ(0, 0, 0.04, 0.6, 0.085), cut(cylinderZ(0, 0, -0.1, 0.64, 0.14, 0.03), cylinderZ(0, 0, 0.05, 0.56, 0.2, 0.01))), { color: C.white, gloss: 0.3 }],
     [cylinderZ(0, 0, -0.04, 0.57, 0.03, 0.01), { color: '#ffffff', dayGlow: 0.9, pattern: 3 }]),
   make(0.02, span(0.62, -0.62, 0.62, 0.08), [union(limb(0, -0.56, 0.03, 0, 0.56, 0.03, 0.024), limb(-0.56, 0, 0.03, 0.56, 0, 0.03, 0.024)), { color: C.white }]));
-const rug = (r: number, color: string): Mesh => make(0.05, span(r + 0.1, -0.05, 0.08, r + 0.1), [cylinder(0, 0.0, 0, r, 0.035, 0.02), { color, pattern: 2 }]);
+const rug = (r: number, color: string): Mesh => make(0.028, span(r + 0.1, -0.06, 0.08, r + 0.1), [cylinder(0, 0.0, 0, r, 0.035, 0.02), { color, pattern: 2 }]);
 
 /** A television with its feet on the ground. `k` scales it. The picture is a separate sheet. */
 const setBody = (color: string): Mesh => {
@@ -110,11 +117,23 @@ const bedLamp = make(0.024, span(0.2, -0.03, 0.72, 0.2), [blend(0.04, cylinder(0
 const block = (color: string, s = 0.09): Mesh => make(0.022, span(s + 0.03, -0.02, s * 2 + 0.03, s + 0.03), [box(0, s, 0, s, s, s, 0.02), { color, gloss: 0.3 }]);
 const ball = (color: string, r: number): Mesh => make(r / 6, span(r * 1.1, 0, r * 2.1, r * 1.1), [sphere(0, r, 0, r), { color, pattern: 5, gloss: 0.4 }]);
 const rings = merge(...[C.lilac, C.tomato, C.butter, C.sky].map((color, i) => make(0.018, span(0.2, 0, 0.42, 0.2), [torusY(0, 0.05 + i * 0.085, 0, 0.13 - i * 0.025, 0.044), { color, gloss: 0.4 }])));
-/** Small, soft, and all the same. */
-export const doll = merge(
-  make(0.013, span(0.12, 0, 0.36, 0.1), [blend(0.03, ellipsoid(0, 0.11, 0, 0.075, 0.09, 0.062), limb(-0.03, 0.05, 0.02, -0.05, 0.025, 0.07, 0.026), limb(0.03, 0.05, 0.02, 0.05, 0.025, 0.07, 0.026), limb(-0.06, 0.15, 0, -0.09, 0.07, 0.03, 0.02), limb(0.06, 0.15, 0, 0.09, 0.07, 0.03, 0.02)), { color: C.butter }],
-    [ellipsoid(0, 0.255, 0, 0.088, 0.08, 0.08), { color: '#f7dcc0' }], [blend(0.01, sphere(0, 0.335, 0, 0.014), sphere(0.01, 0.35, 0.004, 0.012)), { color: C.sky }]),
-  make(0.007, [-0.06, 0.2, 0.04, 0.06, 0.3, 0.1], [union(sphere(-0.032, 0.268, 0.069, 0.013), sphere(0.032, 0.268, 0.069, 0.013), limb(-0.03, 0.232, 0.073, 0, 0.221, 0.078, 0.005), limb(0.03, 0.232, 0.073, 0, 0.221, 0.078, 0.005)), { color: C.ink, gloss: 0.8 }]));
+const CLAY = '#c9b6a0';
+/**
+ * Small people of raw clay, sitting, as somebody would make them who had never seen one: no face, only
+ * where the thumbs were. `lacks` leaves something out.
+ */
+const person = (lacks: 'nothing' | 'arm' | 'head' = 'nothing'): Mesh => {
+  const parts: Sdf[] = [ellipsoid(0, 0.105, 0, 0.066, 0.1, 0.055), limb(-0.03, 0.045, 0.01, -0.052, 0.03, 0.105, 0.025), limb(0.03, 0.045, 0.01, 0.047, 0.028, 0.115, 0.024),
+    ellipsoid(-0.054, 0.045, 0.118, 0.021, 0.03, 0.017), ellipsoid(0.049, 0.043, 0.128, 0.021, 0.03, 0.017), limb(-0.052, 0.168, 0, -0.07, 0.085, 0.052, 0.0165)];
+  if (lacks !== 'arm') parts.push(limb(0.052, 0.168, 0, 0.074, 0.08, 0.045, 0.0165));
+  if (lacks !== 'head') parts.push(limb(0, 0.18, 0, 0, 0.225, 0.004, 0.022), ellipsoid(0, 0.262, 0.006, 0.047, 0.058, 0.05));
+  const eyes = union(ellipsoid(-0.018, 0.27, 0.06, 0.012, 0.016, 0.017), ellipsoid(0.02, 0.267, 0.06, 0.013, 0.015, 0.017));
+  const body = cut(blend(0.022, ...parts), union(eyes, sphere(0.02, 0.14, 0.066, 0.017), sphere(-0.03, 0.11, 0.066, 0.015)), 0.008);
+  // Pressed together by hand.
+  return make(0.0085, span(0.13, 0, 0.35, 0.16), [displace(body, (x, y, z) => 0.0016 * Math.sin(x * 71 + y * 53) * Math.sin(z * 67 - y * 41)), { color: CLAY }]);
+};
+export const doll = person();
+const dolls = [doll, person('arm'), doll, person('head')];
 
 const shelf = (w: number, rows: number, color: string): Mesh => {
   const H = rows * 0.46 + 0.1, holes: Sdf[] = [];
@@ -348,7 +367,7 @@ const shop = (): void => {
       for (let k = 0; k < 5; k++) {
         const o = (k - 2) * 0.38, px = x + c * o + s * 0.07, pz = z - s * o + c * 0.07, y = 0.115 + row * 0.46, v = (i * 7 + row * 5 + k * 3) % 11;
         // The third shelf holds only one kind of thing.
-        if (row === 2) { kept.push(set(doll, px, pz, yaw, y)); turned.push(set(doll, px, pz, Math.atan2(7 - px, -13.3 - pz), y)); }
+        if (row === 2) { const d = dolls[(i * 5 + k) % 7] ?? doll; kept.push(set(d, px, pz, yaw, y)); turned.push(set(d, px, pz, Math.atan2(7 - px, -13.3 - pz), y)); }
         else if (v < 3) put('shop', set(block([C.tomato, C.sky, C.mint][v]!, 0.085), px, pz, yaw + v, y));
         else if (v < 6) put('shop', set(ball([C.butter, C.pink, C.sky][v - 3]!, 0.12), px, pz, v, y));
         else if (v < 8) put('shop', set(rings, px, pz, yaw, y, 0.8));
@@ -452,7 +471,7 @@ const roundTableShape: Sdf = blend(0.08, cylinder(0, 0.71, 0, 0.65, 0.032, 0.03)
 
 const vast = (): void => {
   const V = ROOMS.vast, k = 4.4;
-  put('vast', set(chair(C.tomato), V.x - 3.2, V.z - 1.4, 0.9, 0, k * 1.15));
+  // Where a chair of this size would be, there is somebody of this size. It is not part of the furniture.
   put('vast', set(roundTable(0.75, 0.86, C.white), V.x + 1.4, V.z - 3.6, 0, 0, k));
   put('vast', set(ball(C.sky, 0.3), V.x - 4.6, V.z + 4.2, 1, 0, k));
   put('vast', set(block(C.butter, 0.18), V.x + 0.6, V.z + 5.6, 0.5, 0, k)); put('vast', set(block(C.lilac, 0.18), V.x + 2.9, V.z + 5.2, 0.1, 0, k));
@@ -498,7 +517,7 @@ export const buildDens = (): DenParts => {
   return {
     shells: all.filter((s) => s.name.startsWith('shell')).map((s) => ({ ...s, error: 0.012, lockBorder: true })),
     bends: all.filter((s) => s.name.startsWith('bend')).map((s) => ({ ...s, error: 0.012, lockBorder: true })),
-    furniture: Object.entries(rooms).map(([id, m]) => ({ name: `set_${id}`, mesh: merge(...m), error: id === 'ways' ? 0.02 : 0.004 })),
+    furniture: Object.entries(rooms).map(([id, m]) => ({ name: `set_${id}`, mesh: merge(...m), error: id === 'ways' ? 0.005 : 0.003 })),
     extras, joined: joined(), anchors,
   };
 };
