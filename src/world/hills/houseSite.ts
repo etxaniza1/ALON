@@ -52,6 +52,9 @@ export const WAYS_OUT = { door: { x: ROOMS.cellar[0], z: -1.3 }, hatch: { x: ROO
 /** Photographs in the hall, on the wall of the bedroom. */
 export const PICTURES = { x: -0.6, y: HOUSE.floor + 1.5, z: [-2.35, -3.1, -3.85], half: [0.26, 0.195] } as const;
 
+/** The glass above the basin: just in front of the one modelled in its frame. */
+export const MIRROR = { x: 2.9, y: HOUSE.floor + 1.45, z: -3.668, half: [0.243, 0.313] } as const;
+
 /** Whole one-metre cells of the lawn, by their centre, that the house stands on. */
 export const underHouse = (x: number, z: number): boolean => Math.abs(x) < 5 && z > -5 && z < 4;
 

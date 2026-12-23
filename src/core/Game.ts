@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Color, Vector3 } from 'three';
 import { AssetLoader } from '../assets/AssetLoader.ts';
 import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
@@ -20,11 +20,13 @@ import { TouchControls } from '../input/TouchControls.ts';
 import { InteractionSystem } from '../interactions/InteractionSystem.ts';
 import type { Station } from '../interactions/Station.ts';
 import { PhysicsWorld } from '../physics/PhysicsWorld.ts';
+import { Body } from '../player/Body.ts';
 import { CameraRig } from '../player/CameraRig.ts';
 import { Opening, START_YAW } from '../player/Opening.ts';
 import { PlayerController } from '../player/PlayerController.ts';
 import { Messages } from '../messages/Messages.ts';
 import { HIDDEN_LAYER } from '../rendering/layers.ts';
+import { Reflection } from '../rendering/Reflection.ts';
 import { Renderer } from '../rendering/Renderer.ts';
 import { shared } from '../rendering/shared.ts';
 import { SkyDome } from '../rendering/SkyDome.ts';
@@ -47,6 +49,7 @@ import { SITE } from '../world/hills/site.ts';
 import { World } from '../world/World.ts';
 import type { ZoneId } from '../world/Zone.ts';
 import { EventBus } from './EventBus.ts';
+import { damp } from './math.ts';
 import { createObserver, type GameObserver } from './observer.ts';
 import { createRng } from './rng.ts';
 
@@ -88,6 +91,11 @@ export class Game {
   readonly contamination: Contamination;
   readonly context: HorrorContext;
   readonly menu: Menu;
+  /** The player's own. It arrives behind the title; until then they only have a shadow. */
+  body: Body | null = null;
+  /** Settles when the body has arrived, or will not. */
+  readonly company: Promise<void>;
+  private readonly reflection: Reflection;
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
   private readonly sky: SkyDome;
@@ -117,6 +125,8 @@ export class Game {
   private titleTime = 0;
   private photoWanted: string | null = null;
   private readonly up = new Vector3();
+  private readonly bodyAt = new Vector3();
+  private readonly bodyLight = new Color();
 
   static async create(host: HTMLElement, onProgress: (f: number) => void): Promise<Game> {
     const save = new SaveSystem(), assets = new AssetLoader();
@@ -228,12 +238,41 @@ export class Game {
       this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
+    this.reflection = new Reflection();
+    this.hills.house.group.add(this.reflection.glass);
+    this.company = this.embody(p.assets);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
     this.menu.showTitle(this.save.resumable !== null);
     this.last = performance.now();
     this.renderer.gl.setAnimationLoop((now) => this.loop(now));
+  }
+
+  /** Without it the game goes on all the same: nothing but looking down would tell. */
+  private async embody(assets: AssetLoader): Promise<void> {
+    try { await assets.fetch('zen'); } catch { return; }
+    const body = new Body(assets.figure('zen'));
+    this.renderer.scene.add(body.group);
+    this.interactions.used = () => body.reach();
+    this.events.on('player:land', ({ speed }) => body.land(speed));
+    this.renderer.warm(body.group);
+    this.body = body;
+  }
+
+  /** The body follows once the eyes are where they are going to be this frame. */
+  private updateBody(dt: number): void {
+    const { body, player, rig, station } = this;
+    if (!body) return;
+    const seat = station && station.o.zoom === undefined ? station.position : null, eye = this.renderer.camera.position;
+    const waking = this.opening?.time ?? null, floor = waking === null ? rig.floor(player) : player.position.y - 0.05;
+    this.world.current.lightAt(this.bodyAt.set(eye.x, floor + 0.9, eye.z), this.bodyLight);
+    body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
+    body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
+    body.update(dt, {
+      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading',
+      shown: this.mode !== 'title' && (!station || seat !== null) && rig.zoom === null,
+    });
   }
 
   private connect(): void {
@@ -761,6 +800,8 @@ export class Game {
     this.messages.know(this.visited, c.station ?? c.place);
     this.updateBelow(dt);
     this.second.follow(dt, p.position, this.rig.yaw, p.height, !below && !this.station && House.enclosure(p.feet) < 0.2);
+    // The body throws its own.
+    if (this.body) this.second.own.visible = false;
     if (p.speed > 1) { c.walkingFor += dt; c.stillFor = 0; }
     else if (p.speed < 0.25) { c.stillFor += dt; if (c.stillFor > 1.2) c.walkingFor = 0; }
     c.entitiesActive = this.entities.anyActive;
@@ -797,7 +838,9 @@ export class Game {
     shared.uWindStrength.value = wind;
     this.sky.update(dt, wind);
     this.burrows.seated = this.station?.id ?? null;
+    this.updateBody(dt);
     this.tools.update(dt, this.mode === 'play' && !this.station?.o.zoom);
+    this.reflection.update(zone.id === 'hills' && this.body?.group.visible ? this.rig : null, this.renderer, zone);
     if (zone.id === 'hills') this.bends.update(dt, this.mode === 'title' ? eye : this.player.feet);
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);
     const ground = this.mode === 'title' || this.opening ? eye : this.player.position;

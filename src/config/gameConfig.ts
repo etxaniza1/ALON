@@ -14,7 +14,10 @@ export const CONFIG = {
     airControl: 1.6,
     jumpSpeed: 4.3,
     gravity: 12.5,
-    stride: { walk: 0.74, run: 1.18, crouch: 0.6 },
+    /** Metres between one foot and the other. They are those of the body's own movements, so that no foot slides. */
+    stride: { stroll: 0.595, walk: 0.9, run: 1.62, crouch: 0.6 },
+    /** Slower than walking: a thumb that barely pushes. */
+    stroll: 1.19,
   },
   camera: { smoothing: 38, mouse: 0.0021, touch: 0.0052 },
   interaction: { reach: 2.3, cone: 0.9 },

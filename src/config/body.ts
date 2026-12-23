@@ -1,0 +1,19 @@
+/** How the player's body moves with them. Metres, seconds and radians. */
+export const BODY = {
+  /** The body stands this much behind the eyes, so that looking down shows a chest and not its inside. */
+  behind: 0.08,
+  /** And this much more with the chin on the chest, or one would look down one's own collar. */
+  stoop: 0.19,
+  /** How far in front of the feet the eyes are in each movement of the model. */
+  eyes: { Reposo: 0.05, Andar: 0.07, Trotar: 0.095, Correr: 0.125, Agachado: 0.36, Agachado_andar: 0.39, Saltar_aire: 0.1, Saltar_caer: 0.12, Sentado: -0.28 },
+  /** Standing, the feet stay where they are until the eyes have turned this far. */
+  twist: 0.85,
+  /** The legs turn towards where they are going, up to here; the chest goes on facing ahead. */
+  sideways: 1.35,
+  /** Share of a turn that each part of the back takes. */
+  back: { Columna: 0.4, Pecho: 0.4, Cuello: 0.2 },
+  /** Height of the seat the sitting movement was made for. */
+  seat: 0.45,
+  /** While waking up: seconds of the opening, and of the movement of getting up. */
+  waking: [[0, 0], [10.4, 3.9], [12.9, 6], [14.3, 7.4], [16.6, 9.9], [20.2, 11.6]],
+} as const;

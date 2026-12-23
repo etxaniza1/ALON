@@ -16,6 +16,8 @@ export class InteractionSystem {
   focus: Interactable | null = null;
   /** Nothing is used through a wall. Set by whoever knows where the walls are. */
   reaches: (eye: Vector3, at: Vector3) => boolean = () => true;
+  /** A hand went out to something. */
+  used: () => void = () => {};
   private readonly items = new Set<Interactable>();
   private readonly to = new Vector3();
 
@@ -42,6 +44,7 @@ export class InteractionSystem {
   use(): boolean {
     if (!this.focus) return false;
     this.focus.use();
+    this.used();
     return true;
   }
 }
