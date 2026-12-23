@@ -238,6 +238,14 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: /^Begin/ }).click();
     const a = await run<{ mode: string; lids: string }>(page, `alon.run(2); return { mode: g.mode, lids: getComputedStyle(document.querySelector('.lids')).getPropertyValue('--open') }`);
     check('starts black, eyes shut', a.mode === 'opening' && a.lids === '0', a);
+    // From the first glimpse to standing: nothing of their own body comes through their eyes.
+    const skin = await run<{ near: number; at: number; limit: number }>(page, `const V = g.player.position.constructor, cam = g.renderer.camera, own = [], out = { near: 9, at: 0, limit: cam.near };
+      g.body.group.traverse((m) => { if (m.isSkinnedMesh && m.material.colorWrite && m.layers.test(cam.layers)) own.push(m); });
+      const keep = g.opening.time; g.opening.time = 4.6;
+      while (g.opening && g.opening.time < 20) { alon.run(0.15); g.body.group.updateMatrixWorld(true); const v = new V();
+        for (const m of own) for (let i = 0; i < m.geometry.attributes.position.count; i += 5) { const d = m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).distanceTo(cam.position); if (d < out.near) { out.near = d; out.at = g.opening.time; } } }
+      g.opening.time = keep; return out;`);
+    check('their body never comes through their eyes', skin.near > skin.limit, skin);
     const c = await run<{ low: number; high: number; mode: string; menu: boolean }>(page, `
       alon.run(6); const cam = g.renderer.camera.position; const low = cam.y - g.hills.field.height(cam.x, cam.z);
       alon.run(13); return { low, high: cam.y - g.hills.field.height(cam.x, cam.z), mode: g.mode, menu: g.menu.visible }`);

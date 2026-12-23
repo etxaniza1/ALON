@@ -4,10 +4,10 @@ import { BufferAttribute, Matrix4, Quaternion, Vector3, type Bone, type BufferGe
 export interface Grip {
   /** Where the middle of the palm touches it, which way the palm faces, and where the open fingers would point. */
   at: readonly [number, number, number]; palm: readonly [number, number, number]; fingers: readonly [number, number, number];
-  /** How far the three joints of the fingers are bent, and how much further each finger is than the one before. */
-  curl: readonly [number, number, number]; more?: number;
-  /** How far the thumb comes across the palm, and how far it bends. */
-  thumb: readonly [number, number];
+  /** How far each joint is bent, finger by finger from the first, worked out by `tools/grips` so that they touch and do not go in. */
+  bends?: readonly (readonly number[])[];
+  /** How far the thumb comes across the palm, how far it closes, and how far its two joints are bent. */
+  thumb?: readonly number[];
 }
 export type Side = 'L' | 'R';
 
@@ -94,10 +94,12 @@ export class Arm {
   /** Where the shoulder ended up. */
   readonly origin = new Vector3();
 
-  private fingers(g: Grip): void {
-    FINGERS.forEach((f, i) => g.curl.forEach((c, k) => { this.bone(`${f}${k + 1}`).quaternion.setFromAxisAngle(this.bend, c + (g.more ?? 0) * i); }));
-    this.bone('Pulgar1').quaternion.setFromAxisAngle(this.across, g.thumb[0]);
-    for (const k of [2, 3]) this.bone(`Pulgar${k}`).quaternion.setFromAxisAngle(this.bend, g.thumb[1]);
+  /** Bend the fingers, and nothing else. */
+  fingers(g: Pick<Grip, 'bends' | 'thumb'>): void {
+    const { q } = this, [across = 0, close = 0, curl = 0] = g.thumb ?? [];
+    FINGERS.forEach((f, i) => { for (let k = 0; k < 3; k++) this.bone(`${f}${k + 1}`).quaternion.setFromAxisAngle(this.bend, g.bends?.[i]?.[k] ?? 0); });
+    this.bone('Pulgar1').quaternion.setFromAxisAngle(this.across, across).multiply(q.t.setFromAxisAngle(this.bend, close));
+    for (const k of [2, 3]) this.bone(`Pulgar${k}`).quaternion.setFromAxisAngle(this.bend, curl);
   }
 }
 

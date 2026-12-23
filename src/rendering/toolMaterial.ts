@@ -43,21 +43,23 @@ export const createHandMaterial = (map: Texture | null, around: Color, from: Vec
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
-      varying vec2 vUv; varying vec3 vN;
+      varying vec2 vUv; varying vec3 vN, vWorld;
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
         #include <skinnormal_vertex>
         #include <begin_vertex>
         #include <skinning_vertex>
-        vUv = uv; vN = mat3(modelMatrix) * objectNormal;
+        vUv = uv; vN = mat3(modelMatrix) * objectNormal; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; varying vec3 vN; uniform sampler2D uMap; uniform vec3 uAround, uFrom;
+      varying vec2 vUv; varying vec3 vN, vWorld; uniform sampler2D uMap; uniform vec3 uAround, uFrom;
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
-        gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uAround * (0.5 + 0.16 * n.y + 0.72 * max(0.0, dot(n, normalize(uFrom)))), 1.0);
+        // Darker where it turns away, so that one finger can be told from the next.
+        float edge = smoothstep(0.0, 0.75, max(0.0, dot(n, normalize(cameraPosition - vWorld))));
+        gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uAround * mix(0.42, 1.06, edge) * (0.5 + 0.16 * n.y + 0.72 * max(0.0, dot(n, normalize(uFrom)))), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
