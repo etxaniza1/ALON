@@ -1,6 +1,6 @@
 # Limitaciones conocidas 
 
-- **Rendimiento en dispositivos reales.** Medido solo en una RTX 3060 Ti, en calidad alta a 1920×1080: unos 3 ms por fotograma en el prado. El pasillo tras la puerta azul y las manos no se han medido en un equipo con tarjeta gráfica. No se ha medido en móviles ni en gráficas integradas. El juego baja la resolución solo si va lento, y hay tres calidades. Esas cifras son anteriores a la casa del prado y a lo escrito: con ellas falta medirlo en un equipo con tarjeta gráfica.
+- **Rendimiento en dispositivos reales.** Medido solo en una RTX 3060 Ti, en calidad alta a 1920×1080: unos 3 ms por fotograma en el prado. En la misma tarjeta, a 925×792 y calidad alta: 2,2 ms en el prado con la casa, 1 ms en el pasillo tras la puerta azul, y 3,5 ms el fotograma en que se pasa de un mundo a otro. No se ha medido en móviles ni en gráficas integradas. El juego baja la resolución solo si va lento, y hay tres calidades.
 - **Sonido.** Está comprobado que ningún sonido sale roto, mudo o saturado, y que cada uno se lanza cuando debe. Cómo suena de verdad lo tiene que juzgar una persona.
 - **iPhone.** Safari no permite pantalla completa en páginas; la opción no aparece. No se ha probado en un iPhone real.
 - **Descarga.** Comprimido: unos 5 MB al empezar, de los que 1,7 son el motor de físicas y 1 el cuerpo del jugador, que llega con el título ya en pantalla; y el pasillo tras la puerta azul, que se descarga también durante el título.
