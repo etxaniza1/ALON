@@ -1,11 +1,12 @@
 import type { Vector3 } from 'three';
+import type { LineId } from '../config/voice.ts';
 import { clamp01, lerp } from '../core/math.ts';
 import { SOUND_IDS, impulse, synthesise, type SoundId } from './library.ts';
 
 export type Bus = 'outdoor' | 'indoor' | 'player' | 'direct';
 
 /** What the player can turn up or down apart from the rest. */
-export type Group = 'ambience' | 'effects' | 'steps';
+export type Group = 'ambience' | 'effects' | 'steps' | 'voice';
 
 export interface PlayOptions {
   /** Which volume it obeys. Without one: steps for the player's own body, effects for everything else. */
@@ -45,8 +46,8 @@ const NULL_VOICE: Voice = { setVolume: () => {}, setPosition: () => {}, setLowpa
  */
 export class AudioEngine {
   readonly context: AudioContext;
-  private readonly buffers = new Map<SoundId, AudioBuffer[]>();
-  private readonly lastTake = new Map<SoundId, number>();
+  private readonly buffers = new Map<SoundId | LineId, AudioBuffer[]>();
+  private readonly lastTake = new Map<SoundId | LineId, number>();
   private readonly master: GainNode;
   private readonly buses: Record<Bus, GainNode>;
   private readonly outdoorFilter: BiquadFilterNode;
@@ -55,8 +56,9 @@ export class AudioEngine {
   private readonly airSend: GainNode;
   private readonly hallSend: GainNode;
   private readonly hrtf: boolean;
-  private readonly levels: Record<Group, number> = { ambience: 1, effects: 1, steps: 1 };
+  private readonly levels: Record<Group, number> = { ambience: 1, effects: 1, steps: 1, voice: 1 };
   private readonly mixes = new Map<string, { group: Group; node: GainNode }>();
+  private yielding = 1;
   private volume = 0.8;
   private enclosure = 0;
 
@@ -119,6 +121,14 @@ export class AudioEngine {
     }
   }
 
+  /** A recording. The rest of the library is made here. */
+  async bring(id: LineId, data: ArrayBuffer): Promise<void> {
+    this.buffers.set(id, [await this.context.decodeAudioData(data)]);
+  }
+
+  /** In seconds; 0 while it is not here. */
+  length(id: LineId): number { return this.buffers.get(id)?.[0]?.duration ?? 0; }
+
   setVolume(v: number): void {
     this.volume = v;
     this.fadeMaster(1, 0.1);
@@ -126,7 +136,16 @@ export class AudioEngine {
 
   setLevels(levels: Record<Group, number>): void {
     Object.assign(this.levels, levels);
-    for (const m of this.mixes.values()) m.node.gain.setTargetAtTime(this.levels[m.group], this.context.currentTime, 0.05);
+    for (const m of this.mixes.values()) m.node.gain.setTargetAtTime(this.level(m.group), this.context.currentTime, 0.05);
+  }
+
+  private level(group: Group): number { return this.levels[group] * (group === 'ambience' ? this.yielding : 1); }
+
+  /** Let the wind and the rest of the ambience down to this much, or back up to 1. */
+  yield(to: number): void {
+    if (to === this.yielding) return;
+    this.yielding = to;
+    for (const m of this.mixes.values()) if (m.group === 'ambience') m.node.gain.setTargetAtTime(this.level('ambience'), this.context.currentTime, 0.25);
   }
 
   /** The way into a bus or an echo for one group: one knob each, made when first needed. */
@@ -134,7 +153,7 @@ export class AudioEngine {
     const key = `${group}>${name}`;
     let m = this.mixes.get(key);
     if (!m) {
-      m = { group, node: new GainNode(this.context, { gain: this.levels[group] }) };
+      m = { group, node: new GainNode(this.context, { gain: this.level(group) }) };
       m.node.connect(to);
       this.mixes.set(key, m);
     }
@@ -175,7 +194,7 @@ export class AudioEngine {
     this.airSend.gain.setTargetAtTime(1 - enclosure * 0.85, t, 0.15);
   }
 
-  play(id: SoundId, o: PlayOptions = {}): Voice {
+  play(id: SoundId | LineId, o: PlayOptions = {}): Voice {
     const set = this.buffers.get(id);
     if (!set || set.length === 0 || this.context.state === 'closed') return NULL_VOICE;
     let take = Math.floor(Math.random() * set.length);

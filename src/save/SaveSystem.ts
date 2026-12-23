@@ -28,7 +28,10 @@ export class SaveSystem {
     const settings = defaultSettings();
     try {
       this.db = await Database.open();
-      Object.assign(settings, await this.db.get<Partial<Settings>>('kv', 'settings'));
+      const kept = await this.db.get<Partial<Settings>>('kv', 'settings');
+      // Before there were captions the language was the browser's, not one that anybody had picked.
+      if (kept && kept.subtitles === undefined) delete kept.language;
+      Object.assign(settings, kept);
       this.checkpoint = (await this.db.get<Checkpoint>('kv', 'checkpoint')) ?? null;
       this.openingSeen = (await this.db.get<boolean>('kv', 'openingSeen')) ?? false;
       this.traces = (await this.db.get<Partial<Traces>>('kv', 'traces')) ?? {};

@@ -61,7 +61,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await run(page, 'alon.run(0.3)');
     check('coming near is enough to have what is below ready', await page.evaluate('alon.below()') === true);
     await run(page, `alon.run(0.2); g.rig.face(Math.PI / 2, 0); alon.run(0.2)`);
-    check('then it can be opened', await page.locator('.verb.on').innerText().then((t) => t.includes('Abrir'), () => false));
+    check('then it can be opened', await page.locator('.verb.on').innerText().then((t) => t.includes('Open'), () => false));
     await page.keyboard.press('e');
     const a = await run<{ zone: string; x: number; y: number; jump: number; open: boolean; t: number }>(page, `
       alon.run(2); const open = g.bends.gate.isOpen, cam = g.renderer.camera.position; let jump = 0, t = 0, zone = g.world.current.id, ly = cam.y;
@@ -225,7 +225,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   },
 
   async opening(page) {
-    await page.getByRole('button', { name: /^(Empezar|Begin)/ }).click();
+    await page.getByRole('button', { name: /^Begin/ }).click();
     const a = await run<{ mode: string; lids: string }>(page, `alon.run(2); return { mode: g.mode, lids: getComputedStyle(document.querySelector('.lids')).getPropertyValue('--open') }`);
     check('starts black, eyes shut', a.mode === 'opening' && a.lids === '0', a);
     const c = await run<{ low: number; high: number; mode: string; menu: boolean }>(page, `
@@ -233,13 +233,43 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       alon.run(13); return { low, high: cam.y - g.hills.field.height(cam.x, cam.z), mode: g.mode, menu: g.menu.visible }`);
     check('lies down, then stands and hands over', c.low < 0.3 && c.high > 1.5 && c.mode === 'play' && !c.menu, c);
     await run(page, `g.rig.face(g.rig.yaw, -1.0); alon.run(0.4)`);
-    check('the letter is at the feet and named', await page.locator('.verb.on').innerText() === 'E\nLeer' || (await page.locator('.verb.on').innerText()).includes('Leer'));
+    check('the letter is at the feet and named', await page.locator('.verb.on').innerText() === 'E\nRead' || (await page.locator('.verb.on').innerText()).includes('Read'));
     await page.keyboard.press('e');
     await run(page, 'alon.run(0.1)');
     check('E opens the letter', await run(page, `return g.mode === 'reading' && document.querySelector('.letter').classList.contains('on')`));
     check('it says what it should', (await page.locator('.sheet').textContent()) === 'Population: 1...');
     await page.keyboard.press('e');
     check('E puts it down', await run(page, `alon.run(0.2); return g.mode === 'play' && !document.querySelector('.letter').classList.contains('on')`));
+  },
+
+  /** What is said aloud: when, once, with its caption, and never over itself. */
+  async voice(page) {
+    await run(page, `window.heard = []; const play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { if (o?.group === 'voice') heard.push(id); return play(id, o); };
+      window.caption = () => { const c = document.querySelector('.caption'); return c.classList.contains('on') ? c.textContent : null; }`);
+    const here = await run<number[]>(page, `return ['where', 'remember', 'one', 'hello', 'me', 'place'].map((k) => g.audio.length(k))`);
+    check('every line has arrived', here.every((s) => s > 1 && s < 5), here);
+    await run(page, 'g.save.openingSeen = false; g.begin(); alon.run(12.5)');
+    check('not a word before sitting up', await run(page, 'return heard.length === 0 && caption() === null'));
+    const a = await run<unknown[]>(page, 'alon.run(1.5); const one = caption(); alon.run(3.6); const gone = caption(); alon.run(2); return [one, gone, caption(), heard.join()]');
+    check('asks where it is, then finds nothing to remember', a[0] === 'Where... where am I?' && a[1] === null && a[2] === "I can't... I can't remember anything." && a[3] === 'where,remember', a);
+    const c = await run<unknown[]>(page, `alon.run(4); g.hills.letter.use(); alon.run(1.5); const one = caption(); g.input.pressInteract(); alon.run(6); g.hills.letter.use(); alon.run(3); g.input.pressInteract(); alon.run(1); return [one, heard.join()]`);
+    check('reads the letter aloud, once', c[0] === 'Population... one. Me?' && c[1] === 'where,remember,one', c);
+    const d = await run<unknown[]>(page, `alon.go(-0.6, 1.8, 0, 0, 6.25); alon.run(1.8); const hall = caption(); alon.run(5); alon.go(2.9, -2.9, 0, -0.02, 6.25); for (let i = 0; i < 90; i++) alon.draw(); return [hall, caption(), heard.join()]`);
+    check('calls out on coming in, and wonders at the glass', d[0] === 'Hello? Is anybody home?' && d[1] === 'Is that... me?' && d[2] === 'where,remember,one,hello,me', d);
+    await page.evaluate('alon.below()');
+    const e = await run<unknown[]>(page, `alon.run(4); alon.den(0, 4.3, 0); alon.run(3.2); return [caption(), heard.join(), g.context.place]`);
+    check('and at the rooms below', e[0] === 'What is this place?' && e[1] === 'where,remember,one,hello,me,place', e);
+    const k = await run<Record<string, unknown>>(page, `const keep = {}; g.speech.save(keep); g.speech.reset(); g.speech.restore(keep); g.speech.say('where'); alon.run(1); return { kept: Object.keys(keep).length, again: heard.length }`);
+    check('none of it is said again after continuing', k.kept === 6 && k.again === 6, k);
+    // In Spanish: the menus and the captions, but not the world.
+    await run(page, 'g.pause()');
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('radio', { name: 'Español' }).click();
+    const m = await run<unknown[]>(page, `const back = [...document.querySelectorAll('.menu .item')].map((i) => i.textContent); g.menu.actions.resume(); g.speech.reset(); g.speech.say('where'); alon.run(0.5); const said = caption(); alon.run(5);
+      const words = g.messages.words({ spec: { says: 'msgNobody' }, stage: 0 }); g.messages.onRead('stairs', 'msgNobody'); return [back.join(), said, words, caption()]`);
+    check('another language changes the captions and not the world', (m[0] as string).includes('Volver') && m[1] === '¿Dónde... dónde estoy?' && m[2] === 'Do not look for anyone.' && m[3] === 'No busques a nadie.', m);
+    const off = await run<unknown>(page, `g.settings.subtitles = false; g.applySettings(); g.speech.reset(); g.speech.say('where'); alon.run(0.5); return [caption(), heard.length]`);
+    check('captions can be turned off, and it is still said', JSON.stringify(off) === '[null,8]', off);
   },
 
   async walk(page) {
@@ -282,7 +312,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await hold(page, ['w'], 3);
     const shut = await run<{ z: number }>(page, 'return { z: f.z }');
     check('the shut door stops you', shut.z > 4.2 && shut.z < 5, shut);
-    check('the door is offered', (await page.locator('.verb.on').innerText()).includes('Abrir'));
+    check('the door is offered', (await page.locator('.verb.on').innerText()).includes('Open'));
     await page.keyboard.press('e');
     await run(page, 'alon.run(2.5)');
     check('E opens it', await run(page, 'return b.frontDoor.amount === 1'), await run(page, 'return b.frontDoor.amount'));
@@ -305,7 +335,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const shut = await run<number>(page, 'return f.x');
     check('the door at the end of the hall stops you', shut < 0.7, shut);
     await run(page, `alon.go(-0.1, -3.6, -0.8, -0.2, 6.25); alon.run(0.5)`);
-    check('and is offered', (await page.locator('.verb.on').innerText()).includes('Abrir'));
+    check('and is offered', (await page.locator('.verb.on').innerText()).includes('Open'));
     await page.keyboard.press('e');
     await run(page, 'alon.run(2.5)');
     check('E opens it', await run(page, 'return b.smallDoor.amount === 1'), await run(page, 'return b.smallDoor.amount'));
@@ -426,7 +456,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
     await run(page, 'g.manual = true');
-    await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
+    await page.getByRole('button', { name: 'Begin again' }).click();
     await run(page, 'g.opening.skip(); alon.run(0.3)');
     await page.evaluate('alon.below()');
     const c = await run<Record<string, number>>(page, `alon.den(12.6, 70.4, 0); alon.run(12); return { ...g.contamination.levels, seen: g.burrows.chairs.filter((k) => k.mesh.visible).length, rows: g.burrows.plants.filter((m) => m.visible).length }`);
@@ -450,12 +480,12 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await start(page);
     await page.waitForTimeout(300);
     await run(page, `alon.go(40, 70, 1.1); b.frontDoor.set(1); g.context.visited.add('kitchen'); g.time = 321; alon.run(16); g.pause()`);
-    check('pause menu', await page.getByRole('button', { name: 'Continuar' }).isVisible());
+    check('pause menu', await page.getByRole('button', { name: 'Continue' }).isVisible());
     await page.waitForTimeout(400);
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
     await run(page, 'g.manual = true');
-    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
     const r = await run<Record<string, number | boolean>>(page, `alon.run(0.2); return { x: Math.round(f.x), z: Math.round(f.z), time: Math.round(g.time), door: b.frontDoor.isOpen, kitchen: g.context.visited.has('kitchen'), opening: g.save.openingSeen }`);
     check('continues where it was left after reloading', r.x === 40 && r.z === 70 && (r.time as number) >= 337 && r.door === true && r.kitchen === true && r.opening === true, r);
     const old = await run<Record<string, unknown>>(page, `const c = g.save.resumable, k = JSON.parse(JSON.stringify(c)); delete k.changes.house; k.y = 60; g.restore(k, false); alon.run(0.5); return { x: Math.round(f.x), z: Math.round(f.z), gap: f.y - g.hills.field.height(f.x, f.z) }`);
@@ -469,11 +499,11 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     });
     check('runs and trails are kept', stores.runs! >= 1 && stores.trails! >= 1, stores);
     await run(page, `g.pause(); g.menu.actions.leave()`);
-    await page.getByRole('button', { name: 'Ajustes' }).click();
-    await page.getByRole('button', { name: 'Borrar todo el progreso' }).click();
-    await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Erase all progress' }).click();
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
     await page.waitForTimeout(400);
-    check('erasing leaves only a new beginning', await page.getByRole('button', { name: 'Empezar', exact: true }).isVisible() && !(await page.getByRole('button', { name: 'Continuar' }).isVisible()));
+    check('erasing leaves only a new beginning', await page.getByRole('button', { name: 'Begin', exact: true }).isVisible() && !(await page.getByRole('button', { name: 'Continue' }).isVisible()));
     const kept = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((ok) => { const q = indexedDB.open('alon'); q.onsuccess = () => ok(q.result); });
       let n = 0;

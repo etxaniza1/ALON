@@ -15,7 +15,9 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 
 - El miedo nace del contraste con un lugar feliz, a plena luz. Sin sustos constantes, sin abuso de VHS, ruido, niebla ni oscuridad.
 - La incertidumbre va primero. Un acontecimiento puede ocurrir sin que nadie lo vea.
-- Sin tutorial, NPC, voz en off, flechas, objetivos ni minimapa. Sin música constante.
+- Lo que existe dentro del mundo (carta, escritos, voces) está siempre en inglés: `inWorld()`. Menús, botones y subtítulos van con `t()`, en inglés de partida y en español si se elige.
+- El protagonista habla, poco y sin saber más que el jugador (`src/config/voice.ts`). No hay narrador.
+- Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. Sin música constante.
 - Todo diseño, modelo y sonido es original. No se copian personajes ni assets protegidos.
 
 ## Código

@@ -1,6 +1,6 @@
 import { BufferAttribute, Mesh, PlaneGeometry, Vector3, type CanvasTexture, type Group, type ShaderMaterial } from 'three';
 import { MESSAGES, READING, type MessageId, type MessageSpec } from '../config/messages.ts';
-import { t } from '../config/strings.ts';
+import { inWorld, type StringId } from '../config/strings.ts';
 import type { Entity, Observer, Provocation } from '../entities/Entity.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { HIDDEN_LAYER } from '../rendering/layers.ts';
@@ -32,8 +32,8 @@ export class Messages implements Entity {
   /** Part of the place, not a visit. */
   readonly still = true;
   readonly active = true;
-  /** Something has been read. */
-  onRead: (id: MessageId) => void = () => {};
+  /** Something has been read, and which words they were. */
+  onRead: (id: MessageId, words: StringId | null) => void = () => {};
   /** Set by the game every frame. */
   lens: Lens = null;
   zone: MessageSpec['zone'] = 'hills';
@@ -55,9 +55,9 @@ export class Messages implements Entity {
   private words(m: Message): string | number | null {
     const { says, then } = m.spec;
     if (m.stage === 3) return null;
-    if (m.stage === 4) return t('msgNoUse');
+    if (m.stage === 4) return inWorld('msgNoUse');
     if (says === 'count') return Math.max(1, this.runs);
-    return t(m.stage === 2 && then ? then : says);
+    return inWorld(m.stage === 2 && then ? then : says);
   }
 
   /** A sheet that lies on the wall wherever the wall goes. Null where there turns out to be none. */
@@ -115,7 +115,12 @@ export class Messages implements Entity {
       if (after && !m.left) { if (this.visited.has(after) && this.place !== after) m.left = true; else continue; }
       const away = o.eye.distanceTo(m.middle) > READING.away && !(m.mesh && o.sees(m.middle));
       if (!m.mesh && m.stage !== 3) { if ((m.wait -= dt) <= 0 && !laid && (!after || away)) { laid = true; m.mesh = this.lay(m); m.shown = m.stage; m.wait = m.mesh ? 0 : 1; } }
-      if ((m.stage === 0 || m.stage === 2) && m.since === 0 && this.legible(m, o)) { m.since = 1e-3; if (m.stage === 0) m.stage = 1; this.onRead(m.id); }
+      if ((m.stage === 0 || m.stage === 2) && m.since === 0 && this.legible(m, o)) {
+        const { says, then } = m.spec;
+        this.onRead(m.id, m.stage === 2 && then ? then : says === 'count' ? null : says);
+        m.since = 1e-3;
+        if (m.stage === 0) m.stage = 1;
+      }
       else if (m.since > 0) m.since += dt;
       // Written over, or answered, once there has been nobody near for a while.
       if (!away) continue;

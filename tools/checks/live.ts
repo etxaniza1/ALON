@@ -11,9 +11,10 @@ const level = (label: string, setup: string, wait: number): Promise<void> => s.p
   return { rms: Math.sqrt(d.reduce((q, v) => q + v * v, 0) / d.length), peak: d.reduce((q, v) => Math.max(q, Math.abs(v)), 0), state: a.context.state };
 })()`).then((r) => console.log(label.padEnd(34), JSON.stringify(r)));
 
-await s.page.getByRole('button', { name: 'Empezar' }).click();
+await s.page.getByRole('button', { name: 'Begin' }).click();
 await s.page.evaluate('alon.game.manual = false; alon.frames = 0; { const f = alon.game.frame.bind(alon.game); alon.game.frame = (d) => { alon.frames++; f(d); }; }');
-await level('wind, on the hill', 'g.opening?.skip();', 6000);
+await level('wind, on the hill', 'g.opening?.skip(); g.speech.reset(); for (const k of ["where", "remember", "hello"]) g.speech.said.add(k);', 6000);
+await level('speaking in that wind', `g.speech.said.clear(); g.speech.say('remember'); g.speech.said.add('hello');`, 2300);
 await level('indoors, door shut', `g.hills.house.frontDoor.set(0); alon.go(-0.6, 1.8, 0, 0, 6.25);`, 2500);
 await level('door opening', `g.hills.house.frontDoor.use();`, 700);
 await level('wind stopped, outdoors', `alon.go(60, 100, 0); g.ambience.setWind(0, 0.4);`, 5000);

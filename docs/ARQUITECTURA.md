@@ -38,6 +38,10 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 
 `check:play --only=body` mide que los pies no patinen. `npm run shots -- zen_run` lo enseña desde fuera.
 
+## La voz y los subtítulos
+
+`Speech` (`src/voice/`) dice cada frase de `config/voice.ts` una vez por partida y nunca dos a la vez. `Game` decide cuándo. Si un audio no llega, queda su subtítulo. Con otro idioma elegido, lo escrito en las paredes también se subtitula al leerlo; lo escrito sigue en inglés.
+
 ## El mundo
 
 - `HeightField` guarda una altura por metro en 2048 × 2048 m y **se repite**: quien camina siempre recto vuelve al mismo sitio. Al cruzar el borde se desplaza al jugador y a las entidades; el salto no se ve.

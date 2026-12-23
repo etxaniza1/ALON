@@ -7,6 +7,13 @@ import { MANIFEST, type LaterKey, type ModelKey, type TextureKey } from './manif
 declare const __ASSETS__: string;
 const url = (path: string): string => `${import.meta.env.BASE_URL}${path}?v=${__ASSETS__}`;
 
+/** A file that is not a model or a picture. */
+export const fetchFile = async (path: string): Promise<ArrayBuffer> => {
+  const r = await fetch(url(path));
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.arrayBuffer();
+};
+
 /** Loads everything the current build needs, relative to wherever the game is hosted. */
 export class AssetLoader {
   private readonly models = new Map<ModelKey, Group>();

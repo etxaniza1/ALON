@@ -7,7 +7,8 @@
 - **Mundos.** Existen The Hills y The Burrows. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
 - **Manos.** El jugador tiene cuerpo y manos, pero todavía no sujetan las herramientas, que se dibujan aparte. Tampoco salen en los espejos.
 - **Pies en cuesta.** El cuerpo sigue la altura del suelo bajo el jugador, no la de cada pie: en una ladera, uno puede quedar algo hundido en la hierba.
-- **Lo escrito.** Se lee en español o inglés según el idioma con el que se escribió en pantalla; al cambiar de idioma a mitad de partida, lo que ya está en la pared no cambia hasta que se vuelve a dibujar. En calidad baja la imagen de los televisores es pequeña y cuesta más leer en ella.
+- **La voz.** Se ha comprobado con reconocimiento de voz y midiendo el volumen, pero nadie la ha escuchado dentro del juego. En los espejos la boca no se mueve al hablar.
+- **Lo escrito.** Está siempre en inglés. En calidad baja la imagen de los televisores es pequeña y cuesta más leer en ella.
 - **Segundo mundo sin conexión.** Se descarga al acercarse a un paso. Si no llega, la puerta del sótano no se puede abrir; se reintenta en la siguiente visita.
 - **Memoria entre partidas.** Influye en qué ocurre, en dónde están las herramientas y en la contaminación. Los recorridos se guardan, pero todavía no aparecen en el juego.
 - **Sombras.** En calidad baja las hay, pero solo cerca del jugador.

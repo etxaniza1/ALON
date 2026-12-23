@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { AssetLoader } from '../assets/AssetLoader.ts';
+import { AssetLoader, fetchFile } from '../assets/AssetLoader.ts';
 import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
 import { connectFootsteps } from '../audio/Footsteps.ts';
@@ -7,7 +7,8 @@ import { setComfort } from '../config/comfort.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { QUALITY } from '../config/quality.ts';
 import { isTouchDevice, type QualityLevel, type Settings } from '../config/settings.ts';
-import { LETTERS, setLanguage, t, type LetterId } from '../config/strings.ts';
+import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/strings.ts';
+import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { Second } from '../entities/second/Second.ts';
@@ -38,12 +39,13 @@ import { enterFullscreen, isFullscreen, leaveFullscreen } from '../ui/fullscreen
 import { Toolbox } from '../tools/Toolbox.ts';
 import { Hud } from '../ui/Hud.ts';
 import { Menu } from '../ui/Menu.ts';
+import { Speech } from '../voice/Speech.ts';
 import { Bends } from '../world/Bends.ts';
 import { BurrowsZone } from '../world/burrows/BurrowsZone.ts';
 import { DENS_Y } from '../world/burrows/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
-import { HOUSE, WAYS_OUT } from '../world/hills/houseSite.ts';
+import { HOUSE, MIRROR, WAYS_OUT } from '../world/hills/houseSite.ts';
 import { HillsZone } from '../world/hills/HillsZone.ts';
 import { SITE } from '../world/hills/site.ts';
 import { World } from '../world/World.ts';
@@ -90,6 +92,7 @@ export class Game {
   readonly second: Second;
   readonly contamination: Contamination;
   readonly context: HorrorContext;
+  readonly speech: Speech;
   readonly menu: Menu;
   /** The player's own. It arrives behind the title; until then they only have a shadow. */
   body: Body | null = null;
@@ -124,6 +127,8 @@ export class Game {
   private sinceThreshold = 0;
   private titleTime = 0;
   private photoWanted: string | null = null;
+  /** How long they have been looking at themselves. */
+  private facing = 0;
   private readonly up = new Vector3();
   private readonly bodyAt = new Vector3();
   private readonly bodyLight = new Color();
@@ -182,7 +187,8 @@ export class Game {
       root: (zone) => (zone === 'hills' ? this.hills.group : this.burrows.state === 'ready' ? this.burrows.root : null),
       floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, dens: DENS_Y })[of],
     });
-    this.messages.onRead = (id) => {
+    this.messages.onRead = (id, words) => {
+      if (words && translated() && this.settings.subtitles) this.speech.translate(words);
       const f = this.player.feet;
       this.save.recordEvent({ runId: this.runId, type: `message:${id}`, time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
     };
@@ -213,6 +219,7 @@ export class Game {
     };
 
     this.hud = new Hud(host, touch);
+    this.speech = new Speech(p.audio, (id) => this.hud.setCaption(this.settings.subtitles ? id : null));
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
       renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, entities: this.entities, observer: this.observer, contamination: this.contamination,
       world: this.world, hills: this.hills, burrows: this.burrows, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
@@ -240,7 +247,7 @@ export class Game {
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.reflection = new Reflection();
     this.hills.house.group.add(this.reflection.glass);
-    this.company = this.embody(p.assets);
+    this.company = Promise.all([this.embody(p.assets), this.learnLines()]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -258,6 +265,13 @@ export class Game {
     this.events.on('player:land', ({ speed }) => body.land(speed));
     this.renderer.warm(body.group);
     this.body = body;
+  }
+
+  /** Without their voice there are still the captions. */
+  private async learnLines(): Promise<void> {
+    await Promise.all((Object.keys(LINES) as LineId[]).map(async (id) => {
+      try { await this.audio.bring(id, await fetchFile(LINES[id].file)); } catch { /* It is only read, then. */ }
+    }));
   }
 
   /** The body follows once the eyes are where they are going to be this frame. */
@@ -278,6 +292,7 @@ export class Game {
   private connect(): void {
     this.events.on('letter:read', ({ lines, id }) => {
       if (id !== 'note') { this.letterRead = true; this.visited.add('letter'); }
+      if (id === 'first') this.speech.say('one', VOICE.after.one);
       this.hud.showLetter(lines);
       this.hold();
     });
@@ -294,7 +309,7 @@ export class Game {
     this.events.on('player:land', ({ speed }) => this.rig.land(speed));
     this.events.on('zone:indoors', ({ indoors }) => {
       this.sinceThreshold = 0;
-      if (indoors && House.room(this.player.feet) && !this.visited.has('house')) { this.visited.add('house'); this.photoWanted = 'house'; }
+      if (indoors && House.room(this.player.feet) && !this.visited.has('house')) { this.visited.add('house'); this.photoWanted = 'house'; this.speech.say('hello', VOICE.after.hello); }
     });
     this.events.on('door:moved', ({ id, open, byPlayer }) => { if (id === 'gate' && open && byPlayer) this.visited.add('gate'); });
     this.events.on('horror:started', ({ id }) => { if (id === 'second_place') this.store(); });
@@ -336,7 +351,8 @@ export class Game {
     const s = this.settings;
     setComfort(s);
     this.audio.setVolume(s.volume);
-    this.audio.setLevels({ ambience: s.ambienceVolume, effects: s.effectsVolume, steps: s.stepsVolume });
+    this.audio.setLevels({ ambience: s.ambienceVolume, effects: s.effectsVolume, steps: s.stepsVolume, voice: s.voiceVolume });
+    if (!s.subtitles) this.hud.setCaption(null);
   }
 
   /** Whatever was used last is what the game is played with. */
@@ -500,6 +516,8 @@ export class Game {
     this.burrows.reset();
     this.bends.reset();
     this.tools.reset(this.save.memory.runs > 0);
+    this.speech.reset();
+    this.facing = 0;
     this.messages.reset(this.save.memory.witnessed);
     this.lastEntity = -1e4;
     this.wallStale = true;
@@ -571,6 +589,7 @@ export class Game {
     const { letter } = this.hills, words = Object.keys(LETTERS) as LetterId[];
     letter.write(words[c.changes.letter ?? 0] ?? 'first');
     this.messages.restore(c.changes);
+    this.speech.restore(c.changes);
     this.contamination.resume(this.save.traces);
     this.spread(true);
     this.director.restore(c.director);
@@ -625,6 +644,7 @@ export class Game {
 
   private leave(): void {
     this.store();
+    this.speech.hush();
     this.tools.rest();
     this.renderer.near.visible = false;
     this.travel('hills');
@@ -659,6 +679,7 @@ export class Game {
     changes.letter = Object.keys(LETTERS).indexOf(this.hills.letter.text);
     this.tools.save(changes);
     this.messages.save(changes);
+    this.speech.save(changes);
     changes.hatch = this.bends.known ? 1 : 0;
     if (this.world.current.id === 'burrows') {
       const w = this.burrows;
@@ -706,9 +727,12 @@ export class Game {
 
   private updatePlay(dt: number): void {
     const { player, rig, input } = this;
+    this.speech.update(dt);
     if (this.opening) {
       if (this.save.openingSeen && this.opening.time > 1 && input.takeAny()) this.opening.skip();
       this.opening.update(dt, this.renderer.camera);
+      // Whoever skips this says it once they are standing.
+      for (const id of ['where', 'remember'] as const) if (this.opening.time >= VOICE.waking[id]) this.speech.say(id);
       this.hud.setEyelids(this.opening.eyelids);
       this.renderer.camera.getWorldDirection(rig.forward);
       this.world.update(dt, player.feet);
@@ -809,11 +833,13 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (below && c.place !== 'den:way') this.photoWanted = c.place;
+      if (below && c.place !== 'den:way') { this.photoWanted = c.place; this.speech.say('place', VOICE.after.place); }
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
       if (c.place === 'garden') this.contamination.touch('flowers');
     }
+    this.facing = this.reflection.glass.visible && this.rig.forward.z < -0.85 && p.feet.z - MIRROR.z < VOICE.glass.near ? this.facing + dt : 0;
+    if (this.facing > VOICE.glass.seconds) this.speech.say('me');
     this.contamination.update(dt);
     this.sinceSpread += dt;
     if (this.sinceSpread > 1) { this.sinceSpread = 0; this.spread(false); this.rehang(); }
