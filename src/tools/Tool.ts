@@ -1,4 +1,4 @@
-import type { Color, Group, Mesh } from 'three';
+import type { Color, Group, Mesh, Object3D } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
 import type { Contamination } from '../contamination/Contamination.ts';
 import type { Rng } from '../core/rng.ts';
@@ -36,6 +36,8 @@ export interface Tool {
   update(dt: number): void;
   /** Back in the pocket, at once. */
   stow(): void;
+  /** Something else it has put in the other hand. */
+  readonly other?: Object3D;
   /** State worth keeping between sessions, as one number. */
   charge?: number;
 }

@@ -9,7 +9,7 @@
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
-| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `burrows/`, el segundo mundo; `Bends`, los dos pasos entre ambos |
+| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/`, el pasillo tras la puerta azul; `WayOn`, la puerta, su llave y el paso entre ambos |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
 | `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
@@ -33,6 +33,8 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 - `PlayerController.phase` marca el paso: el pie izquierdo cae en los enteros y el derecho a mitad. De ahí salen a la vez el sonido, el balanceo de la cámara y la zancada, así que el pie que se oye es el que pisa. Las longitudes de `CONFIG.player.stride` son las de las animaciones; si se cambia una, hay que cambiar la otra.
 - Las piernas miran hacia donde se anda y la espalda gira hasta donde miran los ojos.
 - `BODY_LAYER` es el cuerpo; `HEAD_LAYER`, la cabeza y el pelo, que solo se dan a los espejos porque taparían la vista. La cámara de los televisores no ve ninguna de las dos.
+- `Arm` (`player/arm.ts`) coloca un brazo entero, del hombro a los dedos, donde haga falta su mano. Cómo se agarra cada herramienta está en `GRIPS` (`tools/catalogue.ts`), en el espacio de la herramienta: dónde toca la palma, hacia dónde mira y cuánto se doblan los dedos.
+- Con algo en la mano hay dos brazos derechos: uno suelto, que se dibuja con la herramienta por delante de todo y es el que ve el jugador, y el del cuerpo, que en ese momento solo ven los espejos, con una copia de lo que sujeta. El izquierdo suelto solo sale para la foto de la cámara.
 - `Reflection` dibuja el espejo del baño, solo con alguien delante. El de mano se coloca un poco a un lado, para que siga viéndose lo que hay detrás.
 - `zen.glb` llega mientras se ve el título. Si no llega, se juega igual, con la sombra sencilla de antes.
 
@@ -52,28 +54,28 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 
 ### Puertas
 
-Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`), o gira sobre la esquina de la hoja si va en un marco (`leaf` en `Door`), y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada.
+Se abren en los dos sentidos, siempre alejándose de quien la abre (`Door.away`). `Door.state` guarda hacia qué lado quedó. `Door.lock` la mantiene cerrada y decide qué se ofrece mientras tanto.
+
+Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`), o gira sobre la esquina de la hoja si va en un marco (`leaf` en `Door`), y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada, en los dos sentidos.
 
 ### Dos mundos y el paso entre ellos
 
-The Burrows vive 200 m por debajo, en otras coordenadas, y no comparte luz ni horizonte con las colinas. `burrows/layout.ts` es la única definición de sus salas, pasillos y recodos; la usan el juego, las pruebas y las herramientas de modelado.
+Tras la puerta azul del sótano, el pasillo de la casa sigue más de lo que cabe y acaba siendo el de un instituto. Vive 200 m por debajo, en otras coordenadas. `corridor/layout.ts` es la única definición de su planta: tramos, lámparas, puertas falsas y ventanas. La usan el juego, su material, las pruebas y las herramientas de modelado.
 
-Se pasa andando por un recodo (`Bends`): el mismo pasillo curvo existe en los dos mundos, igual hasta la última sombra. En su mitad no se ve ninguno de los dos extremos, y ahí se cambia uno por otro conservando posición, velocidad y mirada.
+Se pasa andando por un recodo (`WayOn`): el primer tramo existe en los dos mundos, igual hasta la última sombra. En su mitad no se ve ninguno de los dos extremos, y ahí se cambia uno por otro conservando posición, velocidad y mirada.
 
-| Recodo | En The Hills | En The Burrows |
-|---|---|---|
-| `tunnel` | Puerta azul en el sótano de la casa | Salón |
-| `crawl` | Trampilla en la pared del mismo sótano | Pasillo bajo, junto al plató |
+- `gate.glb` (la puerta y el tramo doble) llega con la casa; `corridor.glb`, con el título ya en pantalla, y no se libera. Si no ha llegado, la llave no se gasta y se vuelve a pedir al probar la puerta.
+- La casa se convierte en instituto entre `TURNS.from` y `TURNS.to` metros andados: el material decide tira a tira del papel y baldosa a baldosa del suelo.
+- Las lámparas a partir de `FIRST_OUT` se apagan detrás de quien avanza y se encienden si vuelve.
+- Las puertas del final están cerradas: el tercer mundo no existe todavía. Solo ofrecen «Probar».
 
-La puerta del sótano no ofrece «Abrir» hasta que lo de abajo está cargado: se pide al acercarse a la casa. La trampilla solo se abre desde dentro; una vez usada, funciona por los dos lados.
-
-`Game.updateBelow` carga `dens.glb`, la estatua de abajo y sus colisiones al acercarse a un paso, y los libera al alejarse un buen rato.
+La llave está en el suelo, debajo de algo (`KEY_SPOTS`): en la primera partida, siempre bajo la cama; después, en cualquiera de los tres sitios. `check:play --only=below` hace el camino entero, ida y vuelta.
 
 ### Añadir una zona
 
 1. Un `layout.ts` con su forma, y sus modelos en `tools/models/`.
-2. Implementar `Zone` en `src/world/<zona>/`, con su carga y su liberación.
-3. Registrarla con `world.register(zona)` y unirla con un recodo en `BENDS`.
+2. Implementar `Zone` en `src/world/<zona>/`, con su carga.
+3. Registrarla con `world.register(zona)` y unirla con un tramo que exista igual en los dos mundos, como hace `WayOn`.
 4. Sus acontecimientos llevan `zone: '<zona>'`; sus rastros van en `TRACE_IDS`.
 
 ### Guardado para otros mundos

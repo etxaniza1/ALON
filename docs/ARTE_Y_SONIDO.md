@@ -12,11 +12,11 @@ Se puede sustituir cualquier pieza por un GLB hecho en Blender si conserva el no
 | `_MISC` | Brillo de lámpara, brillo de día, número de dibujo / 255, lustre |
 | `_LIGHT` | Luz precalculada, solo en la casa |
 
-La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes que el juego puede apagar por separado: día, lámparas, televisor y claridad que entra por la puerta. The Burrows usa el mismo método, con su luz agrupada por salas para poder apagar cada una. Si se mueve un mueble hay que repetir `npm run models`.
+La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes que el juego puede apagar por separado: día, lámparas, televisor y claridad que entra por la puerta. El pasillo tras la puerta azul usa el mismo método, con su luz separada en lámparas, tubos, ventanas y puertas del final.
 
 ## Estatuas
 
-Las dos (`public/models/creatures/`) se generaron con Tripo a partir de descripciones propias, con la cuenta del autor. No se usa Tripo sin que el autor lo pida.
+La que queda (`public/models/creatures/`), que hoy no está puesta en ningún sitio, se generó con Tripo a partir de descripciones propias, con la cuenta del autor. No se usa Tripo sin que el autor lo pida.
 
 ## Paisaje
 

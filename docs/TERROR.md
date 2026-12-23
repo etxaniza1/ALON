@@ -31,22 +31,14 @@ Los valores están en `CONFIG.director` y `RARITY`.
 | `stuck_cloud` | Las nubes corren y una no | Fuera | 1 |
 | `other_letter` | La carta dice otra cosa | Haberla leído y estar lejos | 2 |
 
-## Acontecimientos de The Burrows
+## Acontecimientos tras la puerta azul
 
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
-| `den_television` | Un televisor se enciende en una sala vacía | No ver la sala | 4 |
-| `den_feed` | El televisor del salón muestra el salón sin quien lo mira. Al rato hay algo escrito, solo en la imagen | Haber salido del salón; intenso | 1 |
-| `applause` | Aplausos desde unas butacas vacías | Cerca del plató, o sobre el escenario encendido | 4 |
-| `furniture` | Los muebles del salón, la cocina y el vestíbulo están en otro sitio | Conocerlos y no verlos | 2 |
-| `extra_bed` | Una cama más, hecha y abierta | Haber visto los dormitorios | 1 |
-| `dolls_turn` | Los muñecos de la tienda miran a la puerta | Haber estado en ella | 1 |
-| `visitor` | Hay alguien al fondo de un retrato; cada vez menos al fondo. Al final nunca estuvo | Haber visto los retratos | 2 |
-| `hills_inside` | Viento y pasos en hierba dentro de una sala; callan al entrar | No verla | 3 |
-| `other_view` | Las ventanas pintadas muestran otro exterior | No verlas | 2 |
-| `lamps_out` | Se va la luz de la sala unos segundos | Estar en ella | 2 |
-| `pantry` | La despensa da a un pasillo, y el pasillo a un salón que no cabría ahí. Dura mientras haya alguien dentro | Conocer la cocina; raro, con prioridad | 2 |
-| `at_work` | Golpecitos de trabajo dos salas más allá. Callan al llegar y no hay nadie | Pasados 180 s | 4 |
+| `tried_handle` | Alguien prueba, desde dentro, una puerta por la que se acaba de pasar | Andar unos segundos por el pasillo | 2 |
+| `passing_by` | Una sombra cruza sin prisa por detrás del cristal de las últimas puertas, con sus pasos | Acercarse a ellas mirándolas | 1 |
+
+Fuera del director, una vez por partida, suena a lo lejos un timbre al que le falta la última nota. Y las lámparas se apagan detrás.
 
 Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
@@ -55,19 +47,18 @@ Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent
 No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
 
 - **Sin escribir**: sonidos y sombras sin nadie detrás.
-- **Olvidado**: los lugares, los objetos y una estatua, sentada tras la despensa, cuando no es una despensa; se la oye respirar.
+- **Olvidado**: los lugares y los objetos.
 - **Despierto**: alguien más. No aparece nunca. Solo existe lo que ha dejado escrito.
 
 ## Lo escrito (`src/messages/`, `src/config/messages.ts`)
 
-Frases cortas a mano, fuera del paso. No explican nada, no dan instrucciones útiles y no dicen quién las ha escrito.
+Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha escrito.
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Pasillo de la casa, escalera del sótano, dormitorios de abajo, sala sin terminar, sala inmensa |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, estudio, retratos; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
-| A simple vista | Sótano: una raya por cada partida empezada. Vestíbulo de abajo: solo tras haber estado en cierto sitio y haberse ido |
-| En la imagen de un televisor | `den_feed` |
+| Con la linterna | Pasillo de la casa, escalera del sótano, y dos sitios tras la puerta azul |
+| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, un marco vacío y el instituto; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Al final del instituto: solo tras haber estado allí y haberse ido |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -81,7 +72,7 @@ No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retras
 
 ## Herramientas (`src/tools/`)
 
-No hay armas y Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
+No hay armas. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
 
 | Herramienta | Dónde, la primera vez | Para qué sirve |
 |---|---|---|
@@ -89,6 +80,6 @@ No hay armas y Cada una está siempre en el mismo sitio en la primera partida; e
 | Prismáticos | Casa, salón | Acercan, y dejan ver lo que a simple vista no está |
 | Cámara | Casa, dormitorio | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
 | Radio | Casa, cocina | Capta el otro mundo |
-| Caja de música | Tienda | Suena 15 s, y su melodía se extiende |
-| Espejo | The Burrows | Muestra lo que hay detrás, y lo que se ha escrito para él |
-| Borrador | The Burrows | Tres usos. Quita algo escrito, o corta lo que esté pasando |
+| Caja de música | Casa, arcón del dormitorio | Suena 15 s, y su melodía se extiende |
+| Espejo | Casa, baño | Muestra lo que hay detrás, y lo que se ha escrito para él |
+| Borrador | Un banco del instituto | Tres usos. Quita algo escrito, o corta lo que esté pasando |

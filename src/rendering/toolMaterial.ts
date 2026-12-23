@@ -1,4 +1,4 @@
-import { Color, ShaderMaterial, type Texture } from 'three';
+import { Color, DoubleSide, ShaderMaterial, type Texture, type Vector3 } from 'three';
 import { GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** Small things, in the hand or lying about. `around` is the light of wherever they are. */
@@ -29,6 +29,35 @@ export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 3.0), shine = pow(max(0.0, dot(n, normalize(toEye + l))), 70.0);
         vec3 c = albedo * light + light * vMisc.w * (0.12 * fres + 0.55 * shine) + vec3(1.0, 0.9, 0.66) * vMisc.x * uOwn * 2.5;
         gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+
+/** The player's hands and sleeves around what they hold, in the same light as that. */
+export const createHandMaterial = (map: Texture | null, around: Color, from: Vector3): ShaderMaterial =>
+  new ShaderMaterial({
+    name: 'hand',
+    side: DoubleSide,
+    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from } },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <skinning_pars_vertex>
+      varying vec2 vUv; varying vec3 vN;
+      void main() {
+        #include <skinbase_vertex>
+        #include <beginnormal_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vUv = uv; vN = mat3(modelMatrix) * objectNormal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vN; uniform sampler2D uMap; uniform vec3 uAround, uFrom;
+      void main() {
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
+        gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uAround * (0.5 + 0.16 * n.y + 0.72 * max(0.0, dot(n, normalize(uFrom)))), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

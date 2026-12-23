@@ -14,6 +14,7 @@ export class Camera implements Tool {
   readonly parts: readonly Mesh[];
   private readonly kit: Kit;
   private readonly print = new Group();
+  readonly other = this.print;
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
   private readonly picture;

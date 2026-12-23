@@ -1,13 +1,15 @@
-import { Color, Group, Vector3, type Mesh, type Scene } from 'three';
+import { Color, Group, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import type { StringId } from '../config/strings.ts';
 import { damp } from '../core/math.ts';
 import type { InputState } from '../input/InputState.ts';
 import type { Interactable, InteractionSystem } from '../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
-import { createToolMaterial } from '../rendering/toolMaterial.ts';
+import { HEAD_LAYER } from '../rendering/layers.ts';
+import { createHandMaterial, createToolMaterial } from '../rendering/toolMaterial.ts';
+import type { Body, Holding, LooseArm } from '../player/Body.ts';
 import { CORRIDOR_Y } from '../world/corridor/layout.ts';
-import { HOLDS, LYING, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
+import { GRIPS, HOLDS, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
 import { Eraser, Torch } from './uses/handy.ts';
@@ -30,6 +32,12 @@ export class Toolbox {
   private readonly items: Record<ToolId, Item>;
   private readonly hand = new Group();
   private readonly light = new Color(1, 1, 1);
+  /** Which way that light comes from, seen from the eye. */
+  private readonly from = new Vector3(-0.45, 0.8, 0.5).normalize();
+  private arms: { right: LooseArm; left: LooseArm } | null = null;
+  /** The same things again, for the hand that mirrors show. */
+  private readonly doubles = new Map<ToolId, Group>();
+  private readonly holding = { at: new Vector3(), turn: new Quaternion() };
   private readonly target = new Color();
   private readonly kit: Kit;
   private readonly s: ToolboxServices;
@@ -46,7 +54,7 @@ export class Toolbox {
 
   constructor(s: ToolboxServices, kit: Omit<Kit, 'light' | 'hand' | 'model'>) {
     this.s = s;
-    const from = new Vector3(-0.45, 0.8, 0.5).normalize();
+    const { from } = this;
     const model = (name: string): Mesh => {
       const m = s.assets.mesh('bag', name).clone();
       m.material = createToolMaterial(this.light, from);
@@ -71,6 +79,59 @@ export class Toolbox {
     const item: Item = { id, mesh, light, where: LYING[id][0], owned: false, placed: false, position: mesh.position, size: 0.2, label: (): StringId | null => (item.owned || !item.placed ? null : 'take'), use: () => this.take(id) };
     this.s.interactions.add(item);
     return item;
+  }
+
+  /** From now on there are hands to hold them. */
+  handOver(body: Body): void {
+    const made = new Map<Texture | null, ShaderMaterial>();
+    const material = (map: Texture | null): ShaderMaterial => { const m = made.get(map) ?? createHandMaterial(map, this.light, this.from); made.set(map, m); return m; };
+    this.arms = { right: body.loose('R', material), left: body.loose('L', material) };
+    const { renderer } = this.kit, roots = [this.arms.right.root, this.arms.left.root];
+    renderer.near.add(...roots);
+    renderer.warmNear();
+    for (const root of roots) root.visible = false;
+  }
+
+  /** What the player's body has in its hand at this moment, where they see it. */
+  inHand(): Holding | null {
+    const id = this.hand.userData.id as ToolId | null | undefined ?? null, shown = this.kit.renderer.near.visible;
+    for (const [k, d] of this.doubles) d.visible = shown && k === id;
+    if (!id || !shown || !this.arms) return null;
+    const { at, turn } = this.holding, eye = this.kit.rig.camera;
+    // A little lower than it looks, or in a mirror it would be held up to the chin.
+    at.copy(this.hand.position).setY(this.hand.position.y - 0.1).applyQuaternion(eye.quaternion).add(eye.position);
+    turn.copy(eye.quaternion).multiply(this.hand.quaternion);
+    return { grip: GRIPS[id], at, turn, thing: this.double(id) };
+  }
+
+  private double(id: ToolId): Group {
+    let d = this.doubles.get(id);
+    if (d) return d;
+    d = new Group();
+    const material = createToolMaterial(this.light);
+    for (const part of this.tools[id].parts) {
+      const m = part.clone();
+      // Its own glass cannot be in the picture it shows.
+      m.material = material;
+      m.layers.set(HEAD_LAYER);
+      d.add(m);
+    }
+    this.s.scene.add(d);
+    this.doubles.set(id, d);
+    return d;
+  }
+
+  /** The hands go where the things are. */
+  private grasp(id: ToolId, narrow: number): void {
+    if (!this.arms) return;
+    const { right, left } = this.arms, { at, elbow } = SHOULDER, other = this.tools[id].other;
+    right.root.visible = true;
+    right.arm.hold(GRIPS[id], this.hand.position, this.hand.quaternion, this.probe.set(at[0] * narrow, at[1], at[2]), new Vector3(...elbow));
+    right.root.children[0]!.position.copy(right.arm.origin);
+    left.root.visible = other?.visible ?? false;
+    if (!other || !left.root.visible) return;
+    left.arm.hold(GRIPS.print, other.position, other.quaternion, this.probe.set(-at[0] * narrow, at[1], at[2]), new Vector3(-elbow[0], elbow[1], elbow[2]));
+    left.root.children[0]!.position.copy(left.arm.origin);
   }
 
   get owned(): ToolId[] { return TOOL_IDS.filter((id) => this.items[id].owned); }
@@ -158,8 +219,10 @@ export class Toolbox {
     this.lastPitch = rig.pitch;
     const mixed = (i: 0 | 1 | 2, of: 'at' | 'turn'): number => rest[of][i] + (use[of][i] - rest[of][i]) * k;
     const breathe = Math.sin(this.time * 1.3) * 0.0022, step = rig.sway * (1 - k * 0.6);
-    h.position.set(mixed(0, 'at') * narrow + this.swayX + step * 0.35, mixed(1, 'at') + breathe + this.swayY - Math.abs(step) * 0.3 - (1 - this.out) * 0.3, mixed(2, 'at'));
+    // On an upright phone there is little room at the side: further in, and further away.
+    h.position.set(mixed(0, 'at') * narrow - (1 - narrow) * 0.045 + this.swayX + step * 0.35, mixed(1, 'at') + breathe + this.swayY - Math.abs(step) * 0.3 - (1 - this.out) * 0.3, mixed(2, 'at') - (1 - narrow) * 0.12);
     h.rotation.set(mixed(0, 'turn') + (1 - this.out) * 0.5, mixed(1, 'turn') - this.swayX * 1.5, mixed(2, 'turn') + step * 0.5);
+    this.grasp(inHand, narrow);
   }
 
   /** Drop each thing onto whatever is under it, the first time its world is there. */

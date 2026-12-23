@@ -1,4 +1,5 @@
 import { wall } from '../world/corridor/layout.ts';
+import type { Grip } from '../player/arm.ts';
 import type { ZoneId } from '../world/Zone.ts';
 
 export const TOOL_IDS = ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'] as const;
@@ -30,7 +31,21 @@ export const HOLDS: Record<ToolId, { rest: Hold; use: Hold }> = {
   binoculars: { rest: { at: [0.13, -0.17, -0.38], turn: [0.35, 0.25, 0.05] }, use: { at: [0, -0.02, -0.1], turn: [0, 0, 0] } },
   camera: { rest: { at: [0.15, -0.15, -0.38], turn: [0.1, 0.2, 0.03] }, use: { at: [0.03, -0.055, -0.27], turn: [0, 0.02, 0] } },
   radio: { rest: { at: [0.18, -0.16, -0.46], turn: [0.1, -0.35, 0.02] }, use: { at: [0.14, -0.12, -0.42], turn: [0.08, -0.2, -0.04] } },
-  music: { rest: { at: [0.13, -0.15, -0.4], turn: [0.35, 0.3, 0] }, use: { at: [0.07, -0.11, -0.36], turn: [0.5, 0.15, 0] } },
-  mirror: { rest: { at: [0.2, -0.17, -0.42], turn: [-0.75, -0.35, -0.3] }, use: { at: [0.1, 0.01, -0.33], turn: [0, -0.24, -0.06] } },
+  music: { rest: { at: [0.13, -0.13, -0.4], turn: [0.35, 0.3, 0] }, use: { at: [0.07, -0.11, -0.36], turn: [0.5, 0.15, 0] } },
+  mirror: { rest: { at: [0.19, -0.1, -0.42], turn: [-0.75, -0.35, -0.3] }, use: { at: [0.1, 0.01, -0.33], turn: [0, -0.24, -0.06] } },
   eraser: { rest: { at: [0.13, -0.13, -0.34], turn: [0.3, 0.5, 0.1] }, use: { at: [0.02, -0.03, -0.3], turn: [0.2, 0.2, 0.3] } },
 };
+
+/** How the right hand takes hold of each, and the left one of a print. */
+export const GRIPS: Record<ToolId | 'print', Grip> = {
+  torch: { at: [0.012, -0.016, 0.04], palm: [-0.6, 0.8, 0], fingers: [-0.8, -0.6, 0.05], curl: [1.05, 1.3, 0.8], more: 0.04, thumb: [0.45, 0.35] },
+  binoculars: { at: [0.066, 0.004, 0.01], palm: [-1, -0.2, 0], fingers: [-0.1, 0.9, -0.35], curl: [0.95, 0.8, 0.5], thumb: [0.7, 0.2] },
+  camera: { at: [0.076, -0.012, 0.006], palm: [-1, 0, 0], fingers: [0, 0.1, -1], curl: [0.05, 1.35, 0.4], thumb: [0.45, 0.2] },
+  radio: { at: [0.086, -0.012, 0.004], palm: [-1, 0, 0], fingers: [0, 0.05, -1], curl: [0.05, 1.35, 0.4], thumb: [0.8, 0.3] },
+  music: { at: [0.012, -0.042, 0.012], palm: [0, 1, 0], fingers: [-0.8, 0, -0.6], curl: [0.35, 0.7, 0.4], thumb: [0.2, 0.5] },
+  mirror: { at: [0.013, -0.13, 0.002], palm: [-1, 0, 0.1], fingers: [0, -0.1, -1], curl: [1.45, 1.6, 0.9], thumb: [-0.75, 0.2] },
+  eraser: { at: [0.004, 0.018, 0.014], palm: [0, -1, 0], fingers: [-0.25, 0, -1], curl: [0.5, 0.7, 0.4], thumb: [0.8, 0.2] },
+  print: { at: [-0.045, -0.06, -0.034], palm: [0, -0.2, 1], fingers: [0.7, 0.7, 0], curl: [-0.08, 0.04, 0.06], thumb: [1, 0.25] },
+};
+/** Where the arms come from, seen from the eye, and which way their elbows go. For the left one, mirrored. */
+export const SHOULDER = { at: [0.2, -0.3, 0.03], elbow: [0.55, -1, 0.1] } as const;

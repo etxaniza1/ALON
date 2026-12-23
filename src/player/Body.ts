@@ -1,9 +1,10 @@
-import { AnimationMixer, Color, Group, MeshBasicMaterial, Quaternion, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type MeshStandardMaterial } from 'three';
+import { AnimationMixer, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
 import { createBodyMaterial, type BodyLighting } from '../rendering/bodyMaterial.ts';
 import { BODY_LAYER, HEAD_LAYER } from '../rendering/layers.ts';
+import { Arm, partArms, withOnly, type Grip, type Side } from './arm.ts';
 import type { PlayerController } from './PlayerController.ts';
 
 const P = CONFIG.player;
@@ -19,6 +20,23 @@ type Arms = keyof typeof ARMS;
 const FIRM = 25;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0);
 
+/** Where the elbow goes, seen from the front of the model. */
+const OUTWARD = new Vector3(-0.5, -1, -0.35);
+
+const alike = (m: SkinnedMesh, geometry: BufferGeometry, material: Material): SkinnedMesh => {
+  const other = new SkinnedMesh(geometry, material);
+  other.bind(m.skeleton, m.bindMatrix);
+  other.frustumCulled = false;
+  m.parent!.add(other);
+  return other;
+};
+/** Not seen, but its shadow is. */
+const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
+  const shade = alike(m, m.geometry, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  shade.castShadow = true;
+  return shade;
+};
+
 export interface BodyState {
   player: PlayerController;
   /** Smoothed ground under the feet. */
@@ -31,7 +49,12 @@ export interface BodyState {
   waking: number | null;
   reading: boolean;
   shown: boolean;
+  /** What is in their right hand, and where, as the player sees it. */
+  holding: Holding | null;
 }
+export interface Holding { grip: Grip; at: Vector3; turn: Quaternion; /** For mirrors. */ thing: Object3D }
+/** An arm of its own, to be drawn with what it holds in front of everything else. */
+export interface LooseArm { arm: Arm; root: Group; skin: SkinnedMesh[] }
 
 /** The player's own body: what they see on looking down, what throws their shadow, what mirrors show. */
 export class Body {
@@ -60,6 +83,12 @@ export class Body {
   private read = 0;
   private readonly last = new Vector3();
   private fresh = true;
+  private readonly rightArm: Arm;
+  /** The right arm as the player's eyes see it, and what throws its shadow when they are given another. */
+  private readonly sleeve: SkinnedMesh[] = [];
+  private readonly sleeveShade: SkinnedMesh[] = [];
+  private readonly pieces: { from: SkinnedMesh; L: BufferGeometry; R: BufferGeometry }[] = [];
+  private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion() };
 
   constructor(model: Group) {
     const own: SkinnedMesh[] = [];
@@ -74,15 +103,21 @@ export class Body {
       m.material = material;
       m.receiveShadow = true;
       m.frustumCulled = false;
-      if (!HEAD.has(m.name)) { m.castShadow = true; m.layers.set(BODY_LAYER); continue; }
-      m.layers.set(HEAD_LAYER);
-      // Not seen, but its shadow is.
-      const shade = new SkinnedMesh(m.geometry, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-      shade.bind(m.skeleton, m.bindMatrix);
-      shade.castShadow = true;
-      shade.frustumCulled = false;
-      m.parent!.add(shade);
+      if (HEAD.has(m.name)) { m.layers.set(HEAD_LAYER); shadeOf(m); continue; }
+      m.castShadow = true;
+      m.layers.set(BODY_LAYER);
+      const parts = partArms(m);
+      if (!parts.R.length) continue;
+      this.pieces.push({ from: m, L: withOnly(m.geometry, parts.L), R: withOnly(m.geometry, parts.R) });
+      const arm = alike(m, withOnly(m.geometry, parts.R), material);
+      arm.name = `${m.name}_R`;
+      arm.receiveShadow = arm.castShadow = true;
+      arm.layers.set(BODY_LAYER);
+      this.sleeve.push(arm);
+      this.sleeveShade.push(shadeOf(arm));
+      m.geometry = withOnly(m.geometry, [...parts.rest, ...parts.L]);
     }
+    this.rightArm = new Arm(this.bones, 'R');
     this.group.add(model);
     this.group.visible = false;
     this.mixer = new AnimationMixer(model);
@@ -98,7 +133,7 @@ export class Body {
       c.tracks = c.tracks.filter((t) => { const bone = t.name.split('.')[0]!; return ARM.test(bone) && ARMS[n].test(bone); });
       this.arms[n] = ready(c);
     }
-    for (const n of [...Object.keys(BODY.back), 'Cabeza']) this.before.set(this.bones[n]!, this.bones[n]!.quaternion.clone());
+    for (const n of [...Object.keys(BODY.back), 'Cabeza', ...Object.keys(this.bones).filter((b) => /_R$/.test(b) && ARM.test(b))]) this.before.set(this.bones[n]!, this.bones[n]!.quaternion.clone());
   }
 
   /** A hand goes out towards something. */
@@ -127,7 +162,41 @@ export class Body {
     }
     // The model looks towards +Z.
     g.rotation.y = this.yaw + Math.PI;
+    this.carry(s.holding);
     this.fresh = false;
+  }
+
+  /** The right arm holds what they carry. Their own eyes are given another arm for that. */
+  private carry(h: Holding | null): void {
+    for (const m of this.sleeve) m.layers.set(h ? HEAD_LAYER : BODY_LAYER);
+    for (const m of this.sleeveShade) m.visible = h !== null;
+    if (!h) return;
+    const { v, rightArm: arm, group } = this, brazo = this.bones.Brazo_R!;
+    brazo.updateWorldMatrix(true, false);
+    group.getWorldQuaternion(v.own).invert();
+    brazo.parent!.getWorldQuaternion(arm.outer).premultiply(v.own);
+    group.worldToLocal(v.shoulder.setFromMatrixPosition(brazo.matrixWorld));
+    group.worldToLocal(v.at.copy(h.at));
+    arm.hold(h.grip, v.at, v.turn.copy(h.turn).premultiply(v.own), v.shoulder, OUTWARD);
+    h.thing.position.copy(h.at);
+    h.thing.quaternion.copy(h.turn);
+  }
+
+  /** Another arm like theirs, on its own. */
+  loose(side: Side, material: (map: Texture | null) => Material): LooseArm {
+    const root = new Group(), bones: Record<string, Bone> = {}, top = this.bones[`Brazo_${side}`]!.clone(true), skin: SkinnedMesh[] = [];
+    top.traverse((b) => { b.quaternion.identity(); bones[b.name] = b as Bone; });
+    root.add(top);
+    for (const p of this.pieces) {
+      // Each has its own idea of where the bones were when it was made.
+      const skeleton = new Skeleton(p.from.skeleton.bones.map((b) => bones[b.name] ?? top), p.from.skeleton.boneInverses);
+      const m = new SkinnedMesh(p[side], material((p.from.material as MeshLambertMaterial).map));
+      m.bind(skeleton, p.from.bindMatrix);
+      m.frustumCulled = false;
+      skin.push(m);
+      root.add(m);
+    }
+    return { arm: new Arm(bones, side), root, skin };
   }
 
   /** Where the feet point: ahead when walking on, partly to the side when going sideways. */

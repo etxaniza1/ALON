@@ -83,6 +83,17 @@ export class Renderer {
     for (const o of culled) o.frustumCulled = true;
   }
 
+  /** The same for what is held, all of it at once. */
+  warmNear(): void {
+    const { gl, near } = this, { visible } = near;
+    near.visible = true;
+    gl.setScissor(0, 0, 1, 1);
+    gl.setScissorTest(true);
+    gl.render(near, this.nearEye);
+    gl.setScissorTest(false);
+    near.visible = visible;
+  }
+
   /** What a camera in the player's hand would see now, including what only film is given. A square. */
   snap(size: number, layers: readonly number[]): HTMLCanvasElement {
     const { camera, gl } = this, mask = camera.layers.mask, view = gl.domElement, side = Math.min(view.width, view.height), out = document.createElement('canvas');

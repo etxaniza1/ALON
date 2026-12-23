@@ -260,6 +260,7 @@ export class Game {
     this.interactions.used = () => body.reach();
     this.events.on('player:land', ({ speed }) => body.land(speed));
     this.renderer.warm(body.group);
+    this.tools.handOver(body);
     this.body = body;
   }
 
@@ -281,6 +282,7 @@ export class Game {
     body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
     body.update(dt, {
       player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading',
+      holding: this.tools.inHand(),
       shown: this.mode !== 'title' && (!station || seat !== null) && rig.zoom === null,
     });
   }
@@ -543,7 +545,7 @@ export class Game {
     this.runId = c.runId;
     this.time = c.time;
     this.letterRead = c.letterRead;
-    if (below) this.travel('corridor');
+    this.travel(below ? 'corridor' : 'hills');
     // Whatever was behind the blue door then is not what is there now: they are left in front of it.
     const lost = c.zone !== 'hills' && !below;
     if (lost) this.player.teleport(WAY_ON.x + 1.2, SITE.base + HOUSE.cellar + 0.05, WAY_ON.z);

@@ -64,7 +64,7 @@ const homeDoor = merge(casing(0.41, 2.01, C.white), make(0.026, span(0.45, -0.02
 /** The doors of the school: a pane too high to look through, and a plate nobody has written on. */
 const classDoor = merge(casing(0.46, 2.08, '#6f7f77'),
   make(0.026, span(0.5, -0.02, 2.12, 0.08), [cut(slab(-0.455, 0.455, 0.012, 2.07, -0.03, 0.016), slab(-0.17, 0.17, 1.52, 1.84, -0.004, 0.1, 0.003)), { color: PAINT, gloss: 0.35 }], [slab(-0.4, 0.4, 0.03, 0.27, 0.01, 0.022, 0.003), { color: metal, gloss: 0.8 }]),
-  make(0.02, span(0.2, 1.48, 1.88, 0.03), [slab(-0.172, 0.172, 1.518, 1.842, -0.02, 0.004, 0.002), { color: '#1d272b', gloss: 1, pattern: 13 }]),
+  make(0.02, span(0.23, 1.46, 1.9, 0.03), [slab(-0.19, 0.19, 1.5, 1.86, -0.02, 0.004, 0.002), { color: '#1d272b', gloss: 1, pattern: 13 }]),
   make(0.014, [-0.45, 0.9, 0, -0.2, 1.1, 0.1], [union(limb(-0.36, 1, 0, -0.36, 1, 0.055, 0.011), limb(-0.36, 1, 0.055, -0.25, 1, 0.055, 0.011)), { color: metal, gloss: 1 }]),
   make(0.018, [-0.2, 2.2, -0.02, 0.2, 2.42, 0.05], [slab(-0.15, 0.15, 2.25, 2.36, -0.01, 0.018, 0.004), { color: PLATE, gloss: 0.4 }]));
 
@@ -145,7 +145,7 @@ const buildSets = (): { twice: Mesh; rest: GlbNode[] } => {
   }
   // Somebody has been looking out.
   rooms.school.push(set(make(0.021, span(0.28, 0, 1.02, 0.28), [chairShape, { color: C.wood }]), -45.25, 22.3, -Math.PI / 2 - 0.12));
-  rooms.school.push(set(gateway(), END.x, END.z - 0.09, Math.PI), set(clock, END.x + 1.22, END.z - 0.03, Math.PI, 2.05));
+  rooms.school.push(set(gateway(), END.x, END.z - 0.09, Math.PI), set(clock, END.x + LEGS.school.w - 0.03, END.z - 1.7, -Math.PI / 2, 2.25));
   for (const dx of [-0.5, 0.5]) LIGHTS.push({ p: [END.x + dx, 1.6, END.z - 0.45], r: 0.3, power: 2.6, channel: 3, down: false });
   // Where the hall stops being one.
   const { w, h } = LEGS.hall;

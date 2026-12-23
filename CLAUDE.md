@@ -17,7 +17,8 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - La incertidumbre va primero. Un acontecimiento puede ocurrir sin que nadie lo vea.
 - Lo que existe dentro del mundo (carta, escritos, voces) está siempre en inglés: `inWorld()`. Menús, botones y subtítulos van con `t()`, en inglés de partida y en español si se elige.
 - El protagonista habla, poco y sin saber más que el jugador (`src/config/voice.ts`). No hay narrador.
-- Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. Sin música constante.
+- Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. La única llave es la de la puerta azul, por encargo del autor; no se añaden otras sin preguntar. Sin música constante.
+- Una puerta se abre siempre alejándose de quien la abre.
 - Todo diseño, modelo y sonido es original. No se copian personajes ni assets protegidos.
 
 ## Código
@@ -28,7 +29,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - `HeightField` es la única fuente de alturas; `houseSite.ts` es la única definición de la casa. Los usan el juego y las herramientas de modelado.
 - Aleatoriedad del juego: siempre con el `Rng` que se recibe.
 - Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
-- Cada mundo es una `Zone` que se carga al acercarse a ella y se libera al alejarse. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
+- Cada mundo es una `Zone` con su propia carga. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
 - Ninguna herramienta es un arma ni elimina a nadie para siempre. Perder una nunca bloquea nada.
 - Rutas de assets siempre relativas (`import.meta.env.BASE_URL`): el juego vive en `/ALON/`.
 
@@ -37,7 +38,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 ```
 npm test              # reglas del terreno, del director, de los dos mundos y de la biblioteca de sonido
 npm run build         # tipos y compilación
-npm run check:play    # juega de verdad en Chrome: los dos mundos, herramientas, entidades, guardado, consola (`-- --only=dens,tools` para una parte)
+npm run check:play    # juega de verdad en Chrome: los dos mundos, herramientas, entidades, guardado, consola (`-- --only=below,tools` para una parte)
 npm run check:touch   # versión móvil, vertical y horizontal
 npm run check:live    # unos segundos en tiempo real, midiendo el sonido que sale
 npm run check:fullscreen  # pantalla completa y Ctrl+W con teclas reales (xvfb, openbox, xdotool)
