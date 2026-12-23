@@ -25,7 +25,7 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: low quality by default on phones`, await run(`return g.settings.quality === 'low'`));
   await run('alon.run(1); alon.draw()');
   await shot('title');
-  await s.page.getByRole('button', { name: 'Empezar' }).tap();
+  await s.page.getByRole('button', { name: 'Begin' }).tap();
   await run('alon.run(21); alon.draw()');
   const a = await run<number[]>('return [f.x, f.z, g.rig.yaw]');
   check(`${label}: the stick is in sight before it is touched`, await s.page.evaluate(() => { const r = document.querySelector('.stick-knob')!.getBoundingClientRect(); return r.width >= 50 && r.left > 0 && r.bottom < innerHeight && Number(getComputedStyle(document.querySelector('.stick')!).opacity) > 0.4; }));
@@ -67,8 +67,8 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: the other one changes it`, await run('alon.run(1); return g.tools.held !== "torch" && !g.tools.tools.torch.busy'));
   await s.page.locator('.touch-button.pause').tap();
   await run('alon.draw()');
-  check(`${label}: pause`, await s.page.getByRole('button', { name: 'Ajustes' }).isVisible());
-  await s.page.getByRole('button', { name: 'Ajustes' }).tap();
+  check(`${label}: pause`, await s.page.getByRole('button', { name: 'Settings' }).isVisible());
+  await s.page.getByRole('button', { name: 'Settings' }).tap();
   await shot('settings');
   const wide = await s.page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   check(`${label}: nothing hangs off the side`, !wide);
@@ -79,7 +79,7 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
 // A phone asked for the desktop site: wide window, fine pointer, and it calls itself a Linux.
 {
   const s = await open({ ...(url ? { url } : {}), width: 980, height: 1900, touch: true, agent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
-  await s.page.getByRole('button', { name: 'Empezar' }).tap();
+  await s.page.getByRole('button', { name: 'Begin' }).tap();
   await s.page.evaluate('alon.run(21); alon.draw()');
   await s.page.screenshot({ path: '.shots/desktopsite.jpg', type: 'jpeg', quality: 88 });
   check('desktop site: the controls are there, and big enough', (await s.page.locator('.touch-button.jump').boundingBox())!.width > 95, await s.page.locator('.touch-button.jump').boundingBox());

@@ -35,4 +35,4 @@ npm run dev
 - [Arte y sonido](docs/ARTE_Y_SONIDO.md)
 - [Limitaciones conocidas](docs/LIMITACIONES.md)
 
-Tipografía Andika, de SIL International, con licencia OFL. Todo lo demás es original.
+Tipografía Andika, de SIL International, con licencia OFL. Voz generada con [elevenlabs.io](https://elevenlabs.io). Todo lo demás es original.

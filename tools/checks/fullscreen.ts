@@ -21,14 +21,14 @@ const ctrlW = async (): Promise<Awaited<ReturnType<typeof state>>> => {
   return now;
 };
 
-await button('Pantalla completa').click();
+await button('Full screen').click();
 await wait(1200);
 check('the menu enters full screen', (await state()).full);
 // The change is announced with the next frame, which takes a while without a graphics card.
-await button('Salir de pantalla completa').waitFor({ timeout: 15_000 });
-const hint = await page.locator('.hint').innerText();
-check('and says Ctrl can be used', hint.includes('Ctrl o C'), hint);
-await button('Empezar').click();
+await button('Leave full screen').waitFor({ timeout: 15_000 });
+const hint = await page.locator('.hint').first().innerText();
+check('and says Ctrl can be used', hint.includes('Ctrl or C'), hint);
+await button('Begin').click();
 await wait(500);
 await page.evaluate('alon.game.opening?.skip(); alon.run(0.5)');
 check('playing in full screen with the mouse held', await state().then((a) => a.full && a.mode === 'play' && a.locked), await state());
@@ -36,7 +36,7 @@ const a = await ctrlW();
 check('Ctrl+W crouches and walks, the page stays', a.mode === 'play' && a.crouch && a.full, a);
 x('key', 'Escape'); await wait(700);
 check('Esc pauses', (await state()).mode === 'paused', await state());
-await button('Continuar').click(); await wait(1200);
+await button('Continue').click(); await wait(1200);
 check('continuing goes on in full screen', await state().then((b) => b.full && b.mode === 'play' && b.locked), await state());
 x('key', 'f'); await wait(1200);
 check('F leaves it without pausing', await state().then((b) => !b.full && b.mode === 'play'), await state());

@@ -15,6 +15,7 @@ export class Hud {
   private readonly glass: HTMLElement;
   private readonly bag: HTMLElement;
   private readonly flash: HTMLElement;
+  private readonly words: HTMLElement;
   private bagTimer = 0;
   private label: StringId | null = null;
   private open = 1;
@@ -34,7 +35,8 @@ export class Hud {
     this.glass = h('div', { class: 'glass' });
     this.bag = h('div', { class: 'bag' });
     this.flash = h('div', { class: 'flash' });
-    host.append(this.glass, this.flash, this.bag, this.dot, this.verb, this.lids, this.fade, this.letter);
+    this.words = h('div', { class: 'caption' });
+    host.append(this.words, this.glass, this.flash, this.bag, this.dot, this.verb, this.lids, this.fade, this.letter);
   }
 
   /** Name the thing being looked at. Touch players get a button instead of this. */
@@ -60,6 +62,12 @@ export class Hud {
     this.bag.classList.add('on');
     clearTimeout(this.bagTimer);
     this.bagTimer = window.setTimeout(() => this.bag.classList.remove('on'), 2200);
+  }
+
+  /** What is being said, or null for nothing. */
+  setCaption(id: StringId | null): void {
+    if (id) this.words.textContent = t(id);
+    this.words.classList.toggle('on', id !== null);
   }
 
   /** The bulb of the camera. */

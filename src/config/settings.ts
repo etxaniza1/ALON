@@ -15,13 +15,16 @@ export interface Settings {
   ambienceVolume: number;
   effectsVolume: number;
   stepsVolume: number;
+  voiceVolume: number;
   /** No swaying, dipping or gliding: the camera only goes where it is sent. */
   reduceMotion: boolean;
   /** No flashes or flicker; what would blink fades instead. */
   reduceFlashes: boolean;
   /** Leave out the most intense visual moments. Everything else still happens. */
   calmVisuals: boolean;
+  /** Of menus and captions. What is said and written in the world is in English. */
   language: Language;
+  subtitles: boolean;
   /** Play in full screen: entered again whenever play begins or continues. */
   fullscreen: boolean;
 }
@@ -44,9 +47,11 @@ export const defaultSettings = (): Settings => ({
   ambienceVolume: 1,
   effectsVolume: 1,
   stepsVolume: 1,
+  voiceVolume: 1,
   reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   reduceFlashes: false,
   calmVisuals: false,
-  language: navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en',
+  language: 'en',
+  subtitles: true,
   fullscreen: isTouchDevice(),
 });
