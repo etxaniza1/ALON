@@ -12,12 +12,12 @@ export const serve = async (): Promise<{ url: string; stop(): Promise<void> }> =
   return { url: server.resolvedUrls!.local[0]!, stop: () => server.close() };
 };
 
-export const open = async (options: { url?: string; width?: number; height?: number; touch?: boolean; quality?: string; headed?: boolean }): Promise<Session> => {
+export const open = async (options: { url?: string; width?: number; height?: number; touch?: boolean; agent?: string; quality?: string; headed?: boolean }): Promise<Session> => {
   const server = options.url ? null : await serve();
   const browser = await chromium.launch({ executablePath: CHROME, headless: !options.headed, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const context = await browser.newContext({
     ...(options.headed ? { viewport: null } : { viewport: { width: options.width ?? 960, height: options.height ?? 540 }, deviceScaleFactor: 1 }),
-    hasTouch: options.touch ?? false, isMobile: options.touch ?? false, locale: 'es-ES',
+    hasTouch: options.touch ?? false, isMobile: (options.touch ?? false) && !options.agent, ...(options.agent ? { userAgent: options.agent } : {}), locale: 'es-ES',
   });
   const page = await context.newPage();
   const problems: string[] = [];

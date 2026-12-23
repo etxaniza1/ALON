@@ -109,7 +109,9 @@ export class Game {
   private readonly sun: SunLight;
   private readonly hud: Hud;
   private readonly keys: KeyboardMouse;
-  private readonly touch: TouchControls | null;
+  private readonly touch: TouchControls;
+  /** Fingers, not a mouse or keys. */
+  private fingers = false;
   private readonly trail: TrailRecorder;
   private readonly observer: GameObserver;
   private readonly visited = new Set<string>();
@@ -225,7 +227,7 @@ export class Game {
       world: this.world, hills: this.hills, burrows: this.burrows, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
-    this.touch = touch ? new TouchControls(host, this.input, () => this.pause()) : null;
+    this.touch = new TouchControls(host, this.input, () => this.pause());
     this.keys = new KeyboardMouse(this.input, this.renderer.gl.domElement, () => this.pause(), () => this.escape(), () => this.setFullscreen(!isFullscreen()));
     this.menu = new Menu(host, this.settings, {
       begin: () => void this.begin(),
@@ -235,9 +237,14 @@ export class Game {
       changed: () => this.applySettings(),
       fullscreen: (on) => this.setFullscreen(on),
     }, touch);
+    this.fingers = !touch;
+    this.setFingers(touch);
+    window.addEventListener('pointerdown', (e) => this.setFingers(e.pointerType !== 'mouse'), true);
+    // Phones have keys too: volume, back.
+    window.addEventListener('keydown', (e) => { if (/^(Key|Arrow|Space|Shift|Control|Enter|Tab)/.test(e.code)) this.setFingers(false); }, true);
     this.tools.onChange = () => {
       this.hud.showBag(this.tools.owned, this.tools.held);
-      this.touch?.setTool(this.tools.held, this.tools.owned.length > 0);
+      this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
     };
     this.connect();
     this.applyComfort();
@@ -312,11 +319,21 @@ export class Game {
     this.audio.setLevels({ ambience: s.ambienceVolume, effects: s.effectsVolume, steps: s.stepsVolume });
   }
 
+  /** Whatever was used last is what the game is played with. */
+  private setFingers(on: boolean): void {
+    if (on === this.fingers) return;
+    this.fingers = on;
+    this.keys.mouse = !on;
+    this.menu.touch = on;
+    this.hud.setTouch(on);
+    this.touch.setEnabled(on);
+  }
+
   /** Asked for by the player, so it is also remembered. */
   private setFullscreen(on: boolean): void {
     this.settings.fullscreen = on;
     this.save.saveSettings(this.settings);
-    void (on ? enterFullscreen(this.touch !== null) : leaveFullscreen());
+    void (on ? enterFullscreen(this.fingers) : leaveFullscreen());
   }
 
   private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading'; }
@@ -325,7 +342,7 @@ export class Game {
 
   /** A new run, from the black screen. */
   async begin(): Promise<void> {
-    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
+    if (this.settings.fullscreen) void enterFullscreen(this.fingers);
     this.keys.capture();
     this.menu.hide();
     this.resetRun();
@@ -355,7 +372,7 @@ export class Game {
     this.mode = 'reading';
     this.input.reset();
     this.hud.setVisible(false);
-    this.touch?.setAction(t('put'));
+    this.touch.setAction(t('put'));
   }
 
   private settle(s: Station): void {
@@ -595,7 +612,7 @@ export class Game {
   async resume(): Promise<void> {
     const c = this.save.resumable;
     if (!c) return this.begin();
-    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
+    if (this.settings.fullscreen) void enterFullscreen(this.fingers);
     this.keys.capture();
     this.menu.hide();
     this.resetRun();
@@ -655,8 +672,8 @@ export class Game {
     this.input.reset();
     this.keys.clear();
     this.keys.enabled = true;
-    this.touch?.setVisible(true);
-    this.touch?.resetCrouch();
+    this.touch.setVisible(true);
+    this.touch.resetCrouch();
     this.hud.setVisible(this.mode === 'play');
     this.last = performance.now();
   }
@@ -673,7 +690,7 @@ export class Game {
     this.keys.enabled = false;
     this.keys.clear();
     this.keys.release();
-    this.touch?.setVisible(false);
+    this.touch.setVisible(false);
     this.hud.setVisible(false);
     this.audio.fadeMaster(0.25, 0.5);
     this.store();
@@ -684,7 +701,7 @@ export class Game {
     this.menu.hide();
     this.mode = this.beforePause;
     this.keys.capture();
-    if (this.settings.fullscreen) void enterFullscreen(this.touch !== null);
+    if (this.settings.fullscreen) void enterFullscreen(this.fingers);
     this.enterPlay();
     this.audio.fadeMaster(1, 0.5);
   }
@@ -721,7 +738,7 @@ export class Game {
     this.hud.putDown();
     this.hud.setVisible(true);
     this.audio.play('paper', { bus: 'player', volume: 0.35, rate: 0.9, echo: 0 });
-    this.touch?.setAction(null);
+    this.touch.setAction(null);
     this.mode = 'play';
   }
 
@@ -832,7 +849,7 @@ export class Game {
     const focus = this.mode !== 'play' ? null : this.station && (inUse || !this.interactions.focus) ? null : (this.interactions.focus?.label() ?? null);
     if (this.mode === 'play') {
       this.hud.setFocus(focus);
-      this.touch?.setAction(focus ? t(focus) : this.station ? t('stand') : null);
+      this.touch.setAction(focus ? t(focus) : this.station ? t('stand') : null);
       const primary = input.takePrimary(), wield = input.takeUse();
       if (input.takeInteract() || (primary && focus)) { if (this.station && !focus) this.rise(); else this.interactions.use(); }
       else if ((primary || wield) && this.station?.o.zoom === undefined) this.tools.use();

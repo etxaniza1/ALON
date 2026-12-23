@@ -5,6 +5,8 @@ import type { InputState } from './InputState.ts';
 /** Keyboard by physical position (so WASD works on any layout) and mouse through pointer lock. */
 export class KeyboardMouse {
   enabled = false;
+  /** Whether there is a mouse to take. Phones accept the request too, and then drop it. */
+  mouse = true;
   private readonly held = new Set<string>();
   private readonly input: InputState;
   private readonly view: HTMLElement;
@@ -65,7 +67,7 @@ export class KeyboardMouse {
 
   /** Ask for the mouse. If the browser refuses, dragging still looks around. */
   capture(): void {
-    if (this.locked || !('requestPointerLock' in this.view)) return;
+    if (!this.mouse || this.locked || !('requestPointerLock' in this.view)) return;
     try {
       const p = this.view.requestPointerLock() as unknown;
       if (p instanceof Promise) p.catch(() => { /* refused: drag to look instead */ });

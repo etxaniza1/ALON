@@ -20,7 +20,7 @@ const ICONS = {
 const icon = (k: keyof typeof ICONS): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 
 /**
- * Left half: a stick that appears where the thumb lands; pushed to its rim, it runs.
+ * Left half: a stick, always in sight, that goes to wherever the thumb lands; pushed past its rim, it runs.
  * Right half: look. Buttons: jump, crouch, pause, what is carried, and one that only exists when there is something to do.
  */
 export class TouchControls {
@@ -33,6 +33,9 @@ export class TouchControls {
   private readonly tool: HTMLButtonElement;
   private readonly bag: HTMLButtonElement;
   private stick: { id: number; x: number; y: number } | null = null;
+  private enabled = true;
+  private shown = false;
+  private scale = 1;
   private look: { id: number; x: number; y: number } | null = null;
 
   constructor(host: HTMLElement, input: InputState, onPause: () => void) {
@@ -87,12 +90,28 @@ export class TouchControls {
     };
     area.addEventListener('pointerup', end);
     area.addEventListener('pointercancel', end);
+    area.addEventListener('lostpointercapture', end);
+    window.addEventListener('blur', () => this.letGo());
+    window.addEventListener('resize', this.fit);
+    this.fit();
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** The same size under the thumb when the browser pretends to be a wide desktop window. */
+  private readonly fit = (): void => {
+    this.scale = Math.min(2, Math.max(1, Math.min(window.innerWidth, window.innerHeight) / 560));
+    this.root.style.setProperty('--s', String(this.scale));
+    this.letGo();
+  };
+
+  private letGo(): void {
+    if (this.stick) this.releaseStick();
+    this.look = null;
   }
 
   private moveStick(x: number, y: number): void {
     if (!this.stick) return;
-    const R = 56;
+    const R = 56 * this.scale;
     let dx = (x - this.stick.x) / R, dy = (y - this.stick.y) / R;
     const l = Math.hypot(dx, dy), over = l;
     if (l > 1) { dx /= l; dy /= l; }
@@ -107,6 +126,7 @@ export class TouchControls {
 
   private releaseStick(): void {
     this.stick = null;
+    this.base.style.transform = this.knob.style.transform = '';
     this.input.moveX = this.input.moveY = 0;
     this.input.run = false;
     this.base.classList.remove('on', 'run');
@@ -126,8 +146,20 @@ export class TouchControls {
   }
 
   setVisible(v: boolean): void {
+    this.shown = v;
+    this.show();
+  }
+
+  /** Whether fingers are what is being used. */
+  setEnabled(v: boolean): void {
+    this.enabled = v;
+    this.show();
+  }
+
+  private show(): void {
+    const v = this.shown && this.enabled;
     this.root.classList.toggle('on', v);
-    if (!v) { this.releaseStick(); this.look = null; }
+    if (!v) this.letGo();
   }
 
   resetCrouch(): void {

@@ -20,7 +20,8 @@ export class Menu {
   readonly root: HTMLElement;
   private readonly settings: Settings;
   private readonly actions: MenuActions;
-  private readonly touch: boolean;
+  /** Fingers rather than keys. Shows the next time a page is drawn. */
+  touch: boolean;
   private page: Page = 'main';
   private paused = false;
   private canResume = false;
@@ -77,7 +78,7 @@ export class Menu {
     }
     if (canFullscreen()) nav.append(this.item(isFullscreen() ? 'leaveFullscreen' : 'fullscreen', () => this.actions.fullscreen(!isFullscreen())));
     const keys = t('keys').replace('{crouch}', shortcutsHeld() ? t('crouchKeys') : 'C');
-    nav.append(h('p', { class: 'hint' }, this.touch ? t('headphones') : this.paused ? keys : `${t('headphones')}. ${keys}`));
+    nav.append(h('p', { class: 'hint' }, this.touch ? (this.paused ? t('thumbs') : `${t('headphones')}. ${t('thumbs')}`) : this.paused ? keys : `${t('headphones')}. ${keys}`));
     return nav;
   }
 

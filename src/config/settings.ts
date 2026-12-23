@@ -26,8 +26,13 @@ export interface Settings {
   fullscreen: boolean;
 }
 
+/**
+ * The first guess; from then on whatever is used decides (`Game.setFingers`). Phones with a pen, or asked for the
+ * "desktop site", say their pointer is fine and call themselves a Linux or a Mac.
+ */
 export const isTouchDevice = (): boolean =>
-  window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+  navigator.maxTouchPoints > 0 && (window.matchMedia('(pointer: coarse)').matches
+    || (navigator.maxTouchPoints > 1 && /Android|Linux|iPhone|iPad|Macintosh/.test(navigator.userAgent)));
 
 export const defaultSettings = (): Settings => ({
   quality: isTouchDevice() ? 'low' : 'high',

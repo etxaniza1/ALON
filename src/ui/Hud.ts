@@ -19,7 +19,7 @@ export class Hud {
   private label: StringId | null = null;
   private open = 1;
 
-  private readonly touch: boolean;
+  private touch: boolean;
 
   constructor(host: HTMLElement, touch: boolean) {
     this.touch = touch;
@@ -44,6 +44,14 @@ export class Hud {
     this.dot.classList.toggle('on', label !== null);
     this.verb.classList.toggle('on', label !== null && !this.touch);
     if (label && !this.touch) this.verb.replaceChildren(h('kbd', {}, 'E'), t(label));
+  }
+
+  setTouch(on: boolean): void {
+    const label = this.label;
+    this.touch = on;
+    this.label = null;
+    this.verb.classList.remove('on');
+    this.setFocus(label);
   }
 
   /** What is carried, shown for a moment after it changes. */

@@ -28,6 +28,8 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   await s.page.getByRole('button', { name: 'Empezar' }).tap();
   await run('alon.run(21); alon.draw()');
   const a = await run<number[]>('return [f.x, f.z, g.rig.yaw]');
+  check(`${label}: the stick is in sight before it is touched`, await s.page.evaluate(() => { const r = document.querySelector('.stick-knob')!.getBoundingClientRect(); return r.width >= 50 && r.left > 0 && r.bottom < innerHeight && Number(getComputedStyle(document.querySelector('.stick')!).opacity) > 0.4; }));
+  await shot('resting');
   await touch('touchStart', [[1, width * 0.2, height * 0.7]]);
   await touch('touchMove', [[1, width * 0.2, height * 0.7 - 50]]);
   await run('alon.run(2); alon.draw()');
@@ -72,6 +74,20 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: nothing hangs off the side`, !wide);
   const real = s.problems.filter((p) => !p.includes('GL Driver Message'));
   check(`${label}: console is clean`, real.length === 0, real.slice(0, 4));
+  await s.close();
+}
+// A phone asked for the desktop site: wide window, fine pointer, and it calls itself a Linux.
+{
+  const s = await open({ ...(url ? { url } : {}), width: 980, height: 1900, touch: true, agent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+  await s.page.getByRole('button', { name: 'Empezar' }).tap();
+  await s.page.evaluate('alon.run(21); alon.draw()');
+  await s.page.screenshot({ path: '.shots/desktopsite.jpg', type: 'jpeg', quality: 88 });
+  check('desktop site: the controls are there, and big enough', (await s.page.locator('.touch-button.jump').boundingBox())!.width > 95, await s.page.locator('.touch-button.jump').boundingBox());
+  check('desktop site: the mouse is not taken', await s.page.evaluate(() => document.pointerLockElement === null));
+  await s.page.keyboard.press('w');
+  check('a key puts them away', !(await s.page.locator('.touch').isVisible()));
+  await s.page.touchscreen.tap(700, 900);
+  check('a finger brings them back', await s.page.locator('.touch').isVisible());
   await s.close();
 }
 process.exit(failures ? 1 : 0);
