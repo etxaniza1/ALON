@@ -10,17 +10,14 @@ import { SOIL_SPAN, shared } from '../../rendering/shared.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import { createGrassTexture } from '../../rendering/textures.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { Burrow } from './Burrow.ts';
+import { House } from './House.ts';
+import { HOUSE, soil } from './houseSite.ts';
 import { GrassField } from './GrassField.ts';
 import { WORLD_SIZE, type HeightField } from './HeightField.ts';
-import { Landmarks } from './Landmarks.ts';
 import type { Station } from '../../interactions/Station.ts';
 import type { Television } from './Television.ts';
 import { Letter } from './Letter.ts';
-import { soil } from './places/layout.ts';
-import { Dolls } from './places/Dolls.ts';
 import { Unseen } from './places/Unseen.ts';
-import { Places } from './places/Places.ts';
 import { SITE } from './site.ts';
 import { TerrainCollider } from './TerrainCollider.ts';
 import { TerrainView } from './TerrainView.ts';
@@ -45,21 +42,16 @@ const createSoilTexture = (): DataTexture => {
   return t;
 };
 
-/** The Hills, and the first burrow. */
+/** The Hills: a meadow without end, and one house. */
 export class HillsZone implements Zone {
   readonly id = 'hills' as const;
   readonly passages: readonly Passage[];
   readonly field: HeightField;
-  readonly burrow: Burrow;
-  readonly landmarks: Landmarks;
+  readonly house: House;
   readonly letter: Letter;
-  readonly places: Places;
   readonly unseen: Unseen;
-  readonly dolls: Dolls;
   /** 0 when the air stands still. Set by the game from the ambience. */
   wind = 1;
-  /** What the player is sitting on, if anything. */
-  seated: string | null = null;
   private readonly root = new Group();
   private readonly outdoors = new Group();
   private readonly collider: TerrainCollider;
@@ -67,7 +59,6 @@ export class HillsZone implements Zone {
   private terrain!: TerrainView;
   private grass: GrassField[] = [];
   private readonly s: HillsServices;
-  private readonly player = new Vector3();
 
   constructor(s: HillsServices) {
     this.s = s;
@@ -78,32 +69,23 @@ export class HillsZone implements Zone {
     this.heights.needsUpdate = true;
     shared.uSoil.value = createSoilTexture();
     this.collider = new TerrainCollider(s.physics, s.field);
-    this.burrow = new Burrow(s);
-    this.landmarks = new Landmarks(s.assets, s.physics, s.audio, s.field);
-    this.places = new Places(s, s.assets.texture('clouds'), this.landmarks);
+    this.house = new House(s);
     this.letter = new Letter(s.assets, s.audio, s.events, s.field);
     s.interactions.add(this.letter);
-    this.passages = [{ id: 'small-door', to: 'burrows', position: this.burrow.smallDoor.position }, { id: 'tunnel', to: 'burrows', position: this.places.tunnel }];
+    this.passages = [{ id: 'small-door', to: 'burrows', position: this.house.smallDoor.position }];
     this.unseen = new Unseen(s.assets, s.field);
-    this.dolls = new Dolls(s.assets, s.field);
-    this.outdoors.add(this.unseen.group, this.dolls.group, this.landmarks.group, this.places.stage.group, this.letter.mesh);
-    this.root.add(this.outdoors, this.burrow.group);
+    this.outdoors.add(this.unseen.group, this.letter.mesh);
+    this.root.add(this.outdoors, this.house.group);
     this.setQuality(s.quality);
 
-    const tv = this.burrow.television;
+    const tv = this.house.television;
     tv.camera.position.set(10, s.field.height(10, 33) + 2.6, 33);
-    tv.camera.lookAt(0, SITE.base + 1.5, 7);
+    tv.camera.lookAt(0, SITE.base + 1.8, 4);
     tv.beforeFeed = () => {
       this.outdoors.visible = true;
       this.terrain.update(tv.camera.position.x, tv.camera.position.z);
       shared.uPlayer.value.set(tv.camera.position.x, tv.camera.position.y, tv.camera.position.z - 8);
       for (const g of this.grass) g.update(tv.camera.position.x, tv.camera.position.z - 8, tv.camera);
-    };
-    const other = this.places.television;
-    other.beforeFeed = () => {
-      this.places.aim(this.player);
-      this.terrain.update(other.camera.position.x, other.camera.position.z);
-      for (const g of this.grass) g.update(this.player.x, this.player.z, other.camera);
     };
   }
 
@@ -136,52 +118,46 @@ export class HillsZone implements Zone {
 
   update(dt: number, player: Vector3): void {
     this.collider.update(player.x, player.z);
-    this.burrow.update(dt, player);
-    this.landmarks.update(dt, player, this.wind);
-    this.player.copy(player);
-    this.places.update(dt, player, this.wind, this.seated);
+    this.house.update(dt, player);
   }
 
   /** Scenery that depends on the final camera of this frame. */
   updateView(eye: Vector3, camera = this.s.camera): void {
-    const room = Burrow.room(eye);
-    // Under the hill with the door shut there is no outside to draw.
-    this.outdoors.visible = room === null || this.burrow.frontDoor.amount > 0.01;
+    // There are windows everywhere but down in the cellar, and further.
+    this.outdoors.visible = House.room(eye) === null || eye.y > SITE.base - 0.3;
     if (!this.outdoors.visible) return;
     this.terrain.update(eye.x, eye.z);
     for (const g of this.grass) g.update(eye.x, eye.z, camera);
   }
 
-  get floor(): number { return SITE.base + SITE.floorY; }
-  get screens(): Television[] { return [this.burrow.television, this.places.television]; }
-  station(id: string): Station | null { return this.places.stage.stations.get(id) ?? null; }
-  picture(index: number): HTMLCanvasElement | null { return this.places.yellow.pictures[index]?.canvas ?? null; }
+  get floor(): number { return SITE.base + HOUSE.floor; }
+  get screens(): Television[] { return [this.house.television]; }
+  station(id: string): Station | null { return this.house.stations.get(id) ?? null; }
+  picture(index: number): HTMLCanvasElement | null { return this.house.pictures[index]?.canvas ?? null; }
   floorAt(x: number, z: number): number { return this.field.height(x, z); }
   size(): number { return 0; }
 
   clear(e: Vector3, p: Vector3): boolean {
-    const a = Burrow.room(e), b = Burrow.room(p);
-    if (a !== null || b !== null) {
-      // Between rooms: only the same room, or looking straight along the way in.
-      if (a === b) return true;
-      const pair = [a, b];
-      if (pair.includes('entry') && (pair.includes('living') || pair.includes(null))) return pair.includes('living') || this.burrow.frontDoor.amount > 0.4 || (e.z > SITE.doorZ && p.z > SITE.doorZ - 0.4);
-      return pair.includes('living') && (pair.includes('kitchen') || pair.includes('hall')) && Math.abs(e.z - p.z) < 3.2;
+    const a = House.room(e), b = House.room(p);
+    if (a !== null && a === b) return true;
+    if (a === null && b === null && Math.min(Math.hypot(e.x, e.z), Math.hypot(p.x, p.z)) > 24) return this.field.clearLine(e.x, e.y, e.z, p.x, p.y, p.z);
+    // The front door moves, so it is not one of the walls.
+    if ((e.z - HOUSE.doorZ) * (p.z - HOUSE.doorZ) < 0 && this.house.frontDoor.amount < 0.4) {
+      const t = (HOUSE.doorZ - e.z) / (p.z - e.z);
+      if (Math.abs(e.x + (p.x - e.x) * t) < HOUSE.doorHalf + 0.1 && Math.abs(p.z - HOUSE.doorZ) > 0.4) return false;
     }
-    return this.field.clearLine(e.x, e.y, e.z, p.x, p.y, p.z);
+    return this.s.physics.clear(e, p);
   }
 
   lightAt(p: Vector3, out: Color): void { const k = this.enclosure(p); out.setRGB(1 - 0.42 * k, 0.99 - 0.5 * k, 0.94 - 0.6 * k); }
 
-  surfaceAt(p: Vector3): Surface { return Burrow.surface(p) ?? this.places.surface(p) ?? 'grass'; }
-  enclosure(p: Vector3): number { return Math.max(Burrow.enclosure(p), this.places.enclosure(p)); }
+  surfaceAt(p: Vector3): Surface { return House.surface(p) ?? (this.field.height(p.x, p.z) > p.y + 1 ? 'stone' : 'grass'); }
+  enclosure(p: Vector3): number { return House.enclosure(p); }
   /** How much of the open air gets in where the player is. */
-  opening(p: Vector3): number { return Math.max(this.burrow.opening(p), this.places.opening(p)); }
+  opening(p: Vector3): number { return this.house.opening(p); }
 
   placeAt(p: Vector3): string | null {
-    const room = Burrow.room(p);
-    if (room) return room;
-    return this.places.placeAt(p) ?? (Math.hypot(p.x, p.z) < 30 ? 'garden' : null);
+    return House.room(p) ?? (Math.hypot(p.x, p.z) < 30 ? 'garden' : null);
   }
 
   wrap(p: Vector3): { dx: number; dz: number } | null {

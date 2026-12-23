@@ -7,14 +7,14 @@ export const frontDoor: HorrorEvent = {
   cooldown: 300,
   weight: (c) => {
     if (!c.visited.has('living')) return 0;
-    const door = c.hills.burrow.frontDoor;
+    const door = c.hills.house.frontDoor;
     if (c.observer.facing(door.position) && !c.indoors) return 0;
-    const d = Math.hypot(c.player.x, c.player.z - 8.3);
+    const d = Math.hypot(c.player.x, c.player.z - 4);
     if (c.indoors) return c.place === 'kitchen' || c.place === 'bedroom' || c.place === 'bathroom' ? 2 : 0;
     return d > 14 && d < 160 ? 1.5 : 0;
   },
   begin: (c) => {
-    const door = c.hills.burrow.frontDoor, heard = c.indoors || c.player.distanceTo(door.position) < 45;
+    const door = c.hills.house.frontDoor, heard = c.indoors || c.player.distanceTo(door.position) < 45;
     door.move(!door.isOpen, false, heard);
     let t = 0;
     return {

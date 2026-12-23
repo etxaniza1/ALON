@@ -31,13 +31,12 @@
 - `HeightField` guarda una altura por metro en 2048 × 2048 m y **se repite**: quien camina siempre recto vuelve al mismo sitio. Al cruzar el borde se desplaza al jugador y a las entidades; el salto no se ve.
 - `TerrainView` dibuja seis rejillas concéntricas, cada una el doble de gruesa. `TerrainCollider` usa los mismos triángulos alrededor del jugador.
 - `GrassField` coloca la hierba en la GPU leyendo las alturas de una textura.
-- La casa no es otro nivel. Está excavada en la colina a escala real; el terreno tiene un hueco solo bajo el porche.
+- La casa no es otro nivel: está en el prado, a escala real, con su sótano debajo. El terreno tiene un hueco solo donde ella lo tapa. `hills/houseSite.ts` es la única definición de sus medidas; la usan el juego, las pruebas y las herramientas de modelado.
+- En The Hills no hay nada más que la casa y la carta. `check:play --only=empty` lo comprueba.
 
-### Estatuas y puertas
+### Puertas
 
-La estatua de las colinas se pide detrás del título, en `Game.gather`: nadie espera por ella, y si no llega el mundo sigue.
-
-Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`) y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada.
+Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`), o gira sobre la esquina de la hoja si va en un marco (`leaf` en `Door`), y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada.
 
 ### Dos mundos y el paso entre ellos
 
@@ -47,10 +46,10 @@ Se pasa andando por un recodo (`Bends`): el mismo pasillo curvo existe en los do
 
 | Recodo | En The Hills | En The Burrows |
 |---|---|---|
-| `tunnel` | Puerta azul en la pared del túnel | Salón |
-| `crawl` | Trampilla del cuarto bajo de la casa | Pasillo bajo, junto al plató |
+| `tunnel` | Puerta azul en el sótano de la casa | Salón |
+| `crawl` | Trampilla en la pared del mismo sótano | Pasillo bajo, junto al plató |
 
-La puerta del túnel no ofrece «Abrir» hasta que lo de abajo está cargado. La trampilla solo se abre desde dentro; una vez usada, funciona por los dos lados.
+La puerta del sótano no ofrece «Abrir» hasta que lo de abajo está cargado: se pide al acercarse a la casa. La trampilla solo se abre desde dentro; una vez usada, funciona por los dos lados.
 
 `Game.updateBelow` carga `dens.glb`, la estatua de abajo y sus colisiones al acercarse a un paso, y los libera al alejarse un buen rato.
 
@@ -61,9 +60,11 @@ La puerta del túnel no ofrece «Abrir» hasta que lo de abajo está cargado. La
 3. Registrarla con `world.register(zona)` y unirla con un recodo en `BENDS`.
 4. Sus acontecimientos llevan `zone: '<zona>'`; sus rastros van en `TRACE_IDS`.
 
-### Los lugares de The Hills
+### Guardado para otros mundos
 
-`places/layout.ts` dice dónde está cada uno, cómo se amolda el terreno y dónde no crece hierba. Lo usan `HeightField`, la textura de suelo y las herramientas de modelado. `Stage` coloca modelos, colisiones e interacciones; `Places` los reúne. `destinations.ts` decide adónde da la puerta blanca.
+El autor quiere The Hills con una sola casa. Lo que hubo antes sigue en el repositorio, sin que el juego lo pida ni lo descargue: la vivienda excavada (`Burrow.ts`, `site.ts`), los lugares (`src/world/hills/places/`), la estatua, y sus modelos y herramientas. Los acontecimientos que dependían de ellos están en el historial, en `8cb521b`.
+
+`places/layout.ts` dice dónde está cada uno, cómo se amolda el terreno y dónde no crece hierba. `Stage` coloca modelos, colisiones e interacciones; `Places` los reúne. `destinations.ts` decide adónde da la puerta blanca.
 
 ## Guardado
 
@@ -77,7 +78,7 @@ Base de datos `alon`:
 | `trails` | Recorridos: posición y dirección cada 2 s, de las 6 últimas partidas |
 | `photos` | Imágenes pequeñas de momentos señalados, las 24 últimas |
 
-Hoy se usan los acontecimientos: el director evita repetir lo que ya se vio en otras partidas. Las fotos cuelgan en la casa amarilla. Los recorridos **se guardan pero aún no se muestran**. Nada sale del navegador. «Borrar todo el progreso» lo elimina todo menos los ajustes.
+Hoy se usan los acontecimientos: el director evita repetir lo que ya se vio en otras partidas. Las fotos cuelgan en el pasillo de la casa. Una partida anterior a la casa continúa desde el punto de partida, con lo que llevara. Los recorridos **se guardan pero aún no se muestran**. Nada sale del navegador. «Borrar todo el progreso» lo elimina todo menos los ajustes.
 
 ## Depuración
 

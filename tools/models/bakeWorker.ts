@@ -2,6 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { BufferAttribute, BufferGeometry, DoubleSide, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { createRng } from '../../src/core/rng.ts';
+import { HOUSE, outdoors } from '../../src/world/hills/houseSite.ts';
 import type { BakeJob, BakePart } from './bake.ts';
 
 const job = workerData as BakeJob;
@@ -20,12 +21,20 @@ const blocked = (far: number): boolean => bvh.raycastFirst(ray, DoubleSide, 0, f
 const SUN_POWER = 1.75, SKY_POWER = 0.95, DOOR_POWER = 8;
 
 const open = Number.isFinite(doorZ);
+/** What comes in by the front door is kept apart, so that the door can be shut. By a window it is simply daylight. */
+const channel = (): 0 | 3 => {
+  if (!job.house) return 3;
+  const t = (doorZ - ray.origin.z) / ray.direction.z;
+  return t > 0 && Math.abs(ray.origin.x + ray.direction.x * t) < HOUSE.doorHalf + 0.03 && ray.origin.y + ray.direction.y * t < HOUSE.floor + HOUSE.doorHeight + 0.03 ? 3 : 0;
+};
+/** The house has seven windows and wants far less help than a hole in the ground. */
+const IN_SKY = job.house ? 10.5 : DOOR_POWER, IN_GROUND = job.house ? 2 : 1.6;
 
 for (let v = 0; v < count; v++) {
   const i = job.from + v * job.stride;
   n.set(N[i * 3]!, N[i * 3 + 1]!, N[i * 3 + 2]!);
   // The front of the shut door belongs to the outdoors, although it stands just inside the line.
-  const outside = P[i * 3 + 2]! > doorZ || (P[i * 3 + 2]! > doorZ - 0.16 && n.z > 0.3);
+  const outside = job.house ? outdoors(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!, n.x, n.z) : P[i * 3 + 2]! > doorZ || (P[i * 3 + 2]! > doorZ - 0.16 && n.z > 0.3);
   ray.origin.set(P[i * 3]!, P[i * 3 + 1]!, P[i * 3 + 2]!).addScaledVector(n, 0.012);
   const o = ray.origin;
 
@@ -54,20 +63,17 @@ for (let v = 0; v < count; v++) {
   }
 
   // Sun, softened over a small disc.
-  let sunlight = 0;
   for (let s = 0; s < 6 && open; s++) {
     dir.set(sun[0] + (rng() - 0.5) * 0.05, sun[1] + (rng() - 0.5) * 0.05, sun[2] + (rng() - 0.5) * 0.05).normalize();
     const facing = dir.dot(n);
     ray.direction.copy(dir);
-    if (facing > 0 && !blocked(Infinity)) sunlight += facing / 6;
+    if (facing > 0 && !blocked(Infinity)) direct[v * 4 + (outside ? 0 : channel())]! += (facing / 6) * (job.house && !outside ? 3 : SUN_POWER);
   }
-  direct[v * 4 + (outside ? 0 : 3)]! += sunlight * SUN_POWER;
 
   // Cosine-weighted hemisphere: sky where it escapes, otherwise remember what it hit.
   t1.set(Math.abs(n.y) < 0.9 ? 0 : 1, Math.abs(n.y) < 0.9 ? 1 : 0, 0).cross(n).normalize();
   t2.crossVectors(n, t1);
   const spin = rng();
-  let sky = 0;
   for (let r = 0; r < rays; r++) {
     const u = (r + rng()) / rays, a = Math.PI * 2 * ((r * 0.618034 + spin) % 1);
     const q = Math.sqrt(u), h = Math.sqrt(1 - u);
@@ -75,8 +81,8 @@ for (let v = 0; v < count; v++) {
     ray.direction.copy(dir);
     const hit = bvh.raycastFirst(ray, DoubleSide);
     let id = -1;
-    if (!hit) sky += !open ? 0 : dir.y > -0.05 ? (outside ? SKY_POWER : DOOR_POWER) : 0.3;
-    else if (hit.faceIndex! >= job.terrainStart) sky += outside ? 0.42 : 1.6;
+    if (!hit) { if (open) direct[v * 4 + (outside ? 0 : channel())]! += (dir.y > -0.05 ? (outside ? SKY_POWER : IN_SKY) : 0.3) / rays; }
+    else if (hit.faceIndex! >= job.terrainStart) direct[v * 4 + (outside ? 0 : channel())]! += (outside ? 0.42 : IN_GROUND) / rays;
     else {
       // A hit on the back of a surface means the ray started inside something: treat it as dark.
       const f = hit.faceIndex! * 3;
@@ -84,7 +90,6 @@ for (let v = 0; v < count; v++) {
     }
     hits[v * rays + r] = id;
   }
-  direct[v * 4 + (outside ? 0 : 3)]! += sky / rays;
 }
 const part: BakePart = { from: job.from, direct, hits };
 parentPort!.postMessage(part, [direct.buffer as ArrayBuffer, hits.buffer as ArrayBuffer]);

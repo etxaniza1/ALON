@@ -6,20 +6,20 @@ export const putRight: HorrorEvent = {
   limit: 2,
   cooldown: 420,
   weight: (c) => {
-    const { burrow } = c.hills, away = !c.indoors && Math.hypot(c.player.x, c.player.z) > 55;
-    return away && c.visited.has('living') && (burrow.frontDoor.isOpen || burrow.smallDoor.isOpen || burrow.television.on || burrow.hasSecondPlace) ? 2.2 : 0;
+    const { house } = c.hills, away = !c.indoors && Math.hypot(c.player.x, c.player.z) > 55;
+    return away && c.visited.has('living') && (house.frontDoor.isOpen || house.smallDoor.isOpen || house.television.on || house.hasSecondPlace) ? 2.2 : 0;
   },
   begin: (c) => {
-    const { burrow } = c.hills;
-    burrow.frontDoor.set(0);
-    burrow.bedroomDoor.set(0);
-    burrow.smallDoor.set(0);
-    burrow.television.set(false, false);
-    burrow.setSecondPlace(false);
+    const { house } = c.hills;
+    house.frontDoor.set(0);
+    house.bedroomDoor.set(0);
+    house.smallDoor.set(0);
+    house.television.set(false, false);
+    house.setSecondPlace(false);
     let waited = 0;
     return {
       witnessed: false,
-      update(dt, now) { waited += dt; this.witnessed = now.place === 'living' || now.place === 'entry'; return this.witnessed || waited > 40; },
+      update(dt, now) { waited += dt; this.witnessed = now.place === 'living'; return this.witnessed || waited > 40; },
       abort: () => {},
     };
   },

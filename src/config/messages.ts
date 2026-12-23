@@ -14,7 +14,7 @@ export interface MessageSpec {
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'tunnel' | 'yellow' | 'bus' | 'dens';
+  floor: 'house' | 'cellar' | 'dens';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -26,13 +26,13 @@ export interface MessageSpec {
 const N = Math.PI, E = Math.PI / 2, S = 0, W = -E;
 
 export const MESSAGES = {
-  tunnel: { zone: 'hills', how: 'torch', says: 'msgNobody', then: 'msgTold', from: [98, -34], floor: 'tunnel', yaw: E, y: 1.45, width: 1.9, ink: 'pencil' },
-  hall: { zone: 'hills', how: 'torch', says: 'msgCount', then: 'msgWrong', from: [0, -5.7], floor: 'house', yaw: E, y: 1.35, width: 1.1, ink: 'pencil' },
-  nook: { zone: 'hills', how: 'plain', says: 'count', from: [0, -10.75], floor: 'house', yaw: N, y: 0.83, width: 0.8, ink: 'pencil' },
-  bedroom: { zone: 'hills', how: 'lens', says: 'msgNotHere', from: [-6.4, -2.6], floor: 'house', yaw: N, y: 1.3, width: 1.7 },
-  bus: { zone: 'hills', how: 'plain', says: 'msgBus', from: [-88, 5.6], floor: 'bus', yaw: N, y: 1.62, width: 1.1, ink: 'pencil', after: 'bus' },
-  yellow: { zone: 'hills', how: 'lens', says: 'msgBefore', from: [-128, -61.7], floor: 'yellow', yaw: E, y: 1.55, width: 1.7, ink: 'pencil', mirrored: true },
-  far: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [-118, -62], floor: 'yellow', yaw: W, y: 1.35, width: 3.6, ink: 'pencil' },
+  hall: { zone: 'hills', how: 'torch', says: 'msgCount', then: 'msgWrong', from: [0, -2.8], floor: 'house', yaw: E, y: 1.42, width: 1.1, ink: 'pencil' },
+  stairs: { zone: 'hills', how: 'torch', says: 'msgNobody', then: 'msgTold', from: [2.9, -4.4], floor: 'house', yaw: N, y: 0.3, width: 1.7, ink: 'pencil' },
+  cellar: { zone: 'hills', how: 'plain', says: 'count', from: [2.2, -2], floor: 'cellar', yaw: N, y: 1.3, width: 0.8, ink: 'chalk' },
+  bedroom: { zone: 'hills', how: 'lens', says: 'msgNotHere', from: [-2, -3.2], floor: 'house', yaw: E, y: 1.45, width: 1.7, ink: 'pencil' },
+  bathroom: { zone: 'hills', how: 'lens', says: 'msgBefore', from: [2.5, -2.7], floor: 'house', yaw: W, y: 1.6, width: 1.4, ink: 'pencil', mirrored: true },
+  /** On the front of the house, for whoever looks at it from the hill with good lenses. */
+  front: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [0, 9], floor: 'house', yaw: N, y: 3.55, width: 3.4, ink: 'pencil' },
   hub: { zone: 'burrows', how: 'plain', says: 'msgQuiet', from: [0, -12], floor: 'dens', yaw: E * 0.35, y: 1.35, width: 0.9, ink: 'pencil', after: 'den:studio' },
   beds: { zone: 'burrows', how: 'torch', says: 'msgSlept', then: 'msgTold', from: [-12.6, -1], floor: 'dens', yaw: N * 0.86, y: 1.5, width: 1.7, ink: 'pencil' },
   portraits: { zone: 'burrows', how: 'lens', says: 'msgYou', from: [21, -20], floor: 'dens', yaw: Math.atan2(2.9, -1.1), y: 2.05, width: 1.2 },

@@ -47,11 +47,11 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   await touch('touchEnd', []);
   await run('alon.run(1)');
   check(`${label}: letting go stops`, (await run<number>('return g.player.speed')) < 0.05);
-  await run(`alon.go(0, 10, 0); alon.run(0.4); alon.draw()`);
+  await run(`alon.go(0, 5.9, 0); alon.run(0.4); alon.draw()`);
   await shot('door');
   await s.page.locator('.touch-button.act.on').tap();
   await run('alon.run(2.5)');
-  check(`${label}: the context button opens the door`, await run('return g.hills.burrow.frontDoor.amount === 1'));
+  check(`${label}: the context button opens the door`, await run('return g.hills.house.frontDoor.amount === 1'));
   await s.page.locator('.touch-button.jump').tap();
   check(`${label}: jump`, await run('const y = f.y; alon.run(0.3); return f.y - y > 0.3'));
   await s.page.locator('.touch-button.crouch').tap();

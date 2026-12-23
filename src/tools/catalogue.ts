@@ -1,5 +1,4 @@
 import type { AnchorId } from '../world/burrows/BurrowsZone.ts';
-import { PLACES } from '../world/hills/places/layout.ts';
 import type { ZoneId } from '../world/Zone.ts';
 
 export const TOOL_IDS = ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'] as const;
@@ -8,15 +7,16 @@ export type ToolId = (typeof TOOL_IDS)[number];
 /** Where a thing lies: a point from which it is dropped onto whatever is underneath. */
 export interface Lying { zone: ZoneId; x: number; z: number; /** Above the ground of the hills, or the floor of The Burrows. */ from: number; yaw: number }
 
-const hills = (id: keyof typeof PLACES, dx: number, dz: number, from: number, yaw: number): Lying => ({ zone: 'hills', x: PLACES[id].x + dx, z: PLACES[id].z + dz, from, yaw });
+/** In the house, whose floor is 0.2 above the grass and whose cellar is 2.5 below it. */
+const home = (x: number, z: number, from: number, yaw: number): Lying => ({ zone: 'hills', x, z, from, yaw });
 const dens = (x: number, z: number, from: number, yaw: number): Lying => ({ zone: 'burrows', x, z, from, yaw });
 
 /** The first place is where it always is in the first run. Later on it may be the other. */
 export const LYING: Record<ToolId, readonly [Lying, Lying]> = {
-  torch: [hills('tunnel', -1.15, 2.6, 1, 0.9), { zone: 'hills', x: 1.75, z: 12.2, from: 0.6, yaw: 2.1 }],
-  binoculars: [hills('tower', 1.9, 0.9, 8.2, 0.5), hills('tree', 1.9, 1.6, 0.6, 0.7)],
-  camera: [hills('yellow', 1.9, 0.7, 1.6, -0.4), hills('circle', 0.3, 0.2, 0.6, 1.3)],
-  radio: [hills('bus', 0.5, -0.9, 1.6, 0.1), hills('tv', 0.75, 0.5, 0.8, 0.5)],
+  torch: [home(4.78, 1.05, 1.5, 0.9), home(-3.5, 1.6, 1, 2.1)],
+  binoculars: [home(-1.72, -0.02, 1.3, 0.25), home(-4.45, -3.1, 1.2, 0.7)],
+  camera: [home(-2.55, -3.1, 0.95, -0.9), home(2.65, 2.3, 1.3, 1.3)],
+  radio: [home(4.3, 0, 1.5, 0.1), home(2.6, 0.8, -1.5, 3.3)],
   music: [dens(10.7, -12.31, 1.3, 0.2), dens(-13.1, -3.6, 1, 1.1)],
   mirror: [dens(12.35, -2.1, 1.3, 0.8), dens(20.4, -20.3, 1, 0.6)],
   eraser: [dens(13.6, -31.8, 1.2, 0.5), dens(-17.6, -21.4, 0.8, 2)],

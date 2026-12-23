@@ -21,26 +21,15 @@ Los valores están en `CONFIG.director` y `RARITY`.
 |---|---|---|---|
 | `far_word` | Alguien empieza a decir algo en las colinas y no le sale la palabra. No hay nadie | Fuera, quieto, pasados 7 minutos | 2 |
 | `put_right` | La casa está como al principio: puertas cerradas, televisor apagado, mesa para uno | Haberla dejado revuelta y estar lejos | 2 |
-| `stillness` | El viento, la hierba y las nubes se detienen; el columpio se mueve | Fuera | 2 |
+| `stillness` | El viento, la hierba y las nubes se detienen; se oye una puerta | Fuera | 2 |
 | `extra_steps` | El jugador se para y se oyen dos o tres pasos más detrás | Fuera, tras andar un rato | 3 |
 | `second_place` | La mesa de la cocina aparece puesta para dos, y se queda así | Haber visto la cocina y no estar en ella | 1 |
 | `front_door` | La puerta principal no está como se dejó | Haber entrado; no estar mirándola | 3 |
 | `television` | El televisor se enciende y muestra la casa desde fuera, vacía. Cada vez que se aparta la vista, la imagen está tomada desde más cerca de la puerta | Estar en otra habitación | 1 |
-| `knocking` | Tres golpes en la puerta pequeña | Estar quieto dentro, con ella cerrada | 1 |
-| `tree_swing` | El columpio del árbol se mueve solo; de cerca está quieto | A 18-110 m, sin mirarlo | 2 |
-| `field_television` | La televisión del prado muestra al jugador desde atrás, sin el jugador | A 9-55 m | 2 |
-| `door_colour` | La puerta de la casa amarilla es de otro color | Haber entrado; sin mirarla | 2 |
-| `footprints` | Nueve huellas mojadas salen del estanque y se acaban | A 17-110 m, sin mirar | 1 |
+| `knocking` | Tres golpes en la puerta del sótano, desde abajo | Estar quieto dentro, con ella cerrada | 1 |
 | `second_shadow` | Una sombra de más | Andando, pasados 4 minutos | 2 |
-| `reflection` | Alguien en el agua y nadie en la orilla | Junto al estanque | 2 |
 | `stuck_cloud` | Las nubes corren y una no | Fuera | 1 |
-| `door_appears` | Hay una puerta blanca donde no había nada | Fuera; más probable cuanto más se ha extendido | 3 |
-| `the_first` | Una estatua enorme detrás del horizonte. Si se la mira unos 11 segundos, deja de estar | Fuera, pasados 8 minutos; rarísimo | 1 |
 | `other_letter` | La carta dice otra cosa | Haberla leído y estar lejos | 2 |
-| `tunnel_melody` | Una caja de música en el túnel; calla al entrar | A 20-95 m | 2 |
-| `bus` | Se oye llegar el autobús, abrir las puertas e irse | Estar sentado en la parada | 1 |
-| `flowers_turn` | Todas las flores miran al jugador | Sin mirarlas | 3 |
-| `chairs_turn` | Las sillas del claro se dan la espalda | Haber estado allí | 1 |
 
 ## Acontecimientos de The Burrows
 
@@ -65,8 +54,8 @@ Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent
 
 No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
 
-- **Sin escribir**: sonidos, sombras y reflejos sin nadie detrás.
-- **Olvidado**: los lugares, los objetos y dos estatuas. Una, de rodillas y medio hundida en las colinas, sujeta algo que no está; la misma, inmensa, se ve muy rara vez tras el horizonte. La otra está sentada tras la despensa, cuando no es una despensa; se la oye respirar.
+- **Sin escribir**: sonidos y sombras sin nadie detrás.
+- **Olvidado**: los lugares, los objetos y una estatua, sentada tras la despensa, cuando no es una despensa; se la oye respirar.
 - **Despierto**: alguien más. No aparece nunca. Solo existe lo que ha dejado escrito.
 
 ## Lo escrito (`src/messages/`, `src/config/messages.ts`)
@@ -75,11 +64,10 @@ Frases cortas a mano, fuera del paso. No explican nada, no dan instrucciones út
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Túnel, pasillo de la casa, dormitorios, sala sin terminar, sala inmensa |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, estudio, retratos; la casa amarilla por dentro (del revés, para el espejo) y por fuera (para los prismáticos de la torre) |
-| A simple vista | Cuarto pequeño: una raya por cada partida empezada. Parada y vestíbulo: solo tras haber estado en cierto sitio y haberse ido |
+| Con la linterna | Pasillo de la casa, escalera del sótano, dormitorios de abajo, sala sin terminar, sala inmensa |
+| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, estudio, retratos; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
+| A simple vista | Sótano: una raya por cada partida empezada. Vestíbulo de abajo: solo tras haber estado en cierto sitio y haberse ido |
 | En la imagen de un televisor | `den_feed` |
-| Desde la torre | Una letra en la hierba; de cerca son franjas de tierra (`LETTER` en `places/layout.ts`) |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -89,7 +77,7 @@ Para añadir una: su texto en `strings.ts` y su línea en `MESSAGES`.
 
 ## La presencia de más (`src/entities/second/`)
 
-No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retraso, o una figura que solo está en el reflejo.
+No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retraso.
 
 ## Herramientas (`src/tools/`)
 
@@ -97,10 +85,10 @@ No hay armas y Cada una está siempre en el mismo sitio en la primera partida; e
 
 | Herramienta | Dónde, la primera vez | Para qué sirve |
 |---|---|---|
-| Linterna | Túnel | Alumbra; revela dibujos y frases en algunas paredes |
-| Prismáticos | Torre | Acercan, y dejan ver lo que a simple vista no está |
-| Cámara | Casa amarilla | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
-| Radio | Parada del autobús | Capta el otro mundo |
+| Linterna | Casa, cocina | Alumbra; revela dibujos y frases en algunas paredes |
+| Prismáticos | Casa, salón | Acercan, y dejan ver lo que a simple vista no está |
+| Cámara | Casa, dormitorio | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
+| Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Tienda | Suena 15 s, y su melodía se extiende |
 | Espejo | The Burrows | Muestra lo que hay detrás, y lo que se ha escrito para él |
 | Borrador | The Burrows | Tres usos. Quita algo escrito, o corta lo que esté pasando |

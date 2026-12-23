@@ -175,7 +175,7 @@ export class BurrowsZone implements Zone {
     for (let r = 0; r < 3; r++) for (const s of [0, 1]) sit(`audience_${r}_${s}` as AnchorId, 0.8);
 
     for (const [x, z, yaw] of CHAIRS) {
-      const mesh = assets.mesh('places', 'chair').clone();
+      const mesh = assets.mesh('house', 'chair').clone();
       mesh.material = doll;
       mesh.position.set(x, 0, z);
       mesh.rotation.y = yaw;
@@ -188,7 +188,7 @@ export class BurrowsZone implements Zone {
       add(st);
     }
     for (const [x, z] of FLOWERS) for (let k = 0; k < 5; k++) {
-      const mesh = assets.mesh('places', 'bloom').clone();
+      const mesh = assets.mesh('house', 'bloom').clone();
       mesh.material = doll;
       mesh.position.set(x + Math.cos(k * 2.4) * 0.16 * k ** 0.6, -0.12, z + Math.sin(k * 2.4) * 0.16 * k ** 0.6);
       mesh.rotation.y = k * 1.7;

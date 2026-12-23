@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { SITE, inTerrainHole, moundHeight } from '../../src/world/hills/site.ts';
+import { underHouse } from '../../src/world/hills/houseSite.ts';
 import { LAMPS, SKYLIGHT, TV_LIGHT, WINDOWS } from './burrow.ts';
 import type { Mesh } from './mesher.ts';
 
@@ -20,7 +21,7 @@ const ALBEDO = 0.62;
 export interface BakeLight { p: [number, number, number]; r: number; power: number; channel: number; down: boolean }
 export interface BakeJob {
   position: Float32Array; normal: Float32Array; occPosition: Float32Array; occIndex: Uint32Array;
-  terrainStart: number; doorZ: number; reach: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number;
+  terrainStart: number; doorZ: number; reach: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number; house: boolean;
 }
 export interface BakePart { from: number; direct: Float32Array; hits: Int32Array }
 
@@ -29,12 +30,12 @@ export const SUN: [number, number, number] = (() => {
   return [v[0]! / l, v[1]! / l, v[2]! / l];
 })();
 
-const terrainPatch = (): { position: number[]; index: number[] } => {
+const terrainPatch = (mound: boolean): { position: number[]; index: number[] } => {
   const position: number[] = [], index: number[] = [], n = 60;
-  for (let k = 0; k <= n; k++) for (let i = 0; i <= n; i++) position.push(i - n / 2, moundHeight(i - n / 2, k - n / 2), k - n / 2);
+  for (let k = 0; k <= n; k++) for (let i = 0; i <= n; i++) position.push(i - n / 2, mound ? moundHeight(i - n / 2, k - n / 2) : 0, k - n / 2);
   for (let k = 0; k < n; k++)
     for (let i = 0; i < n; i++) {
-      if (inTerrainHole(i - n / 2 + 0.5, k - n / 2 + 0.5)) continue;
+      if ((mound ? inTerrainHole : underHouse)(i - n / 2 + 0.5, k - n / 2 + 0.5)) continue;
       const a = k * (n + 1) + i;
       index.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
     }
@@ -42,10 +43,11 @@ const terrainPatch = (): { position: number[]; index: number[] } => {
 };
 
 /** What surrounds the models and what shines on them. */
-export interface Setting { lights: BakeLight[]; terrain: boolean; doorZ: number; reach: number; rays: number }
+export interface Setting { lights: BakeLight[]; ground: 'mound' | 'lawn' | 'none'; doorZ: number; reach: number; rays: number; /** Walls with windows in them, rather than one way in. */ house?: boolean }
 
-const HOUSE: Setting = {
-  terrain: true, doorZ: SITE.doorZ, reach: 11, rays: RAYS,
+
+const BURROW: Setting = {
+  ground: 'mound', doorZ: SITE.doorZ, reach: 11, rays: RAYS,
   lights: [
     { ...SKYLIGHT, channel: 0, down: true },
     ...WINDOWS.map((w) => ({ ...w, channel: 0, down: false })),
@@ -55,7 +57,7 @@ const HOUSE: Setting = {
 };
 
 /** `statics` block light; `extras` only receive it. Returns one encoded light array per mesh. */
-export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Setting = HOUSE): Promise<Float32Array[]> => {
+export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Setting = BURROW): Promise<Float32Array[]> => {
   const { lights, doorZ, reach, rays: RAYS } = setting;
   const all = [...statics, ...extras];
   const counts = all.map((m) => m.position.length / 3);
@@ -70,7 +72,7 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Settin
     if (n < statics.length) for (const i of m.index) occIndex.push(i + base);
     base += counts[n]!;
   });
-  const terrain = setting.terrain ? terrainPatch() : { position: [], index: [] };
+  const terrain = setting.ground !== 'none' ? terrainPatch(setting.ground === 'mound') : { position: [], index: [] };
   const terrainStart = occIndex.length / 3;
   for (const i of terrain.index) occIndex.push(i + total);
   const occPosition = new Float32Array(total * 3 + terrain.position.length);
@@ -83,7 +85,7 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Settin
   await Promise.all(Array.from({ length: workers }, (_, w) => new Promise<void>((done, fail) => {
     const job: BakeJob = {
       position, normal, occPosition, occIndex: new Uint32Array(occIndex), terrainStart, doorZ, reach, sun: SUN, lights,
-      from: w, stride: workers, total, rays: RAYS,
+      from: w, stride: workers, total, rays: RAYS, house: setting.house === true,
     };
     const worker = new Worker(new URL('./bakeWorker.ts', import.meta.url), { workerData: job });
     worker.on('message', (r: BakePart) => {
@@ -110,7 +112,7 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Settin
         const outside = position[h * 3 + 2]! > doorZ;
         for (let c = 0; c < 4; c++) {
           const v = light[h * 4 + c]!;
-          if (c === 0 && inside && outside) sum[3]! += v;
+          if (c === 0 && !setting.house && inside && outside) sum[3]! += v;
           else sum[c]! += v;
         }
       }

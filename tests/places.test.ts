@@ -1,13 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Contamination, TRACE_IDS, type Traces } from '../src/contamination/Contamination.ts';
 import { createRng } from '../src/core/rng.ts';
-import { HeightField, START } from '../src/world/hills/HeightField.ts';
+import { HeightField } from '../src/world/hills/HeightField.ts';
 import { chooseDestination, destination, weighDestinations, type DestinationId } from '../src/world/hills/places/destinations.ts';
 import { PLACES, PLACE_IDS, soil } from '../src/world/hills/places/layout.ts';
 
 let field: HeightField;
 beforeAll(() => { field = HeightField.generate(); });
 
+/** Put away until another world asks for them. */
 describe('the places', () => {
   it('stand clear of each other, none more than a short walk from the next', () => {
     const spots = [...PLACE_IDS.map((id) => PLACES[id]), { x: 0, z: 0 }];
@@ -16,11 +17,6 @@ describe('the places', () => {
       expect(Math.min(...d)).toBeGreaterThan(24);
       expect(Math.min(...d)).toBeLessThan(125);
     });
-  });
-
-  it('keep the hollow with the chairs out of sight from where the player wakes up', () => {
-    const { x, z } = PLACES.circle;
-    expect(field.clearLine(START.x, field.height(START.x, START.z) + 1.6, START.z, x, field.height(x, z) + 1, z)).toBe(false);
   });
 
   it('leave the lawn alone away from them', () => {

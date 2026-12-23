@@ -90,7 +90,7 @@ const fence = (): GlbNode => {
 };
 
 /** The letter: a sheet that has been folded once and has started to curl. */
-const letter = (): GlbNode => {
+export const letter = (): GlbNode => {
   const m = emptyMesh();
   m.uv = [];
   const nx = 12, nz = 16, w = 0.21, l = 0.29;

@@ -14,6 +14,8 @@ export interface Interactable {
 /** Picks the one thing the player is most clearly looking at. */
 export class InteractionSystem {
   focus: Interactable | null = null;
+  /** Nothing is used through a wall. Set by whoever knows where the walls are. */
+  reaches: (eye: Vector3, at: Vector3) => boolean = () => true;
   private readonly items = new Set<Interactable>();
   private readonly to = new Vector3();
 
@@ -32,7 +34,7 @@ export class InteractionSystem {
       const off = Math.max(0, Math.sqrt(Math.max(0, d * d - along * along)) - item.size) / Math.max(along, 0.4);
       if (off > 1 - CONFIG.interaction.cone + 0.08) continue;
       const s = off * 4 + d * 0.3;
-      if (s < score) { score = s; best = item; }
+      if (s < score && this.reaches(eye, item.position)) { score = s; best = item; }
     }
     this.focus = best;
   }

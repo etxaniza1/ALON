@@ -1,14 +1,13 @@
 import { Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import { SUN_DIRECTION } from '../../rendering/shared.ts';
-import type { Pond } from '../../world/hills/places/Pond.ts';
 import type { Entity, Observer, Provocation } from '../Entity.ts';
 
 /** Draws nothing. Only its shadow reaches the grass. */
 const unseen = (): MeshBasicMaterial => new MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 /**
- * It has no body. It is one shadow more than there should be, or a reflection with nobody above it.
+ * It has no body. It is one shadow more than there should be.
  * It does what the player does, a little late.
  */
 export class Second implements Entity {
@@ -17,20 +16,17 @@ export class Second implements Entity {
   readonly own: Mesh;
   readonly shadow: Mesh;
   seen = false;
-  private readonly pond: Pond;
   private readonly height: (x: number, z: number) => number;
   private readonly trail: Vector3[] = [];
   private readonly spot = new Vector3();
-  private readonly bank = new Vector3();
-  private mode: 'absent' | 'shadow' | 'reflection' = 'absent';
+  private mode: 'absent' | 'shadow' = 'absent';
   private time = 0;
   private life = 0;
 
-  constructor(assets: AssetLoader, pond: Pond, height: (x: number, z: number) => number) {
-    this.pond = pond;
+  constructor(assets: AssetLoader, height: (x: number, z: number) => number) {
     this.height = height;
     const make = (): Mesh => {
-      const m = new Mesh(assets.mesh('places', 'silhouette').geometry, unseen());
+      const m = new Mesh(assets.mesh('house', 'silhouette').geometry, unseen());
       m.castShadow = true;
       m.visible = false;
       return m;
@@ -61,18 +57,9 @@ export class Second implements Entity {
     this.spot.set(x - (SUN_DIRECTION.x / k) * 1.2, this.shadow.position.y, z - (SUN_DIRECTION.z / k) * 1.2);
   }
 
-  join(seconds: number): void { this.start('shadow', seconds); }
 
-  /** Stand on the far bank, in the water only. */
-  reflect(o: Observer, centre: { x: number; z: number }, radius: number, seconds: number): void {
-    const a = Math.atan2(centre.z - o.eye.z, centre.x - o.eye.x) + 0.12;
-    const x = centre.x + Math.cos(a) * radius, z = centre.z + Math.sin(a) * radius;
-    this.bank.set(x, this.height(x, z), z);
-    this.start('reflection', seconds);
-  }
-
-  private start(mode: 'shadow' | 'reflection', seconds: number): void {
-    this.mode = mode;
+  join(seconds: number): void {
+    this.mode = 'shadow';
     this.time = 0;
     this.life = seconds;
     this.seen = false;
@@ -81,9 +68,7 @@ export class Second implements Entity {
   update(dt: number, o: Observer): void {
     this.time += dt;
     if (o.indoors || this.time > this.life) { this.dismiss(); return; }
-    if (this.mode === 'shadow') { if (o.facing(this.spot)) this.seen = true; return; }
-    this.pond.reflect(this.bank, Math.min(1, this.time / 2.5, (this.life - this.time) / 1.5));
-    if (this.time > 1.5 && o.facing(this.bank)) this.seen = true;
+    if (o.facing(this.spot)) this.seen = true;
   }
 
   shift(dx: number, dz: number): void {
@@ -95,6 +80,5 @@ export class Second implements Entity {
   dismiss(): void {
     this.mode = 'absent';
     this.shadow.visible = false;
-    this.pond.reflect(null, 0);
   }
 }

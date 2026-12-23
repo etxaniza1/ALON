@@ -3,7 +3,6 @@ import type { Ambience } from '../audio/Ambience.ts';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
 import type { Rng } from '../core/rng.ts';
 import type { Observer } from '../entities/Entity.ts';
-import type { First } from '../entities/first/First.ts';
 import type { Second } from '../entities/second/Second.ts';
 import type { SkyDome } from '../rendering/SkyDome.ts';
 import type { TraceId, Traces } from '../contamination/Contamination.ts';
@@ -42,7 +41,6 @@ export interface HorrorContext {
   burrows: BurrowsZone;
   ambience: Ambience;
   audio: AudioEngine;
-  first: First;
   second: Second;
   sky: SkyDome;
   /** How far things have spread from one place to another. */

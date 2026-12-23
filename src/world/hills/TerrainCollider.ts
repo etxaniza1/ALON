@@ -1,7 +1,7 @@
 import type { Collider } from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import type { HeightField } from './HeightField.ts';
-import { inTerrainHole } from './site.ts';
+import { underHouse } from './houseSite.ts';
 
 const SIZE = 48;
 const REBUILD = 10;
@@ -31,7 +31,7 @@ export class TerrainCollider {
         vertices[k++] = wx;
         vertices[k++] = this.field.at(wx, wz);
         vertices[k++] = wz;
-        if (i === n || j === n || inTerrainHole(wx + 0.5, wz + 0.5)) continue;
+        if (i === n || j === n || underHouse(wx + 0.5, wz + 0.5)) continue;
         const a = j * w + i;
         index.push(a, a + w, a + 1, a + 1, a + w, a + w + 1);
       }

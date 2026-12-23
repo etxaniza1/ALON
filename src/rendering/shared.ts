@@ -23,8 +23,6 @@ export const shared = {
   uBlobs: { value: Array.from({ length: MAX_BLOBS }, () => new Vector4(0, 0, 0, 0)) },
   /** What grows near the origin: red = bare of grass, green = open soil. Written once by the zone. */
   uSoil: { value: null as Texture | null },
-  /** Height of the ground at the mouth in the tunnel's side. */
-  uMouth: { value: -1e4 },
   /** The torch in the hand: where it is, where it points, and how bright (0 when it is off). */
   uTorchAt: { value: new Vector3() },
   uTorchTo: { value: new Vector3(0, 0, -1) },

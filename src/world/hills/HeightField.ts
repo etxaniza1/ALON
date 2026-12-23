@@ -1,7 +1,6 @@
 import { lerp, smoothstep } from '../../core/math.ts';
 import { createRng } from '../../core/rng.ts';
-import { shapePlaces } from './places/layout.ts';
-import { SITE, moundHeight } from './site.ts';
+import { SITE } from './site.ts';
 
 /** The hills repeat every WORLD_SIZE metres: walk far enough in any direction and you come back. */
 export const WORLD_SIZE = 2048;
@@ -78,7 +77,6 @@ export class HeightField {
     }
     const field = new HeightField(data);
     field.shapeStart();
-    shapePlaces((x, z) => field.height(x, z), (x, z, r, f) => field.edit(x, z, r, f));
     field.shapeSite();
     return field;
   }
@@ -108,7 +106,7 @@ export class HeightField {
   private shapeSite(): void {
     this.edit(0, 0, SITE.flatOuter + 1, (x, z, h) => {
       const k = 1 - smoothstep(SITE.flatInner, SITE.flatOuter, Math.hypot(x, z));
-      return lerp(h, SITE.base, k) + moundHeight(x, z);
+      return lerp(h, SITE.base, k);
     });
   }
 

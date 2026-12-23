@@ -25,7 +25,7 @@ export class Letter implements Interactable {
     this.events = events;
     // A little self-lit, so that it reads as the whitest thing on the hill.
     this.material = new MeshLambertMaterial({ color: 0xc4c4c4, emissive: 0x3a3a3a });
-    this.mesh = new Mesh(assets.mesh('landmarks', 'letter').geometry, this.material);
+    this.mesh = new Mesh(assets.mesh('house', 'letter').geometry, this.material);
     const { x, z } = LETTER_SPOT;
     this.mesh.position.set(x, field.height(x, z) + 0.1, z);
     this.mesh.scale.setScalar(1.25);

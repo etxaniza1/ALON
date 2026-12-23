@@ -1,9 +1,7 @@
 /** Every file the game downloads. Paths are relative to the public folder. */
 export const MANIFEST = {
   models: {
-    burrow: 'models/burrow.glb',
-    landmarks: 'models/landmarks.glb',
-    places: 'models/places.glb',
+    house: 'models/house.glb',
     bends: 'models/bends.glb',
     bag: 'models/bag.glb',
   },
@@ -11,7 +9,10 @@ export const MANIFEST = {
   later: {
     dens: 'models/dens.glb',
     sleeper: 'models/creatures/sleeper.glb',
-    // On its way while the title is on screen.
+    // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
+    burrow: 'models/burrow.glb',
+    landmarks: 'models/landmarks.glb',
+    places: 'models/places.glb',
     holder: 'models/creatures/holder.glb',
   },
   textures: {

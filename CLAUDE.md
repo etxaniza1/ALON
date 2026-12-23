@@ -23,7 +23,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - TypeScript estricto. Imports con extensión `.ts`. Sin `any` fuera de `tools/checks`.
 - Un sistema por carpeta de `src/`. Se comunican por `EventBus` o por interfaces, no importándose por dentro.
 - Los números de ajuste van en `src/config/`, los textos en `src/config/strings.ts` (español e inglés).
-- `HeightField` es la única fuente de alturas; `site.ts` es la única definición del terreno de la casa. Lo usan el juego y las herramientas de modelado.
+- `HeightField` es la única fuente de alturas; `houseSite.ts` es la única definición de la casa. Los usan el juego y las herramientas de modelado.
 - Aleatoriedad del juego: siempre con el `Rng` que se recibe.
 - Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
 - Cada mundo es una `Zone` que se carga al acercarse a ella y se libera al alejarse. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
@@ -39,7 +39,7 @@ npm run check:play    # juega de verdad en Chrome: los dos mundos, herramientas,
 npm run check:touch   # versión móvil, vertical y horizontal
 npm run check:live    # unos segundos en tiempo real, midiendo el sonido que sale
 npm run check:fullscreen  # pantalla completa y Ctrl+W con teclas reales (xvfb, openbox, xdotool)
-npm run shots -- living porch   # capturas en .shots/
+npm run shots -- living near   # capturas en .shots/
 ```
 
 Las cinco últimas necesitan `npm run build` antes, y Chrome en `/usr/bin/google-chrome` o en la variable `CHROME`.

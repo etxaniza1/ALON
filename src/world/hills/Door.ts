@@ -15,6 +15,8 @@ export interface DoorOptions {
   width: number;
   height: number;
   bus: Bus;
+  /** Half the thickness of the leaf, for one that opens inside a frame. */
+  leaf?: number;
   /** How generously it can be aimed at. */
   size?: number;
 }
@@ -33,6 +35,7 @@ export class Door implements Interactable {
   private readonly body: RigidBody;
   private readonly q = new Quaternion();
   private readonly base = new Vector3();
+  private readonly rest: Vector3;
   private readonly node: Object3D;
   private readonly physics: PhysicsWorld;
   private readonly audio: AudioEngine;
@@ -41,6 +44,7 @@ export class Door implements Interactable {
 
   constructor(node: Object3D, physics: PhysicsWorld, audio: AudioEngine, events: EventBus, o: DoorOptions) {
     this.node = node;
+    this.rest = node.position.clone();
     this.physics = physics;
     this.audio = audio;
     this.events = events;
@@ -102,6 +106,11 @@ export class Door implements Interactable {
   private place(): void {
     this.q.setFromAxisAngle(UP, this.amount * this.o.swing);
     this.node.quaternion.copy(this.q);
+    if (this.o.leaf) {
+      // It turns about the corner of the leaf that is on the side it opens to, as on a real hinge, and stays out of its frame.
+      const { along, swing, leaf } = this.o, k = Math.sign(swing) * leaf, a = this.amount * swing, px = along.z * k, pz = -along.x * k;
+      this.node.position.set(this.rest.x + px - (px * Math.cos(a) + pz * Math.sin(a)), this.rest.y, this.rest.z + pz - (pz * Math.cos(a) - px * Math.sin(a)));
+    }
     this.physics.rotate(this.body, this.q);
     // Wide open it lies in the wall made for it. Whoever comes past meets the wall, not the edge of the leaf.
     this.physics.solid(this.body, this.amount < 1);

@@ -229,7 +229,7 @@ const whiteDoor = (): GlbNode[] => {
 };
 
 /** One flower. There are two hundred and twenty-four of them, all this one. */
-const bloom = (): GlbNode => {
+export const bloom = (): GlbNode => {
   const petals: Sdf[] = [];
   for (let i = 0; i < 6; i++) { const a = i * 1.0472; petals.push(ellipsoid(Math.cos(a) * 0.1, 0.62 + Math.sin(a) * 0.1, 0.02, 0.07, 0.07, 0.016)); }
   return { name: 'bloom', error: 0.006, mesh: merge(
@@ -239,13 +239,13 @@ const bloom = (): GlbNode => {
 };
 
 /** Only ever seen as a shadow on the grass. */
-const silhouette = (): GlbNode => ({ name: 'silhouette', error: 0.008, mesh: meshSdf(blend(0.08,
+export const silhouette = (): GlbNode => ({ name: 'silhouette', error: 0.008, mesh: meshSdf(blend(0.08,
   ellipsoid(0, 1.55, 0, 0.115, 0.15, 0.125), limb(0, 1.4, 0, 0, 1.3, 0, 0.06), ellipsoid(0, 1.1, 0, 0.2, 0.32, 0.13), ellipsoid(0, 0.86, 0, 0.17, 0.14, 0.13),
   limb(-0.2, 1.3, 0, -0.27, 0.78, 0.04, 0.055, 0.04), limb(0.2, 1.3, 0, 0.27, 0.78, 0.04, 0.055, 0.04),
   limb(-0.09, 0.85, 0, -0.1, 0.04, 0, 0.085, 0.055), limb(0.09, 0.85, 0, 0.1, 0.04, 0, 0.085, 0.055)), [-0.4, -0.05, -0.25, 0.4, 1.75, 0.25], 0.045, { color: C.ink }) });
 
 const size = 0.72;
-const smallChair = (): GlbNode => ({ name: 'chair', error: 0.003, mesh: meshSdf((x, y, z) => chairShape(x / size, y / size, z / size) * size, [-0.25, -0.02, -0.25, 0.25, 0.78, 0.25], 0.018, { color: C.sky, gloss: 0.3 }) });
+export const smallChair = (): GlbNode => ({ name: 'chair', error: 0.003, mesh: meshSdf((x, y, z) => chairShape(x / size, y / size, z / size) * size, [-0.25, -0.02, -0.25, 0.25, 0.78, 0.25], 0.018, { color: C.sky, gloss: 0.3 }) });
 
 export const buildPlaces = (): GlbNode[] => [
   ...bigTree(), ...park(), busStop(), ...yellowHouse(), tunnel(), ...tower(), ...fieldTv(), ...whiteDoor(), bloom(), silhouette(), smallChair(),

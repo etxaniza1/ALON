@@ -12,7 +12,7 @@ const es = {
   crouchKeys: 'Ctrl o C',
   read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse',
   // Found written here and there. They explain nothing.
-  msgNobody: 'No busques a nadie.', msgTold: 'Ya te lo dije.', msgCount: 'Cuenta otra vez.', msgWrong: 'Sigue mal.', msgNotHere: 'No estabas cuando escribí esto.', msgBus: 'Ya no pasa.', msgBefore: 'Yo estaba antes.', msgSmall: 'Desde aquí eres muy pequeño.', msgQuiet: 'Habla más bajo.', msgSlept: 'Aquí no ha dormido nadie.', msgYou: 'Este eras tú.', msgOnly: 'Yo también creía que era el único.', msgTwo: 'Entonces sobra uno.', msgUnfinished: 'Se cansaron.', msgNever: 'No van a volver.', msgWake: 'No lo despiertes. Yo ya lo intenté.', msgNoUse: 'No sirve de nada.', msgTurn: 'Date la vuelta.',
+  msgNobody: 'No busques a nadie.', msgTold: 'Ya te lo dije.', msgCount: 'Cuenta otra vez.', msgWrong: 'Sigue mal.', msgNotHere: 'No estabas cuando escribí esto.', msgBefore: 'Yo estaba antes.', msgSmall: 'Desde aquí eres muy pequeño.', msgQuiet: 'Habla más bajo.', msgSlept: 'Aquí no ha dormido nadie.', msgYou: 'Este eras tú.', msgOnly: 'Yo también creía que era el único.', msgTwo: 'Entonces sobra uno.', msgUnfinished: 'Se cansaron.', msgNever: 'No van a volver.', msgWake: 'No lo despiertes. Yo ya lo intenté.', msgNoUse: 'No sirve de nada.', msgTurn: 'Date la vuelta.',
   noWebgl: 'Este navegador no puede mostrar gráficos 3D (WebGL 2).', failed: 'No se ha podido cargar el juego. Recarga la página para volver a intentarlo.',
 };
 
@@ -30,7 +30,7 @@ const en: Record<StringId, string> = {
   crouchKeys: 'Ctrl or C',
   read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up',
   // Found written here and there. They explain nothing.
-  msgNobody: 'Do not look for anyone.', msgTold: 'I told you.', msgCount: 'Count again.', msgWrong: 'Still wrong.', msgNotHere: 'You were not here when I wrote this.', msgBus: 'It does not come any more.', msgBefore: 'I was here first.', msgSmall: 'You are very small from here.', msgQuiet: 'Not so loud.', msgSlept: 'Nobody has slept here.', msgYou: 'This one was you.', msgOnly: 'I thought I was the only one, too.', msgTwo: 'Then there is one too many.', msgUnfinished: 'They got tired of it.', msgNever: 'They are not coming back.', msgWake: 'Do not wake it. I have tried.', msgNoUse: 'That does not help.', msgTurn: 'Turn round.',
+  msgNobody: 'Do not look for anyone.', msgTold: 'I told you.', msgCount: 'Count again.', msgWrong: 'Still wrong.', msgNotHere: 'You were not here when I wrote this.', msgBefore: 'I was here first.', msgSmall: 'You are very small from here.', msgQuiet: 'Not so loud.', msgSlept: 'Nobody has slept here.', msgYou: 'This one was you.', msgOnly: 'I thought I was the only one, too.', msgTwo: 'Then there is one too many.', msgUnfinished: 'They got tired of it.', msgNever: 'They are not coming back.', msgWake: 'Do not wake it. I have tried.', msgNoUse: 'That does not help.', msgTurn: 'Turn round.',
   noWebgl: 'This browser cannot show 3D graphics (WebGL 2).', failed: 'The game could not load. Reload the page to try again.',
 };
 

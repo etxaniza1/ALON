@@ -2,7 +2,8 @@ import {
   Color, DoubleSide, MeshLambertMaterial, ShaderMaterial, Vector3,
   type DataTexture, type IUniform, type Material, type Texture,
 } from 'three';
-import { SITE, HOLE, MOUTH } from '../world/hills/site.ts';
+import { HOUSE } from '../world/hills/houseSite.ts';
+import { SITE } from '../world/hills/site.ts';
 import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, GLSL_TORCH, MAX_BLOBS, glslSoil, shared } from './shared.ts';
 
 type Uniforms = Record<string, IUniform>;
@@ -36,14 +37,10 @@ export const createTerrainMaterial = (grass: Texture, size: number, blobs: boole
         uniform sampler2D uGrass;
         uniform vec3 uPlayer;
         uniform vec4 uBlobs[${MAX_BLOBS}];
-        uniform float uMouth;
         ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${glslSoil(size)}`)
       .replace(DIFFUSE, /* glsl */ `
-        {
-          vec3 h = vec3(abs(vWorld.x) / ${HOLE.halfWidth.toFixed(2)}, max(vWorld.y - ${SITE.base.toFixed(1)}, 0.0) / ${HOLE.height.toFixed(2)}, vWorld.z);
-          if (pow(h.x, 2.4) + pow(h.y, 2.4) < 1.0 && h.z > ${HOLE.minZ.toFixed(2)} && h.z < ${HOLE.maxZ.toFixed(2)}) discard;
-        }
-        if (abs(vWorld.x - ${MOUTH.x.toFixed(2)}) < ${MOUTH.halfX.toFixed(2)} && abs(vWorld.z + ${(-MOUTH.z).toFixed(2)}) < ${MOUTH.halfZ.toFixed(2)} && vWorld.y < uMouth + ${MOUTH.height.toFixed(2)}) discard;
+        // No lawn indoors, and none over the stairs.
+        if (abs(vWorld.x) < ${(HOUSE.x - 0.1).toFixed(2)} && vWorld.z > ${(HOUSE.back + 0.1).toFixed(2)} && vWorld.z < ${(HOUSE.front - 0.1).toFixed(2)}) discard;
         float eyeDist = distance(vWorld, cameraPosition);
         vec2 wp = vWorld.xz;
         float broad = vnoise(wp / 62.0) * 0.6 + vnoise(wp / 23.0 + 4.0) * 0.4;
@@ -112,10 +109,7 @@ export const createBladeMaterial = (heights: DataTexture, size: number, flower: 
         // Rank against a density that thins with distance: tufts shrink away instead of popping.
         float want = mix(1.0, 0.14, smoothstep(uDense * 0.35, uDense * 1.9, dist)) * (1.0 - smoothstep(uReach * 0.72, uReach, dist));
         float keep = smoothstep(aSeed.z, aSeed.z + 0.06, want);
-        // Kept clear: the porch, its doorstep and the round windows.
-        float bare = step(abs(at.x), 2.0) * step(6.4, at.y) * step(at.y, 11.75);
-        bare = max(bare, step(distance(vec2(abs(at.x), at.y), vec2(4.5, 8.0)), 1.05));
-        bare = max(bare, smoothstep(0.35, 0.65, soil(at).x));
+        float bare = smoothstep(0.35, 0.65, soil(at).x);
         keep *= 1.0 - bare;
         float patch_ = vnoise(at / 7.0) * 0.6 + vnoise(at / 2.1) * 0.4;
         float grow = keep * mix(0.7, 1.35, patch_) * (0.8 + 0.4 * aSeed.w) * ${flower ? 'step(0.56, vnoise(at / 17.0 + 3.0))' : 'mix(1.0, 1.35, smoothstep(6.0, 26.0, dist))'};
@@ -255,30 +249,13 @@ export interface BurrowLighting {
   doorway: { value: number };
 }
 
-/** Everything belonging to the burrow. Its light was computed offline, in four separately dimmable parts. */
-export const createBakedMaterial = (light: BurrowLighting): Material =>
-  new ShaderMaterial({
-    name: 'baked',
-    uniforms: {
-      ...shared,
-      uDaylight: { value: light.daylight }, uLamps: { value: light.lamps }, uTelevision: { value: light.television },
-      uDoorway: light.doorway, uSite: { value: new Vector3(0, SITE.base, 0) },
-    },
-    vertexShader: /* glsl */ `
-      attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
-      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
-      void main() {
-        vTint = _tint.rgb * _tint.rgb; vMisc = _misc; vLight = _light; vLocal = position;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vWorld = w.xyz; vN = mat3(modelMatrix) * normal;
-        gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
-      uniform vec3 uDaylight, uLamps, uTelevision, uSite, uSunDirection;
-      uniform float uDoorway;
-      ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}
+/** Colours that depend on where in a house one is: \`shellColor(p, n)\`, \`rug(p)\`, and what counts as outdoors. */
+export interface HouseLook { key: string; outside: string; glsl: string }
 
+const BURROW_LOOK: HouseLook = {
+  key: 'burrow',
+  outside: 'clamp(smoothstep(8.2, 8.7, p.z) + step(1.75, p.y), 0.0, 1.0)',
+  glsl: /* glsl */ `
       const vec3 CREAM = vec3(0.86, 0.76, 0.55);
 
       // The walls are painted with the same hills as outside, by someone who had only been told about them.
@@ -331,8 +308,40 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
         vec3 stone = vec3(0.62, 0.55, 0.42) * (0.86 + 0.24 * vnoise(q * 9.0));
         vec3 fl = boards;
         fl = mix(fl, lino, kitchen); fl = mix(fl, carpet, bed); fl = mix(fl, btile, bath); fl = mix(fl, stone, porch);
-        return mix(c, fl, isFloor);
+        return p.z > 9.0 && n.z > -0.2 || p.z > 8.6 ? CREAM : mix(c, fl, isFloor);
       }
+      vec3 rug(vec3 p) {
+        float r = length(p.xz - vec2(0.0, -0.8));
+        vec3 c = mod(floor(r * 3.2), 2.0) < 0.5 ? vec3(0.9, 0.58, 0.07) : vec3(0.88, 0.8, 0.62);
+        return mix(c, vec3(0.72, 0.13, 0.08), step(r, 0.31)) * (0.84 + 0.28 * vnoise(p.xz * 70.0));
+      }`,
+};
+
+/** Everything belonging to a house. Its light was computed offline, in four separately dimmable parts. */
+export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BURROW_LOOK): Material =>
+  new ShaderMaterial({
+    name: `baked-${look.key}`,
+    uniforms: {
+      ...shared,
+      uDaylight: { value: light.daylight }, uLamps: { value: light.lamps }, uTelevision: { value: light.television },
+      uDoorway: light.doorway, uSite: { value: new Vector3(0, SITE.base, 0) },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
+      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
+      void main() {
+        vTint = _tint.rgb * _tint.rgb; vMisc = _misc; vLight = _light; vLocal = position;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vWorld = w.xyz; vN = mat3(modelMatrix) * normal;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
+      uniform vec3 uDaylight, uLamps, uTelevision, uSite, uSunDirection;
+      uniform float uDoorway;
+      ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}
+
+      ${look.glsl.replaceAll('OUTSIDE', look.outside)}
 
       void main() {
         vec3 p = vWorld - uSite;
@@ -341,13 +350,10 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
         int kind = int(vMisc.z * 255.0 + 0.5);
         vec3 albedo = vTint;
         if (kind == 1) {
-          albedo = p.z > 9.0 && n.z > -0.2 || p.z > 8.6 ? CREAM : shellColor(p, n);
+          albedo = shellColor(p, n);
           albedo *= 0.93 + 0.1 * vnoise(p.xy * 5.0 + p.z * 4.0) ;
         } else if (kind == 2) {
-          float r = length(p.xz - vec2(0.0, -0.8));
-          albedo = mod(floor(r * 3.2), 2.0) < 0.5 ? vec3(0.9, 0.58, 0.07) : vec3(0.88, 0.8, 0.62);
-          albedo = mix(albedo, vec3(0.72, 0.13, 0.08), step(r, 0.31));
-          albedo *= 0.84 + 0.28 * vnoise(p.xz * 70.0);
+          albedo = rug(p);
         } else if (kind == 3) {
           // A window with nothing behind it but paint and a bulb.
           float y = p.y + 0.05, a = p.x * 2.0 + p.z * 2.4;
@@ -365,16 +371,29 @@ export const createBakedMaterial = (light: BurrowLighting): Material =>
           albedo *= mix(0.55, 1.0, smoothstep(0.0, 0.05, plank)) * (0.92 + 0.12 * vnoise(vec2(p.x * 40.0 + p.z * 40.0, p.y * 3.0)));
         }
 
+        else if (kind == 13) {
+          // Tiles, in rows that are not quite straight.
+          float down = abs(p.x) * 1.22, row = floor(down / 0.3), w = fwidth(down / 0.3), near = 1.0 - smoothstep(0.2, 0.7, w);
+          vec2 t = vec2(fract(p.z / 0.24 + mod(row, 2.0) * 0.5), fract(down / 0.3));
+          float one = hash12(vec2(floor(p.z / 0.24 + mod(row, 2.0) * 0.5), row + step(0.0, p.x) * 40.0));
+          albedo *= mix(1.0, (0.76 + 0.42 * one) * mix(0.45, 1.0, smoothstep(0.0, 0.09 + w, 1.0 - t.y)) * mix(0.6, 1.0, smoothstep(0.0, 0.05, t.x)), near) * (0.8 + 0.34 * vnoise(p.xz * 0.9 + p.y));
+          if (n.y < 0.1) albedo = vec3(0.72, 0.68, 0.57);
+        } else if (kind == 15) {
+          float row = floor(p.y / 0.085), side = (abs(n.x) > 0.5 ? p.z : p.x) + mod(row, 2.0) * 0.11;
+          vec2 b = vec2(fract(side / 0.22), fract(p.y / 0.085));
+          albedo *= (0.75 + 0.4 * hash12(vec2(floor(side / 0.22), row))) * mix(0.6, 1.0, smoothstep(0.0, 0.05, b.x) * smoothstep(0.0, 0.14, b.y));
+        }
+
         vec4 L = vLight * vLight * 4.0;
-        float outside = smoothstep(8.2, 8.7, p.z) + step(1.75, p.y);
-        float shade = mix(1.0, cloudShade(vWorld.xz), clamp(outside, 0.0, 1.0));
+        float outside = ${look.outside};
+        float shade = mix(1.0, cloudShade(vWorld.xz), outside);
         vec3 light = uDaylight * L.r * shade + uLamps * L.g + uTelevision * L.b + uDaylight * L.a * uDoorway + vec3(0.012, 0.014, 0.02) + torchLight(vWorld, n);
         vec3 color = albedo * light;
 
         // Gloss: a soft reflection of whatever light reaches this point.
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 4.0);
         vec3 r = reflect(-toEye, n);
-        float window_ = smoothstep(0.82, 0.97, r.y) * 0.5 + pow(max(0.0, dot(r, uSunDirection)), 60.0) * clamp(outside, 0.0, 1.0) * 1.6;
+        float window_ = smoothstep(0.82, 0.97, r.y) * 0.5 + pow(max(0.0, dot(r, uSunDirection)), 60.0) * outside * 1.6;
         color += light * vMisc.w * (fres * 0.3 + window_ * 0.35);
         if (kind == 7) color = mix(vec3(0.02, 0.028, 0.036), vec3(0.5, 0.72, 0.95) * 0.8, clamp(0.12 + fres + max(0.0, r.y) * 0.35, 0.0, 1.0));
 

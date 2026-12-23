@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
-import { SITE, burrowFloor, inTerrainHole, moundHeight } from '../src/world/hills/site.ts';
+import { HOUSE, ROOMS, WAYS_OUT, WINDOWS, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
+import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
 let field: HeightField;
 beforeAll(() => { field = HeightField.generate(); });
@@ -21,14 +22,43 @@ describe('the hills', () => {
 
   it('show the front door from where the player wakes up', () => {
     const eye = field.height(START.x, START.z) + 1.6;
-    expect(field.clearLine(START.x, eye, START.z, 0, SITE.base + 0.6, 10.5)).toBe(true);
+    expect(field.clearLine(START.x, eye, START.z, 0, SITE.base + 0.6, 5)).toBe(true);
   });
 
-  it('lie level at the doorstep and open only under the porch', () => {
-    expect(field.height(0, 10.5)).toBeCloseTo(SITE.base, 2);
-    expect(inTerrainHole(0, 8)).toBe(true);
-    expect(inTerrainHole(0, 0)).toBe(false);
-    expect(inTerrainHole(4, 8)).toBe(false);
+  it('lie level all round the house, and are only open under it', () => {
+    for (let a = 0; a < 6.28; a += 0.3) expect(field.height(Math.cos(a) * 12, Math.sin(a) * 12)).toBeCloseTo(SITE.base, 2);
+    expect(underHouse(2.5, -4.5)).toBe(true);
+    expect(underHouse(0.5, 4.5)).toBe(false);
+  });
+
+  it('hold nothing else: the lawn is whole away from the house', () => {
+    for (let a = 0; a < 6.28; a += 0.2) for (const r of [9, 40, 120, 200]) expect(soil(Math.cos(a) * r, Math.sin(a) * r)).toEqual([0, 0]);
+  });
+});
+
+describe('the house', () => {
+  it('knows its rooms, and its cellar from its garden', () => {
+    for (const [id, [x0, x1, z0, z1]] of Object.entries(ROOMS)) expect(roomAt((x0 + x1) / 2, id === 'cellar' ? -1 : 1, (z0 + z1) / 2)).toBe(id);
+    expect(roomAt(0, 1, 5)).toBeNull();
+    expect(roomAt(0, 0, 18)).toBeNull();
+  });
+
+  it('has its stairs, its cellar and both ways out below the grass', () => {
+    expect(rampHeight(0)).toBe(HOUSE.floor);
+    expect(rampHeight(5)).toBe(HOUSE.cellar);
+    let steepest = 0;
+    for (let x = 0; x < 5; x += 0.05) steepest = Math.max(steepest, (rampHeight(x) - rampHeight(x + 0.05)) / 0.05);
+    expect(Math.atan(steepest)).toBeLessThan((45 * Math.PI) / 180);
+    expect(HOUSE.cellar + 2.2).toBeLessThan(-0.2);
+    for (const w of Object.values(WAYS_OUT)) expect(roomAt(w.x, HOUSE.cellar + 0.5, w.z)).toBe('cellar');
+  });
+
+  it('has windows clear of its corners and under its eaves', () => {
+    for (const w of WINDOWS) {
+      const long = w.side === 'front' || w.side === 'back' ? HOUSE.x : w.at > 0 ? HOUSE.front : -HOUSE.back;
+      expect(Math.abs(w.at) + w.half).toBeLessThan(long - 0.4);
+      expect(w.y1).toBeLessThan(HOUSE.ceiling);
+    }
   });
 });
 

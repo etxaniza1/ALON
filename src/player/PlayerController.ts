@@ -35,6 +35,8 @@ export class PlayerController {
   private sinceGround = 0;
   private stride = 0;
   private fall = 0;
+  /** Seconds left of taking the ground for a slope that goes up. */
+  private climbing = 0;
   private jumpWish = 0;
 
   constructor(physics: PhysicsWorld, events: EventBus) {
@@ -101,7 +103,7 @@ export class PlayerController {
       this.sinceGround = 1;
       this.grounded = false;
       this.events.emit('player:jump', { surface });
-    } else if (this.grounded) this.velocity.y = -1;
+    } else if (this.grounded) this.velocity.y = this.climbing > 0 ? -0.2 : -1; // What pulls down is taken off the climb.
     else this.velocity.y -= P.gravity * dt;
 
     const wish = { x: this.velocity.x * dt, y: this.velocity.y * dt, z: this.velocity.z * dt };
@@ -115,12 +117,14 @@ export class PlayerController {
     this.feet.z += m.z;
 
     // Lose the speed that went into a wall, so there is no sticking and no sudden release.
-    if (dt > 0) {
+    // What a slope takes is not lost, or a steep one would end up stopping whoever climbs it.
+    this.climbing = this.grounded && m.y > 1e-4 && Math.hypot(m.x, m.z) > m.y * 0.8 ? 0.15 : Math.max(0, this.climbing - dt);
+    if (dt > 0 && this.climbing === 0) {
       const ax = m.x / dt, az = m.z / dt;
       if (Math.abs(ax) < Math.abs(this.velocity.x)) this.velocity.x = damp(this.velocity.x, ax, 25, dt);
       if (Math.abs(az) < Math.abs(this.velocity.z)) this.velocity.z = damp(this.velocity.z, az, 25, dt);
-      if (this.velocity.y > 0 && m.y < wish.y * 0.4) this.velocity.y = 0;
     }
+    if (this.velocity.y > 0 && m.y < wish.y * 0.4) this.velocity.y = 0;
 
     const was = this.grounded;
     this.grounded = this.character.computedGrounded() && this.velocity.y <= 0;

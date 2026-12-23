@@ -1,7 +1,7 @@
 import type { HorrorEvent } from '../types.ts';
 
 /** Where the picture is taken from: each time nearer the front door. Then from right in front of it. */
-const STAGES = [[10, 33, 2.6], [6.5, 23, 1.9], [2.2, 15.5, 1.6], [0.15, 11.4, 1.5]] as const;
+const STAGES = [[10, 30, 2.6], [6, 19, 1.9], [2, 11.5, 1.6], [0.1, 7.2, 1.5]] as const;
 
 /**
  * The television comes on by itself in another room. It shows this house, from outside, now.
@@ -12,16 +12,16 @@ export const television: HorrorEvent = {
   limit: 1,
   cooldown: 0,
   weight: (c) => {
-    if (!c.indoors || !c.visited.has('living') || c.hills.burrow.television.on || c.entitiesActive) return 0;
+    if (!c.indoors || !c.visited.has('living') || c.hills.house.television.on || c.entitiesActive) return 0;
     return c.place === 'kitchen' || c.place === 'bedroom' || c.place === 'bathroom' || c.place === 'hall' ? 3.2 : 0;
   },
   begin: (c) => {
-    const { burrow, field, floor } = c.hills, tv = burrow.television;
+    const { house, field, floor } = c.hills, tv = house.television;
     let t = 0, watched = 0, unwatched = 0, stage = 0;
     const stand = (i: number): void => {
       const [x, z, up] = STAGES[i]!;
       tv.camera.position.set(x, field.height(x, z) + up, z);
-      tv.camera.lookAt(0, i < 2 ? floor + 3 : field.height(0, 9) + 1.2, 7);
+      tv.camera.lookAt(0, i < 2 ? floor + 1.8 : floor + 1.1, 4);
     };
     stand(0);
     tv.set(true, true);

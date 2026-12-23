@@ -8,6 +8,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createDenMaterial, type DenLighting } from '../rendering/denMaterial.ts';
 import { BENDS, DENS_Y, alongPath } from './burrows/layout.ts';
 import { Door } from './hills/Door.ts';
+import { HOUSE, WAYS_OUT } from './hills/houseSite.ts';
 import { SITE } from './hills/site.ts';
 import type { ZoneId } from './Zone.ts';
 
@@ -25,14 +26,14 @@ interface Copy { origin: Vector3; door: Door; group: Group }
  */
 export class Bends {
   readonly group = new Group();
-  /** The door in the side of the tunnel works once there is somewhere for it to lead. */
+  /** The door in the cellar works once there is somewhere for it to lead. */
   ready: () => boolean = () => false;
-  /** The hatch in the lowest room has no handle on the inside of the house. Once used, it stays usable. */
+  /** The hatch in the cellar has no handle on the inside of the house. Once used, it stays usable. */
   known = false;
   private readonly copies: Record<BendName, Copy>;
   private readonly player = new Vector3();
 
-  constructor(s: { assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }, light: DenLighting, tunnel: Vector3) {
+  constructor(s: { assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }, light: DenLighting) {
     const { assets, physics } = s;
     const copy = (id: BendName, origin: Vector3, door: string, width: number, height: number, ...more: string[]): Copy => {
       const group = new Group(), material = createDenMaterial(light, origin);
@@ -52,9 +53,10 @@ export class Bends {
       s.interactions.add(leaf);
       return { origin, door: leaf, group };
     };
+    const { door, hatch } = WAYS_OUT, low = SITE.base + HOUSE.cellar;
     this.copies = {
-      tunnel: copy('tunnel', new Vector3(tunnel.x - 13, tunnel.y + 0.05, tunnel.z - 13.5), 'gate', 1.72, 2.08, 'gate_frame', 'bend_lamp'),
-      crawl: copy('crawl', new Vector3(23.9, SITE.base + SITE.floorY, -12.2), 'hatch', 1.2, 1.18),
+      tunnel: copy('tunnel', new Vector3(door.x - 11.04, low, door.z - 13.5), 'gate', 1.72, 2.08, 'gate_frame', 'bend_lamp'),
+      crawl: copy('crawl', new Vector3(hatch.x + 22.42, low, hatch.z - 1.45), 'hatch', 1.2, 1.18),
     };
     s.events.on('door:moved', ({ id, open }) => { if (id === 'hatch' && open) this.known = true; });
   }
