@@ -6,22 +6,19 @@ import { GLSL_AIR, GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 const f = (n: number): string => n.toFixed(2);
 
 /** Rubbed out in crumbs, from `amount` 1 down to 0. `vRest` is the body before it moved. */
-/** Dry clay: most of its colour gone, and what is left lighter. */
-const GLSL_WASH = 'vec3 washed(vec3 c, float k) { return mix(c, vec3(1.36, 1.24, 1.08) * dot(c, vec3(0.3, 0.55, 0.15)), k); }';
-
 const CRUMBLE = 'if (uAmount < 0.999 && vnoise(vRest.xy * 34.0 + vRest.z * 27.0) > uAmount * 1.05) discard;';
 
-/** A living thing under the open sky: its own painted surface, in the light and air of the hills. */
-export const createCreatureMaterial = (source: MeshStandardMaterial, amount = { value: 1 }, wash = 0): MeshLambertMaterial => {
+/** A statue under the open sky: its own painted surface, in the light and air of the hills. */
+export const createCreatureMaterial = (source: MeshStandardMaterial, amount = { value: 1 }): MeshLambertMaterial => {
   const m = new MeshLambertMaterial({ map: source.map, normalMap: source.normalMap, normalScale: source.normalScale });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uAmount: amount, uWash: { value: wash } });
+    Object.assign(s.uniforms, shared, { uAmount: amount });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vRest;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz; vRest = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld; varying vec3 vRest; uniform float uAmount, uWash;\n${GLSL_NOISE} ${GLSL_AIR} ${GLSL_WASH}`)
-      .replace('#include <map_fragment>', `${CRUMBLE}\n#include <map_fragment>\ndiffuseColor.rgb = washed(diffuseColor.rgb, uWash);`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld; varying vec3 vRest; uniform float uAmount;\n${GLSL_NOISE} ${GLSL_AIR}`)
+      .replace('#include <map_fragment>', `${CRUMBLE}\n#include <map_fragment>`)
       .replace('#include <opaque_fragment>', 'outgoingLight = applyAir(outgoingLight, distance(vWorld, cameraPosition));\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'creature';
@@ -29,10 +26,10 @@ export const createCreatureMaterial = (source: MeshStandardMaterial, amount = { 
 };
 
 /** The same under the ground, where light comes from the middle of the ceiling of whichever room it is in. */
-export const createDenCreatureMaterial = (source: MeshStandardMaterial, light: DenLighting, amount = { value: 1 }, wash = 0): ShaderMaterial =>
+export const createDenCreatureMaterial = (source: MeshStandardMaterial, light: DenLighting, amount = { value: 1 }): ShaderMaterial =>
   new ShaderMaterial({
     name: 'den-creature',
-    uniforms: { ...shared, uMap: { value: source.map }, uNormals: { value: source.normalMap }, uLamps: { value: light.lamps }, uScreens: { value: light.screens }, uStage: { value: light.stage }, uDims: light.dims, uAmount: amount, uWash: { value: wash } },
+    uniforms: { ...shared, uMap: { value: source.map }, uNormals: { value: source.normalMap }, uLamps: { value: light.lamps }, uScreens: { value: light.screens }, uStage: { value: light.stage }, uDims: light.dims, uAmount: amount },
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
@@ -50,8 +47,8 @@ export const createDenCreatureMaterial = (source: MeshStandardMaterial, light: D
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vUv2; varying vec3 vWorld; varying vec3 vN; varying vec3 vRest;
-      uniform sampler2D uMap, uNormals; uniform vec3 uLamps, uScreens, uStage; uniform vec4 uDims[${DIMS}]; uniform float uAmount, uWash;
-      ${GLSL_NOISE} ${GLSL_TORCH} ${GLSL_WASH}
+      uniform sampler2D uMap, uNormals; uniform vec3 uLamps, uScreens, uStage; uniform vec4 uDims[${DIMS}]; uniform float uAmount;
+      ${GLSL_NOISE} ${GLSL_TORCH}
       const vec4 ROOMS[${DEN_IDS.length}] = vec4[${DEN_IDS.length}](${DEN_IDS.map((id) => `vec4(${f(ROOMS[id].x)}, ${f(ROOMS[id].z)}, ${f(ROOMS[id].r)}, ${f(ROOMS[id].h)})`).join(', ')});
       vec3 bumped(vec3 n) {
         vec3 a = dFdx(vWorld), b = dFdy(vWorld); vec2 s = dFdx(vUv2), t = dFdy(vUv2);
@@ -63,7 +60,7 @@ export const createDenCreatureMaterial = (source: MeshStandardMaterial, light: D
       }
       void main() {
         ${CRUMBLE}
-        vec3 n = bumped(normalize(vN)), albedo = washed(texture2D(uMap, vUv2).rgb, uWash), p = vWorld - vec3(0.0, ${f(DENS_Y)}, 0.0);
+        vec3 n = bumped(normalize(vN)), albedo = texture2D(uMap, vUv2).rgb, p = vWorld - vec3(0.0, ${f(DENS_Y)}, 0.0);
         vec4 room = vec4(p.xz, 1.0, 2.2); float best = 1e3;
         for (int i = 0; i < ${DEN_IDS.length}; i++) { float d = length(p.xz - ROOMS[i].xy) - ROOMS[i].z; if (d < best) { best = d; if (d < 0.6) room = ROOMS[i]; } }
         float dim = 1.0;

@@ -26,7 +26,7 @@ export class Torch implements Tool {
     const { rig, entities, observer } = this.kit, c = rig.camera.position, near = entities.nearest(c);
     this.time += dt;
     this.power = damp(this.power, this.on ? 1 : 0, 22, dt);
-    // It has trouble with some company.
+    // It has trouble with some places.
     const weak = this.on && near < 9 ? 1 - 0.55 * (1 - near / 9) * (comfort.noFlashes ? 0.6 : 0.5 + 0.5 * Math.sin(this.time * 41) * Math.sin(this.time * 17)) : 1;
     shared.uTorch.value = this.power < 0.01 ? 0 : this.power * weak;
     shared.uTorchAt.value.set(c.x + Math.cos(rig.yaw) * 0.17, c.y - 0.16, c.z - Math.sin(rig.yaw) * 0.17);

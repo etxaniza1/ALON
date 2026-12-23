@@ -1,5 +1,4 @@
 import { Vector3 } from 'three';
-import type { Coming } from '../../types.ts';
 import { DENS_Y, ROOMS, denAt, inSight, type DenId } from '../../../world/burrows/layout.ts';
 import type { HorrorContext, HorrorEvent } from '../../types.ts';
 
@@ -14,19 +13,6 @@ export const been = (c: HorrorContext, id: DenId): boolean => c.visited.has(`den
 export const distance = (c: HorrorContext, id: DenId): number => Math.hypot(c.player.x - ROOMS[id].x, c.player.z - ROOMS[id].z);
 /** A point in a room, near its middle or off it. */
 export const inside = (id: DenId, dx = 0, y = 1.4, dz = 0): Vector3 => new Vector3(ROOMS[id].x + dx, DENS_Y + y, ROOMS[id].z + dz);
-
-/** Something of the one who lives here, that lasts as long as its stay does. */
-export const visit = (o: Pick<HorrorEvent, 'id' | 'limit' | 'cooldown' | 'weight'> & Partial<HorrorEvent>, come: Coming): HorrorEvent => ({
-  rarity: 'uncommon', ...o, zone: 'burrows', entity: true,
-  begin: (c) => {
-    if (!come(c)) return null;
-    return {
-      witnessed: false,
-      update(_dt, now) { this.witnessed ||= now.mender.seen; return !now.mender.active; },
-      abort: (now) => now.mender.dismiss(),
-    };
-  },
-});
 
 /** Something that is changed while nobody looks, and is over once it has been found, or never is. */
 export const change = (o: Pick<HorrorEvent, 'id' | 'limit' | 'cooldown' | 'weight'> & Partial<HorrorEvent>, make: (c: HorrorContext) => void, found: (c: HorrorContext) => boolean, patience = 150): HorrorEvent => ({

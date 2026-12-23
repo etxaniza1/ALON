@@ -99,18 +99,6 @@ export class Toolbox {
     this.hold(id);
   }
 
-  /** Something the player had is no longer on them. */
-  lose(): ToolId | null {
-    const mine = this.owned;
-    if (!mine.length) return null;
-    const id = this.held && this.kit.rng() < 0.6 ? this.held : mine[Math.floor(this.kit.rng() * mine.length)]!, i = this.items[id];
-    if (this.held === id) this.empty();
-    i.owned = false;
-    i.lost = true;
-    this.lay(i, LOST(TOOL_IDS.filter((t) => this.items[t].lost).length - 1));
-    return id;
-  }
-
   hold(id: ToolId | null): void {
     if (id !== null && !this.items[id].owned) return;
     if (this.held) this.tools[this.held].stow();

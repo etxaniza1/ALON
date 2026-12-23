@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 
-export type EntityId = 'animal' | 'namer' | 'clay' | 'mender' | 'first' | 'second';
+export type EntityId = 'messages' | 'first' | 'second';
 
 /** What an entity may know about the player each frame. */
 export interface Observer {

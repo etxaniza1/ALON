@@ -2,8 +2,6 @@ import { HalfFloatType, PerspectiveCamera, WebGLRenderTarget, type Mesh } from '
 import { damp } from '../../core/math.ts';
 import { HIDDEN_LAYER } from '../../rendering/layers.ts';
 import { createPictureMaterial } from '../../rendering/toolMaterial.ts';
-import { inSight } from '../../world/burrows/layout.ts';
-import { TV_LAYER } from '../../world/hills/Television.ts';
 import type { Kit, Tool } from '../Tool.ts';
 
 /** Good for what is far away, and for what only looks empty from here. */
@@ -37,7 +35,7 @@ export class Binoculars implements Tool {
   stow(): void { if (this.up) { this.up = false; this.lower(); } }
 }
 
-/** It shows what is behind. Now and then it is ahead of what is behind. */
+/** It shows what is behind, and what has been written there for it. */
 export class Mirror implements Tool {
   readonly parts: readonly Mesh[];
   private readonly kit: Kit;
@@ -48,7 +46,6 @@ export class Mirror implements Tool {
   private shown = 0;
   private frame = 0;
   private time = 0;
-  private guest = false;
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -63,28 +60,7 @@ export class Mirror implements Tool {
   use(): void {
     this.up = !this.up;
     this.time = 0;
-    if (this.up) { this.kit.audio.play('cloth', { bus: 'player', group: 'effects', volume: 0.25 }); this.invite(); } else this.dismiss();
-  }
-
-  /** Somebody in the glass and nowhere else. */
-  private invite(): void {
-    const { kit } = this, { x, z } = kit.rig.camera.position, yaw = kit.rig.yaw, d = 3 + kit.rng() * 2.5;
-    if (kit.entities.anyActive || kit.arranging() !== null || kit.rng() > 0.3 || kit.world.current.id !== 'burrows') return;
-    const who = kit.burrows.televised, gx = x + Math.sin(yaw) * d, gz = z + Math.cos(yaw) * d;
-    if (!who || !inSight(x, z, gx, gz)) return;
-    who.place(gx, 0, gz, Math.atan2(x - gx, z - gz));
-    who.root.visible = true;
-    who.play('stand', { fade: 0 });
-    who.gaze = 0;
-    who.settle();
-    this.guest = true;
-  }
-
-  private dismiss(): void {
-    if (!this.guest) return;
-    this.guest = false;
-    const who = this.kit.burrows.televised;
-    if (who) who.root.visible = false;
+    if (this.up) this.kit.audio.play('cloth', { bus: 'player', group: 'effects', volume: 0.25 });
   }
 
   update(dt: number): void {
@@ -96,11 +72,9 @@ export class Mirror implements Tool {
     e.position.copy(main.position);
     e.rotation.set(-rig.pitch * 0.6, rig.yaw + Math.PI, 0, 'YXZ');
     e.updateMatrixWorld();
-    if (this.guest) e.layers.enable(TV_LAYER); else e.layers.disable(TV_LAYER);
     world.current.updateView(e.position, e);
     renderer.renderTo(this.target, e);
-    if (this.guest) this.kit.burrows.televised?.update(dt * 2);
   }
 
-  stow(): void { this.up = false; this.shown = 0; this.glass.uniforms.uShown!.value = 0; this.dismiss(); }
+  stow(): void { this.up = false; this.shown = 0; this.glass.uniforms.uShown!.value = 0; }
 }

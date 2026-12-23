@@ -1,6 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createRng } from '../src/core/rng.ts';
-import { findVantage } from '../src/entities/wanderer/vantage.ts';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
 import { SITE, burrowFloor, inTerrainHole, moundHeight } from '../src/world/hills/site.ts';
 
@@ -44,24 +42,6 @@ describe('the burrow', () => {
 
   it('has a floor without steps', () => {
     for (let z = -9; z < 9; z += 0.05) expect(Math.abs(burrowFloor(z + 0.05) - burrowFloor(z))).toBeLessThan(0.03);
-  });
-});
-
-describe('vantage points', () => {
-  it('are in range, in sight, and never where the player is looking', () => {
-    const eye = { x: START.x, y: field.height(START.x, START.z) + 1.6, z: START.z };
-    let found = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const spot = findVantage(field, createRng(seed), { eye, min: 78, max: 175, height: 3.3, reject: (_x, _y, z) => z < eye.z });
-      if (!spot) continue;
-      found++;
-      const d = Math.hypot(spot.x - eye.x, spot.z - eye.z);
-      expect(d).toBeGreaterThanOrEqual(77.9);
-      expect(d).toBeLessThanOrEqual(175.1);
-      expect(spot.z).toBeGreaterThan(eye.z);
-      expect(field.clearLine(eye.x, eye.y, eye.z, spot.x, spot.y + 2.7, spot.z)).toBe(true);
-    }
-    expect(found).toBeGreaterThan(30);
   });
 });
 

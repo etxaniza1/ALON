@@ -2,13 +2,9 @@ import type { Vector3 } from 'three';
 import type { Ambience } from '../audio/Ambience.ts';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
 import type { Rng } from '../core/rng.ts';
-import type { Clay } from '../entities/clay/Clay.ts';
-import type { Creature } from '../entities/creature/Creature.ts';
 import type { Observer } from '../entities/Entity.ts';
 import type { First } from '../entities/first/First.ts';
-import type { Mender } from '../entities/mender/Mender.ts';
 import type { Second } from '../entities/second/Second.ts';
-import type { Wanderer } from '../entities/wanderer/Wanderer.ts';
 import type { SkyDome } from '../rendering/SkyDome.ts';
 import type { TraceId, Traces } from '../contamination/Contamination.ts';
 import type { Memory } from '../save/SaveSystem.ts';
@@ -44,12 +40,8 @@ export interface HorrorContext {
   sinceEntity: number;
   hills: HillsZone;
   burrows: BurrowsZone;
-  mender: Mender;
   ambience: Ambience;
   audio: AudioEngine;
-  animal: Wanderer;
-  namer: Wanderer;
-  clay: Clay;
   first: First;
   second: Second;
   sky: SkyDome;
@@ -57,8 +49,6 @@ export interface HorrorContext {
   traces: Readonly<Traces>;
   /** The player has been in contact with something that spreads. */
   touch(id: TraceId): void;
-  /** One of the first people that only the television's camera can see, once it has arrived. */
-  televised: Creature | null;
 }
 
 export interface RunningEvent {
@@ -69,9 +59,6 @@ export interface RunningEvent {
   /** Put everything back at once: the run is ending or the page is going away. */
   abort(c: HorrorContext): void;
 }
-
-/** Whether somebody came, or could not. */
-export type Coming = (c: HorrorContext) => boolean;
 
 /** How often something should be met, however suitable the moment. */
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'exceptional';

@@ -14,9 +14,9 @@ Se puede sustituir cualquier pieza por un GLB hecho en Blender si conserva el no
 
 La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes que el juego puede apagar por separado: día, lámparas, televisor y claridad que entra por la puerta. The Burrows usa el mismo método, con su luz agrupada por salas para poder apagar cada una. Si se mueve un mueble hay que repetir `npm run models`.
 
-## Seres
+## Estatuas
 
-Se generaron con Tripo (malla Smart) a partir de descripciones propias, con la cuenta del autor: malla, texturas, esqueleto y animaciones. `node tools/creatures/view.ts fichero.glb [animación]` los enseña fotograma a fotograma antes de meterlos en el juego. El barro se aclara en el material (`wash`). El orden de las animaciones en el GLB es el de `clips` en `src/config/creatures.ts`.
+Las dos (`public/models/creatures/`) se generaron con Tripo a partir de descripciones propias, con la cuenta del autor. No se usa Tripo sin que el autor lo pida.
 
 ## Paisaje
 

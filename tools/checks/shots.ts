@@ -1,5 +1,6 @@
 /** Pictures of the game in known situations: `node tools/checks/shots.ts [name...]`. Output in .shots/ */
 import { mkdirSync } from 'node:fs';
+import { MESSAGES, type MessageSpec } from '../../src/config/messages.ts';
 import { open } from './browser.ts';
 
 const begin = `alon.game.begin(); alon.run(21); `;
@@ -56,17 +57,12 @@ const SHOTS: Record<string, string> = {
   ring: `${begin} alon.go(-222, -128, 0.65, 0.05)`,
   shadow: `${begin} alon.go(43, 24, 3.6, 0.0)`,
   letterclose: `${begin} alon.go(10.93, 121.2, 0.09, -1.35, alon.game.hills.field.height(11,121)-0.75)`,
-  ...Object.fromEntries(([['animal', 9, 1.2], ['namer', 6, 0.35], ['namerpoint', 7, 0.35]] as const).map(([n, d, y]) => [`near_${n}`, `${begin} alon.go(60, 122, 1.57, 0.06); { const g = alon.game, w = g[${JSON.stringify(n.replace('point', ''))}], b = w.creature, x = 60 - ${d}; b.place(x, g.hills.field.height(x, 122), 122, ${y}); b.play(${JSON.stringify(n === 'namerpoint' ? 'point' : n === 'namer' ? 'stand' : 'walk')}, { fade: 0, from: 0.25 }); b.settle(); b.root.visible = true; }`])),
-  near_clay: `${begin} alon.go(60, 122, 1.57, -0.05); { const g = alon.game, h = (x, z) => g.hills.field.height(x, z); [[56, 121, 1.2, null], [54.6, 123.6, 2.2, null], [55, 125.4, 0.4, 0.4]].forEach(([x, z, yaw, s]) => g.clay.put({ x, y: h(x, z), z, yaw, seat: s && h(x, z) + s })); alon.run(1); }`,
-  far_animal: `${begin} alon.game.context.observer.refresh(); alon.game.animal.appear(alon.game.context.observer, 95, 160); { const p = alon.game.animal.position, f = alon.game.player.feet; alon.game.rig.face(Math.atan2(f.x - p.x, f.z - p.z), 0.02); } alon.run(1)`,
   holder: `${begin} alon.game.context.observer.refresh(); alon.game.first.appear(alon.game.context.observer, alon.game.rng); { const m = alon.game.first.mesh.position, f = alon.game.player.feet; alon.game.rig.face(Math.atan2(f.x - m.x, f.z - m.z), 0.06); } alon.run(8)`,
   den_sleeper: den(12.4, 70.4, 1.5, 0.12), den_sleeper2: den(5.4, 73.4, 0.9, 0.18),
-  den_rows: den(-20.4, -25.6, -1.57, -0.05, 'alon.game.burrows.setStage(true); alon.game.burrows.setAudience(true); alon.run(3);'), den_watcher: den(-6.8, -13.4, 1.45, -0.1, 'alon.game.burrows.setWatcher(true); alon.game.burrows.screens.slice(1).forEach((t) => t.set(true, false));'),
-  den_mender: den(0, 3.6, 0, 0, "{ const h = alon.game.mender; h.arrive('visit', 0, -0.6, 0.1); h.patience = 60; } alon.run(1);"), ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`den_mends${i}`, den(3, -7.5, 0, 0, `{ const h = alon.game.mender, rng = h.rng; h.dismiss(); { let k = ${i * 7919 + 1}; h.rng = () => ((k = (k * 48271) % 2147483647) / 2147483647); } h.mend({ eye: { x: 3, y: -198, z: -7.5 }, sees: () => false }); h.rng = rng; alon.game.mender.time = 0; const p = h.body.root.position, y = h.body.root.rotation.y; h.body.update(3); h.update = () => {}; alon.den(p.x - Math.sin(y - 0.5) * 1.5, p.z - Math.cos(y - 0.5) * 1.5, y - 0.5 + Math.PI, 0); alon.run(0.1); alon.draw(); setTimeout(() => delete h.update, 1500); }`)])),
   sofa: `${begin} alon.go(-0.6, -1.9, 0.75, -0.3, 4.6)`,
   step: `${begin} alon.go(1.6, 12.6, 0.35, -0.55)`,
   windows: `${begin} alon.go(-7.5, 13.5, -0.55, 0.0)`,
-  tv: `${begin} const b = alon.game.hills.burrow; b.television.set(true, true); alon.go(1.0, -0.1, 3.93, -0.18, 4.6); { const f = alon.game.context.televised; f.place(6.5, alon.game.hills.field.height(6.5, 19.5), 19.5, -2.6); f.root.visible = true; f.update(0.1); } alon.run(2); alon.draw(); alon.draw()`,
+  tv: `${begin} const b = alon.game.hills.burrow; b.television.set(true, true); alon.go(1.0, -0.1, 3.93, -0.18, 4.6); alon.run(2); alon.draw(); alon.draw()`,
   tvcard: `${begin} alon.game.hills.burrow.television.set(true, false); alon.go(1.0, -0.1, 3.93, -0.18, 4.6); alon.run(2)`,
   second: `${begin} alon.game.hills.burrow.setSecondPlace(true); alon.go(5.3, -1.0, -1.6, -0.25, 4.6)`,
   letterui: `${begin} alon.game.events.emit('letter:read', { lines: ['Population: 1', '...'], id: 'first' }); alon.run(1)`,
@@ -78,17 +74,20 @@ const SHOTS: Record<string, string> = {
   den_sill: den(0, -8.8, 0, -0.75), den_vast2: den(5.2, 70, 0, 0), den_vast3: den(5.2, 76, 0, 0.1), den_bend2: den(4.6, 8.5, -1.57, 0), den_bend3: den(6.5, 10.4, 0, 0),
   ...Object.fromEntries(['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'].flatMap((t) => [[`tool_${t}`, `${begin} alon.go(20, 100, 0.7, -0.05); alon.game.tools.take('${t}'); alon.run(1)`], [`use_${t}`, den(0, 4.3, 0, -0.08, `alon.game.tools.take('${t}'); alon.run(1); alon.game.tools.use(); alon.run(${t === 'camera' ? 6 : 0.6});`)]])),
   gate: `${begin} await alon.below(); alon.go(97.8, -25.6, 0.75, -0.1); alon.run(1)`, gateopen: `${begin} await alon.below(); alon.go(97.6, -28, 1.57, 0); alon.game.bends.gate.set(1); alon.run(1)`,
-  den_counter: den(10.9, -13.5, 3.14, -0.5, "alon.game.tools.take('radio'); alon.game.tools.lose(); alon.game.tools.take('torch'); alon.game.tools.lose(); alon.game.tools.take('camera'); alon.game.tools.lose(); alon.game.tools.take('eraser'); alon.game.tools.lose();"),
   den_bed: den(-11.6, -3, 2.4, -0.2, "alon.game.burrows.setExtraBed(true);"), den_moved: den(3.4, 1.4, 1.2, -0.12, "alon.game.burrows.setMoved(true);"), den_dolls: den(10.4, -14.4, 2.0, -0.05, "alon.game.burrows.setDolls(true);"),
   den_view: den(2.4, -2.4, 2.4, 0, "alon.game.burrows.light.view.value = 1;"), den_view3: den(9.6, -0.6, -1.9, 0, "alon.game.burrows.light.view.value = 3;"), den_visitor: den(21.2, -20.4, -0.6, 0, "alon.game.burrows.portraits.forEach((p, i) => p.setVisitor(i % 4));"), den_visitor2: den(21.2, -20.4, -2.2, 0, "alon.game.burrows.portraits.forEach((p, i) => p.setVisitor(i % 4));"),
   den_torch: den(13.6, -29.6, 0, -0.05, "alon.game.tools.take('torch'); alon.run(0.8); alon.game.tools.use();"), den_flowers: den(0, 4.2, 0, -0.2, "Object.assign(alon.game.contamination.levels, { chairs: 6, flowers: 6 }); alon.game.burrows.spread(alon.game.contamination.levels, null);"), den_grass: den(0, -19.4, 0.4, -0.15, "Object.assign(alon.game.contamination.levels, { chairs: 6, flowers: 6 }); alon.game.burrows.spread(alon.game.contamination.levels, null);"),
-  den_feed: den(-0.8, -0.8, 0.785, -0.05, "{ const b = alon.game.burrows, tv = b.screens[0], h = b.televised; tv.set(true, true); h.root.position.set(0.8, 0, 0.6); h.root.rotation.y = 3.9; h.root.visible = true; h.settle(); h.update(0); } alon.run(1); alon.draw(); alon.draw();"),
+  den_feed: den(-1.75, -1.75, 0.785, -0.25, "{ const b = alon.game.burrows; b.screens[0].set(true, true); b.televised.visible = true; } alon.run(1); alon.draw(); alon.draw();"),
   film: `${begin} await alon.below(); alon.den(-20.6, -25.5, -1.57, 0.02); alon.game.tools.take('camera'); alon.run(0.8); alon.game.tools.use(); alon.run(8)`,
   hatch: `${begin} await alon.below(); alon.game.hills.burrow.smallDoor.set(1); alon.game.input.crouch = true; alon.go(-0.4, -10.6, -1.57, 0, 4.6); alon.run(1); alon.game.input.crouch = false`,
   hole: `${begin} await alon.below(); alon.go(96.6, -28, 1.57, 0.7); alon.game.bends.gate.set(1); alon.run(1)`, hole2: `${begin} await alon.below(); alon.go(95.2, -28, 1.57, 0.5); alon.game.bends.gate.set(1); alon.run(0.1)`, hole3: `${begin} await alon.below(); alon.go(94, -28, -1.57, 0.3); alon.game.bends.gate.set(1); alon.run(0.1)`,
   doorfront: `${begin} alon.game.hills.burrow.frontDoor.set(1); alon.go(0.35, 6.4, 3.3, 0, 6)`, dooroutside: `${begin} alon.game.hills.burrow.frontDoor.set(1); alon.go(0.5, 10.6, 0.15, 0)`,
   doorbed: `${begin} alon.game.hills.burrow.bedroomDoor.set(1); alon.go(-3.3, -1.9, 1.5, 0, 4.6)`, dooryellow: `${begin} alon.game.hills.places.yellow.door.set(1); alon.go(-85.6, 9.6, 0.1, 0)`,
   sun: `${begin} alon.go(11, 122, 3.8, 0.2)`,
+  // What is written: by torch, with the naked eye or through a lens, from where it can be read.
+  ...Object.fromEntries((Object.entries(MESSAGES) as [string, MessageSpec][]).map(([id, m]) => [`msg_${id}`, `${begin} ${m.zone === 'burrows' ? 'await alon.below(); alon.den(0, 4.3, 0);' : ''} { const g = alon.game; g.context.visited.add('bus').add('den:studio'); g.visited?.add?.('x'); alon.run(4); const m = g.messages.all.find((k) => k.id === '${id}'), y = m.spec.yaw, d = ${id === 'nook' ? 1 : Math.min(m.width * 1.1, 2.6)}, x = m.middle.x - Math.sin(y) * d, z = m.middle.z - Math.cos(y) * d; ${m.zone === 'burrows' ? 'alon.den(x, z, y + Math.PI, 0.02)' : 'alon.go(x, z, y + Math.PI, 0.02, m.middle.y - m.spec.y + 0.05)'}; ${id === 'nook' ? 'g.input.crouch = true;' : ''} ${m.how === 'torch' ? "g.tools.take('torch'); alon.run(0.8); g.tools.use();" : ''} alon.run(1); ${m.how === 'lens' ? 'g.renderer.camera.layers.enable(3);' : ''} }`])),
+  msg_e: `${begin} const p = alon.game.hills.places.stage.stations.get('binoculars').o.exit; alon.go(-26, -94.4, 0, -0.2, p.y + 0.05)`, msg_eground: `${begin} alon.go(-18, -116, 0, -0.05)`,
+  statue: `${begin} alon.go(-70, -156, 0.72, 0.12)`, statue2: `${begin} alon.go(-94, -163, 5.55, 0.2)`, statuefar: `${begin} alon.go(-30, -120, 0.8, 0.03)`,
 };
 
 const names = process.argv.slice(2).filter((a) => !a.startsWith('-'));

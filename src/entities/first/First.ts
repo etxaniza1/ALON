@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial, ShaderMaterial, Vector3 } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
-import { damp, smoothstep } from '../../core/math.ts';
+import { smoothstep } from '../../core/math.ts';
 import type { Rng } from '../../core/rng.ts';
 import { shared } from '../../rendering/shared.ts';
 import type { Entity, Observer, Provocation } from '../Entity.ts';
@@ -10,7 +10,7 @@ const FAR = 1150, TALL = 270, BURIED = 0.66, FACING = -Math.PI / 2;
 
 /**
  * Behind the horizon, on its knees, with both hands to the sky. It was told to hold it up, and it
- * was never told that it stays there by itself. The air has nearly taken its colour. Watched for long, it goes down.
+ * was never told that it stays there by itself. The air has nearly taken its colour. It does not move. Watched for long, it is not there any more.
  */
 export class First implements Entity {
   readonly id = 'first' as const;
@@ -19,7 +19,7 @@ export class First implements Entity {
   private readonly opacity = { value: 0 };
   private readonly height: (x: number, z: number) => number;
   private readonly face = new Vector3();
-  private state: 'absent' | 'there' | 'sinking' = 'absent';
+  private state: 'absent' | 'there' | 'fading' = 'absent';
   private stare = 0;
   private time = 0;
 
@@ -51,7 +51,7 @@ export class First implements Entity {
 
   /** The body comes later than the rest. As it is packed in the file it cannot be moved about, so it is unpacked. */
   attach(assets: AssetLoader): void {
-    const { scene } = assets.creature('holder'), g = new BufferGeometry(), position: number[] = [], normal: number[] = [], index: number[] = [], v = new Vector3();
+    const scene = assets.figure('holder'), g = new BufferGeometry(), position: number[] = [], normal: number[] = [], index: number[] = [], v = new Vector3();
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if (!(o instanceof Mesh)) return;
@@ -75,7 +75,7 @@ export class First implements Entity {
 
   get active(): boolean { return this.state !== 'absent'; }
 
-  /** Rise in a direction the player is not looking in. False when the hills would hide it, or show too much. */
+  /** Be there, in a direction the player is not looking in. False when the hills would hide it, or show too much. */
   appear(o: Observer, rng: Rng): boolean {
     if (!this.here) return false;
     const base = Math.atan2(o.forward.x, o.forward.z);
@@ -99,24 +99,20 @@ export class First implements Entity {
   update(dt: number, o: Observer): void {
     this.time += dt;
     const p = this.mesh.position, facing = !o.indoors && o.facing(this.face.set(p.x, p.y + TALL * 0.8, p.z));
-    this.opacity.value = 0.74 * smoothstep(0, 9, this.time);
+    this.opacity.value = 0.74 * smoothstep(0, 9, this.time) * (1 - smoothstep(0, 16, this.state === 'fading' ? this.life : 0));
     if (facing) this.stare += dt;
     if (this.stare > 1.2) this.seen = true;
-    // The head comes round, slowly enough to doubt.
-    const want = Math.atan2(o.eye.x - p.x, o.eye.z - p.z);
-    this.mesh.rotation.y = damp(this.mesh.rotation.y, this.mesh.rotation.y + Math.atan2(Math.sin(want - this.mesh.rotation.y), Math.cos(want - this.mesh.rotation.y)), 0.06, dt);
-    if (this.state === 'there' && (this.stare > 11 || this.time > 95)) { this.state = 'sinking'; this.time = Math.max(this.time, 9); this.stare = 0; this.life = 0; }
-    if (this.state === 'sinking') {
+    if (this.state === 'there' && (this.stare > 11 || this.time > 95)) { this.state = 'fading'; this.time = Math.max(this.time, 9); this.stare = 0; this.life = 0; }
+    if (this.state === 'fading') {
       this.life += dt;
-      p.y -= dt * 9;
-      if (this.life > 26 || (!facing && this.life > 4)) this.dismiss();
+      if (this.life > 16 || (!facing && this.life > 4)) this.dismiss();
     }
   }
   private life = 0;
 
   /** The hills come out very well. */
   onFilm(taking: boolean): void { this.mesh.visible = !taking; }
-  react(to: Provocation): boolean { if (to !== 'erase' || this.state !== 'there') return false; this.state = 'sinking'; this.life = 14; return true; }
+  react(to: Provocation): boolean { if (to !== 'erase' || this.state !== 'there') return false; this.state = 'fading'; this.life = 9; return true; }
   shift(dx: number, dz: number): void { this.mesh.position.x += dx; this.mesh.position.z += dz; }
   dismiss(): void { this.state = 'absent'; this.mesh.visible = false; }
 }

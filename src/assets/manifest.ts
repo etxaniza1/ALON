@@ -10,12 +10,8 @@ export const MANIFEST = {
   /** Fetched when somebody is on the way there, and let go when they are far from it. */
   later: {
     dens: 'models/dens.glb',
-    mender: 'models/creatures/mender.glb',
     sleeper: 'models/creatures/sleeper.glb',
-    // Whoever lives in the hills. On their way while the title is on screen.
-    clay: 'models/creatures/clay.glb',
-    animal: 'models/creatures/animal.glb',
-    namer: 'models/creatures/namer.glb',
+    // On its way while the title is on screen.
     holder: 'models/creatures/holder.glb',
   },
   textures: {

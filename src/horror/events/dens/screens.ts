@@ -1,4 +1,3 @@
-import { Vector3 } from 'three';
 import type { HorrorEvent } from '../../types.ts';
 import { DENS_Y, ROOMS, inSight } from '../../../world/burrows/layout.ts';
 import { inRoom, unseen } from './common.ts';
@@ -29,46 +28,28 @@ export const denTelevision: HorrorEvent = {
 };
 
 /**
- * The set in the parlour shows the parlour. It is all as it should be, except for who is standing in
- * it. They are nearer to the viewer whenever the viewer has looked round to check.
+ * The set in the parlour shows the parlour, empty, though somebody is in it. After a while there is something
+ * written across it, in the picture and only there.
  */
 export const denFeed: HorrorEvent = {
-  id: 'den_feed', zone: 'burrows', rarity: 'uncommon', intense: true, limit: 1, cooldown: 0,
-  weight: (c) => (c.visited.has('den:hub') && unseen(c, 'parlour') && !c.mender.active && c.burrows.televised ? 2.2 : 0),
+  id: 'den_feed', zone: 'burrows', rarity: 'uncommon', limit: 1, cooldown: 0,
+  weight: (c) => (c.visited.has('den:hub') && unseen(c, 'parlour') ? 2.2 : 0),
   begin: (c) => {
-    const tv = c.burrows.screens[0]!, body = c.burrows.televised;
-    if (!body) return null;
-    const at = new Vector3();
-    let t = 0, away = 1, step = 0, watched = 0;
+    const tv = c.burrows.screens[0]!, wall = c.burrows.televised;
+    let t = 0, watched = 0;
     tv.set(false, false);
     tv.set(true, true);
-    const place = (p: Vector3): void => {
-      // Behind whoever is watching, on the side away from the set.
-      const dx = p.x - tv.position.x, dz = p.z - tv.position.z, l = Math.hypot(dx, dz) || 1, d = [2.4, 1.6, 0.95][Math.min(step, 2)]!;
-      at.set(p.x + (dx / l) * d, 0, p.z + (dz / l) * d);
-      const k = Math.min(1, (ROOMS.parlour.r - 0.7) / Math.max(0.01, Math.hypot(at.x, at.z)));
-      body.place(at.x * k, 0, at.z * k, Math.atan2(p.x - at.x * k, p.z - at.z * k));
-      body.root.visible = true;
-      body.play('stand', { fade: 0, from: 0.1 * step });
-      body.gaze = 0;
-      body.settle();
-    };
-    const finish = (): void => { body.root.visible = false; if (tv.live) tv.set(false, false); };
+    const finish = (): void => { if (wall) wall.visible = false; if (tv.live) tv.set(false, false); };
     return {
       witnessed: false,
       update(dt, now) {
         t += dt;
         if (!tv.live) { finish(); return true; }
-        const p = now.player, near = inRoom(now, 'parlour'), sees = near && now.observer.sees(tv.position);
-        if (sees) {
-          watched += dt;
-          if (watched > 2.5 && away > 0.5) { place(p); away = 0; }
-          if (body.root.visible) { this.witnessed = true; body.update(dt); body.lookAt(p.x, p.z); }
-        } else {
-          if (away === 0) step++;
-          away += dt;
-        }
-        const over = t > 170 || step > 3 || watched > 34 || (this.witnessed && !near && !inSight(p.x, p.z, 0, 0));
+        const near = inRoom(now, 'parlour');
+        if (near && now.observer.sees(tv.position)) { watched += dt; this.witnessed = true; }
+        // It comes while the picture is being looked at. There is no other moment to see it.
+        if (wall) wall.visible = watched > 4;
+        const over = t > 170 || watched > 34 || (this.witnessed && !near && !inSight(now.player.x, now.player.z, 0, 0));
         if (over) finish();
         return over;
       },

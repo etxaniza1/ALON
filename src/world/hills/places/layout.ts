@@ -54,6 +54,14 @@ export const relief = (id: PlaceId, x: number, z: number): number => {
   }
 };
 
+/** Nothing grows on it. From the ground it is a few bare strips; from high enough it is a letter. */
+export const LETTER = { x: -18, z: -139, half: [8.5, 15], stroke: 4.2 } as const;
+const onLetter = (x: number, z: number): boolean => {
+  const u = x - LETTER.x + LETTER.half[0], v = z - LETTER.z, [hx, hz] = LETTER.half, s = LETTER.stroke;
+  if (u < 0 || u > hx * 2 || Math.abs(v) > hz) return false;
+  return u < s * 0.8 || Math.abs(v) > hz - s || (Math.abs(v) < s / 2 && u < hx * 1.65);
+};
+
 /** What grows: x = how bare of grass, y = how much of the soil shows. World coordinates near the origin. */
 export const soil = (x: number, z: number): [number, number] => {
   let bare = 0, earth = 0;
@@ -78,6 +86,7 @@ export const soil = (x: number, z: number): [number, number] => {
   box('yellow', 1.1, 2, 0.5, 5);
   box('tunnel', 2.6, 14, 0.8);
   box('tunnel', 5, 11.5, 0);
+  if (onLetter(x, z)) { bare = 1; earth = Math.max(earth, 0.9); }
   return [clamp01(bare), clamp01(earth)];
 };
 

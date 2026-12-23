@@ -37,7 +37,13 @@ export class PhysicsWorld {
 
   /** How far off the first solid thing is in a level direction, or null. */
   ahead(x: number, y: number, z: number, dx: number, dz: number, reach: number): number | null {
-    return this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), reach, true)?.timeOfImpact ?? null;
+    return this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), reach, true, RAPIER.QueryFilterFlags.ONLY_FIXED)?.timeOfImpact ?? null;
+  }
+
+  /** Does nothing that stays where it is stand between an eye and something on a wall? */
+  clear(a: Vector3, b: Vector3): boolean {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
+    return l < 0.2 || !this.world.castRay(new RAPIER.Ray(a, { x: dx / l, y: dy / l, z: dz / l }), l - 0.15, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
   }
 
   addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0): Collider {

@@ -1,4 +1,4 @@
-import { type Color, DataTexture, FloatType, Group, LinearFilter, Mesh, NearestFilter, RGFormat, RedFormat, RepeatWrapping, Vector3, type BufferGeometry, type PerspectiveCamera, type Scene } from 'three';
+import { type Color, DataTexture, FloatType, Group, LinearFilter, Mesh, NearestFilter, RGFormat, RedFormat, RepeatWrapping, Vector3, type BufferGeometry, type Object3D, type PerspectiveCamera, type Scene } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import type { QualityProfile } from '../../config/quality.ts';
@@ -119,8 +119,9 @@ export class HillsZone implements Zone {
     this.outdoors.add(this.terrain.group, ...this.grass.map((g) => g.group));
   }
 
-  /** Somebody who belongs to the place. */
-  add(what: Group): void { this.outdoors.add(what); }
+  /** Things that belong to the place and come later than the rest. */
+  add(what: Object3D): void { this.outdoors.add(what); }
+  get group(): Group { return this.root; }
 
   enter(): void { this.s.scene.add(this.root); }
   exit(): void {

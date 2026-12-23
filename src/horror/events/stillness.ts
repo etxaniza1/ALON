@@ -8,15 +8,14 @@ export const stillness: HorrorEvent = {
   cooldown: 420,
   weight: (c) => (!c.indoors && c.sinceThreshold > 15 ? 1.6 : 0),
   begin: (c) => {
-    const hold = range(c.rng, 20, 32), swingAt = range(c.rng, 10, hold - 6), company = c.rng() < 0.35;
-    let t = 0, swung = false, joined = false;
+    const hold = range(c.rng, 20, 32), swingAt = range(c.rng, 10, hold - 6);
+    let t = 0, swung = false;
     c.ambience.setWind(0, 4);
     return {
       witnessed: false,
       update(dt, now) {
         t += dt;
         if (t > 7 && !now.indoors) this.witnessed = true;
-        if (t > 8 && company && !joined) { joined = true; if (!now.indoors && !now.entitiesActive) now.animal.appear(now.observer, 90, 190); }
         if (t > swingAt && !swung) { swung = true; now.hills.landmarks.push(0.42); }
         if (t < hold) return false;
         now.ambience.setWind(1, 9);
