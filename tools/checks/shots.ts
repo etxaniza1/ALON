@@ -7,6 +7,16 @@ const begin = `alon.game.begin(); alon.run(21); `;
 const den = (x: number, z: number, yaw: number, pitch = 0, more = ''): string => `${begin} await alon.below(); alon.den(${x}, ${z}, ${yaw}, ${pitch}); alon.game.director.quietUntil = 1e9; ${more} alon.run(1.2)`;
 const SHOTS: Record<string, string> = {
   title: `alon.run(2)`,
+  wake11: `alon.game.begin(); alon.run(11.4)`, wake15: `alon.game.begin(); alon.run(15.2)`, wake16: `alon.game.begin(); alon.run(16.6)`,
+  body: `${begin} alon.go(20, 100, 0.7, -0.75); alon.run(0.6)`, bodydown: `${begin} alon.go(20, 100, 0.7, -1.5); alon.run(0.6)`,
+  bodywalk: `${begin} alon.go(20, 100, 0.7, -0.95); alon.game.input.moveY = 1; alon.run(1.5)`, bodyrun: `${begin} alon.go(20, 100, 0.7, -0.8); alon.game.input.moveY = 1; alon.game.input.run = true; alon.run(2.1)`,
+  bodyside: `${begin} alon.go(20, 100, 0.7, -1.0); alon.game.input.moveX = 1; alon.run(1.5)`, bodycrouch: `${begin} alon.go(20, 100, 0.7, -0.9); alon.game.input.crouch = true; alon.run(1.5)`, bodycreep: `${begin} alon.go(20, 100, 0.7, -0.9); alon.game.input.crouch = true; alon.game.input.moveY = 1; alon.run(1.5)`,
+  bodyjump: `${begin} alon.go(20, 100, 0.7, -0.9); alon.game.input.pressJump(); alon.run(0.35)`, bodysofa: `${begin} alon.game.events.emit('station:taken', { id: 'sofa' }); alon.run(1.5); alon.game.rig.face(0, -0.8); alon.run(0.3)`,
+  bodylow: `${begin} alon.go(20, 100, 0.7, -1.35); alon.game.input.crouch = true; alon.run(1.5)`, bodyread: `${begin} alon.go(20, 100, 0.7, -0.9); alon.game.mode = 'reading'; alon.run(1)`, bodyreach: `${begin} alon.go(20, 100, 0.7, -0.45); alon.game.body.reach(); alon.run(0.45)`, bodyden: den(0, 4.3, 0, -1.1), bodytorch: den(13.6, -29.6, 0, -1.1, "alon.game.tools.take('torch'); alon.run(0.8); alon.game.tools.use();"),
+  bodyindoors: `${begin} alon.go(-1.6, 2.4, 0.4, -0.95, 6.25); alon.run(0.5)`, bodyshadow: `${begin} alon.go(20, 100, 3.8, -0.45); alon.game.input.moveY = 1; alon.run(1.5)`,
+  basin: `${begin} alon.go(2.9, -2.9, 0, -0.02, 6.25); alon.run(0.6); alon.draw()`, basinside: `${begin} alon.go(3.5, -2.3, 0.45, 0, 6.25); alon.run(0.6); alon.draw()`, handmirror: `${begin} alon.go(20, 100, 0.7, -0.05); alon.game.tools.take('mirror'); alon.run(1); alon.game.tools.use(); alon.run(1); alon.draw()`,
+  // From outside, which nobody in the game ever is.
+  ...Object.fromEntries((Object.entries({ stand: '', walk: 'i.moveY = 1;', run: 'i.moveY = 1; i.run = true;', side: 'i.moveX = 1;', back: 'i.moveY = -1;', crouch: 'i.crouch = true;', jump: 'i.pressJump();' }) as [string, string][]).map(([n, keys]) => [`zen_${n}`, `${begin} alon.go(20, 100, 3.9, 0); { const i = alon.game.input; ${keys} } alon.run(${n === 'jump' ? 0.3 : 1.6}); { const c = alon.game.renderer.camera, y = alon.game.rig.yaw, r = alon.game.renderer.render.bind(alon.game.renderer); alon.game.renderer.render = () => { const p = alon.game.player.position; c.layers.enable(6); c.position.set(p.x - Math.sin(y + 0.8) * 2.6, p.y + 1.1, p.z - Math.cos(y + 0.8) * 2.6); c.lookAt(p.x, p.y + 0.9, p.z); c.updateMatrixWorld(); r(); c.layers.disable(6); }; }`])),
   lying: `alon.game.begin(); alon.run(9)`,
   sitting: `alon.game.begin(); alon.run(13)`,
   letter: `alon.game.begin(); alon.run(18)`,

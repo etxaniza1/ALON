@@ -8,7 +8,7 @@
 | `config` | Ajustes del jugador, calidades gráficas, valores de equilibrio, textos |
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
-| `player` | Movimiento, cámara y secuencia inicial |
+| `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
 | `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `burrows/`, el segundo mundo; `Bends`, los dos pasos entre ambos |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
 | `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
@@ -25,6 +25,18 @@
 2. El jugador y la física avanzan a pasos fijos de 1/60 s. La cámara interpola entre pasos.
 3. El director recibe un `HorrorContext` y las entidades un `Observer`.
 4. Ambiente, viento, televisor, terreno y hierba se preparan para la cámara final, y se dibuja.
+
+## El cuerpo del jugador
+
+El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre no aparece en pantalla. Se ve al mirar abajo y en los espejos, y da la sombra del jugador.
+
+- `PlayerController.phase` marca el paso: el pie izquierdo cae en los enteros y el derecho a mitad. De ahí salen a la vez el sonido, el balanceo de la cámara y la zancada, así que el pie que se oye es el que pisa. Las longitudes de `CONFIG.player.stride` son las de las animaciones; si se cambia una, hay que cambiar la otra.
+- Las piernas miran hacia donde se anda y la espalda gira hasta donde miran los ojos.
+- `BODY_LAYER` es el cuerpo; `HEAD_LAYER`, la cabeza y el pelo, que solo se dan a los espejos porque taparían la vista. La cámara de los televisores no ve ninguna de las dos.
+- `Reflection` dibuja el espejo del baño, solo con alguien delante. El de mano se coloca un poco a un lado, para que siga viéndose lo que hay detrás.
+- `zen.glb` llega mientras se ve el título. Si no llega, se juega igual, con la sombra sencilla de antes.
+
+`check:play --only=body` mide que los pies no patinen. `npm run shots -- zen_run` lo enseña desde fuera.
 
 ## El mundo
 

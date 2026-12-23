@@ -24,6 +24,35 @@ const hold = async (page: Page, keys: string[], seconds: number): Promise<void> 
 const start = (page: Page, lively = false): Promise<void> => run(page, `g.save.openingSeen = false; g.begin(); alon.run(0.2); g.opening?.skip(); alon.run(0.3); g.director.stop(g.context); g.director.quietUntil = ${lively ? 100 : 1e9};`);
 
 const SCENES: Record<string, (page: Page) => Promise<void>> = {
+  /** The player's own body goes with them: feet on the ground, no foot sliding, seen only by who should. */
+  async body(page) {
+    await start(page);
+    const there = await run<boolean>(page, 'return g.body !== null && g.body.group.visible');
+    check('the player has a body', there);
+    // Of the left foot, while the whole weight is on it.
+    await run(page, `const V = g.player.position.constructor; window.gait = (keys, from, to, seconds) => {
+      const toe = () => g.body.bones.Punta_L.getWorldPosition(new V()); alon.go(30, 100, 0.4); Object.assign(g.input, keys); alon.run(2);
+      let slide = 0, n = 0, steps = 0, off = 0, last = toe(), inside = false, high = 0;
+      const un = g.events.on('player:step', () => { steps++; const p = g.player.phase * 2; off = Math.max(off, p - Math.floor(p)); });
+      for (let t = 0; t < seconds; t += 1 / 60) { alon.run(1 / 60); const now = toe(), p = g.body.backwards ? 1 - g.player.phase % 1 : g.player.phase % 1, on = p > from && p < to;
+        if (on && inside) { slide += Math.hypot(now.x - last.x, now.z - last.z) * 60; high = Math.max(high, now.y - g.body.group.position.y); n++; } inside = on; last = now; }
+      const v = g.player.speed; g.input.reset(); un(); return { slide: slide / Math.max(1, n), steps, off, high, v, n }; };`);
+    for (const [name, keys, from, to] of [['strolling', '{ moveY: 0.476 }', 0.12, 0.42], ['walking', '{ moveY: 1 }', 0.08, 0.24], ['running', '{ moveY: 1, run: true }', 0.03, 0.12], ['sideways', '{ moveX: 1 }', 0.08, 0.24], ['backwards', '{ moveY: -1 }', 0.1, 0.26], ['crouching', '{ moveY: 1, crouch: true }', 0.1, 0.42]] as const) {
+      const r = await run<{ slide: number; high: number; steps: number; off: number; v: number; n: number }>(page, `return gait(${keys}, ${from}, ${to}, 4)`);
+      check(`${name}, the foot on the ground stays put and is heard landing`, r.n > 8 && r.slide < Math.max(0.35, r.v * (name === 'sideways' ? 0.25 : 0.16)) && r.high < 0.06 && r.steps > 5 && r.off < 0.2, r);
+    }
+    const eyes = await run<{ main: boolean; head: boolean; tv: boolean }>(page, `const c = g.renderer.camera.layers, h = [], o = []; g.body.group.traverse((m) => { if (m.isMesh && m.material.colorWrite) (/cabeza|ojos|pelo/.test(m.name) ? h : o).push(m); });
+      return { main: o.length === 5 && o.every((m) => m.layers.test(c)), head: h.length === 3 && h.every((m) => !m.layers.test(c)), tv: [...h, ...o].every((m) => !m.layers.test(b.television.camera.layers)) }`);
+    check('their eyes see the body and not their own head, and the television sees neither', eyes.main && eyes.head && eyes.tv, eyes);
+    const back = await run<{ standing: number; after: number }>(page, `alon.go(30, 100, 0); alon.run(0.5); g.rig.face(0.6, 0); alon.run(1); const standing = g.body.yaw; g.rig.face(1.6, 0); alon.run(2); return { standing, after: g.body.yaw }`);
+    check('standing, the feet only follow the eyes when these have turned far', Math.abs(back.standing) < 0.05 && Math.abs(back.after - 1.6) < 0.12, back);
+    const sound = await run<boolean>(page, `let ok = true; const V = g.player.position.constructor, v = new V(); const look = () => { for (const [n, q] of Object.entries(g.body.bones)) { q.getWorldPosition(v); if (!Number.isFinite(v.x + v.y + v.z) || v.distanceTo(g.body.group.position) > 2.1) { ok = false; window.stray = n; } } };
+      for (const f of [() => { g.input.crouch = true; }, () => { g.input.moveY = 1; }, () => { g.input.crouch = false; }, () => g.input.pressJump(), () => { g.input.moveY = 0; }, () => g.events.emit('station:taken', { id: 'sofa' }), () => { g.input.pressJump(); }, () => { g.mode = 'reading'; }, () => { g.mode = 'play'; }, () => g.body.reach()]) { f(); for (let i = 0; i < 40; i++) { alon.run(1 / 60); look(); } } return ok`);
+    check('crouching, jumping, sitting, reading and reaching, no bone goes astray', sound, await page.evaluate('window.stray ?? ""'));
+    const glass = await run<{ away: boolean; near: boolean }>(page, `alon.go(-3, 2, 0, 0, 6.25); alon.run(0.2); const away = g.reflection.glass.visible; alon.go(2.9, -2.9, 0, 0, 6.25); alon.run(0.2); return { away, near: g.reflection.glass.visible }`);
+    check('the glass above the basin shows whoever stands before it', !glass.away && glass.near, glass);
+  },
+
   /** Out by the door in the cellar, on foot, and back in by the hatch. */
   async below(page) {
     await start(page);

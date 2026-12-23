@@ -3,7 +3,7 @@ import { CONFIG } from '../config/gameConfig.ts';
 import { comfort } from '../config/comfort.ts';
 import type { Settings } from '../config/settings.ts';
 import { clamp, damp } from '../core/math.ts';
-import type { PlayerController } from './PlayerController.ts';
+import { strideLength, type PlayerController } from './PlayerController.ts';
 
 /** Turns look input and the walking body into a camera that feels carried by a person. */
 export class CameraRig {
@@ -77,7 +77,10 @@ export class CameraRig {
     const speed = player.speed, moving = player.grounded && speed > 0.3 ? 1 : 0;
     this.bob = damp(this.bob, moving * Math.min(1, speed / CONFIG.player.walk) * carried, 7, dt);
     const run = clamp((speed - CONFIG.player.walk) / (CONFIG.player.run - CONFIG.player.walk), 0, 1);
-    this.step += (dt * speed * Math.PI) / (CONFIG.player.stride.walk + (CONFIG.player.stride.run - CONFIG.player.stride.walk) * run);
+    // In step with the feet: lowest while the weight is on one of them.
+    this.step += (dt * speed * Math.PI) / strideLength(speed, player.crouching);
+    const off = player.phase * Math.PI * 2 + 0.5 - this.step;
+    this.step += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 6);
     const amp = this.bob * (1 + run * 0.7);
 
     // Knees: a damped spring that takes the landing.
@@ -107,6 +110,9 @@ export class CameraRig {
     c.updateMatrixWorld();
     c.getWorldDirection(this.forward);
   }
+
+  /** The ground under the feet, as smooth as the eyes take it. */
+  floor(player: PlayerController): number { return Number.isNaN(this.eyeY) ? player.position.y : this.eyeY - player.height + CONFIG.player.eyeDrop; }
 
   /** From side to side with the steps, for what is being carried. */
   get sway(): number { return Math.sin(this.step) * 0.03 * this.bob; }

@@ -2,3 +2,7 @@
 export const HIDDEN_LAYER = 3;
 /** The thing in the player's own hand, which no other camera should draw. */
 export const HAND_LAYER = 4;
+/** The player's own body. The televisions' cameras are never given it. */
+export const BODY_LAYER = 5;
+/** Their head: in the way of their own eyes, so only mirrors are given it. */
+export const HEAD_LAYER = 6;

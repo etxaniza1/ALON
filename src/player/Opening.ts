@@ -16,12 +16,29 @@ const KEYS: readonly (readonly [number, number, number, number, number])[] = [
   [20.2, 1.6, -0.03, 0, 0],
 ];
 
+/** How far behind the letter's reader the head is: that of a body lying on its back, sitting up, leaning forward and rising. */
+const BACK: readonly (readonly [number, number])[] = [
+  [0, 1.16], [10.2, 1.14], [11.1, 1], [11.8, 0.81], [12.5, 0.6], [12.9, 0.56], [14.2, 0.54], [14.7, 0.2], [14.95, -0.02], [15.2, -0.21], [15.5, -0.32], [16.05, -0.38], [16.3, -0.26], [16.6, -0.12], [17, 0], [20.2, 0],
+];
+
 /** How open the eyes are over time: a first attempt, a second, then awake. */
 const LIDS: readonly (readonly [number, number])[] = [[0, 0], [4.6, 0], [5.3, 0.3], [5.8, 0.05], [6.5, 0], [7.4, 0.62], [7.75, 0.5], [8.5, 1], [10.1, 1], [10.2, 0.1], [10.4, 1]];
 
 export const START_YAW = Math.atan2(START.x, START.z);
 /** The letter lies just in front of the feet. */
 export const LETTER_SPOT = { x: START.x - Math.sin(START_YAW) * 0.95, z: START.z - Math.cos(START_YAW) * 0.95 };
+
+const headBack = (time: number): number => {
+  let sum = 0;
+  for (let s = -2; s <= 2; s++) {
+    const t = Math.max(0, time + s * 0.12);
+    let i = 1;
+    while (i < BACK.length - 1 && t > BACK[i]![0]) i++;
+    const [t0, b0] = BACK[i - 1]!, [t1, b1] = BACK[i]!;
+    sum += lerp(b0, b1, Math.min(1, (t - t0) / (t1 - t0)));
+  }
+  return sum / 5;
+};
 
 /** Waking up. Drives the camera until the player is standing, then hands over. */
 export class Opening {
@@ -56,8 +73,7 @@ export class Opening {
     while (i < KEYS.length - 1 && this.time > KEYS[i]![0]) i++;
     const a = KEYS[i - 1]!, b = KEYS[i]!, k = smoothstep(a[0], b[0], this.time);
     const breath = Math.sin(this.time * 1.5) * 0.004;
-    // Lying down, the head is a little further back than the feet.
-    const back = 0.55 * (1 - smoothstep(11, 16, this.time));
+    const back = headBack(this.time);
     const x = START.x + Math.sin(START_YAW) * back, z = START.z + Math.cos(START_YAW) * back;
     camera.position.set(x, this.field.height(x, z) + lerp(a[1], b[1], k) + breath, z);
     this.euler.set(lerp(a[2], b[2], k) + breath, START_YAW + lerp(a[3], b[3], k), lerp(a[4], b[4], k));

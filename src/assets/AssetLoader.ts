@@ -38,7 +38,8 @@ export class AssetLoader {
   /** Bring in a model that does not come with the rest. */
   async fetch(key: LaterKey): Promise<void> {
     if (this.models.has(key)) return;
-    const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(MANIFEST.later[key]));
+    const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(MANIFEST.later[key]));
+    scene.animations = animations;
     this.models.set(key, scene);
   }
 

@@ -1,6 +1,6 @@
 import { HalfFloatType, PerspectiveCamera, WebGLRenderTarget, type Mesh } from 'three';
 import { damp } from '../../core/math.ts';
-import { HIDDEN_LAYER } from '../../rendering/layers.ts';
+import { BODY_LAYER, HEAD_LAYER, HIDDEN_LAYER } from '../../rendering/layers.ts';
 import { createPictureMaterial } from '../../rendering/toolMaterial.ts';
 import type { Kit, Tool } from '../Tool.ts';
 
@@ -35,6 +35,9 @@ export class Binoculars implements Tool {
   stow(): void { if (this.up) { this.up = false; this.lower(); } }
 }
 
+/** Held out in front and a little to one side: whoever holds it is at the edge, and in the middle is what lies behind. */
+const OUT = { ahead: 0.62, aside: 0.3 };
+
 /** It shows what is behind, and what has been written there for it. */
 export class Mirror implements Tool {
   readonly parts: readonly Mesh[];
@@ -52,7 +55,7 @@ export class Mirror implements Tool {
     const glass = kit.model('mirror_glass');
     this.glass = glass.material = createPictureMaterial(this.target.texture, 'glass', kit.light);
     this.parts = [kit.model('mirror'), glass];
-    this.eye.layers.enable(HIDDEN_LAYER);
+    for (const l of [HIDDEN_LAYER, BODY_LAYER, HEAD_LAYER]) this.eye.layers.enable(l);
   }
 
   get busy(): boolean { return this.up; }
@@ -69,7 +72,12 @@ export class Mirror implements Tool {
     this.glass.uniforms.uShown!.value = this.shown;
     if (!this.up || this.frame++ % 2) return;
     const { rig, renderer, world } = this.kit, main = rig.camera, e = this.eye;
-    e.position.copy(main.position);
+    const s = Math.sin(rig.yaw), c = Math.cos(rig.yaw);
+    e.position.set(main.position.x - s * OUT.ahead + c * OUT.aside, main.position.y - 0.03, main.position.z - c * OUT.ahead - s * OUT.aside);
+    // Close to a wall there is no room for it, and what it shows is seen from the eyes.
+    const room = world.current.clear(main.position, e.position);
+    if (!room) e.position.copy(main.position);
+    if (room) e.layers.enable(HEAD_LAYER); else e.layers.disable(HEAD_LAYER);
     e.rotation.set(-rig.pitch * 0.6, rig.yaw + Math.PI, 0, 'YXZ');
     e.updateMatrixWorld();
     world.current.updateView(e.position, e);

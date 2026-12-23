@@ -2,12 +2,19 @@ import type { Collider, KinematicCharacterController, RigidBody } from '@dimforg
 import { Vector3 } from 'three';
 import { CONFIG } from '../config/gameConfig.ts';
 import type { EventBus } from '../core/EventBus.ts';
-import { damp } from '../core/math.ts';
+import { clamp01, damp, lerp } from '../core/math.ts';
 import type { InputState } from '../input/InputState.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import type { Surface } from '../world/Zone.ts';
 
 const P = CONFIG.player;
+
+/** How far apart the feet land at a given speed. */
+export const strideLength = (speed: number, crouching: boolean): number => {
+  const { stroll, walk, run, crouch } = P.stride;
+  if (crouching) return crouch;
+  return speed < P.walk ? lerp(stroll, walk, clamp01((speed - P.stroll) / (P.walk - P.stroll))) : lerp(walk, run, clamp01((speed - P.walk) / (P.run - P.walk)));
+};
 
 /**
  * Walking, running, crouching and jumping. Runs at a fixed step; `position` is the interpolated
@@ -25,6 +32,8 @@ export class PlayerController {
   crouching = false;
   /** Distance walked, drives footsteps and head movement. */
   travelled = 0;
+  /** Where in a pair of steps the body is: the left foot lands at whole numbers, the right one half way. */
+  phase = 0;
   surface: Surface = 'grass';
   private readonly previous = new Vector3();
   private readonly physics: PhysicsWorld;
@@ -33,7 +42,6 @@ export class PlayerController {
   private readonly collider: Collider;
   private readonly character: KinematicCharacterController;
   private sinceGround = 0;
-  private stride = 0;
   private fall = 0;
   /** Seconds left of taking the ground for a slope that goes up. */
   private climbing = 0;
@@ -131,7 +139,7 @@ export class PlayerController {
     if (this.grounded) {
       if (!was && this.fall > 1.8) {
         this.events.emit('player:land', { surface, speed: this.fall });
-        this.stride = 0;
+        this.phase = Math.ceil(this.phase * 2) / 2;
       }
       this.sinceGround = 0;
       this.fall = 0;
@@ -143,13 +151,12 @@ export class PlayerController {
     const walked = Math.hypot(m.x, m.z);
     if (this.grounded && walked / Math.max(dt, 1e-4) > 0.25) {
       this.travelled += walked;
-      this.stride += walked;
-      const length = this.crouching ? P.stride.crouch : running ? P.stride.run : P.stride.walk;
-      if (this.stride >= length) {
-        this.stride -= length;
+      const before = this.phase;
+      this.phase += walked / (2 * strideLength(this.speed, this.crouching));
+      if (Math.floor(this.phase * 2) > Math.floor(before * 2)) {
         this.events.emit('player:step', { surface, running, crouching: this.crouching, x: this.feet.x, y: this.feet.y, z: this.feet.z });
       }
-    } else if (this.grounded) this.stride = P.stride.walk * 0.6;
+    } else if (this.grounded) this.phase = Math.floor(this.phase * 2) / 2 + 0.3; // The first step is heard soon after setting off.
     this.body.setNextKinematicTranslation({ x: this.feet.x, y: this.feet.y + this.height / 2, z: this.feet.z });
   }
 

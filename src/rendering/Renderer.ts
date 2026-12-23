@@ -1,5 +1,6 @@
 import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D, type WebGLRenderTarget } from 'three';
 import { clamp } from '../core/math.ts';
+import { BODY_LAYER } from './layers.ts';
 
 /** Owns the WebGL context, the main camera and the resolution. */
 export class Renderer {
@@ -23,6 +24,7 @@ export class Renderer {
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.domElement.className = 'view';
     host.append(this.gl.domElement);
+    this.camera.layers.enable(BODY_LAYER);
     window.addEventListener('resize', this.resize);
     this.resize();
   }
