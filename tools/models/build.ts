@@ -5,7 +5,7 @@ import { HOUSE } from '../../src/world/hills/houseSite.ts';
 import { buildBag } from './bag.ts';
 import { RAYS, bakeLight } from './bake.ts';
 import { buildBurrow } from './burrow.ts';
-import { DEN_LIGHTS, buildDens } from './dens.ts';
+import { buildCorridor } from './corridor.ts';
 import { thin, writeGlb, type GlbNode } from './glb.ts';
 import { HOUSE_LAMPS, HOUSE_TV, buildHouse, buildMeadow } from './house.ts';
 import { buildLandmarks } from './landmarks.ts';
@@ -41,17 +41,14 @@ if (!only || only === 'house') {
   writeGlb(`${OUT}/house.glb`, [...parts, ...colliders, ...buildMeadow()]);
   writeFileSync('src/world/hills/houseAnchors.json', `${JSON.stringify(anchors, null, 2)}\n`);
 }
-if (!only || only === 'dens') {
-  const { shells, furniture: sets, extras, bends, joined, anchors } = buildDens();
-  // Things that move or come and go take light but do not stop it.
-  const furniture = sets.map(thin), statics = [...shells, ...bends, ...furniture], others = [...extras, ...joined], every = [...statics, ...others];
-  const light = await bakeLight(statics.map((n) => n.mesh), others.map((n) => n.mesh), {
-    lights: DEN_LIGHTS.map((l) => ({ ...l, down: false })), ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72,
-  });
+if (!only || only === 'corridor') {
+  const { shells, sets, twice, gate, lights } = buildCorridor(), [walls, things] = twice as [GlbNode, GlbNode];
+  const statics = [...shells, walls, ...sets.map(thin), thin(things)], every = [...statics, thin(gate)];
+  const light = await bakeLight(statics.map((n) => n.mesh), [every.at(-1)!.mesh], { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72 });
   every.forEach((n, i) => { n.light = light[i]; });
-  const collider = (n: GlbNode, error: number): GlbNode => ({ name: `collider_${n.name}`, mesh: n.mesh, error, positionOnly: true });
-  writeGlb(`${OUT}/dens.glb`, [...shells, ...furniture, ...extras, ...shells.map((n) => collider(n, 0.03)), ...furniture.map((n) => collider(n, 0.03))]);
-  writeGlb(`${OUT}/bends.glb`, [...bends, ...joined, ...bends.map((n) => collider(n, 0.03))]);
-  writeFileSync('src/world/burrows/anchors.json', `${JSON.stringify(anchors)}\n`);
+  const collider = (n: GlbNode): GlbNode => ({ name: `collider_${n.name}`, mesh: n.mesh, error: 0.03, positionOnly: true });
+  const near = every.filter((n) => n.name.startsWith('twice') || n.name === 'gate'), far = every.filter((n) => !near.includes(n));
+  writeGlb(`${OUT}/gate.glb`, [...near, ...near.slice(0, 2).map(collider)]);
+  writeGlb(`${OUT}/corridor.glb`, [...far, ...far.map(collider)]);
 }
 if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades()]);

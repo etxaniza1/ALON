@@ -2,15 +2,16 @@
 export const MANIFEST = {
   models: {
     house: 'models/house.glb',
-    bends: 'models/bends.glb',
+    /** The blue door, and the first of what is behind it. */
+    gate: 'models/gate.glb',
     bag: 'models/bag.glb',
   },
-  /** Fetched when somebody is on the way there, and let go when they are far from it. */
+  /** Fetched once the title is there. */
   later: {
     /** The player's own body: fetched behind the title, and kept. */
     zen: 'models/zen.glb',
-    dens: 'models/dens.glb',
-    sleeper: 'models/creatures/sleeper.glb',
+    /** The rest of what is behind the blue door: fetched as soon as the game stands, and kept. */
+    corridor: 'models/corridor.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
     burrow: 'models/burrow.glb',
     landmarks: 'models/landmarks.glb',

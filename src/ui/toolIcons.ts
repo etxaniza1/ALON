@@ -12,3 +12,5 @@ export const TOOL_ICONS: Record<ToolId, string> = {
   mirror: svg('<circle cx="12" cy="8.500" r="5.500"/><path d="M12 14v7M9.500 8.500 13 5.500"/>'),
   eraser: svg('<path d="m9 18-5-5 9-9 7 7-7 7zM9 8l7 7M7 21h13"/>'),
 };
+
+export const KEY_ICON = svg('<circle cx="7.500" cy="12" r="4"/><path d="M11.500 12H21M17 12v3.500M20 12v2.500"/>');

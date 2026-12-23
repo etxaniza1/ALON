@@ -10,9 +10,9 @@ const es = {
   thumbs: 'Pulgar izquierdo: moverse, hasta el borde para correr · pulgar derecho: mirar',
   keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · clic o Q usar lo que llevas · rueda o 1–7 cambiar · F pantalla completa · Esc pausa',
   crouchKeys: 'Ctrl o C',
-  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse',
+  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse', attempt: 'Probar', useKey: 'Usar la llave',
   // Found written here and there, always in English: these are the captions. They explain nothing.
-  msgNobody: 'No busques a nadie.', msgTold: 'Ya te lo dije.', msgCount: 'Cuenta otra vez.', msgWrong: 'Sigue mal.', msgNotHere: 'No estabas cuando escribí esto.', msgBefore: 'Yo estaba antes.', msgSmall: 'Desde aquí eres muy pequeño.', msgQuiet: 'Habla más bajo.', msgSlept: 'Aquí no ha dormido nadie.', msgYou: 'Este eras tú.', msgOnly: 'Yo también creía que era el único.', msgTwo: 'Entonces sobra uno.', msgUnfinished: 'Se cansaron.', msgNever: 'No van a volver.', msgWake: 'No lo despiertes. Yo ya lo intenté.', msgNoUse: 'No sirve de nada.', msgTurn: 'Date la vuelta.',
+  msgNobody: 'No busques a nadie.', msgTold: 'Ya te lo dije.', msgCount: 'Cuenta otra vez.', msgWrong: 'Sigue mal.', msgNotHere: 'No estabas cuando escribí esto.', msgBefore: 'Yo estaba antes.', msgSmall: 'Desde aquí eres muy pequeño.', msgQuiet: 'Habla más bajo.', msgYou: 'Este eras tú.', msgOnly: 'Yo también creía que era el único.', msgTwo: 'Entonces sobra uno.', msgNever: 'No van a volver.', msgNoUse: 'No sirve de nada.', msgTurn: 'Date la vuelta.', msgUnder: 'Está debajo de algo.',
   // Said aloud, always in English: these are the captions.
   sayWhere: '¿Dónde... dónde estoy?', sayRemember: 'No... no recuerdo nada.', sayOne: 'Población... uno. ¿Yo?', sayHello: '¿Hola? ¿Hay alguien en casa?', sayMe: '¿Ese... soy yo?', sayPlace: '¿Qué es este sitio?',
   noWebgl: 'Este navegador no puede mostrar gráficos 3D (WebGL 2).', failed: 'No se ha podido cargar el juego. Recarga la página para volver a intentarlo.',
@@ -30,9 +30,9 @@ const en: Record<StringId, string> = {
   thumbs: 'Left thumb: move, to the rim to run · right thumb: look',
   keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · click or Q use what you carry · wheel or 1–7 switch · F full screen · Esc pause',
   crouchKeys: 'Ctrl or C',
-  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up',
+  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up', attempt: 'Try', useKey: 'Use the key',
   // Found written here and there. They explain nothing.
-  msgNobody: 'Do not look for anyone.', msgTold: 'I told you.', msgCount: 'Count again.', msgWrong: 'Still wrong.', msgNotHere: 'You were not here when I wrote this.', msgBefore: 'I was here first.', msgSmall: 'You are very small from here.', msgQuiet: 'Not so loud.', msgSlept: 'Nobody has slept here.', msgYou: 'This one was you.', msgOnly: 'I thought I was the only one, too.', msgTwo: 'Then there is one too many.', msgUnfinished: 'They got tired of it.', msgNever: 'They are not coming back.', msgWake: 'Do not wake it. I have tried.', msgNoUse: 'That does not help.', msgTurn: 'Turn round.',
+  msgNobody: 'Do not look for anyone.', msgTold: 'I told you.', msgCount: 'Count again.', msgWrong: 'Still wrong.', msgNotHere: 'You were not here when I wrote this.', msgBefore: 'I was here first.', msgSmall: 'You are very small from here.', msgQuiet: 'Not so loud.', msgYou: 'This one was you.', msgOnly: 'I thought I was the only one, too.', msgTwo: 'Then there is one too many.', msgNever: 'They are not coming back.', msgNoUse: 'That does not help.', msgTurn: 'Turn round.', msgUnder: 'It is under something.',
   // Said aloud, always in English: these are the captions.
   sayWhere: 'Where... where am I?', sayRemember: "I can't... I can't remember anything.", sayOne: 'Population... one. Me?', sayHello: 'Hello? Is anybody home?', sayMe: 'Is that... me?', sayPlace: 'What is this place?',
   noWebgl: 'This browser cannot show 3D graphics (WebGL 2).', failed: 'The game could not load. Reload the page to try again.',

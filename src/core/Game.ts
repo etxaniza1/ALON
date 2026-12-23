@@ -40,14 +40,14 @@ import { Toolbox } from '../tools/Toolbox.ts';
 import { Hud } from '../ui/Hud.ts';
 import { Menu } from '../ui/Menu.ts';
 import { Speech } from '../voice/Speech.ts';
-import { Bends } from '../world/Bends.ts';
-import { BurrowsZone } from '../world/burrows/BurrowsZone.ts';
-import { DENS_Y } from '../world/burrows/layout.ts';
+import { CorridorZone } from '../world/corridor/CorridorZone.ts';
+import { CORRIDOR_Y } from '../world/corridor/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
-import { HOUSE, MIRROR, WAYS_OUT } from '../world/hills/houseSite.ts';
+import { HOUSE, MIRROR, WAY_ON } from '../world/hills/houseSite.ts';
 import { HillsZone } from '../world/hills/HillsZone.ts';
 import { SITE } from '../world/hills/site.ts';
+import { WayOn, type KeyState } from '../world/WayOn.ts';
 import { World } from '../world/World.ts';
 import type { ZoneId } from '../world/Zone.ts';
 import { EventBus } from './EventBus.ts';
@@ -58,8 +58,8 @@ import { createRng } from './rng.ts';
 export type Mode = 'title' | 'opening' | 'play' | 'reading' | 'paused';
 
 const STEP = 1 / 60;
-/** Metres from the house at which what is below is fetched, and at which it is let go; and how long that takes. */
-const BELOW = { fetch: 26, free: 90, patience: 45, rest: 25 };
+/** Seconds in another world after which the hills are taken off the graphics card. */
+const AWAY = 25;
 
 /** Builds every system once, runs the frame loop, and moves between title, play and pause. */
 export class Game {
@@ -72,8 +72,6 @@ export class Game {
   readonly interactions = new InteractionSystem();
   readonly entities = new EntityManager();
   readonly world = new World(this.events);
-  /** Is everything of The Burrows on the graphics card, so that going in is not felt? */
-  private warm = false;
   readonly rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
   readonly renderer: Renderer;
   readonly settings: Settings;
@@ -82,8 +80,8 @@ export class Game {
   readonly ambience: Ambience;
   readonly physics: PhysicsWorld;
   readonly hills: HillsZone;
-  readonly burrows: BurrowsZone;
-  readonly bends: Bends;
+  readonly corridor: CorridorZone;
+  readonly way: WayOn;
   readonly messages: Messages;
   readonly tools: Toolbox;
   readonly player: PlayerController;
@@ -115,7 +113,6 @@ export class Game {
   private opening: Opening | null = null;
   private station: Station | null = null;
   private readonly stationEye = new Vector3();
-  private farFor = 0;
   private awayFor = 0;
   private lastEntity = -1e4;
   private sinceSpread = 0;
@@ -167,11 +164,12 @@ export class Game {
     this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile });
     this.world.register(this.hills);
     this.world.go('hills');
-    this.burrows = new BurrowsZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
-    this.world.register(this.burrows);
-    this.bends = new Bends({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.burrows.light);
-    this.bends.ready = () => this.burrows.state === 'ready' && this.warm;
-    scene.add(this.bends.group);
+    this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
+    this.world.register(this.corridor);
+    this.way = new WayOn({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.corridor.light);
+    this.way.ready = () => this.corridor.ready;
+    this.way.onWaiting = () => void this.corridor.prepare();
+    scene.add(this.way.group, this.way.thing.mesh);
 
     this.player = new PlayerController(p.physics, this.events);
     this.rig = new CameraRig(camera);
@@ -184,27 +182,23 @@ export class Game {
     scene.add(this.second.own, this.second.shadow);
     this.messages = new Messages({
       physics: p.physics,
-      root: (zone) => (zone === 'hills' ? this.hills.group : this.burrows.state === 'ready' ? this.burrows.root : null),
-      floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, dens: DENS_Y })[of],
+      root: (zone) => (zone === 'hills' ? this.hills.group : this.corridor.ready ? this.corridor.root : null),
+      floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
       const f = this.player.feet;
       this.save.recordEvent({ runId: this.runId, type: `message:${id}`, time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
     };
-    this.burrows.onReady = () => {
+    this.corridor.onBuilt = async () => {
       // Nothing is compiled in the middle of a step through a door.
-      const { gl } = this.renderer;
-      const { root } = this.burrows, done = (): void => {
-        // Gone again in the meantime, or already inside.
-        if (this.burrows.state !== 'ready' || this.warm) return;
-        if (this.world.current.id === 'hills') this.renderer.warm(root);
-        this.warm = true;
-      };
-      if (gl.extensions.has('KHR_parallel_shader_compile')) void gl.compileAsync(scene, camera).then(done, done);
-      else { gl.compile(scene, camera); done(); }
+      const { gl } = this.renderer, { root } = this.corridor;
+      if (gl.extensions.has('KHR_parallel_shader_compile')) await gl.compileAsync(root, camera, scene).catch(() => undefined);
+      if (this.world.current.id === 'corridor') return;
+      scene.add(root);
+      this.renderer.warm(root);
+      root.removeFromParent();
     };
-    this.burrows.onLeave = () => { this.warm = false; };
     for (const e of [this.messages, this.second]) this.entities.add(e);
     this.contamination = new Contamination(this.rng, (t) => p.save.saveTraces(t));
     this.director = new Director(EVENTS, {
@@ -214,7 +208,7 @@ export class Game {
     this.context = {
       time: 0, zone: 'hills', place: null, indoors: false, sinceThreshold: 0, player: this.player.feet, speed: 0, walkingFor: 0, stillFor: 0,
       station: null, observer: this.observer, visited: this.visited, count: (id) => this.director.count(id), memory: p.save.memory, rng: this.rng, entitiesActive: false, sinceEntity: 1e4,
-      hills: this.hills, burrows: this.burrows, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
+      hills: this.hills, corridor: this.corridor, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
       second: this.second, sky: this.sky, traces: this.contamination.levels,
     };
 
@@ -222,7 +216,7 @@ export class Game {
     this.speech = new Speech(p.audio, (id) => this.hud.setCaption(this.settings.subtitles ? id : null));
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
       renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, entities: this.entities, observer: this.observer, contamination: this.contamination,
-      world: this.world, hills: this.hills, burrows: this.burrows, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
+      world: this.world, hills: this.hills, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
     this.touch = new TouchControls(host, this.input, () => this.pause());
@@ -240,14 +234,16 @@ export class Game {
     window.addEventListener('pointerdown', (e) => this.setFingers(e.pointerType !== 'mouse'), true);
     // Phones have keys too: volume, back.
     window.addEventListener('keydown', (e) => { if (/^(Key|Arrow|Space|Shift|Control|Enter|Tab)/.test(e.code)) this.setFingers(false); }, true);
+    const show = (): void => this.hud.showBag(this.tools.owned, this.tools.held, this.way.key === 1);
+    this.way.onKey = () => { if (this.mode === 'play') show(); };
     this.tools.onChange = () => {
-      this.hud.showBag(this.tools.owned, this.tools.held);
+      show();
       this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.reflection = new Reflection();
     this.hills.house.group.add(this.reflection.glass);
-    this.company = Promise.all([this.embody(p.assets), this.learnLines()]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets), this.learnLines(), this.corridor.prepare()]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -442,12 +438,12 @@ export class Game {
     this.entities.dismissAll();
     this.rise(false);
     this.world.go(to);
-    const under = to === 'burrows';
+    const under = to !== 'hills';
     this.ambience.under = under;
     this.sky.mesh.visible = !under;
     this.sun.setActive(!under);
-    this.bends.group.visible = !under;
-    this.awayFor = this.farFor = 0;
+    this.way.group.visible = !under;
+    this.awayFor = 0;
     this.sinceThreshold = 0;
     this.photoWanted = null;
   }
@@ -459,33 +455,21 @@ export class Game {
     return true;
   }
 
-  /** Walked past the middle of a bend: the rest of it is in the other world. */
+  /** Walked past the middle of the bend: the rest of it is in the other world. */
   private crossBend(): void {
-    const from = this.world.current.id, s = this.bends.crossing(from, this.player.feet);
-    if (!s || (s.to === 'burrows' && this.burrows.state !== 'ready')) return;
-    const tunnel = Math.abs((from === 'hills' ? this.player.feet.x + s.dx : this.player.feet.x) - 6.5) < 3;
+    const s = this.way.crossing(this.world.current.id, this.player.feet);
+    if (!s || (s.to === 'corridor' && !this.corridor.ready)) return;
     this.travel(s.to);
     this.player.shift(s.dx, s.dz, s.dy);
     this.rig.shift();
-    if (s.to === 'hills' && tunnel) this.bends.gate.set(1);
     // The ground there has to be under them before the next step.
     this.world.update(0, this.player.feet);
     this.store();
   }
 
-  /** What is below is only kept while somebody is near a way down. */
-  private updateBelow(dt: number): void {
-    const { burrows, player } = this, f = player.feet, inHills = this.world.current.id === 'hills';
-    if (!inHills) {
-      this.farFor = 0;
-      if (this.awayFor < BELOW.rest && (this.awayFor += dt) >= BELOW.rest) this.hills.rest();
-      return;
-    }
-    const d = Math.hypot(f.x, f.z);
-    if (d < BELOW.fetch) { this.farFor = 0; if (burrows.state === 'away') void burrows.prepare(); }
-    else if (burrows.state === 'ready' && d > BELOW.free) { if ((this.farFor += dt) > BELOW.patience) burrows.free(); }
-    // Not reached the last time: try again on the next visit.
-    else if (burrows.state === 'failed' && d > BELOW.fetch * 1.5) burrows.state = 'away';
+  /** From in there, the hills are not needed on the graphics card. */
+  private restHills(dt: number): void {
+    if (this.world.current.id !== 'hills' && this.awayFor < AWAY && (this.awayFor += dt) >= AWAY) this.hills.rest();
   }
 
   /** Let what has come from elsewhere show. `unseen` when nobody has opened their eyes yet. */
@@ -493,9 +477,7 @@ export class Game {
     const t = this.contamination.levels, { television } = this.hills.house;
     this.ambience.melody = t.melody;
     television.tune = t.melody >= 3;
-    television.programme = t.applause >= 3 ? 1 : 0;
-    this.ambience.applause = t.applause;
-    if (this.burrows.state === 'ready') this.burrows.spread(t, unseen || this.world.current.id !== 'burrows' ? null : this.observer);
+    this.corridor.spread(t, unseen || this.world.current.id !== 'corridor' ? null : this.observer);
   }
 
   /** The photographs on the wall are the player's own, and change while they are away. */
@@ -513,8 +495,8 @@ export class Game {
     this.hud.putDown();
     this.rise(false);
     this.travel('hills');
-    this.burrows.reset();
-    this.bends.reset();
+    this.corridor.reset();
+    this.way.reset(this.save.memory.runs > 0 ? this.rng : null);
     this.tools.reset(this.save.memory.runs > 0);
     this.speech.reset();
     this.facing = 0;
@@ -548,7 +530,7 @@ export class Game {
     this.menu.hide();
     this.resetRun();
     this.hud.setFade(1, 0);
-    const below = c.zone === 'burrows' && (await this.burrows.prepare());
+    const below = c.zone === 'corridor' && (await this.corridor.prepare());
     this.restore(c, below);
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
@@ -561,24 +543,18 @@ export class Game {
     this.runId = c.runId;
     this.time = c.time;
     this.letterRead = c.letterRead;
-    if (below) {
-      this.travel('burrows');
-      const { burrows } = this;
-      burrows.setMoved(c.changes['den:moved'] === 1);
-      burrows.setExtraBed(c.changes['den:bed'] === 1);
-      burrows.setDolls(c.changes['den:dolls'] === 1);
-      burrows.setStage(c.changes['den:stage'] === 1, false);
-      burrows.light.view.value = c.changes['den:view'] ?? 0;
-      if (c.changes['den:deep'] === 1) burrows.setDeep(true);
-    }
-    // Without what is below, the player is left in front of the way down to it.
-    if (c.zone === 'burrows' && !below) this.player.teleport(WAYS_OUT.door.x + 1.2, SITE.base + HOUSE.cellar + 0.05, WAYS_OUT.door.z);
+    if (below) this.travel('corridor');
+    // Whatever was behind the blue door then is not what is there now: they are left in front of it.
+    const lost = c.zone !== 'hills' && !below;
+    if (lost) this.player.teleport(WAY_ON.x + 1.2, SITE.base + HOUSE.cellar + 0.05, WAY_ON.z);
     // Kept from when the hills held other things: what stood under those feet may be gone.
     else if (c.zone === 'hills' && c.changes.house !== 1) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
     else this.player.teleport(c.x, c.y + 0.05, c.z);
     this.player.yaw = c.yaw;
     this.rig.face(c.yaw, c.pitch);
-    this.bends.known = c.changes.hatch === 1;
+    this.way.hide(c.changes.keySpot ?? 0);
+    this.way.set((c.changes.key ?? 0) as KeyState);
+    this.way.gate.set(c.changes.gate ?? 0);
     this.tools.restore(c.changes);
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
@@ -674,17 +650,13 @@ export class Game {
     if (this.runId === 0 && !this.save.persistent) return;
     if (this.mode === 'title' || this.opening) return;
     const p = this.player.feet, b = this.hills.house;
-    const changes: Record<string, number> = { frontDoor: b.frontDoor.isOpen ? 1 : 0, bedroomDoor: b.bedroomDoor.isOpen ? 1 : 0, smallDoor: b.smallDoor.isOpen ? 1 : 0, secondPlace: b.hasSecondPlace ? 1 : 0 };
+    const changes: Record<string, number> = { frontDoor: b.frontDoor.state, bedroomDoor: b.bedroomDoor.state, smallDoor: b.smallDoor.state, secondPlace: b.hasSecondPlace ? 1 : 0 };
     changes.house = 1;
     changes.letter = Object.keys(LETTERS).indexOf(this.hills.letter.text);
     this.tools.save(changes);
     this.messages.save(changes);
     this.speech.save(changes);
-    changes.hatch = this.bends.known ? 1 : 0;
-    if (this.world.current.id === 'burrows') {
-      const w = this.burrows;
-      Object.assign(changes, { 'den:moved': +w.moved, 'den:bed': +w.hasExtraBed, 'den:dolls': +w.dollsTurned, 'den:stage': +w.stageOn, 'den:view': w.light.view.value, 'den:deep': +w.isDeep });
-    }
+    Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state });
     for (const v of this.visited) changes[`visited:${v}`] = 1;
     void this.save.saveCheckpoint({
       runId: this.runId, time: this.time, zone: this.world.current.id, x: p.x, y: p.y, z: p.z, yaw: this.rig.yaw, pitch: this.rig.pitch,
@@ -817,13 +789,13 @@ export class Game {
     c.sinceThreshold = this.sinceThreshold;
     c.speed = p.speed;
     c.station = this.station?.id ?? null;
-    const below = c.zone === 'burrows';
-    this.messages.zone = below ? 'burrows' : 'hills';
+    const beyond = c.zone !== 'hills';
+    this.messages.zone = beyond ? 'corridor' : 'hills';
     this.messages.lens = this.renderer.camera.layers.isEnabled(HIDDEN_LAYER) ? 'ahead' : this.tools.held === 'mirror' && this.tools.tools.mirror.busy ? 'behind' : null;
     this.messages.runs = this.save.memory.runs;
     this.messages.know(this.visited, c.station ?? c.place);
-    this.updateBelow(dt);
-    this.second.follow(dt, p.position, this.rig.yaw, p.height, !below && !this.station && House.enclosure(p.feet) < 0.2);
+    this.restHills(dt);
+    this.second.follow(dt, p.position, this.rig.yaw, p.height, !beyond && !this.station && House.enclosure(p.feet) < 0.2);
     // The body throws its own.
     if (this.body) this.second.own.visible = false;
     if (p.speed > 1) { c.walkingFor += dt; c.stillFor = 0; }
@@ -833,7 +805,8 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (below && c.place !== 'den:way') { this.photoWanted = c.place; this.speech.say('place', VOICE.after.place); }
+      if (c.place === 'corridor:between' || c.place === 'corridor:school') this.photoWanted = c.place;
+      if (c.place === 'corridor:between') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
       if (c.place === 'garden') this.contamination.touch('flowers');
@@ -863,11 +836,10 @@ export class Game {
     shared.uWindTravel.value.y += dt * wind * 1.15;
     shared.uWindStrength.value = wind;
     this.sky.update(dt, wind);
-    this.burrows.seated = this.station?.id ?? null;
     this.updateBody(dt);
     this.tools.update(dt, this.mode === 'play' && !this.station?.o.zoom);
     this.reflection.update(zone.id === 'hills' && this.body?.group.visible ? this.rig : null, this.renderer, zone);
-    if (zone.id === 'hills') this.bends.update(dt, this.mode === 'title' ? eye : this.player.feet);
+    if (zone.id === 'hills') this.way.update(dt, this.mode === 'title' ? eye : this.player.feet, (p, out) => this.hills.lightAt(p, out));
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);
     const ground = this.mode === 'title' || this.opening ? eye : this.player.position;
     shared.uPlayer.value.copy(ground);

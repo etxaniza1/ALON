@@ -6,7 +6,6 @@ import type { EntityManager, Observer } from '../entities/Entity.ts';
 import type { CameraRig } from '../player/CameraRig.ts';
 import type { Renderer } from '../rendering/Renderer.ts';
 import type { Hud } from '../ui/Hud.ts';
-import type { BurrowsZone } from '../world/burrows/BurrowsZone.ts';
 import type { HillsZone } from '../world/hills/HillsZone.ts';
 import type { World } from '../world/World.ts';
 
@@ -14,7 +13,7 @@ import type { World } from '../world/World.ts';
 export interface Kit {
   renderer: Renderer; audio: AudioEngine; rig: CameraRig; hud: Hud; rng: Rng;
   entities: EntityManager; observer: Observer; contamination: Contamination;
-  world: World; hills: HillsZone; burrows: BurrowsZone;
+  world: World; hills: HillsZone;
   /** The light on the hand, and the hand itself: things put in it move with it. */
   light: Color; hand: Group;
   /** A copy of one of the models, ready to be held. */

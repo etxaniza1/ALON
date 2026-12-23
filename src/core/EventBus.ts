@@ -11,6 +11,7 @@ export interface GameEvents {
   'picture:looked': { index: number };
   'station:taken': { id: string };
   'door:moved': { id: string; open: boolean; byPlayer: boolean };
+  'door:tried': { id: string };
   'horror:started': { id: string };
   'horror:ended': { id: string; witnessed: boolean };
   'entity:seen': { id: string };

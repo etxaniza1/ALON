@@ -1,3 +1,4 @@
+import { CORRIDOR_Y, at } from '../world/corridor/layout.ts';
 import type { Game } from './Game.ts';
 
 /** Only loaded with `?debug`. Lets the automated checks step time and set up situations. */
@@ -15,13 +16,15 @@ export const expose = (game: Game): void => {
       },
       draw(): void { game.manual = true; game.frame(1 / 60); },
       force: (id: string): boolean => { game.context.time = game.time; return game.director.force(id, game.context); },
-      /** Into The Burrows, once they are there: `await alon.below()` first. */
-      below: (): Promise<boolean> => game.burrows.prepare(),
-      den(x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
-        (game as unknown as { travel(to: string): void }).travel('burrows');
-        game.player.teleport(x, y - 200, z);
-        game.player.yaw = yaw;
-        game.rig.face(yaw, pitch);
+      /** Behind the blue door, once it is there: `await alon.beyond()` first. */
+      beyond: (): Promise<boolean> => game.corridor.prepare(),
+      /** So many metres in from the blue door, `aside` to the right of the middle. */
+      in(s: number, turn = 0, pitch = 0, aside = 0): void {
+        (game as unknown as { travel(to: string): void }).travel('corridor');
+        const p = at(s);
+        game.player.teleport(p.x - p.dz * aside, CORRIDOR_Y + 0.05, p.z + p.dx * aside);
+        game.player.yaw = Math.atan2(-p.dx, -p.dz) + turn;
+        game.rig.face(game.player.yaw, pitch);
       },
       go(x: number, z: number, yaw: number, pitch = 0, y?: number): void {
         (game as unknown as { travel(to: string): void }).travel('hills');

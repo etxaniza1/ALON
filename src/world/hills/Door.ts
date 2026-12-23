@@ -9,7 +9,7 @@ import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 
 export interface DoorOptions {
   id: string;
-  /** Direction from hinge to handle when shut, and the angle that opens it. */
+  /** Direction from hinge to handle when shut, and the angle that opens it when nobody is pushing. */
   along: { x: number; z: number };
   swing: number;
   width: number;
@@ -21,17 +21,29 @@ export interface DoorOptions {
   size?: number;
 }
 
+/** What keeps a door shut: what can be done about it, and whether that opened it. */
+export interface Lock { label(): StringId | null; use(): boolean }
+
 /** Half thickness of the collider: thicker than it looks, so that nobody runs through it. */
 const THICK = 0.1;
 const UP = new Vector3(0, 1, 0);
 
-/** A leaf on a hinge. It never pushes the player: it waits for them to get out of the way. */
+/**
+ * A leaf on a hinge that opens both ways: always away from whoever opens it. It never pushes the
+ * player: it waits for them to get out of the way.
+ */
 export class Door implements Interactable {
   readonly position = new Vector3();
   readonly size: number;
   /** 0 shut, 1 fully open. */
   amount = 0;
+  lock: Lock | null = null;
   private target = 0;
+  /** The angle that opens it this time. */
+  private swing: number;
+  private readonly player = new Vector3();
+  /** Seconds left of somebody trying the handle. */
+  private rattling = 0;
   private readonly body: RigidBody;
   private readonly q = new Quaternion();
   private readonly base = new Vector3();
@@ -49,6 +61,7 @@ export class Door implements Interactable {
     this.audio = audio;
     this.events = events;
     this.o = o;
+    this.swing = o.swing;
     this.size = o.size ?? 0.55;
     node.getWorldPosition(this.base);
     const { along, width, height } = o;
@@ -59,26 +72,41 @@ export class Door implements Interactable {
 
   get isOpen(): boolean { return this.target > 0.5; }
 
-  label(): StringId | null { return this.isOpen ? 'close' : 'open'; }
+  /** What to give `set` to have it as it is now: below 0 when it is open the other way. */
+  get state(): number { return this.isOpen ? Math.sign(this.swing * this.o.swing) : 0; }
 
-  use(): void { this.move(!this.isOpen, true); }
+  label(): StringId | null { return this.lock ? this.lock.label() : this.isOpen ? 'close' : 'open'; }
+
+  use(): void {
+    if (!this.lock || this.lock.use()) this.move(!this.isOpen, true);
+    else this.rattling = 0.45;
+  }
 
   move(open: boolean, byPlayer: boolean, audible = true): void {
     if (open === this.isOpen) return;
     this.target = open ? 1 : 0;
+    // Which way is only decided with the leaf in its frame.
+    if (open && this.amount < 0.02) this.swing = byPlayer ? this.away(this.player) : this.o.swing;
     if (audible) this.audio.play(open ? 'door_open' : 'door_close', { bus: this.o.bus, position: this.position, near: 2.2, volume: byPlayer ? 0.7 : 0.9, echo: 0.5 });
     this.events.emit('door:moved', { id: this.o.id, open, byPlayer });
   }
 
-  /** Put it somewhere at once, unseen. */
+  /** The angle that opens it towards the side where `p` is not. */
+  private away(p: Vector3): number {
+    const { along, swing } = this.o, side = (p.x - this.base.x) * along.z - (p.z - this.base.z) * along.x;
+    return side > 0 ? -Math.abs(swing) : Math.abs(swing);
+  }
+
+  /** Put it somewhere at once, unseen. Below 0, open the other way from usual. */
   set(amount: number): void {
-    this.amount = clamp(amount, 0, 1);
+    this.swing = amount < 0 ? -this.o.swing : this.o.swing;
+    this.amount = clamp(Math.abs(amount), 0, 1);
     this.target = this.amount;
     this.place();
   }
 
   private tip(amount: number): [number, number] {
-    const a = amount * this.o.swing, { along, width } = this.o;
+    const a = amount * this.swing, { along, width } = this.o;
     return [this.base.x + (along.x * Math.cos(a) + along.z * Math.sin(a)) * width, this.base.z + (along.z * Math.cos(a) - along.x * Math.sin(a)) * width];
   }
 
@@ -90,6 +118,11 @@ export class Door implements Interactable {
   }
 
   update(dt: number, player: Vector3): void {
+    this.player.copy(player);
+    if (this.rattling > 0) {
+      this.rattling = Math.max(0, this.rattling - dt);
+      this.node.rotation.y = Math.sin(this.rattling * 60) * 0.012 * Math.min(1, this.rattling * 8);
+    }
     if (this.amount !== this.target) {
       const gap = this.target - this.amount;
       const speed = 0.35 + 1.0 * Math.min(1, Math.abs(gap) * 3);
@@ -104,15 +137,15 @@ export class Door implements Interactable {
   dispose(): void { this.physics.removeBody(this.body); }
 
   private place(): void {
-    this.q.setFromAxisAngle(UP, this.amount * this.o.swing);
+    this.q.setFromAxisAngle(UP, this.amount * this.swing);
     this.node.quaternion.copy(this.q);
     if (this.o.leaf) {
       // It turns about the corner of the leaf that is on the side it opens to, as on a real hinge, and stays out of its frame.
-      const { along, swing, leaf } = this.o, k = Math.sign(swing) * leaf, a = this.amount * swing, px = along.z * k, pz = -along.x * k;
+      const { along, leaf } = this.o, { swing } = this, k = Math.sign(swing) * leaf, a = this.amount * swing, px = along.z * k, pz = -along.x * k;
       this.node.position.set(this.rest.x + px - (px * Math.cos(a) + pz * Math.sin(a)), this.rest.y, this.rest.z + pz - (pz * Math.cos(a) - px * Math.sin(a)));
     }
     this.physics.rotate(this.body, this.q);
-    // Wide open it lies in the wall made for it. Whoever comes past meets the wall, not the edge of the leaf.
+    // Wide open it is out of the way. Nobody is ever caught between it and a wall.
     this.physics.solid(this.body, this.amount < 1);
     // Aim for the handle side of the leaf, wherever it is now.
     const [x, z] = this.tip(this.amount);

@@ -19,7 +19,7 @@ export const VOICE = {
   volume: 1.15, wind: 0.5,
   /** Seconds into waking up: sitting, with the hills in front; and on their feet, looking up from the letter. */
   waking: { where: 13.1, remember: 18.1 },
-  /** After reading the letter, coming in, and getting to the rooms below. */
+  /** After reading the letter, coming in, and finding out where the hall leads. */
   after: { one: 0.9, hello: 1.1, place: 2.4 },
   /** How long the glass has to be looked into, and from how near. */
   glass: { seconds: 0.9, near: 1.7 },

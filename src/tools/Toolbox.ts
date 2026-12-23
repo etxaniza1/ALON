@@ -6,21 +6,21 @@ import type { InputState } from '../input/InputState.ts';
 import type { Interactable, InteractionSystem } from '../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createToolMaterial } from '../rendering/toolMaterial.ts';
-import { DENS_Y } from '../world/burrows/layout.ts';
-import { HOLDS, LOST, LYING, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
+import { CORRIDOR_Y } from '../world/corridor/layout.ts';
+import { HOLDS, LYING, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
 import { Eraser, Torch } from './uses/handy.ts';
 import { Binoculars, Mirror } from './uses/lenses.ts';
 import { MusicBox, Radio } from './uses/sounding.ts';
 
-interface Item extends Interactable { id: ToolId; mesh: Group; light: Color; where: Lying; owned: boolean; lost: boolean; placed: boolean }
+interface Item extends Interactable { id: ToolId; mesh: Group; light: Color; where: Lying; owned: boolean; placed: boolean }
 
 export interface ToolboxServices { scene: Scene; assets: AssetLoader; physics: PhysicsWorld; interactions: InteractionSystem; ground(x: number, z: number): number }
 
 /**
  * The seven things: where they lie, which ones the player carries, and the one in the hand.
- * Each is one of a kind. Lost ones are not gone, they are somewhere else.
+ * Each is one of a kind.
  */
 export class Toolbox {
   held: ToolId | null = null;
@@ -68,7 +68,7 @@ export class Toolbox {
       mesh.add(m);
     }
     this.s.scene.add(mesh);
-    const item: Item = { id, mesh, light, where: LYING[id][0], owned: false, lost: false, placed: false, position: mesh.position, size: 0.2, label: (): StringId | null => (item.owned || !item.placed ? null : 'take'), use: () => this.take(id) };
+    const item: Item = { id, mesh, light, where: LYING[id][0], owned: false, placed: false, position: mesh.position, size: 0.2, label: (): StringId | null => (item.owned || !item.placed ? null : 'take'), use: () => this.take(id) };
     this.s.interactions.add(item);
     return item;
   }
@@ -81,7 +81,7 @@ export class Toolbox {
     this.empty();
     for (const id of TOOL_IDS) {
       const i = this.items[id];
-      i.owned = i.lost = false;
+      i.owned = false;
       this.lay(i, LYING[id][again && this.kit.rng() < 0.5 ? 1 : 0]);
     }
     this.tools.eraser.charge = 3;
@@ -93,7 +93,6 @@ export class Toolbox {
   take(id: ToolId): void {
     const i = this.items[id];
     i.owned = true;
-    i.lost = false;
     i.mesh.visible = false;
     this.kit.audio.play('cloth', { bus: 'player', group: 'effects', volume: 0.5, rate: 1.2 });
     this.hold(id);
@@ -170,7 +169,7 @@ export class Toolbox {
       const i = this.items[id], here = i.where.zone === zone && !i.owned;
       if (!here) { i.mesh.visible = false; if (i.where.zone !== zone) i.placed = false; continue; }
       if (!i.placed) {
-        const { x, z, from, yaw } = i.where, floor = zone === 'hills' ? this.s.ground(x, z) : DENS_Y;
+        const { x, z, from, yaw } = i.where, floor = zone === 'hills' ? this.s.ground(x, z) : CORRIDOR_Y;
         const y = this.s.physics.below(x, floor + from, z, from + 0.5) ?? floor;
         i.mesh.position.set(x, Math.max(y, floor) + REST[id][0], z);
         i.mesh.rotation.set(REST[id][1], yaw, 0, 'YXZ');
@@ -187,19 +186,17 @@ export class Toolbox {
   save(into: Record<string, number>): void {
     for (const id of TOOL_IDS) {
       const i = this.items[id];
-      into[`tool:${id}`] = i.owned ? 1 : i.lost ? 2 : i.where === LYING[id][1] ? 3 : 0;
+      into[`tool:${id}`] = i.owned ? 1 : i.where === LYING[id][1] ? 3 : 0;
     }
     into.held = this.held ? TOOL_IDS.indexOf(this.held) : -1;
     into.eraser = this.tools.eraser.charge!;
   }
 
   restore(from: Readonly<Record<string, number>>): void {
-    let lost = 0;
     for (const id of TOOL_IDS) {
       const i = this.items[id], state = from[`tool:${id}`] ?? 0;
       i.owned = state === 1;
-      i.lost = state === 2;
-      this.lay(i, state === 2 ? LOST(lost++) : LYING[id][state === 3 ? 1 : 0]);
+      this.lay(i, LYING[id][state === 3 ? 1 : 0]);
     }
     this.tools.eraser.charge = from.eraser ?? 3;
     this.hold(TOOL_IDS[from.held ?? -1] ?? null);

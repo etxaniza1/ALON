@@ -1,7 +1,7 @@
 import { t, type StringId } from '../config/strings.ts';
 import type { ToolId } from '../tools/catalogue.ts';
 import { h } from './dom.ts';
-import { TOOL_ICONS } from './toolIcons.ts';
+import { KEY_ICON, TOOL_ICONS } from './toolIcons.ts';
 
 /** What is drawn over the game while playing: almost nothing. */
 export class Hud {
@@ -57,8 +57,8 @@ export class Hud {
   }
 
   /** What is carried, shown for a moment after it changes. */
-  showBag(owned: readonly ToolId[], held: ToolId | null): void {
-    this.bag.innerHTML = owned.map((id) => `<i class="${id === held ? 'on' : ''}">${TOOL_ICONS[id]}</i>`).join('');
+  showBag(owned: readonly ToolId[], held: ToolId | null, key: boolean): void {
+    this.bag.innerHTML = owned.map((id) => `<i class="${id === held ? 'on' : ''}">${TOOL_ICONS[id]}</i>`).join('') + (key ? `<i>${KEY_ICON}</i>` : '');
     this.bag.classList.add('on');
     clearTimeout(this.bagTimer);
     this.bagTimer = window.setTimeout(() => this.bag.classList.remove('on'), 2200);

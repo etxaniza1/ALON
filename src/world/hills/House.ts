@@ -15,7 +15,7 @@ import { createLetterTexture } from '../../rendering/textures.ts';
 import type { Surface } from '../Zone.ts';
 import { Door } from './Door.ts';
 import anchors from './houseAnchors.json';
-import { HOUSE, PICTURES, roomAt, type HouseRoom } from './houseSite.ts';
+import { HOUSE, PICTURES, WAY_ON, roomAt, type HouseRoom } from './houseSite.ts';
 import { Picture, choose } from './places/pictures.ts';
 import { SITE } from './site.ts';
 import { Television } from './Television.ts';
@@ -76,7 +76,7 @@ export class House {
       physics.addMesh(new Float32Array(g.attributes.position!.array), new Uint32Array(g.index!.array), { x: 0, y: SITE.base, z: 0 });
     }
     this.frontDoor = new Door(front, physics, audio, events, { id: 'front', along: { x: 1, z: 0 }, swing: 1.5, leaf: 0.03, width: 1, height: HOUSE.doorHeight, bus: 'direct' });
-    this.bedroomDoor = new Door(bed, physics, audio, events, { id: 'bedroom', along: { x: 0, z: -1 }, swing: 1.55, leaf: 0.03, width: 0.8, height: 2, bus: 'indoor' });
+    this.bedroomDoor = new Door(bed, physics, audio, events, { id: 'bedroom', along: { x: 0, z: 1 }, swing: -1.55, leaf: 0.03, width: 0.8, height: 2, bus: 'indoor' });
     this.smallDoor = new Door(small, physics, audio, events, { id: 'small', along: { x: 0, z: 1 }, swing: -1.52, leaf: 0.03, width: 0.8, height: 2, bus: 'indoor' });
     this.television = new Television(screen, world(anchors.tv), this.light.television, audio, s.quality.televisionSize);
     for (const i of [this.frontDoor, this.bedroomDoor, this.smallDoor, this.television]) interactions.add(i);
@@ -169,7 +169,8 @@ export class House {
   static surface(p: Vector3): Surface | null {
     const room = House.room(p);
     if (room === null) return Math.abs(p.x) < 0.9 && p.z > 4 && p.z < 5 ? 'stone' : null;
-    if (room === 'cellar') return 'stone';
+    // The passage behind the blue door has the floor of the hall.
+    if (room === 'cellar') return p.x < WAY_ON.x ? 'wood' : 'stone';
     if (room === 'kitchen' || room === 'bathroom') return 'tile';
     return room === 'living' && Math.abs(p.x + 3.3) < 1.3 && Math.abs(p.z - 1.57) < 0.73 ? 'carpet' : 'wood';
   }

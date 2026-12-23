@@ -212,6 +212,39 @@ const RECIPES = {
   }),
   step_sand: (rate, rng) => takes(5, () => sandStep(rate, rng)),
   step_water: (rate, rng) => takes(6, () => waterStep(rate, rng)),
+  /** A handle that is turned, and a door that does not move. */
+  locked: (rate, rng) => takes(3, () => {
+    const out = silence(0.9, rate);
+    for (const [at, g] of [[0, 0.6], [0.13, 1], [0.27, 0.8], [0.38, 0.45]] as const) {
+      mixInto(out, latch(rate, rng), at + rng() * 0.02, 0.5 * g, rate);
+      mixInto(out, thud(rate, rng, range(rng, 140, 170), 0.03), at + 0.015, 0.7 * g, rate);
+    }
+    return tidy(normalise(out, 0.6), rate, 0.05);
+  }),
+  /** A key goes in, turns, and a bolt comes back. */
+  unlock: (rate, rng) => takes(1, () => {
+    const out = silence(1.5, rate), teeth = [{ f: 3150, decay: 0.012, gain: 0.5 }, { f: 5200, decay: 0.007, gain: 0.35 }];
+    for (let i = 0; i < 5; i++) mixInto(out, ring(0.08, rate, teeth), 0.03 + i * 0.035 + rng() * 0.008, 0.3, rate);
+    mixInto(out, latch(rate, rng), 0.55, 0.5, rate);
+    mixInto(out, thud(rate, rng, 205, 0.045), 0.74, 1, rate);
+    mixInto(out, ring(0.5, rate, [{ f: 1180, decay: 0.06, gain: 0.4 }, { f: 2710, decay: 0.03, gain: 0.25 }]), 0.74, 0.5, rate);
+    return tidy(normalise(out, 0.6), rate, 0.05);
+  }),
+  /** A key is picked up off a floor. */
+  key: (rate, rng) => takes(2, () => {
+    const out = silence(0.8, rate);
+    for (const at of [0, 0.07, 0.19]) mixInto(out, ring(0.4, rate, [{ f: range(rng, 3300, 3700), decay: 0.07, gain: 0.6 }, { f: range(rng, 5600, 6100), decay: 0.04, gain: 0.4 }, { f: range(rng, 8100, 8700), decay: 0.02, gain: 0.25 }]), at, 1 - at * 2.4, rate);
+    return tidy(normalise(out, 0.45), rate, 0.05);
+  }),
+  /** The bell of a school, over loudspeakers that have been there too long. It stops before its last note. */
+  chime: (rate, rng) => takes(1, () => {
+    const out = silence(13, rate);
+    [[0, 659.3], [0.85, 554.4], [1.7, 493.9], [2.55, 370], [4.6, 370], [5.45, 493.9], [6.3, 554.4]].forEach(([at, f]) => {
+      mixInto(out, ring(5, rate, [{ f: f! * 0.5, decay: 1.1, gain: 0.35 }, { f: f!, decay: 1.4, gain: 0.8 }, { f: f! * 2.01, decay: 0.7, gain: 0.4 }, { f: f! * 2.99, decay: 0.4, gain: 0.2 }, { f: f! * 4.23, decay: 0.15, gain: 0.12 }]), at!, 0.6, rate);
+    });
+    mixInto(out, filter(pinkNoise(out.length, rng), rate, 'band', 1800, 0.5), 0, 0.03, rate);
+    return tidy(normalise(filter(filter(out, rate, 'high', 320), rate, 'low', 3600), 0.7), rate, 0.3);
+  }),
   /** A music box, made for nobody in particular. */
   melody: (rate, rng) => takes(1, () => musicBox(rate, rng)),
   /** A heavy old diesel, ticking over. */

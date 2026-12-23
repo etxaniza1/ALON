@@ -1,12 +1,12 @@
 import { range, type Rng } from '../core/rng.ts';
 
 /** Things from one place that can take hold in another. Future zones add theirs here. */
-export const TRACE_IDS = ['melody', 'chairs', 'flowers', 'door', 'applause', 'dolls'] as const;
+export const TRACE_IDS = ['melody', 'chairs', 'flowers', 'door'] as const;
 export type TraceId = (typeof TRACE_IDS)[number];
 export type Traces = Record<TraceId, number>;
 
 const MOST = 6;
-export const noTraces = (): Traces => ({ melody: 0, chairs: 0, flowers: 0, door: 0, applause: 0, dolls: 0 });
+export const noTraces = (): Traces => ({ melody: 0, chairs: 0, flowers: 0, door: 0 });
 
 /**
  * What the player has been in contact with, and how far it has spread. It never announces itself:

@@ -8,13 +8,13 @@ import type { StringId } from './strings.ts';
  * there: whatever is met first is what it is written on. `y` is above the floor.
  */
 export interface MessageSpec {
-  zone: 'hills' | 'burrows';
+  zone: 'hills' | 'corridor';
   how: 'plain' | 'torch' | 'lens';
   /** What it says at first, and once it has been read and left alone. A number is that many strokes, crossed in fives. */
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'cellar' | 'dens';
+  floor: 'house' | 'cellar' | 'corridor';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -23,7 +23,7 @@ export interface MessageSpec {
   after?: string;
 }
 
-const N = Math.PI, E = Math.PI / 2, S = 0, W = -E;
+const N = Math.PI, E = Math.PI / 2, W = -E;
 
 export const MESSAGES = {
   hall: { zone: 'hills', how: 'torch', says: 'msgCount', then: 'msgWrong', from: [0, -2.8], floor: 'house', yaw: E, y: 1.42, width: 1.1, ink: 'pencil' },
@@ -33,12 +33,14 @@ export const MESSAGES = {
   bathroom: { zone: 'hills', how: 'lens', says: 'msgBefore', from: [2.5, -2.7], floor: 'house', yaw: W, y: 1.6, width: 1.4, ink: 'pencil', mirrored: true },
   /** On the front of the house, for whoever looks at it from the hill with good lenses. */
   front: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [0, 9], floor: 'house', yaw: N, y: 3.55, width: 3.4, ink: 'pencil' },
-  hub: { zone: 'burrows', how: 'plain', says: 'msgQuiet', from: [0, -12], floor: 'dens', yaw: E * 0.35, y: 1.35, width: 0.9, ink: 'pencil', after: 'den:studio' },
-  beds: { zone: 'burrows', how: 'torch', says: 'msgSlept', then: 'msgTold', from: [-12.6, -1], floor: 'dens', yaw: N * 0.86, y: 1.5, width: 1.7, ink: 'pencil' },
-  portraits: { zone: 'burrows', how: 'lens', says: 'msgYou', from: [21, -20], floor: 'dens', yaw: Math.atan2(2.9, -1.1), y: 2.05, width: 1.2 },
-  studio: { zone: 'burrows', how: 'lens', says: 'msgOnly', then: 'msgTwo', from: [-19.5, -25.5], floor: 'dens', yaw: E * 0.72, y: 1.7, width: 2.6 },
-  bare: { zone: 'burrows', how: 'torch', says: 'msgUnfinished', then: 'msgNever', from: [13.8, -32], floor: 'dens', yaw: N, y: 1.95, width: 1.8, ink: 'pencil' },
-  vast: { zone: 'burrows', how: 'torch', says: 'msgWake', from: [5.2, 70], floor: 'dens', yaw: S, y: 2.1, width: 2.8, ink: 'pencil' },
+  /** By the blue door, for whoever has tried it. */
+  under: { zone: 'hills', how: 'plain', says: 'msgUnder', from: [2, -2.35], floor: 'cellar', yaw: W, y: 1.35, width: 0.95, ink: 'chalk' },
+  // Behind it.
+  photo: { zone: 'corridor', how: 'lens', says: 'msgYou', from: [-12.5, 5.2], floor: 'corridor', yaw: N, y: 1.5, width: 1.1, ink: 'pencil' },
+  quiet: { zone: 'corridor', how: 'torch', says: 'msgQuiet', then: 'msgTold', from: [-20.1, 5.2], floor: 'corridor', yaw: N, y: 1.5, width: 0.95, ink: 'pencil' },
+  corner: { zone: 'corridor', how: 'torch', says: 'msgTurn', from: [-44, 5.2], floor: 'corridor', yaw: W, y: 1.75, width: 1.5, ink: 'pencil' },
+  first: { zone: 'corridor', how: 'lens', says: 'msgOnly', then: 'msgTwo', from: [-45, 32], floor: 'corridor', yaw: E, y: 1.8, width: 2.2 },
+  last: { zone: 'corridor', how: 'plain', says: 'msgNever', from: [-45, 34.5], floor: 'corridor', yaw: W, y: 1.5, width: 1, ink: 'pencil', after: 'corridor:school' },
 } as const satisfies Record<string, MessageSpec>;
 export type MessageId = keyof typeof MESSAGES;
 

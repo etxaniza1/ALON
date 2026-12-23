@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import type { AssetLoader } from '../../../assets/AssetLoader.ts';
-import { createShadeMaterial } from '../../../rendering/dollMaterial.ts';
+import { createShadeMaterial } from '../../../rendering/shadeMaterial.ts';
 import { HIDDEN_LAYER } from '../../../rendering/layers.ts';
 import type { HeightField } from '../HeightField.ts';
 

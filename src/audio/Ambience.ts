@@ -23,10 +23,8 @@ export class Ambience {
   private time = 0;
   /** The menu and the opening keep far sounds to themselves. */
   farSounds = false;
-  /** How far the tune from the tunnel has travelled. */
+  /** How far a certain tune has travelled. */
   melody = 0;
-  /** And what is clapped for, somewhere under it. */
-  applause = 0;
   /** Far underground there is no weather. */
   under = false;
 
@@ -77,10 +75,6 @@ export class Ambience {
     const a = this.rng() * Math.PI * 2, d = range(this.rng, 90, 190);
     if (this.rng() < Math.min(0.45, this.melody * 0.1)) {
       this.audio.play('melody', { group: 'ambience', position: { x: player.x + Math.cos(a) * d, y: player.y + 4, z: player.z + Math.sin(a) * d }, near: 14, volume: 0.35, lowpass: 1900, echo: 0.9, rate: range(this.rng, 0.62, 0.8) });
-      return;
-    }
-    if (this.rng() < Math.min(0.3, this.applause * 0.07)) {
-      this.audio.play('applause', { group: 'ambience', position: { x: player.x + Math.cos(a) * d, y: player.y - 2, z: player.z + Math.sin(a) * d }, near: 16, volume: 0.4, lowpass: 900, echo: 0.9 });
       return;
     }
     this.audio.play(id, {

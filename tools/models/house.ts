@@ -1,4 +1,5 @@
-import { HOUSE, PICTURES, ROOMS, STAIRS, WAYS_OUT, WINDOWS, rampHeight, type HouseRoom } from '../../src/world/hills/houseSite.ts';
+import { GATE } from '../../src/world/corridor/layout.ts';
+import { HOUSE, PICTURES, ROOMS, STAIRS, WAY_ON, WINDOWS, rampHeight, type HouseRoom } from '../../src/world/hills/houseSite.ts';
 import { around, chairShape, place } from './burrow.ts';
 import type { GlbNode } from './glb.ts';
 import { letter } from './landmarks.ts';
@@ -6,7 +7,7 @@ import { emptyMesh, filterTriangles, merge, meshSdf, type Bounds, type Look, typ
 import { C } from './palette.ts';
 import { bloom, silhouette, smallChair } from './places.ts';
 import {
-  blend, both, box, cut, cylinder, cylinderZ, displace, ellipsoid, lathe, limb, move, sphere, swept, torusY, torusZ, union, vault, type Sdf,
+  blend, both, box, cut, cylinder, cylinderZ, displace, ellipsoid, lathe, limb, move, sphere, torusY, torusZ, union, type Sdf,
 } from './sdf.ts';
 
 const { floor: F, ceiling: TOP, cellar: LOW, cellarTop, x: X, back: BACK, front: FRONT, ridge, slope, doorZ, doorHalf, doorHeight } = HOUSE;
@@ -19,7 +20,7 @@ const inRoom = (id: HouseRoom, y0: number, y1: number): Sdf => { const [x0, x1, 
 
 // ---------------------------------------------------------------- walls
 
-const { door: DOOR, hatch: HATCH } = WAYS_OUT;
+const DOOR = WAY_ON;
 const ROOF_OUT = 0.45;
 
 /** The hole a window makes, and what lies in it, turned to its wall. `d` is towards the outside. */
@@ -35,9 +36,8 @@ const below = union(
   inRoom('cellar', LOW, cellarTop),
   // From the foot of the stairs.
   span(4.32, 5.15, LOW, LOW + 2.02, -4.2, -3.4),
-  (x, y, z) => Math.max(vault(z - DOOR.z, y - LOW, 0.95, 2.2, 2.8), DOOR.x - 0.12 - x, x - DOOR.x - 0.1),
-  (x, y, z) => Math.max(vault(z - HATCH.z, y - LOW, 0.64, 1.26, 2.8), 5.1 - x, x - HATCH.x),
-  swept([HATCH.x - 0.02, LOW, HATCH.z + 0.6], [0, -1], 1.45, 0.6, 1.2),
+  // To the blue door, which hangs in the middle of the wall.
+  span(DOOR.x - 0.4, DOOR.x + 0.1, LOW, LOW + GATE.h + 0.02, DOOR.z - GATE.half - 0.02, DOOR.z + GATE.half + 0.02),
 );
 /** Nothing goes under the floor. */
 const cellarRooms: Sdf = (x, y, z) => Math.max(below(x, y, z), LOW - y);
@@ -55,9 +55,8 @@ const shell = (): Mesh => {
   const solid: Sdf = (x, y, z) => Math.max(-cavity(x, y, z), -holes(x, y, z), Math.min(body(x, y, z), Math.max(Math.min(cellarRooms(x, y, z), well(x, y, z)) - 0.3, y + 0.1)));
   const m = meshSdf(solid, [-5.65, LOW - 0.35, -5.45, 5.95, ridge + 0.2, 4.45], 0.1, { color: '#ffffff', pattern: 1 });
   return filterTriangles(m, (x, y, z) => {
-    // Both ways out go on in another model.
-    if (x < DOOR.x - 0.07 && y < cellarTop && Math.abs(z - DOOR.z) < 1.05) return false;
-    if (x > HATCH.x - 0.05 && y < LOW + 1.4 && Math.abs(z - HATCH.z) < 0.7) return false;
+    // The way on is another model, from the middle of its door.
+    if (x < DOOR.x - DOOR.deep && y < cellarTop) return false;
     return y > -0.2 || cavity(x, y, z) < 0.06;
   });
 };
@@ -228,10 +227,6 @@ const cellar = (): void => {
   // One chair, small, turned to face the door. It is a door like any other.
   const size = 0.6, small: Sdf = (x, yy, z) => chairShape(x / size, yy / size, z / size) * size;
   add(place(small, 1.75, -0.25, Math.atan2(DOOR.x - 1.75, DOOR.z + 0.25), y), around(1.75, y + 0.3, -0.25, 0.24, 0.34), 0.014, { color: C.sky });
-  // The frame of the hatch covers the seam between this house and the passage behind it.
-  const ring = (inner: number, x0: number, x1: number): Sdf => (x, yy, z) => Math.max(vault(z - HATCH.z, yy - y, 0.76, 1.37, 2.8), -vault(z - HATCH.z, yy - y, inner, inner + 0.6, 2.8), x0 - x, x - x1, y - 0.03 - yy);
-  const h = HATCH.x;
-  add(union(ring(0.62, h - 0.14, h + 0.08), ring(0.565, h - 0.14, h - 0.05), box(h - 0.03, y - 0.02, HATCH.z, 0.11, 0.035, 0.66, 0.012)), [h - 0.2, y - 0.08, HATCH.z - 0.82, h + 0.14, y + 1.43, HATCH.z + 0.82], 0.03, { color: C.white });
 };
 
 const lamps = (): void => {
@@ -323,7 +318,7 @@ export const buildHouse = (): HouseParts => {
     { name: 'shell', mesh: walls, error: 0.004 }, { name: 'roof', mesh: top, error: 0.004 }, { name: 'fittings', mesh: trim, error: 0.003 },
     { name: 'furniture', mesh: inside, error: 0.0025 }, { name: 'steps', mesh: steps, error: 0.002 },
     { name: 'front_door', mesh: door(-doorHalf, doorZ, 0, 1, doorHeight, C.sky), error: 0.002, pivot: [-doorHalf, F, doorZ] },
-    { name: 'bedroom_door', mesh: door(-0.7, -0.75, -1, 0.8, 2, C.white), error: 0.002, pivot: [-0.7, F, -0.75] },
+    { name: 'bedroom_door', mesh: door(-0.7, -1.55, 1, 0.8, 2, C.white), error: 0.002, pivot: [-0.7, F, -1.55] },
     { name: 'small_door', mesh: door(SMALL.x, SMALL.hinge, 1, SMALL.w, SMALL.h, C.white), error: 0.002, pivot: [SMALL.x, F, SMALL.hinge] },
     { name: 'second_place', mesh: merge(meshSdf(place(chairShape, TABLE.x, TABLE.z - 0.72, 0, F), around(TABLE.x, F + 0.5, TABLE.z - 0.72, 0.3, 0.55), 0.021, { color: C.wood }), ...setting(-0.28)), error: 0.002 },
     { name: 'tv_screen', mesh: screen() },

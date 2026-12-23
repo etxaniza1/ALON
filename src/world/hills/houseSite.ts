@@ -46,8 +46,8 @@ export const WINDOWS: readonly { side: 'front' | 'back' | 'west' | 'east'; at: n
   { side: 'back', at: -2.3, half: 0.6, y0: 1.15, y1: 2.3 },
 ];
 
-/** Where the two ways out of this world leave the cellar: a door in its west wall, a hatch in its east one. */
-export const WAYS_OUT = { door: { x: ROOMS.cellar[0], z: -1.3 }, hatch: { x: ROOMS.cellar[1] + 0.3, z: -1.6 } } as const;
+/** The blue door in the west wall of the cellar: where the wall is, and how deep in it the door hangs. */
+export const WAY_ON = { x: ROOMS.cellar[0], z: -1.3, deep: 0.15 } as const;
 
 /** Photographs in the hall, on the wall of the bedroom. */
 export const PICTURES = { x: -0.6, y: HOUSE.floor + 1.5, z: [-2.35, -3.1, -3.85], half: [0.26, 0.195] } as const;

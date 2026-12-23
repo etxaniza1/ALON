@@ -1,4 +1,3 @@
-import { doll } from './dens.ts';
 import type { GlbNode } from './glb.ts';
 import { ellipsoid, limb, make, metal, sheet, sphere, lift } from './kit.ts';
 import { emptyMesh, merge, type Mesh } from './mesher.ts';
@@ -56,6 +55,10 @@ const eraser = (): Mesh => make(0.0042, [-0.05, -0.03, -0.07, 0.05, 0.035, 0.07]
   // Used at one corner only, by someone pressing hard.
   [cut(box(0, 0, 0, 0.032, 0.016, 0.055, 0.009), (x, y, z) => 0.049 - (x * 0.45 + y * 0.35 - z * 0.82), 0.006), { color: '#f4b8b4' }], [box(0, 0, 0.022, 0.0345, 0.0182, 0.03, 0.004), { color: C.sky, pattern: 5 }]);
 
+/** The key of the blue door: old, plain, and longer than it needs to be. Its bow towards +Z. */
+const key = (): Mesh => make(0.0022, [-0.03, -0.012, -0.055, 0.03, 0.012, 0.05],
+  [union((x, y, z) => Math.hypot(Math.hypot(x, z - 0.03) - 0.0135, y) - 0.0036, limb(0, 0, 0.017, 0, 0, -0.045, 0.0032), cylinderZ(0, 0, 0.013, 0.0052, 0.002, 0.001), cut(box(0.009, 0, -0.037, 0.009, 0.0022, 0.0075, 0.0008), box(0.013, 0, -0.037, 0.003, 0.01, 0.0018, 0.0004))), { color: '#d9a93a', gloss: 1 }]);
+
 const print = (): GlbNode[] => [
   { name: 'print', mesh: make(0.004, [-0.055, -0.07, -0.012, 0.055, 0.07, 0.012], [box(0, 0, 0, 0.046, 0.056, 0.0035, 0.002), { color: '#f8f5ec' }]) },
   { name: 'print_picture', mesh: lift(sheet(0.078, 0.078), 0.01, 0.0042) },
@@ -63,5 +66,5 @@ const print = (): GlbNode[] => [
 
 export const buildBag = (): GlbNode[] => [
   { name: 'camera', error: 0.0003, mesh: camera() }, { name: 'binoculars', error: 0.0003, mesh: binoculars() }, { name: 'radio', error: 0.0003, mesh: radio() }, { name: 'torch', error: 0.0003, mesh: torch() },
-  ...musicBox(), ...mirror(), { name: 'eraser', error: 0.0003, mesh: eraser() }, ...print(), { name: 'doll', error: 0.0008, mesh: doll },
+  ...musicBox(), ...mirror(), { name: 'eraser', error: 0.0003, mesh: eraser() }, ...print(), { name: 'key', error: 0.0002, mesh: key() },
 ];

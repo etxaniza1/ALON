@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
-import { HOUSE, ROOMS, WAYS_OUT, WINDOWS, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
+import { HOUSE, ROOMS, WAY_ON, WINDOWS, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
 import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
 let field: HeightField;
@@ -43,14 +43,14 @@ describe('the house', () => {
     expect(roomAt(0, 0, 18)).toBeNull();
   });
 
-  it('has its stairs, its cellar and both ways out below the grass', () => {
+  it('has its stairs, its cellar and the way on below the grass', () => {
     expect(rampHeight(0)).toBe(HOUSE.floor);
     expect(rampHeight(5)).toBe(HOUSE.cellar);
     let steepest = 0;
     for (let x = 0; x < 5; x += 0.05) steepest = Math.max(steepest, (rampHeight(x) - rampHeight(x + 0.05)) / 0.05);
     expect(Math.atan(steepest)).toBeLessThan((45 * Math.PI) / 180);
     expect(HOUSE.cellar + 2.2).toBeLessThan(-0.2);
-    for (const w of Object.values(WAYS_OUT)) expect(roomAt(w.x, HOUSE.cellar + 0.5, w.z)).toBe('cellar');
+    expect(roomAt(WAY_ON.x + 0.05, HOUSE.cellar + 0.5, WAY_ON.z)).toBe('cellar');
   });
 
   it('has windows clear of its corners and under its eaves', () => {

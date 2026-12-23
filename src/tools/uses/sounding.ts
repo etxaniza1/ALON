@@ -6,9 +6,9 @@ import { pick, range } from '../../core/rng.ts';
 import type { Kit, Tool } from '../Tool.ts';
 
 /** What can be picked up in one place always belongs to another. */
-const STATIONS: Record<'hills' | 'burrows', readonly [SoundId, number, number][]> = {
-  hills: [['jingle', 0.24, 0.9], ['applause', 0.2, 1], ['melody', 0.16, 0.8]],
-  burrows: [['wind', 0.3, 1], ['far_call', 0.4, 0.8], ['bus_engine', 0.16, 0.9], ['birds', 0.24, 1]],
+const STATIONS: Record<'hills' | 'corridor', readonly [SoundId, number, number][]> = {
+  hills: [['chime', 0.3, 0.9], ['melody', 0.16, 0.8], ['room', 0.3, 1.3]],
+  corridor: [['wind', 0.3, 1], ['far_call', 0.4, 0.8], ['melody', 0.12, 0.7]],
 };
 
 /** A small radio. Between the stations there is noise, and the noise knows who is near. */
@@ -56,7 +56,7 @@ export class Radio implements Tool {
     this.playing -= dt;
     if (this.station && (this.playing <= 0 || this.near > 0.75)) { this.station.stop(0.25); this.station = null; this.playing = 0; this.until = range(kit.rng, 3, 9); }
     if (this.until > 0 || this.station || this.near > 0.6) return;
-    const [id, volume, rate] = pick(kit.rng, STATIONS[kit.world.current.id === 'burrows' ? 'burrows' : 'hills']);
+    const [id, volume, rate] = pick(kit.rng, STATIONS[kit.world.current.id === 'corridor' ? 'corridor' : 'hills']);
     this.playing = range(kit.rng, 5, 11);
     this.station = kit.audio.play(id, { bus: 'player', group: 'effects', loop: true, volume, rate: rate * range(kit.rng, 0.9, 1.04), lowpass: 1900, echo: 0.05 });
   }

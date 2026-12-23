@@ -11,7 +11,7 @@ import type { Renderer } from '../../rendering/Renderer.ts';
 import { createGrassTexture } from '../../rendering/textures.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { House } from './House.ts';
-import { HOUSE, soil } from './houseSite.ts';
+import { HOUSE, WAY_ON, soil } from './houseSite.ts';
 import { GrassField } from './GrassField.ts';
 import { WORLD_SIZE, type HeightField } from './HeightField.ts';
 import type { Station } from '../../interactions/Station.ts';
@@ -72,7 +72,7 @@ export class HillsZone implements Zone {
     this.house = new House(s);
     this.letter = new Letter(s.assets, s.audio, s.events, s.field);
     s.interactions.add(this.letter);
-    this.passages = [{ id: 'small-door', to: 'burrows', position: this.house.smallDoor.position }];
+    this.passages = [{ id: 'blue', to: 'corridor', position: new Vector3(WAY_ON.x, SITE.base + HOUSE.cellar + 1, WAY_ON.z) }];
     this.unseen = new Unseen(s.assets, s.field);
     this.outdoors.add(this.unseen.group, this.letter.mesh);
     this.root.add(this.outdoors, this.house.group);

@@ -1,0 +1,141 @@
+import { Group, Mesh, Vector3, type BufferGeometry, type Color } from 'three';
+import type { AssetLoader } from '../assets/AssetLoader.ts';
+import type { AudioEngine } from '../audio/AudioEngine.ts';
+import type { StringId } from '../config/strings.ts';
+import type { EventBus } from '../core/EventBus.ts';
+import type { Rng } from '../core/rng.ts';
+import type { Interactable, InteractionSystem } from '../interactions/InteractionSystem.ts';
+import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
+import { createCorridorMaterial, type CorridorLighting } from '../rendering/corridorMaterial.ts';
+import { createToolMaterial } from '../rendering/toolMaterial.ts';
+import { CORRIDOR_Y, GATE, LEGS } from './corridor/layout.ts';
+import { Door } from './hills/Door.ts';
+import { HOUSE, WAY_ON } from './hills/houseSite.ts';
+import { SITE } from './hills/site.ts';
+import type { ZoneId } from './Zone.ts';
+
+/** What to add to a point here to find the same point there. */
+export interface Shift { to: ZoneId; dx: number; dy: number; dz: number }
+
+/**
+ * Where the key lies, in house space, always on the floor and always under something. The first is
+ * where it is in the first run; later on it may be in any of them.
+ */
+export const KEY_SPOTS = [
+  { x: -4.22, z: -3.35, floor: HOUSE.floor, yaw: 0.7, place: 'bedroom' },
+  { x: 3.13, z: -3.52, floor: HOUSE.floor, yaw: 2.2, place: 'bathroom' },
+  { x: 3.35, z: 0.84, floor: HOUSE.cellar, yaw: -0.9, place: 'cellar' },
+] as const;
+
+/** 0 it is still where it was, 1 in the player's pocket, 2 it has opened the door. */
+export type KeyState = 0 | 1 | 2;
+
+/**
+ * The blue door in the cellar, its key, and the bent passage behind it. The passage exists in both
+ * worlds, the same to the last shadow. In its middle neither end can be seen, and that is where one
+ * world is exchanged for the other: nothing fades, nothing loads, nobody is told.
+ */
+export class WayOn {
+  readonly group = new Group();
+  readonly gate: Door;
+  /** The door opens once there is somewhere for it to lead. */
+  ready: () => boolean = () => false;
+  /** The key has changed hands. */
+  onKey: () => void = () => {};
+  /** Somebody turned the key and there is nothing behind the door yet. */
+  onWaiting: () => void = () => {};
+  key: KeyState = 0;
+  spot = 0;
+  readonly thing: Interactable & { mesh: Mesh };
+  private readonly origin = new Vector3(WAY_ON.x - WAY_ON.deep, SITE.base + HOUSE.cellar, WAY_ON.z);
+
+  constructor(s: { assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }, light: CorridorLighting) {
+    const { assets, physics, audio } = s, { origin, group } = this, material = createCorridorMaterial(light, origin);
+    group.position.copy(origin);
+    for (const n of assets.names('gate')) {
+      const source = assets.mesh('gate', n);
+      if (n.startsWith('collider_')) {
+        const g = source.geometry as BufferGeometry;
+        physics.addMesh(new Float32Array(g.attributes.position!.array), new Uint32Array(g.index!.array), origin);
+        continue;
+      }
+      const m = source.clone();
+      m.material = material;
+      group.add(m);
+    }
+    group.updateMatrixWorld(true);
+    this.gate = new Door(group.getObjectByName('gate') as Mesh, physics, audio, s.events, { id: 'gate', along: { x: 0, z: 1 }, swing: -1.52, width: GATE.half * 2, height: GATE.h, bus: 'indoor', leaf: 0.03 });
+    s.interactions.add(this.gate);
+
+    const mesh = assets.mesh('bag', 'key').clone();
+    mesh.material = createToolMaterial();
+    mesh.scale.setScalar(1.35);
+    this.thing = {
+      mesh, position: mesh.position, size: 0.14, label: (): StringId | null => (this.key === 0 ? 'take' : null),
+      use: () => { audio.play('key', { bus: 'player', group: 'effects', volume: 0.6 }); this.set(1); },
+    };
+    s.interactions.add(this.thing);
+    this.lock(audio);
+    this.reset(null);
+  }
+
+  /** Without the key it can only be tried. */
+  private lock(audio: AudioEngine): void {
+    const sound = (id: 'locked' | 'unlock'): void => { audio.play(id, { bus: 'indoor', position: this.gate.position, volume: 0.9, near: 2, echo: 0.4 }); };
+    const lock = {
+      label: (): StringId => (this.key === 1 ? 'useKey' : 'attempt'),
+      use: (): boolean => {
+        if (this.key === 0) { sound('locked'); return false; }
+        if (!this.ready()) { sound('locked'); this.onWaiting(); return false; }
+        sound('unlock');
+        this.set(2);
+        return true;
+      },
+    };
+    this.locks = lock;
+  }
+  private locks: Door['lock'] = null;
+
+  /** Change what has happened to the key, and all that follows from it. */
+  set(key: KeyState): void {
+    this.key = key;
+    this.gate.lock = key === 2 ? null : this.locks;
+    this.thing.mesh.visible = key === 0;
+    this.onKey();
+  }
+
+  /** `rng` once the player has been here before. */
+  reset(rng: Rng | null): void {
+    this.hide(rng ? Math.floor(rng() * KEY_SPOTS.length) : 0);
+    this.gate.set(0);
+    this.set(0);
+  }
+
+  hide(spot: number): void {
+    this.spot = KEY_SPOTS[spot] ? spot : 0;
+    const { x, z, floor, yaw } = KEY_SPOTS[this.spot]!;
+    this.thing.mesh.position.set(x, SITE.base + floor + 0.008, z);
+    this.thing.mesh.rotation.y = yaw;
+  }
+
+  update(dt: number, player: Vector3, lightAt: (p: Vector3, out: Color) => void): void {
+    this.gate.update(dt, player);
+    this.group.visible = Math.hypot(player.x, player.z) < 60;
+    const { mesh } = this.thing;
+    mesh.visible = this.key === 0 && this.group.visible;
+    if (mesh.visible) lightAt(mesh.position, (mesh as Mesh & { material: ReturnType<typeof createToolMaterial> }).material.uniforms.uAround!.value as Color);
+  }
+
+  /** Past the middle of the bend, on the way out of the zone the player is in? */
+  crossing(from: ZoneId, p: Vector3): Shift | null {
+    if (from !== 'hills' && from !== 'corridor') return null;
+    const { origin } = this, out = from === 'hills', { from: [bx, az], to: [, bz], w } = LEGS.bend, middle = (az + bz) / 2;
+    const x = p.x - (out ? origin.x : 0), y = p.y - (out ? origin.y : CORRIDOR_Y), z = p.z - (out ? origin.z : 0);
+    if (Math.abs(x - bx) > w + 0.2 || Math.abs(y) > 1 || Math.abs(z - middle) > 1.4 || (out ? z < middle + 0.2 : z > middle - 0.2)) return null;
+    const k = out ? -1 : 1;
+    return { to: out ? 'corridor' : 'hills', dx: k * origin.x, dy: k * (origin.y - CORRIDOR_Y), dz: k * origin.z };
+  }
+
+  /** Is a point of the hills behind the door, in the first of the passage? */
+  behind(p: Vector3): boolean { return p.y < SITE.base - 0.3 && p.x < this.origin.x; }
+}
