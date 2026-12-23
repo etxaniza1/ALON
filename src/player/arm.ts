@@ -4,9 +4,9 @@ import { BufferAttribute, Matrix4, Quaternion, Vector3, type Bone, type BufferGe
 export interface Grip {
   /** Where the middle of the palm touches it, which way the palm faces, and where the open fingers would point. */
   at: readonly [number, number, number]; palm: readonly [number, number, number]; fingers: readonly [number, number, number];
-  /** How far each joint is bent, finger by finger from the first, worked out by `tools/grips` so that they touch and do not go in. */
+  /** How far each joint is bent, finger by finger from the first: knuckle, middle, end. Worked out by `tools/grips` so that they touch and do not go in. */
   bends?: readonly (readonly number[])[];
-  /** How far the thumb comes across the palm, how far it closes, and how far its two joints are bent. */
+  /** How far the root of the thumb swings to face the fingers (below 0), how far it closes, and how far its two joints are bent. */
   thumb?: readonly number[];
 }
 export type Side = 'L' | 'R';
@@ -14,7 +14,9 @@ export type Side = 'L' | 'R';
 const FINGERS = ['Indice', 'Corazon', 'Anular', 'Menique'] as const;
 const PART = /^(Brazo|Antebrazo|Mano|Indice\d|Corazon\d|Anular\d|Menique\d|Pulgar\d)_([LR])$/;
 /** From the wrist to the middle of the palm, along the hand and out of it. */
-const PALM = { along: 0.082, out: 0.017 };
+const PALM = { along: 0.052, out: 0.012 };
+/** What the model says of its own hands: which way they lie, and round what each joint turns. */
+const told = (b: Bone, what: string): Vector3 => new Vector3().fromArray((b.userData as Record<string, number[]>)[what]!);
 
 /** Three directions at right angles, the first kept as it is, as a turn away from the axes. */
 const frame = (along: Vector3, towards: Vector3, out: Quaternion): Quaternion => {
@@ -32,8 +34,9 @@ export class Arm {
   private readonly upper: Vector3;
   private readonly lower: Vector3;
   private readonly rest = { upper: new Quaternion(), lower: new Quaternion(), hand: new Quaternion() };
-  private readonly bend = new Vector3();
-  private readonly across = new Vector3();
+  /** Every joint of a finger turns round a line of its own. */
+  private readonly hinges = new Map<string, Vector3>();
+  private readonly swing: Vector3;
   private readonly q = { upper: new Quaternion(), lower: new Quaternion(), hand: new Quaternion(), parent: new Quaternion(), t: new Quaternion() };
 
   constructor(bones: Record<string, Bone>, side: Side) {
@@ -41,13 +44,12 @@ export class Arm {
     this.bones = Object.fromEntries(Object.entries(bones).filter(([n]) => n.endsWith(`_${side}`)));
     this.upper = this.bone('Antebrazo').position.clone();
     this.lower = this.bone('Mano').position.clone();
-    const front = new Vector3(0, 0, 1), m = side === 'R' ? 1 : -1;
+    const front = new Vector3(0, 0, 1), hand = this.bone('Mano');
     frame(this.upper, front, this.rest.upper).invert();
     frame(this.lower, front, this.rest.lower).invert();
-    const fingers = this.bone('Corazon1').position.clone().setZ(0).normalize(), palm = front.clone().cross(fingers).multiplyScalar(m);
-    frame(fingers, palm, this.rest.hand).invert();
-    this.bend.crossVectors(fingers, palm).normalize();
-    this.across.copy(fingers).multiplyScalar(-m);
+    frame(told(hand, 'fingers'), told(hand, 'palm'), this.rest.hand).invert();
+    for (const f of [...FINGERS, 'Pulgar']) for (const k of [1, 2, 3]) this.hinges.set(`${f}${k}`, told(this.bone(`${f}${k}`), 'hinge'));
+    this.swing = told(this.bone('Pulgar1'), 'swing');
   }
 
   private bone(n: string): Bone { return this.bones[`${n}_${this.side}`]!; }
@@ -96,10 +98,12 @@ export class Arm {
 
   /** Bend the fingers, and nothing else. */
   fingers(g: Pick<Grip, 'bends' | 'thumb'>): void {
-    const { q } = this, [across = 0, close = 0, curl = 0] = g.thumb ?? [];
-    FINGERS.forEach((f, i) => { for (let k = 0; k < 3; k++) this.bone(`${f}${k + 1}`).quaternion.setFromAxisAngle(this.bend, g.bends?.[i]?.[k] ?? 0); });
-    this.bone('Pulgar1').quaternion.setFromAxisAngle(this.across, across).multiply(q.t.setFromAxisAngle(this.bend, close));
-    for (const k of [2, 3]) this.bone(`Pulgar${k}`).quaternion.setFromAxisAngle(this.bend, curl);
+    const { q } = this, [across = 0, close = 0, knuckle = 0, end = 0] = g.thumb ?? [];
+    const turn = (n: string, by: number): Quaternion => this.bone(n).quaternion.setFromAxisAngle(this.hinges.get(n)!, by);
+    FINGERS.forEach((f, i) => { for (let k = 0; k < 3; k++) turn(`${f}${k + 1}`, g.bends?.[i]?.[k] ?? 0); });
+    turn('Pulgar1', close).premultiply(q.t.setFromAxisAngle(this.swing, across));
+    turn('Pulgar2', knuckle);
+    turn('Pulgar3', end);
   }
 }
 
