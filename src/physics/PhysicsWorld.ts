@@ -88,6 +88,11 @@ export class PhysicsWorld {
     return c;
   }
 
+  /** How far a ball could fall before it lies on something, up to `reach`. */
+  footing(x: number, y: number, z: number, radius: number, reach: number, exclude: Collider): number {
+    return this.world.castShape({ x, y, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new RAPIER.Ball(radius), 0, reach, true, undefined, undefined, exclude)?.time_of_impact ?? reach;
+  }
+
   /** Free height above a point, up to `max`. Used to know whether there is room to stand up. */
   headroom(x: number, y: number, z: number, radius: number, max: number, self: Collider): number {
     const hit = this.world.castShape(

@@ -4,6 +4,10 @@
 
 Se esculpen con código en `tools/models/` como volúmenes matemáticos (SDF) y se exportan a GLB. De ahí el aspecto de pieza moldeada y la coherencia entre objetos. Los colores salen de `palette.ts`.
 
+Lo que hay dentro de la casa (muebles, cubiertos, tele, reloj, puertas, ventanas) se modela en Blender con `tools/blender/`: formas exactas, cantos biselados y normales limpias. `kit.py` tiene las piezas, `living.py`, `kitchen.py` y `rooms.py` los objetos, `stuffs.py` de qué está hecho cada uno y `house.py` dónde va. Escribe `house.bin.gz`, que está en el repositorio: solo hace falta Blender (`pip install bpy numpy`) para cambiar un objeto. Después, `npm run models -- house` calcula su luz. Las manos de Zen no se modelan ahí: son las suyas.
+
+La madera, la tela, el metal, el azulejo y el esmalte son fórmulas en el sombreador (`GLSL_SURFACES`, en `src/rendering/shared.ts`), no fotografías.
+
 Se puede sustituir cualquier pieza por un GLB hecho en Blender si conserva el nombre del nodo y estos atributos:
 
 | Atributo | Contenido |

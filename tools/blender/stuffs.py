@@ -1,0 +1,21 @@
+"""What everything is made of. pattern: see `kind` in src/rendering/materials.ts (16 wood, 17 cloth, 18 metal, 2 the rug). gloss: 0 dull, 1 glazed."""
+STUFFS = {
+    'wood': dict(color='#b9763d', pattern=16, gloss=.35), 'wood_light': dict(color='#cf9254', pattern=16, gloss=.35), 'wood_dark': dict(color='#7d4a26', pattern=16, gloss=.35),
+    'brass': dict(color='#d9ab4c', pattern=18, gloss=.8), 'chrome': dict(color='#d5dae0', pattern=18, gloss=1.), 'iron': dict(color='#34333a', gloss=.35), 'steel': dict(color='#c3c9cf', pattern=18, gloss=.7),
+    'cream': dict(color='#f0dfb8', gloss=.55), 'white': dict(color='#f1ece0', gloss=.35), 'white_dim': dict(color='#dcd5c5', gloss=.1), 'china': dict(color='#dcdad2', gloss=1.), 'china_line': dict(color='#3f74ab', gloss=1.),
+    'ink': dict(color='#26232d'), 'ink_shiny': dict(color='#26232d', gloss=.9), 'paper': dict(color='#f3ecd9'), 'rug': dict(color='#c0503c', pattern=2),
+    'red_cloth': dict(color='#c94a36', pattern=17), 'coral_cloth': dict(color='#d9694c', pattern=17), 'red_piping': dict(color='#9e3426', pattern=17),
+    'shade': dict(color='#ffe2b0', lampGlow=.85), 'bulb': dict(color='#ffe9c4', lampGlow=1.), 'blue_glass': dict(color='#7cbbe8', gloss=1.),
+    'raincoat': dict(color='#efbe35', gloss=.75), 'raincoat_in': dict(color='#6f5a1c'),
+    'red_paint': dict(color='#d64b38', gloss=.6), 'blue_paint': dict(color='#5c9fd6', gloss=.6), 'yellow_paint': dict(color='#f0bf3f', gloss=.6), 'lilac_paint': dict(color='#a58fd2', gloss=.6),
+    'book_a': dict(color='#7f3b34', pattern=17), 'book_b': dict(color='#3f6076', pattern=17), 'book_c': dict(color='#b08c4a', pattern=17), 'book_d': dict(color='#4d6a4f', pattern=17),
+    'table_top': dict(color='#8fb3b8', gloss=.7, pattern=21), 'mint': dict(color='#93c9ad', gloss=.45), 'mint_dim': dict(color='#7fb399', gloss=.2), 'counter': dict(color='#ece7da', gloss=.7, pattern=21), 'enamel': dict(color='#f1eee4', gloss=.8), 'iron_dull': dict(color='#2c2b30'),
+    'pink_enamel': dict(color='#e9a5a6', gloss=.85), 'red_enamel': dict(color='#cf4432', gloss=.85), 'yellow_enamel': dict(color='#ecbe47', gloss=.9), 'dark_glass': dict(color='#1d2229', gloss=1.), 'lit_white': dict(color='#fff0d2', lampGlow=.55),
+    'napkin': dict(color='#e9dcc0', pattern=17), 'crayon_green': dict(color='#5f9a4a'), 'crayon_red': dict(color='#c4574a'), 'crayon_blue': dict(color='#4d78b0'), 'blue_wood': dict(color='#7fb4d6', pattern=16, gloss=.3),
+    'sheet': dict(color='#efeade', pattern=17), 'blanket': dict(color='#a893cf', pattern=4), 'blue_enamel': dict(color='#6ea6cc', gloss=.85), 'yellow_paint_dull': dict(color='#e3b645', gloss=.4), 'ball': dict(color='#d64b38', pattern=5, gloss=.6),
+    'bath_enamel': dict(color='#f3f0e8', gloss=1.), 'soap': dict(color='#e8d9a8', gloss=.5), 'glass_back': dict(color='#aab4bd', gloss=1.), 'white_shiny': dict(color='#f4f0e6', gloss=.8), 'cardboard': dict(color='#b18d5e'), 'cardboard_dark': dict(color='#8f6f49'), 'tape': dict(color='#cdb684', gloss=.5),
+    'wood_old': dict(color='#93724c', pattern=16), 'jar_green': dict(color='#7f9a80', gloss=1.), 'jar_red': dict(color='#c2574a', gloss=1.), 'jar_honey': dict(color='#b9852f', gloss=1.), 'jar_empty': dict(color='#b9cbc8', gloss=1.),
+    'enamel_old': dict(color='#dfd8c6', gloss=.5, pattern=22), 'copper': dict(color='#c0764a', pattern=18, gloss=.6), 'ember': dict(color='#e8702c', lampGlow=.5), 'lamp_glass': dict(color='#ffe6bf', lampGlow=.8), 'trim': dict(color='#ece6d8', gloss=.35),
+    'curtain_lilac': dict(color='#b4a2d6', pattern=17), 'curtain_cream': dict(color='#eadcb8', pattern=17), 'door_blue': dict(color='#6aabd9', gloss=.45), 'door_white': dict(color='#ebe5d6', gloss=.4),
+    'stone': dict(color='#c9bfab', pattern=6), 'brick': dict(color='#a5523e', pattern=15), 'round_glass': dict(color='#26323f', gloss=1., pattern=7),
+}

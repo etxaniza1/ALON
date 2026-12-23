@@ -20,7 +20,7 @@ export class AssetLoader {
   private readonly textures = new Map<TextureKey, Texture>();
 
   async loadAll(onProgress: (fraction: number) => void): Promise<void> {
-    const gltf = new GLTFLoader(), images = new TextureLoader();
+    const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), images = new TextureLoader();
     const models = Object.entries(MANIFEST.models) as [ModelKey, string][];
     const textures = Object.entries(MANIFEST.textures) as [TextureKey, string][];
     const total = models.length + textures.length;

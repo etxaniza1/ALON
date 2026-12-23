@@ -41,7 +41,7 @@ if (!only || only === 'house') {
     lights: [...HOUSE_LAMPS.map((l) => ({ ...l, channel: 1, down: false })), { ...HOUSE_TV, channel: 2, down: false }],
   });
   parts.forEach((n, i) => { n.light = light[i]; });
-  writeGlb(`${OUT}/house.glb`, [...parts, ...colliders, ...buildMeadow()]);
+  writeGlb(`${OUT}/house.glb`, [...parts, ...colliders, ...buildMeadow()], true);
   writeFileSync('src/world/hills/houseAnchors.json', `${JSON.stringify(anchors, null, 2)}\n`);
 }
 if (!only || only === 'corridor') {

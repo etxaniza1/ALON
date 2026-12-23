@@ -85,3 +85,24 @@ export const GLSL_CLOUD_SHADE = /* glsl */ `
     return 1.0 - uCloudShade * smoothstep(0.52, 0.72, n);
   }
 `;
+
+/** What things are made of, for the materials whose light was computed offline. Needs GLSL_NOISE. */
+export const GLSL_SURFACES = /* glsl */ `
+/** Sawn from a trunk that lay along 'along'. */
+float woodGrain(float along, vec2 across) {
+  float bow = vnoise(vec2(along * 1.1, across.x * 3.0 + across.y * 2.0)), wide = vnoise(across * 7.0 + 5.0);
+  float ring = length(across + vec2(0.37, 0.61)) * 30.0 + bow * 5.0 + wide * 3.2 + along * 0.5, w = fwidth(ring), f = fract(ring);
+  float late = smoothstep(0.2, 0.9, f) * (1.0 - smoothstep(0.9, 1.0, f)) * (0.35 + 0.9 * hash12(vec2(floor(ring), 7.0)));
+  vec2 t = vec2(along * 9.0, (across.x + across.y * 1.3) * 340.0);
+  float fibre = (vnoise(t) - 0.5) * (1.0 - smoothstep(0.4, 1.4, fwidth(t.y)));
+  return 1.05 - 0.2 * mix(late, 0.38, smoothstep(0.35, 1.0, w)) + 0.24 * fibre + 0.12 * (bow - 0.5);
+}
+/** A small picture of a window, with its cross, held by whatever is polished. */
+float windowIn(vec3 r) {
+  vec2 pane = abs(r.xz / max(0.12, r.y + 0.35) - vec2(0.55, 0.5));
+  return (1.0 - smoothstep(0.26, 0.32, pane.x)) * (1.0 - smoothstep(0.34, 0.4, pane.y)) * smoothstep(0.012, 0.03, min(pane.x, pane.y)) * step(0.0, r.y);
+}
+/** Metal has no colour but that of what it reflects: the light above, the dark under it. */
+float metalSees(vec3 r, float polish, float picture) {
+  return mix(0.18, 0.95, smoothstep(-0.35, 0.8, r.y)) - 0.35 * smoothstep(0.3, 0.0, abs(r.y - 0.62)) * polish + 0.35 * smoothstep(0.8, 0.98, r.y) * polish + 0.9 * picture;
+}`;

@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { HOUSE } from '../world/hills/houseSite.ts';
 import { SITE } from '../world/hills/site.ts';
-import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, GLSL_TORCH, MAX_BLOBS, glslSoil, shared } from './shared.ts';
+import { GLSL_AIR, GLSL_CLOUD_SHADE, GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, MAX_BLOBS, glslSoil, shared } from './shared.ts';
 
 type Uniforms = Record<string, IUniform>;
 
@@ -341,6 +341,10 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
       uniform float uDoorway;
       ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}
 
+      /** How much this point shines. What paints the walls may change it. */
+      float shine = 0.0;
+      ${GLSL_SURFACES}
+
       ${look.glsl.replaceAll('OUTSIDE', look.outside)}
 
       void main() {
@@ -349,6 +353,7 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
         vec3 toEye = normalize(cameraPosition - vWorld);
         int kind = int(vMisc.z * 255.0 + 0.5);
         vec3 albedo = vTint;
+        shine = vMisc.w;
         if (kind == 1) {
           albedo = shellColor(p, n);
           albedo *= 0.93 + 0.1 * vnoise(p.xy * 5.0 + p.z * 4.0) ;
@@ -382,6 +387,27 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
           float row = floor(p.y / 0.085), side = (abs(n.x) > 0.5 ? p.z : p.x) + mod(row, 2.0) * 0.11;
           vec2 b = vec2(fract(side / 0.22), fract(p.y / 0.085));
           albedo *= (0.75 + 0.4 * hash12(vec2(floor(side / 0.22), row))) * mix(0.6, 1.0, smoothstep(0.0, 0.05, b.x) * smoothstep(0.0, 0.14, b.y));
+        } else if (kind == 16) {
+          albedo *= woodGrain(p.x, p.yz);
+        } else if (kind == 19) {
+          albedo *= woodGrain(p.y, p.xz);
+        } else if (kind == 20) {
+          albedo *= woodGrain(p.z, p.xy);
+        } else if (kind == 17) {
+          // Woven: threads close by, and from further away only a surface that is not quite even.
+          vec2 t = (abs(n.y) > 0.6 ? p.xz : abs(n.x) > 0.6 ? p.zy : p.xy) * 420.0;
+          float close_ = 1.0 - smoothstep(0.25, 0.9, max(fwidth(t.x), fwidth(t.y)));
+          albedo *= 1.0 + (0.16 * sin(t.x * 3.1416) * sin(t.y * 3.1416) + 0.1 * (vnoise(t * 0.7) - 0.5)) * close_;
+          albedo *= 0.9 + 0.2 * vnoise((p.xz + p.y) * 9.0);
+        } else if (kind == 21) {
+          // A worktop with flecks in it.
+          vec2 t = (abs(n.y) > 0.6 ? p.xz : p.xy + p.z) * 210.0;
+          float speck = smoothstep(0.68, 0.76, vnoise(t)) * 0.2 - smoothstep(0.7, 0.78, vnoise(t * 0.8 + 31.0)) * 0.16;
+          albedo *= 1.0 - speck * (1.0 - smoothstep(0.3, 1.1, max(fwidth(t.x), fwidth(t.y))));
+        } else if (kind == 22) {
+          // Enamel that has been damp for years.
+          float rust = smoothstep(0.56, 0.72, vnoise(vec2(atan(p.x - 4.75, p.z - 0.55) * 5.0, p.y * 6.0)) * (1.1 - 0.35 * (p.y + 2.5)) + 0.18 * vnoise(p.xy * 60.0 + p.z * 50.0));
+          albedo = mix(albedo * (0.86 + 0.16 * vnoise(p.xy * 9.0 + p.z * 7.0)), vec3(0.26, 0.11, 0.045), rust); shine *= 1.0 - rust;
         }
 
         vec4 L = vLight * vLight * 4.0;
@@ -394,7 +420,14 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 4.0);
         vec3 r = reflect(-toEye, n);
         float window_ = smoothstep(0.82, 0.97, r.y) * 0.5 + pow(max(0.0, dot(r, uSunDirection)), 60.0) * outside * 1.6;
-        color += light * vMisc.w * (fres * 0.3 + window_ * 0.35);
+        // Indoors it also holds a small picture of a window, with its cross.
+        float picture = windowIn(r) * (1.0 - outside);
+        if (kind == 18) {
+          // Metal has no colour but that of what it reflects: the light above, the dark under it.
+          color = light * mix(albedo, vec3(1.0), fres * 0.6) * metalSees(r, shine, picture) * (0.94 + 0.1 * vnoise(p.xz * 40.0 + p.y * 200.0) * (1.0 - shine));
+        } else {
+          color += light * shine * (fres * 0.34 + window_ * 0.3 + picture * 0.42 * shine);
+        }
         if (kind == 7) color = mix(vec3(0.02, 0.028, 0.036), vec3(0.5, 0.72, 0.95) * 0.8, clamp(0.12 + fres + max(0.0, r.y) * 0.35, 0.0, 1.0));
 
         color += vTint * vMisc.x * uLamps * 1.5;

@@ -31,6 +31,12 @@ const SHOTS: Record<string, string> = {
   door: `${begin} alon.go(0, 7.2, 0, -0.05)`,
   dooropen: `${begin} alon.game.hills.house.frontDoor.set(1); alon.go(0.1, 6.2, 0, -0.05)`,
   living: `${begin} alon.go(0.75, 3.3, 1.0, -0.12, 6.25)`,
+  // Its things, from as near as one gets: the set, the shelf with the clock, a place laid at the table, the hob, the sinks, the bed.
+  h_set: `${begin} alon.go(-3.1, 1.25, 0.1, -0.22, 6.25)`, h_clock: `${begin} alon.go(-1.35, 1.1, 0, -0.3, 6.25)`, h_sofa: `${begin} alon.go(-2.5, 1, 2.75, -0.35, 6.25)`, h_table: `${begin} alon.go(2.2, 2.9, -1.2, -0.75, 6.25)`,
+  h_hob: `${begin} alon.go(3.4, 1.15, 0, -0.45, 6.25)`, h_sink: `${begin} alon.go(3.95, 1.6, -1.6, -0.5, 6.25)`, h_fridge: `${begin} alon.go(1.9, 1.7, 0, -0.15, 6.25)`, h_basin: `${begin} alon.go(2.7, -2.4, -0.1, -0.35, 6.25)`,
+  h_toilet: `${begin} alon.go(1.7, -2.1, 0.1, -0.6, 6.25)`, h_tub: `${begin} alon.go(3.5, -1.9, -1.4, -0.6, 6.25)`, h_bed: `${begin} alon.go(-3.2, -2.3, 0.75, -0.45, 6.25)`, h_night: `${begin} alon.go(-3.05, -3.7, 0.45, -0.5, 6.25)`,
+  h_fork: `${begin} alon.go(2.95, 3.02, 0, -0.95, 6.25); alon.game.input.crouch = true; alon.run(1)`,
+  h_coat: `${begin} alon.go(-0.4, 3.1, -1.9, -0.2, 6.25)`,
   livingback: `${begin} alon.go(-4.6, 0.3, -2.5, -0.1, 6.25)`,
   sofa: `${begin} alon.game.events.emit('station:taken', { id: 'sofa' }); alon.run(1)`,
   kitchen: `${begin} alon.go(0.9, 1.6, -1.57, -0.12, 6.25)`,

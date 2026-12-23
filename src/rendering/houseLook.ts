@@ -42,19 +42,23 @@ export const HOUSE_LOOK = {
       if (n.y < -0.6) return vec3(0.84, 0.81, 0.72) * (0.95 + 0.07 * grime);
       if (n.y > 0.6) {
         vec2 q = bed ? p.zx : p.xz;
-        if (kitchen) { vec2 t = floor(p.xz * 2.5); return mix(vec3(0.8, 0.76, 0.64), vec3(0.24, 0.4, 0.37), mod(t.x + t.y, 2.0)) * (0.86 + 0.2 * vnoise(p.xz * 5.0)); }
-        if (bath) { vec2 t = abs(fract(p.xz * 5.0) - 0.5); return mix(vec3(0.76, 0.79, 0.75), vec3(0.42, 0.5, 0.5), smoothstep(0.45, 0.48, max(t.x, t.y))); }
+        if (kitchen) { vec2 t = floor(p.xz * 2.5), j = abs(fract(p.xz * 2.5) - 0.5); float gap = smoothstep(0.488, 0.496, max(j.x, j.y)); shine = 0.55 * (1.0 - gap) * (0.6 + 0.5 * vnoise(p.xz * 3.0)); return (1.0 - 0.4 * gap) * mix(vec3(0.8, 0.76, 0.64), vec3(0.24, 0.4, 0.37), mod(t.x + t.y, 2.0)) * (0.86 + 0.2 * vnoise(p.xz * 5.0)); }
+        if (bath) { vec2 t = abs(fract(p.xz * 5.0) - 0.5); shine = 0.6 * (1.0 - smoothstep(0.44, 0.47, max(t.x, t.y))); return (0.93 + 0.12 * hash12(floor(p.xz * 5.0))) * mix(vec3(0.76, 0.79, 0.75), vec3(0.42, 0.5, 0.5), smoothstep(0.45, 0.48, max(t.x, t.y))); }
         vec2 b = vec2(q.x * 7.0, q.y * 0.5 + hash12(vec2(floor(q.x * 7.0), 1.0)) * 7.0);
         float seam = min(smoothstep(0.0, 0.05, fract(b.x)), smoothstep(0.0, 0.006, fract(b.y)));
-        return mix(vec3(0.4, 0.21, 0.09), vec3(0.56, 0.32, 0.15), hash12(floor(b)) * 0.7 + 0.3 * vnoise(vec2(q.x * 30.0, q.y * 2.0))) * mix(0.45, 1.0, seam);
+        shine = 0.32 * seam;
+        float one = hash12(floor(b));
+        return mix(vec3(0.4, 0.21, 0.09), vec3(0.56, 0.32, 0.15), one * 0.8 + 0.1) * woodGrain(q.y + one * 9.0, vec2(q.x + floor(b.x) * 0.31, one * 2.0)) * mix(0.45, 1.0, seam);
       }
       vec3 c;
       if (kitchen) {
         vec2 t = abs(fract(vec2(u, h) * 7.0) - 0.5);
-        c = h < 1.42 ? mix(vec3(0.8, 0.8, 0.7), vec3(0.52, 0.56, 0.5), smoothstep(0.44, 0.47, max(t.x, t.y))) : vec3(0.72, 0.74, 0.58);
+        shine = h < 1.42 ? 0.75 * (1.0 - smoothstep(0.42, 0.45, max(t.x, t.y))) : 0.0;
+        c = h < 1.42 ? (0.95 + 0.08 * hash12(floor(vec2(u, h) * 7.0))) * mix(vec3(0.8, 0.8, 0.7), vec3(0.52, 0.56, 0.5), smoothstep(0.44, 0.47, max(t.x, t.y))) : vec3(0.72, 0.74, 0.58);
       } else if (bath) {
         vec2 t = abs(fract(vec2(u, h) * 6.0) - 0.5);
-        c = h < 1.5 ? mix(vec3(0.6, 0.76, 0.76), vec3(0.8, 0.8, 0.74), smoothstep(0.455, 0.475, max(t.x, t.y))) : PAINT;
+        shine = h < 1.5 ? 0.75 * (1.0 - smoothstep(0.43, 0.46, max(t.x, t.y))) : 0.0;
+        c = h < 1.5 ? (0.93 + 0.12 * hash12(floor(vec2(u, h) * 6.0))) * mix(vec3(0.6, 0.76, 0.76), vec3(0.8, 0.8, 0.74), smoothstep(0.455, 0.475, max(t.x, t.y))) : PAINT;
       } else {
         // Paper. Where the light has always fallen it has gone pale.
         float stripe = smoothstep(0.42, 0.44, abs(fract(u * 5.5) - 0.5));

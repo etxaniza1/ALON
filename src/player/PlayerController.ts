@@ -136,6 +136,11 @@ export class PlayerController {
 
     const was = this.grounded;
     this.grounded = this.character.computedGrounded() && this.velocity.y <= 0;
+    if (this.grounded && m.y > wish.y * 0.5) {
+      // Pressed against something upright, the controller can take it for the ground, and one would hang from a door.
+      const free = this.physics.footing(this.feet.x, this.feet.y + P.radius, this.feet.z, P.radius * 0.85, 0.5, this.collider);
+      if (free > 0.3) { this.grounded = false; this.feet.y += wish.y; }
+    }
     if (this.grounded) {
       if (!was && this.fall > 1.8) {
         this.events.emit('player:land', { surface, speed: this.fall });

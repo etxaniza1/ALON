@@ -1,12 +1,13 @@
 import { DESKS, DRAWN, EMPTY, END, GATE, LAMPS, LEGS, LEG_IDS, ROOM, ROOM_WINDOWS, SHUT, TUCKED, TWICE, WINDOWS, at, wall, type LegId } from '../../src/world/corridor/layout.ts';
 import type { BakeLight } from './bake.ts';
+import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
-import { Lot, boxed, ellipsoid, limb, make, metal, set, sheet, span, sphere } from './kit.ts';
+import { Lot, boxed, limb, make, metal, set, sheet, span, sphere } from './kit.ts';
 import { emptyMesh, filterTriangles, merge, meshSdf, type Mesh } from './mesher.ts';
 import { C } from './palette.ts';
 import * as T from './schoolThings.ts';
-import { blend, box, cut, cylinderZ, union, type Sdf } from './sdf.ts';
-import { brick, pipe, sheetY, shift, spin, surround, wallFace } from './solid.ts';
+import { box, cut, cylinderZ, union, type Sdf } from './sdf.ts';
+import { brick, pipe, sheetY, wallFace } from './solid.ts';
 
 /** Behind the blue door: the hall of the house going on for too long, and the school it ends in. */
 
@@ -50,20 +51,17 @@ const shells = (): { twice: Mesh; rest: GlbNode[] } => {
 
 // ---------------------------------------------------------------- what is in it, each at the origin facing +Z
 
-const GLOW = '#ffe2b0';
+const made = crafted('house.bin.gz');
 const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r = 0.006): Sdf => box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, r);
 
-const dome = merge(spin([[0, -0.075], [0.07, -0.07], [0.12, -0.05], [0.155, -0.012], [0.16, 0]], { color: GLOW, lampGlow: 0.9 }, 24), spin([[0.15, -0.012], [0.178, -0.014], [0.182, 0.006], [0.17, 0.012]], { color: C.white, gloss: 0.4 }, 24));
+const dome = made('dome');
 
 /** Round a door, standing out from the wall behind it. */
-const white = { color: C.white, gloss: 0.3 }, brass = { color: C.butter, gloss: 0.9 };
-const casing = (half: number, h: number): Mesh => merge(brick(-half - 0.085, -half, 0, h + 0.085, 0, 0.035, white, 0.01), brick(half, half + 0.085, 0, h + 0.085, 0, 0.035, white, 0.01), brick(-half, half, h, h + 0.085, 0, 0.035, white, 0.01));
-const knob = (x: number): Mesh => merge(shift(brick(-0.028, 0.028, -0.09, 0.09, 0, 0.006, brass, 0.002), x, 0.97, 0.016), pipe([[x, 1, 0.016], [x, 1, 0.065]], 0.011, brass, 10), make(0.012, [x - 0.05, 0.95, 0.03, x + 0.05, 1.05, 0.12], [ellipsoid(x, 1, 0.078, 0.032, 0.032, 0.026), brass]));
+const white = { color: C.white, gloss: 0.3 };
 /** The doors of the house, all the same one. */
-const homeDoor = merge(casing(0.41, 2.01), brick(-0.405, 0.405, 0.008, 2, -0.03, 0.006, white, 0.003), ...([[0.16, 0.86], [0.98, 1.86]] as const).flatMap(([y0, y1]) => [shift(surround(0.275, (y1 - y0) / 2, 0.022, 0.004, 0.02, white, 0.006), 0, (y0 + y1) / 2, 0), brick(-0.24, 0.24, y0 + 0.035, y1 - 0.035, 0.004, 0.014, white, 0.006)]),
-  brick(-0.405, -0.3, 0.008, 2, 0.0, 0.016, white, 0.003), brick(0.3, 0.405, 0.008, 2, 0.0, 0.016, white, 0.003), knob(0.35));
+const homeDoor = made('home_door');
 /** The one from the house, or another like it. */
-export const coat = make(0.02, [-0.36, 0.45, -0.05, 0.36, 1.3, 0.3], [blend(0.09, (x, y, z) => ellipsoid(0, 0.86, 0.11, 0.17 + 0.14 * Math.max(0, 1.2 - y), 0.38, 0.08)(x, y, z), limb(-0.12, 1.12, 0.1, -0.22, 0.76, 0.12, 0.058, 0.05), limb(0.12, 1.12, 0.1, 0.21, 0.74, 0.12, 0.058, 0.05), ellipsoid(0, 1.2, 0.07, 0.1, 0.1, 0.07)), { color: C.butter, gloss: 0.5 }]);
+export const coat = made('coat_hung');
 /** Two leaves full of light. What is behind the glass cannot be made out. Each is hung at x = 0 and goes towards `s`. */
 const DOOR = { color: '#5f7a86', gloss: 0.4 }, GLASS = { color: '#fff6e2', dayGlow: 1, pattern: 12 }, STEEL = { color: metal, gloss: 0.9 };
 const lastLeaf = (s: 1 | -1): Mesh => {
@@ -140,7 +138,7 @@ const buildSets = (): { twice: Mesh; rest: GlbNode[]; solids: GlbNode[] } => {
   const inside = classroom(), rest = LEG_IDS.filter((id) => !TWICE.includes(id));
   return {
     twice: merge(...TWICE.flatMap((id) => rooms[id].seen)),
-    rest: [...rest.map((id) => ({ name: `set_${id}`, mesh: merge(...rooms[id].seen), error: 0.003 })), ...inside.nodes],
+    rest: [...rest.map((id) => ({ name: `set_${id}`, mesh: merge(...rooms[id].seen), error: 0.0012 })), ...inside.nodes],
     solids: [{ name: 'set', mesh: merge(...rest.flatMap((id) => rooms[id].solid)) }, ...inside.solids],
   };
 };
@@ -186,7 +184,7 @@ export const buildCorridor = (): CorridorParts => {
     shells: walls.rest.map((n) => ({ ...n, ...rigid })), solids: things.solids, sets: things.rest.filter((n) => n.name !== 'chairs_drawn'),
     // Whatever does not stay where it is only receives light.
     moving: [...things.rest.filter((n) => n.name === 'chairs_drawn'), ...([-1, 1] as const).map((s) => ({ name: s < 0 ? 'last_right' : 'last_left', mesh: set(lastLeaf(s), END.x - s * END.half, END.z), pivot: [END.x - s * END.half, 0, END.z] as [number, number, number], error: 0.002 })),],
-    twice: [{ name: 'twice_shell', mesh: walls.twice, ...rigid }, { name: 'twice_set', mesh: things.twice, error: 0.003 }],
+    twice: [{ name: 'twice_shell', mesh: walls.twice, ...rigid }, { name: 'twice_set', mesh: things.twice, error: 0.0012 }],
     gate: { name: 'gate', mesh: set(gate(), 0, 0, Math.PI / 2), pivot: [0, 0, -GATE.half], error: 0.002 },
     lights: LIGHTS,
   };

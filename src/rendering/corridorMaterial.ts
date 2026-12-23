@@ -1,7 +1,7 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
 import { AREAS, PANES } from '../world/school/layout.ts';
-import { GLSL_NOISE, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
+import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** The parts of the light behind the blue door. Baked apart, so each can be changed without the others. */
 export class CorridorLighting {
@@ -76,7 +76,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     fragmentShader: /* glsl */ `
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
       uniform vec3 uShift, uLamps, uTubes, uOutside, uBeyond; uniform vec2 uOut, uPassing;
-      ${GLSL_NOISE} ${GLSL_TORCH}
+      ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH}
       ${school ? SUNSHINE : ''}
 
       // Metres walked from the blue door.
@@ -215,7 +215,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         else if (kind == 23) { float a = abs(p.z - 5.2), z = min(abs(a - 0.36), abs(a - 0.33)); albedo *= 0.8 + 0.3 * vnoise(p.xz * 60.0); albedo = mix(vec3(0.62, 0.52, 0.3), albedo, smoothstep(0.004, 0.008, z)); vec2 k = abs(fract(vec2(p.x * 2.4, a * 2.4 + 0.5)) - 0.5); albedo = mix(albedo, vec3(0.12, 0.16, 0.2), step(k.x + k.y, 0.2) * step(a, 0.28)); }
         // Where on the sheet it is, is told by its colour.
         else if (kind >= 30) albedo = drawing(vTint.rg - 0.5, float(kind - 30));
-        else if (kind == 6) { albedo *= 0.8 + 0.34 * vnoise(vec2(p.x * 3.0 + p.z * 5.0, p.y * 14.0)); }
+        else if (kind == 6) { albedo *= (n.y > 0.6 ? woodGrain(p.x, p.zy) : woodGrain(p.y, p.xz)) * (0.9 + 0.16 * vnoise(p.xz * 3.0 + p.y)); }
         else if (kind == 9) { albedo *= 0.72 + 0.42 * vnoise(p.xy * 6.0 + p.z * 5.0); }
 
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
@@ -225,7 +225,10 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         light += torchLight(vWorld, n);
         vec3 color = albedo * light;
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 4.0);
-        color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, reflect(-toEye, n).y));
+        vec3 r = reflect(-toEye, n);
+        float picture = windowIn(r);
+        if (kind == 18 || kind == 0 && gloss > 0.88) color = light * mix(albedo, vec3(1.0), fres * 0.6) * metalSees(r, gloss, picture);
+        else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
         color += vTint * vMisc.x * ${school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(-toEye) * 1.05;
         else if (kind == 12) {
