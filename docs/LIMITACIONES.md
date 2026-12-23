@@ -1,9 +1,9 @@
 # Limitaciones conocidas 
 
-- **Rendimiento en dispositivos reales.** Medido solo en una RTX 3060 Ti, en calidad alta a 1920×1080: unos 3 ms por fotograma en el prado. En The Burrows, a 1024×768, entre 1 y 2 ms. El primer paso de un mundo a otro cuesta un fotograma de unos 35 ms. No se ha medido en móviles ni en gráficas integradas. El juego baja la resolución solo si va lento, y hay tres calidades.
+- **Rendimiento en dispositivos reales.** Medido solo en una RTX 3060 Ti, en calidad alta a 1920×1080: unos 3 ms por fotograma en el prado. En The Burrows, a 1024×768, entre 1 y 2 ms. El primer paso de un mundo a otro cuesta un fotograma de unos 35 ms. No se ha medido en móviles ni en gráficas integradas. El juego baja la resolución solo si va lento, y hay tres calidades. Esas cifras son anteriores a los seres nuevos: con ellos falta medirlo en un equipo con tarjeta gráfica.
 - **Sonido.** Está comprobado que ningún sonido sale roto, mudo o saturado, y que cada uno se lanza cuando debe. Cómo suena de verdad lo tiene que juzgar una persona.
 - **iPhone.** Safari no permite pantalla completa en páginas; la opción no aparece. No se ha probado en un iPhone real.
-- **Descarga.** Unos 6,3 MB al empezar, de los que 1,7 son el motor de físicas, y otros 4,3 al acercarse por primera vez al segundo mundo (medido en la web, que comprime los modelos).
+- **Descarga.** Comprimido: unos 6,5 MB al empezar, de los que 1,7 son el motor de físicas; otros 7 detrás del título, con los seres de las colinas, sin que nadie espere por ellos; y otros 10 al acercarse por primera vez al segundo mundo (calculado sobre los ficheros compilados).
 - **Mundos.** Existen The Hills y The Burrows. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
 - **Manos.** Las herramientas se ven en primera persona, pero sin manos que las sujeten.
 - **Seres.** No tienen expresión facial: no la necesitan, pero tampoco podrían. El animal solo tiene animación de andar; quieto, respira y mueve la cabeza sobre un paso detenido. La que repara no sale del segundo mundo. En el terreno inclinado los pies no se adaptan a la pendiente.
