@@ -1,6 +1,7 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
-import { CORRIDOR_Y, END, LEGS, LEG_IDS, TURNS } from '../world/corridor/layout.ts';
-import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
+import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
+import { AREAS, PANES } from '../world/school/layout.ts';
+import { GLSL_NOISE, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** The parts of the light behind the blue door. Baked apart, so each can be changed without the others. */
 export class CorridorLighting {
@@ -14,15 +15,51 @@ export class CorridorLighting {
   readonly passing = { value: new Vector2(0, 0) };
 }
 
+/** The same for the school. `lamps` are the ones of its tables and its way in, `beyond` is the sun in the yard. */
+export class SchoolLighting extends CorridorLighting {
+  override readonly lamps = new Color(1.5, 1.26, 0.95);
+  override readonly tubes = new Color(0.9, 0.98, 0.93);
+  override readonly outside = new Color(1.0, 1.06, 1.1);
+  override readonly beyond = new Color(1.75, 1.6, 1.3);
+}
+
 const f = (n: number): string => n.toFixed(3);
+
+const { yard: Y } = AREAS, SUN = SUN_DIRECTION;
+/** The sun comes over the walls of the yard, and through the panes round it onto the floor behind them. */
+const SUNSHINE = /* glsl */ `
+  float past(float d) { return smoothstep(-0.02, 0.02 + fwidth(d), d); }
+  float pane(float u, float y) { return past(y - ${f(PANES.y0 + 0.05)}) * past(${f(PANES.y1 - 0.05)} - y) * past(abs(u) - 0.024) * past(${f(PANES.half - 0.05)} - abs(u)); }
+  float sunny(vec3 p, vec3 n) {
+    const vec3 S = vec3(${f(SUN.x)}, ${f(SUN.y)}, ${f(SUN.z)});
+    float d = max(0.0, dot(n, S));
+    if (d <= 0.0) return 0.0;
+    if (p.x > ${f(Y.x0 - 0.15)} && p.x < ${f(Y.x1 + 0.15)} && p.z > ${f(Y.z0 - 0.15)} && p.z < ${f(Y.z1 + 0.15)} && p.y < 9.0) {
+      vec2 t = max(vec2(0.0), vec2(${f(Y.x1)} - p.x, ${f(Y.z1)} - p.z)) / S.xz;
+      return d * past(p.y + S.y * min(t.x, t.y) - ${f(Y.h + 0.09)});
+    }
+    vec3 q = vec3(0.0);
+    if (p.x < ${f(Y.x0)} && p.x > ${f(AREAS.west.x0 - 0.02)}) {
+      q = p + S * ((${f(Y.x0 - 0.1)} - p.x) / S.x);
+      float u = 9.0; ${PANES.z.map((z) => `u = min(u, abs(q.z - ${f(z)}));`).join(' ')}
+      if (q.z > ${f(Y.z0)} && q.z < ${f(Y.z1)}) return d * pane(u, q.y);
+    }
+    if (p.z < ${f(Y.z0)} && p.z > ${f(AREAS.south.z0 - 0.02)} && p.x > ${f(AREAS.south.x0 - 0.02)} && p.x < ${f(AREAS.south.x1 + 0.02)}) {
+      q = p + S * ((${f(Y.z0 - 0.1)} - p.z) / S.z);
+      float u = 9.0; ${PANES.x.map((x) => `u = min(u, abs(q.x - ${f(x)}));`).join(' ')}
+      if (q.x > ${f(Y.x0)} && q.x < ${f(Y.x1)}) return d * pane(u, q.y);
+    }
+    return 0.0;
+  }`;
 
 /**
  * Everything built behind the blue door. `shift` is where its origin is: the first of it is drawn a
  * second time under the house, and has to look exactly the same there.
  */
-export const createCorridorMaterial = (light: CorridorLighting, shift = new Vector3(0, CORRIDOR_Y, 0)): ShaderMaterial =>
+export const createCorridorMaterial = (light: CorridorLighting, shift = new Vector3(0, CORRIDOR_Y, 0), school = false): ShaderMaterial =>
   new ShaderMaterial({
-    name: 'corridor',
+    name: school ? 'school' : 'corridor',
+    ...(school ? { defines: { SCHOOL: '' } } : {}),
     uniforms: {
       ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing,
     },
@@ -40,6 +77,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
       uniform vec3 uShift, uLamps, uTubes, uOutside, uBeyond; uniform vec2 uOut, uPassing;
       ${GLSL_NOISE} ${GLSL_TORCH}
+      ${school ? SUNSHINE : ''}
 
       // Metres walked from the blue door.
       float walked(vec2 p) {
@@ -49,8 +87,14 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
           const lo = [Math.min(ax, bx) - w, Math.min(az, bz) - w], hi = [Math.max(ax, bx) + w, Math.max(az, bz) + w], n = Math.abs(bx - ax) + Math.abs(bz - az);
           return `if (p.x > ${f(lo[0]! - 0.5)} && p.y > ${f(lo[1]! - 0.5)} && p.x < ${f(hi[0]! + 0.5)} && p.y < ${f(hi[1]! + 0.5)}) s = max(s, ${f(s)} + clamp((${along ? `p.x - ${f(ax)}` : `p.y - ${f(az)}`}) * ${f(Math.sign(along ? bx - ax : bz - az))}, 0.0, ${f(n)}));`;
         }).join('\n        ')}
+        if (p.x > ${f(ROOM.x0 - 0.25)} && p.y > ${f(ROOM.z0 - 0.3)} && p.y < ${f(ROOM.z1 + 0.3)}) s = ${f(ROOM.s)};
+        #ifdef SCHOOL
+        s = 100.0;
+        #endif
         return s;
       }
+      // Joints between tiles, that melt away before they are too thin to draw.
+      float joint(vec2 t, float thick) { vec2 e = abs(fract(t) - 0.5); float f = max(fwidth(t.x), fwidth(t.y)); return mix(smoothstep(0.5 - thick - f, 0.5 - thick + f * 0.5 + 0.004, max(e.x, e.y)), thick * 4.0, smoothstep(0.12, 0.5, f)); }
       float edge(float d) { return smoothstep(0.0, 0.004 + fwidth(d), d); }
 
       // The hall upstairs, as it is upstairs.
@@ -76,14 +120,16 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         return mix(vec3(0.4, 0.21, 0.09), vec3(0.56, 0.32, 0.15), hash12(floor(b)) * 0.7 + 0.3 * vnoise(vec2(q.x * 30.0, q.y * 2.0))) * mix(0.45, 1.0, seam);
       }
       vec3 lino(vec2 q) {
-        vec2 t = q * 2.0, c = floor(t), e = abs(fract(t) - 0.5);
+        vec2 t = q * 2.0, c = floor(t);
         vec3 a = mix(vec3(0.5, 0.52, 0.44), vec3(0.42, 0.46, 0.4), mod(c.x + c.y, 2.0)) * (0.93 + 0.1 * hash12(c));
         a = mix(a, vec3(0.62, 0.6, 0.5), step(0.8, vnoise(q * 75.0)) * 0.5);
-        return a * mix(1.0, 0.72, smoothstep(0.485, 0.495, max(e.x, e.y))) * (0.86 + 0.18 * vnoise(q * 1.3));
+        return a * mix(1.0, 0.72, joint(t, 0.01)) * (0.86 + 0.18 * vnoise(q * 1.3));
       }
       /** A meadow, and on it, a long way off, one house. It stays where it is while the window goes by. */
       vec3 meadow(vec3 d) {
-        vec3 e = cameraPosition - uShift; float t = (-150.0 - e.x) / min(d.x, -0.02);
+        // The same one on either side of the building.
+        vec3 e = cameraPosition - uShift; if (d.x > 0.0) { e.x = -90.0 - e.x; d.x = -d.x; }
+        float t = (-150.0 - e.x) / min(d.x, -0.02);
         vec2 q = vec2(e.z + d.z * t, e.y + d.y * t), k = vec2(e.z + d.z * t * 2.2, e.y + d.y * t * 2.2);
         vec3 c = mix(vec3(0.62, 0.8, 0.95), vec3(0.2, 0.46, 0.88), smoothstep(0.0, 75.0, q.y));
         float puff = vnoise(k * vec2(0.012, 0.03)) * 0.65 + vnoise(k * vec2(0.035, 0.08)) * 0.35;
@@ -97,6 +143,34 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         house = mix(house, vec3(0.1, 0.12, 0.14), step(abs(abs(h.x) - 2.6), 0.6) * step(abs(h.y - 1.6), 0.55));
         c = mix(house, c, step(h.y < 2.7 ? 4.6 : 5.0, abs(h.x)) + step(roof, h.y) - step(h.y < 2.7 ? 4.6 : 5.0, abs(h.x)) * step(roof, h.y));
         return mix(grass, c, edge((q.y - top) * 0.6));
+      }
+
+      /** What children draw. All of them have drawn the same. */
+      vec3 drawing(vec2 q, float id) {
+        q += 0.02 * (vec2(vnoise(q * 9.0 + id), vnoise(q * 9.0 - id)) - 0.5) + 0.05 * (vec2(hash12(vec2(id, 3.0)), hash12(vec2(id, 5.0))) - 0.5);
+        float wax = 0.72 + 0.4 * vnoise(q * vec2(26.0, 90.0) + id * 7.0), top = -0.18 + 0.3 * exp(-pow((q.x - 0.1) * 2.6, 2.0));
+        vec3 c = vec3(0.9, 0.86, 0.75);
+        c = mix(c, vec3(0.42, 0.62, 0.84), 0.55 * wax * step(0.52, q.y + 0.08 * vnoise(q * 14.0 + id)));
+        c = mix(c, vec3(0.2, 0.46, 0.1) * wax, smoothstep(0.02, 0.0, q.y - top));
+        vec2 h = q - vec2(0.1, top - 0.01);
+        c = mix(c, vec3(0.62, 0.2, 0.14) * wax, step(abs(h.x), 0.19 - max(0.0, h.y - 0.17) * 1.3) * step(0.17, h.y) * step(h.y, 0.32));
+        c = mix(c, vec3(0.2, 0.17, 0.16), step(abs(max(abs(h.x) - 0.14, abs(h.y - 0.085) - 0.085)), 0.008));
+        c = mix(c, vec3(0.16, 0.34, 0.6), step(abs(h.x), 0.03) * step(abs(h.y - 0.05), 0.05));
+        // In one there is somebody in the doorway.
+        if (id == 6.0) c = mix(c, vec3(0.05), step(length(h - vec2(0.24, 0.07)), 0.022) + step(abs(h.x - 0.24), 0.008) * step(abs(h.y - 0.02), 0.04));
+        return c;
+      }
+      vec3 parquet(vec2 q) {
+        vec2 c = floor(q * 2.5), l = fract(q * 2.5); if (mod(c.x + c.y, 2.0) > 0.5) l = l.yx;
+        float k = floor(l.x * 5.0), seam = smoothstep(0.0, 0.06, fract(l.x * 5.0)) * smoothstep(0.0, 0.012, l.y);
+        return mix(vec3(0.46, 0.26, 0.11), vec3(0.6, 0.37, 0.18), hash12(c * 7.0 + k)) * (0.86 + 0.2 * vnoise(vec2(l.x * 40.0, l.y * 5.0) + c)) * mix(0.55, 1.0, seam);
+      }
+      vec3 tiles(float u, float h) {
+        vec2 t = vec2(u, h) * 6.667;
+        vec3 c = mix(vec3(0.8, 0.8, 0.73), vec3(0.72, 0.75, 0.69), hash12(floor(t)));
+        c = mix(c, vec3(0.62, 0.42, 0.16), step(abs(h - 1.575), 0.075));
+        c = mix(c * mix(1.0, 0.66, joint(t, 0.028)), vec3(0.78, 0.74, 0.6) * (0.92 + 0.1 * vnoise(vec2(u, h) * 1.3)), step(1.65, h));
+        return c;
       }
 
       void main() {
@@ -126,24 +200,49 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
             gloss = 0.25 * is * step(h, 1.2);
           }
         }
+        else if (kind == 2) {
+          albedo = parquet(p.xz); gloss = 0.5;
+          // Where a ball has been, for years: lines for a game nobody is playing.
+          vec2 q = abs(p.xz - vec2(-28.4, 55.8)); float line = min(abs(length(p.xz - vec2(-28.4, 55.8)) - 1.8), min(abs(max(q.x - 4.6, q.y - 6.6)), q.x));
+          albedo = mix(vec3(0.75, 0.7, 0.58), albedo, 0.35 + 0.65 * smoothstep(0.025, 0.03, line));
+        }
+        else if (kind == 4) { if (n.y > 0.6) { vec2 t = p.xz * 3.333; vec2 c = floor(t); albedo = mix(vec3(0.62, 0.58, 0.48), vec3(0.34, 0.2, 0.15), mod(c.x + c.y, 2.0)) * (0.9 + 0.12 * hash12(c)) * mix(1.0, 0.7, joint(t, 0.015)); gloss = 0.5; } else { albedo = tiles(abs(n.x) > abs(n.z) ? p.z : p.x, p.y); gloss = 0.3 * step(p.y, 1.65); } }
+        // Outside, plaster that rain has run down.
+        else if (kind == 5) { float u = abs(n.x) > abs(n.z) ? p.z : p.x; albedo *= 0.8 + 0.16 * vnoise(vec2(u * 3.0, p.y * 0.7)) + 0.1 * vnoise(p.xy * 11.0 + p.z * 11.0); albedo = mix(albedo * vec3(0.55, 0.6, 0.5), albedo, smoothstep(0.0, 0.9, p.y - 0.5 * vnoise(vec2(u * 1.4, 2.0)))); }
+        else if (kind == 14) { float blade = vnoise(p.xz * vec2(23.0, 31.0)), patch_ = vnoise(p.xz * 1.1); albedo *= 0.62 * mix(vec3(0.72, 0.78, 0.6), vec3(1.12, 1.1, 0.95), patch_) * (0.7 + 0.5 * blade); }
+        else if (kind == 21) { albedo *= 0.82 + 0.3 * vnoise(vec2(p.x * 1.4 + p.z, p.y * 2.2)) + 0.5 * smoothstep(0.62, 0.95, vnoise(vec2(p.x * 0.9 + p.y * 1.7, p.y * 2.6 - p.x))); }
+        else if (kind == 22) { float k = fract(p.z * 55.0); albedo *= mix(0.75, 1.0, smoothstep(0.0, 0.12, k)); albedo = mix(albedo, vec3(0.1, 0.12, 0.24), step(0.35, k) * step(k, 0.75) * step(0.45, vnoise(vec2(p.x * 160.0, floor(p.z * 55.0) * 3.0))) * step(p.z, 16.83)); }
+        else if (kind == 23) { float a = abs(p.z - 5.2), z = min(abs(a - 0.36), abs(a - 0.33)); albedo *= 0.8 + 0.3 * vnoise(p.xz * 60.0); albedo = mix(vec3(0.62, 0.52, 0.3), albedo, smoothstep(0.004, 0.008, z)); vec2 k = abs(fract(vec2(p.x * 2.4, a * 2.4 + 0.5)) - 0.5); albedo = mix(albedo, vec3(0.12, 0.16, 0.2), step(k.x + k.y, 0.2) * step(a, 0.28)); }
+        // Where on the sheet it is, is told by its colour.
+        else if (kind >= 30) albedo = drawing(vTint.rg - 0.5, float(kind - 30));
         else if (kind == 6) { albedo *= 0.8 + 0.34 * vnoise(vec2(p.x * 3.0 + p.z * 5.0, p.y * 14.0)); }
         else if (kind == 9) { albedo *= 0.72 + 0.42 * vnoise(p.xy * 6.0 + p.z * 5.0); }
 
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
+        #ifdef SCHOOL
+        light += uBeyond * 1.75 * sunny(p, n);
+        #endif
         light += torchLight(vWorld, n);
         vec3 color = albedo * light;
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 4.0);
         color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, reflect(-toEye, n).y));
-        color += vTint * vMisc.x * (s > 31.2 ? uTubes * 1.15 : uLamps * 0.95) * mix(0.02, 1.0, on);
+        color += vTint * vMisc.x * ${school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(-toEye) * 1.05;
         else if (kind == 12) {
           // Glass with a wire in it, and too much light behind.
-          vec2 g = abs(fract(vec2(p.x + p.y, p.x - p.y) * 14.0) - 0.5);
-          float wire = 1.0 - 0.3 * smoothstep(0.44, 0.48, max(g.x, g.y));
+          vec2 w = vec2(p.x + p.z + p.y, p.x + p.z - p.y) * 14.0, g = abs(fract(w) - 0.5);
+          float fine = max(fwidth(w.x), fwidth(w.y)), wire = 1.0 - 0.3 * mix(smoothstep(0.44 - fine, 0.48, max(g.x, g.y)), 0.12, smoothstep(0.15, 0.5, fine));
           vec3 e = cameraPosition - uShift, d = -toEye; float t = (${f(END.z + 1.6)} - e.z) / max(d.z, 0.05); vec2 q = vec2(e.x + d.x * t - ${f(END.x)}, e.y + d.y * t);
           float who = length(vec2((q.x - uPassing.x) / 0.26, max(0.0, q.y - 1.25) / 0.45));
           float glow = 0.82 + 0.18 * vnoise(q * vec2(1.2, 0.7) + 3.0);
+          #ifdef SCHOOL
+          // Frosted, with nothing but daylight on the other side.
+          color = uOutside * (0.8 + 0.12 * vnoise(vec2(p.x + p.z, p.y) * 0.9) + 0.1 * smoothstep(0.5, 3.0, p.y)) * wire;
+          #else
           color = uBeyond * glow * wire * mix(1.0, 0.45 + 0.55 * smoothstep(0.55, 1.5, who), uPassing.y) * 0.72;
+          // From the other side there is only a corridor behind it.
+          if (e.z > ${f(END.z)}) color *= 0.22;
+          #endif
         }
         else if (kind == 13) color += vec3(0.02, 0.026, 0.028) + fres * light * 0.4;
         gl_FragColor = vec4(color, 1.0);

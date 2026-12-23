@@ -11,7 +11,7 @@ geometry.setAttribute('position', new BufferAttribute(job.occPosition, 3));
 geometry.setIndex(new BufferAttribute(job.occIndex, 1));
 const bvh = new MeshBVH(geometry, { indirect: true });
 
-const { position: P, normal: N, rays, lights, sun, doorZ, reach: REACH } = job;
+const { position: P, normal: N, rays, lights, sun, doorZ, reach: REACH, yard } = job;
 const count = Math.ceil((job.total - job.from) / job.stride);
 const direct = new Float32Array(count * 4), hits = new Int32Array(count * rays);
 const rng = createRng(977 + job.from);
@@ -62,6 +62,14 @@ for (let v = 0; v < count; v++) {
     direct[v * 4 + l.channel]! += (sum / S) * l.power;
   }
 
+  const under = yard !== null && o.x > yard.x0 - 0.05 && o.x < yard.x1 + 0.05 && o.z > yard.z0 - 0.05 && o.z < yard.z1 + 0.05;
+  if (yard) for (let s = 0; s < 6; s++) {
+    dir.set(sun[0] + (rng() - 0.5) * 0.05, sun[1] + (rng() - 0.5) * 0.05, sun[2] + (rng() - 0.5) * 0.05).normalize();
+    const facing = dir.dot(n);
+    ray.direction.copy(dir);
+    if (facing > 0 && !blocked(Infinity)) direct[v * 4 + 3]! += (facing / 6) * SUN_POWER;
+  }
+
   // Sun, softened over a small disc.
   for (let s = 0; s < 6 && open; s++) {
     dir.set(sun[0] + (rng() - 0.5) * 0.05, sun[1] + (rng() - 0.5) * 0.05, sun[2] + (rng() - 0.5) * 0.05).normalize();
@@ -81,7 +89,8 @@ for (let v = 0; v < count; v++) {
     ray.direction.copy(dir);
     const hit = bvh.raycastFirst(ray, DoubleSide);
     let id = -1;
-    if (!hit) { if (open) direct[v * 4 + (outside ? 0 : channel())]! += (dir.y > -0.05 ? (outside ? SKY_POWER : IN_SKY) : 0.3) / rays; }
+    // Through a pane the sky helps more than it would, as it does in the house.
+    if (!hit) { if (yard && dir.y > -0.05) direct[v * 4 + 2]! += (under ? SKY_POWER : 2.4) / rays; else if (open) direct[v * 4 + (outside ? 0 : channel())]! += (dir.y > -0.05 ? (outside ? SKY_POWER : IN_SKY) : 0.3) / rays; }
     else if (hit.faceIndex! >= job.terrainStart) direct[v * 4 + (outside ? 0 : channel())]! += (outside ? 0.42 : IN_GROUND) / rays;
     else {
       // A hit on the back of a surface means the ray started inside something: treat it as dark.

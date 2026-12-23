@@ -12,6 +12,8 @@ export const MANIFEST = {
     zen: 'models/zen.glb',
     /** The rest of what is behind the blue door: fetched as soon as the game stands, and kept. */
     corridor: 'models/corridor.glb',
+    /** What is behind the last doors of that. */
+    school: 'models/school.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
     burrow: 'models/burrow.glb',
     landmarks: 'models/landmarks.glb',

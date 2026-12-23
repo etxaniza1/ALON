@@ -41,7 +41,9 @@ import { Hud } from '../ui/Hud.ts';
 import { Menu } from '../ui/Menu.ts';
 import { Speech } from '../voice/Speech.ts';
 import { CorridorZone } from '../world/corridor/CorridorZone.ts';
-import { CORRIDOR_Y } from '../world/corridor/layout.ts';
+import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
+import { SchoolZone } from '../world/school/SchoolZone.ts';
+import { areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, WAY_ON } from '../world/hills/houseSite.ts';
@@ -81,6 +83,7 @@ export class Game {
   readonly physics: PhysicsWorld;
   readonly hills: HillsZone;
   readonly corridor: CorridorZone;
+  readonly school: SchoolZone;
   readonly way: WayOn;
   readonly messages: Messages;
   readonly tools: Toolbox;
@@ -166,6 +169,10 @@ export class Game {
     this.world.go('hills');
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
+    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
+    this.world.register(this.school);
+    this.corridor.beyond = () => this.school.ready;
+    this.corridor.onWaiting = () => void this.school.prepare();
     this.way = new WayOn({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.corridor.light);
     this.way.ready = () => this.corridor.ready;
     this.way.onWaiting = () => void this.corridor.prepare();
@@ -182,19 +189,19 @@ export class Game {
     scene.add(this.second.own, this.second.shadow);
     this.messages = new Messages({
       physics: p.physics,
-      root: (zone) => (zone === 'hills' ? this.hills.group : this.corridor.ready ? this.corridor.root : null),
-      floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y })[of],
+      root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
+      floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
       const f = this.player.feet;
       this.save.recordEvent({ runId: this.runId, type: `message:${id}`, time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
     };
-    this.corridor.onBuilt = async () => {
+    for (const zone of [this.corridor, this.school]) zone.onBuilt = async () => {
       // Nothing is compiled in the middle of a step through a door.
-      const { gl } = this.renderer, { root } = this.corridor;
+      const { gl } = this.renderer, { root } = zone;
       if (gl.extensions.has('KHR_parallel_shader_compile')) await gl.compileAsync(root, camera, scene).catch(() => undefined);
-      if (this.world.current.id === 'corridor') return;
+      if (root.parent) return;
       scene.add(root);
       this.renderer.warm(root);
       root.removeFromParent();
@@ -208,7 +215,7 @@ export class Game {
     this.context = {
       time: 0, zone: 'hills', place: null, indoors: false, sinceThreshold: 0, player: this.player.feet, speed: 0, walkingFor: 0, stillFor: 0,
       station: null, observer: this.observer, visited: this.visited, count: (id) => this.director.count(id), memory: p.save.memory, rng: this.rng, entitiesActive: false, sinceEntity: 1e4,
-      hills: this.hills, corridor: this.corridor, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
+      hills: this.hills, corridor: this.corridor, school: this.school, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
       second: this.second, sky: this.sky, traces: this.contamination.levels,
     };
 
@@ -219,6 +226,8 @@ export class Game {
       world: this.world, hills: this.hills, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
+    this.corridor.onCarry = (thing) => this.tools.carry(thing);
+    this.tools.onDrop = () => this.corridor.room?.setDown();
     this.touch = new TouchControls(host, this.input, () => this.pause());
     this.keys = new KeyboardMouse(this.input, this.renderer.gl.domElement, () => this.pause(), () => this.escape(), () => this.setFullscreen(!isFullscreen()));
     this.menu = new Menu(host, this.settings, {
@@ -243,7 +252,7 @@ export class Game {
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.reflection = new Reflection();
     this.hills.house.group.add(this.reflection.glass);
-    this.company = Promise.all([this.embody(p.assets), this.learnLines(), this.corridor.prepare()]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets), this.learnLines(), this.corridor.prepare().then(() => this.school.prepare())]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -442,7 +451,7 @@ export class Game {
     this.world.go(to);
     const under = to !== 'hills';
     this.ambience.under = under;
-    this.sky.mesh.visible = !under;
+    this.beside();
     this.sun.setActive(!under);
     this.way.group.visible = !under;
     this.awayFor = 0;
@@ -455,6 +464,26 @@ export class Game {
     if (!this.director.witnessed) return false;
     this.director.stop(this.context);
     return true;
+  }
+
+  /** Two worlds meet at the last doors with nothing in between: each is drawn from the other while it can be seen. */
+  private beside(): void {
+    const { corridor, school, world: { current: { id } }, renderer: { scene }, player: { feet } } = this;
+    const show = (zone: CorridorZone | SchoolZone, on: boolean): void => { if (on && !zone.root.parent) scene.add(zone.root); else if (!on && zone.root.parent) zone.root.removeFromParent(); };
+    const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
+    show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
+    show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && room !== 'class' && room !== 'hall'));
+    this.sky.mesh.visible = id === 'hills' || school.root.parent !== null;
+  }
+
+  /** Through the last doors, one way or the other. It is all one place, and nothing moves. */
+  private crossLast(): void {
+    const { id } = this.world.current, { z } = this.player.feet;
+    if (id === 'corridor' && z > END.z + 0.3 && this.school.ready) this.travel('school');
+    else if (id === 'school' && z < END.z - 0.3) this.travel('corridor');
+    else return;
+    this.world.update(0, this.player.feet);
+    this.store();
   }
 
   /** Walked past the middle of the bend: the rest of it is in the other world. */
@@ -479,7 +508,8 @@ export class Game {
     const t = this.contamination.levels, { television } = this.hills.house;
     this.ambience.melody = t.melody;
     television.tune = t.melody >= 3;
-    this.corridor.spread(t, unseen || this.world.current.id !== 'corridor' ? null : this.observer);
+    this.corridor.spread(t, unseen || this.world.current.id === 'hills' ? null : this.observer);
+    this.school.spread(t, unseen || this.world.current.id === 'hills' ? null : this.observer);
   }
 
   /** The photographs on the wall are the player's own, and change while they are away. */
@@ -498,6 +528,7 @@ export class Game {
     this.rise(false);
     this.travel('hills');
     this.corridor.reset();
+    this.school.reset();
     this.way.reset(this.save.memory.runs > 0 ? this.rng : null);
     this.tools.reset(this.save.memory.runs > 0);
     this.speech.reset();
@@ -532,7 +563,8 @@ export class Game {
     this.menu.hide();
     this.resetRun();
     this.hud.setFade(1, 0);
-    const below = c.zone === 'corridor' && (await this.corridor.prepare());
+    const further = c.zone === 'school' && (await this.corridor.prepare()) && (await this.school.prepare());
+    const below = further ? 'school' : c.zone === 'corridor' && (await this.corridor.prepare()) ? 'corridor' : 'hills';
     this.restore(c, below);
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
@@ -541,13 +573,13 @@ export class Game {
     await this.trail.resume(c.runId);
   }
 
-  private restore(c: Checkpoint, below: boolean): void {
+  private restore(c: Checkpoint, below: ZoneId): void {
     this.runId = c.runId;
     this.time = c.time;
     this.letterRead = c.letterRead;
-    this.travel(below ? 'corridor' : 'hills');
+    this.travel(below);
     // Whatever was behind the blue door then is not what is there now: they are left in front of it.
-    const lost = c.zone !== 'hills' && !below;
+    const lost = c.zone !== below;
     if (lost) this.player.teleport(WAY_ON.x + 1.2, SITE.base + HOUSE.cellar + 0.05, WAY_ON.z);
     // Kept from when the hills held other things: what stood under those feet may be gone.
     else if (c.zone === 'hills' && c.changes.house !== 1) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
@@ -557,6 +589,8 @@ export class Game {
     this.way.hide(c.changes.keySpot ?? 0);
     this.way.set((c.changes.key ?? 0) as KeyState);
     this.way.gate.set(c.changes.gate ?? 0);
+    this.corridor.restore(c.changes);
+    this.school.restore(c.changes);
     this.tools.restore(c.changes);
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
@@ -658,6 +692,8 @@ export class Game {
     this.tools.save(changes);
     this.messages.save(changes);
     this.speech.save(changes);
+    this.corridor.save(changes);
+    this.school.save(changes);
     Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state });
     for (const v of this.visited) changes[`visited:${v}`] = 1;
     void this.save.saveCheckpoint({
@@ -777,6 +813,7 @@ export class Game {
       this.events.emit('world:wrapped', wrapped);
     }
     this.crossBend();
+    this.crossLast();
     this.player.interpolate(this.accumulator / STEP);
   }
 
@@ -792,7 +829,7 @@ export class Game {
     c.speed = p.speed;
     c.station = this.station?.id ?? null;
     const beyond = c.zone !== 'hills';
-    this.messages.zone = beyond ? 'corridor' : 'hills';
+    this.messages.zone = c.zone;
     this.messages.lens = this.renderer.camera.layers.isEnabled(HIDDEN_LAYER) ? 'ahead' : this.tools.held === 'mirror' && this.tools.tools.mirror.busy ? 'behind' : null;
     this.messages.runs = this.save.memory.runs;
     this.messages.know(this.visited, c.station ?? c.place);
@@ -807,7 +844,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'corridor:between' || c.place === 'corridor:school') this.photoWanted = c.place;
+      if (c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
@@ -819,6 +856,9 @@ export class Game {
     this.sinceSpread += dt;
     if (this.sinceSpread > 1) { this.sinceSpread = 0; this.spread(false); this.rehang(); }
     this.observer.refresh();
+    this.beside();
+    if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
+    if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.director.update(dt, c);
     this.entities.update(dt, this.observer);
     this.trail.update(dt, p.feet.x, p.feet.y, p.feet.z, this.rig.yaw);

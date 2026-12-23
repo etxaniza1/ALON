@@ -47,5 +47,11 @@ export const GRIPS: Record<ToolId | 'print', Grip> = {
   eraser: { at: [-0.003, 0.051, 0.015], palm: [-0.15, -1, 0], fingers: [-1, 0.15, -0.25], bends: [[0.36, 0.11, 0.89], [0.48, 0.17, 0.35], [0.54, 0.17, 0.23], [0.42, 0.11, 0.2]], thumb: [-0.65, 0.7, -0.1] },
   print: { at: [-0.035, -0.049, -0.019], palm: [0, 0, 1], fingers: [0.75, 0.65, 0], bends: [[-0.35, 0.05, 0.11], [-0.17, 0.05, 0.17], [0.01, 0.05, 0.17], [0.01, 0.05, 0.05]], thumb: [1.15, -0.35, 0] },
 };
+/** A chair, by the sides of its back, and where it is while it is carried. */
+export const BURDEN: { hold: Hold; right: Grip; left: Grip } = {
+  hold: { at: [0, -0.96, -0.74], turn: [0.04, Math.PI, 0.03] },
+  right: { at: [-0.2, 0.743, -0.185], palm: [1, 0, 0], fingers: [0, 0.1, 1], bends: [[1.08, 0.11, 0.17], [1.08, 0.11, 0.05], [1.14, 0.05, 0.11], [0.84, 0.05, 0.4]], thumb: [0.2, 0.5, 0.4] },
+  left: { at: [0.2, 0.743, -0.185], palm: [-1, 0, 0], fingers: [0, 0.1, 1], bends: [[1.08, 0.11, 0.17], [1.08, 0.11, 0.05], [1.14, 0.05, 0.11], [0.78, 0.29, 0.41]], thumb: [0.2, 0.75, 0] },
+};
 /** Where the arms come from, seen from the eye, and which way their elbows go. For the left one, mirrored. */
 export const SHOULDER = { at: [0.2, -0.3, 0.03], elbow: [0.55, -1, 0.1] } as const;

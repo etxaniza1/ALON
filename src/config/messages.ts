@@ -8,13 +8,13 @@ import type { StringId } from './strings.ts';
  * there: whatever is met first is what it is written on. `y` is above the floor.
  */
 export interface MessageSpec {
-  zone: 'hills' | 'corridor';
+  zone: 'hills' | 'corridor' | 'school';
   how: 'plain' | 'torch' | 'lens';
   /** What it says at first, and once it has been read and left alone. A number is that many strokes, crossed in fives. */
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'cellar' | 'corridor';
+  floor: 'house' | 'cellar' | 'corridor' | 'school';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -41,6 +41,16 @@ export const MESSAGES = {
   corner: { zone: 'corridor', how: 'torch', says: 'msgTurn', from: [-44, 5.2], floor: 'corridor', yaw: W, y: 1.75, width: 1.5, ink: 'pencil' },
   first: { zone: 'corridor', how: 'lens', says: 'msgOnly', then: 'msgTwo', from: [-45, 32], floor: 'corridor', yaw: E, y: 1.8, width: 2.2 },
   last: { zone: 'corridor', how: 'plain', says: 'msgNever', from: [-45, 34.5], floor: 'corridor', yaw: W, y: 1.5, width: 1, ink: 'pencil', after: 'corridor:school' },
+  /** On the board, for the whole class. */
+  board: { zone: 'corridor', how: 'plain', says: 'msgMissing', then: 'msgSit', from: [-39, 18], floor: 'corridor', yaw: N, y: 1.55, width: 2.4 },
+  late: { zone: 'corridor', how: 'torch', says: 'msgLate', from: [-42.4, 19.4], floor: 'corridor', yaw: W, y: 1.5, width: 0.9, ink: 'pencil' },
+  // In the school.
+  way: { zone: 'school', how: 'plain', says: 'msgWay', from: [-49, 38.7], floor: 'school', yaw: W, y: 1.5, width: 1, ink: 'pencil' },
+  hill: { zone: 'school', how: 'plain', says: 'msgHill', from: [-45, 47.2], floor: 'school', yaw: 0, y: 0.62, width: 1.05, ink: 'pencil' },
+  pegs: { zone: 'school', how: 'torch', says: 'msgFewer', from: [-55, 52.1], floor: 'school', yaw: W, y: 1.95, width: 1.1, ink: 'pencil' },
+  yours: { zone: 'school', how: 'torch', says: 'msgYours', from: [-46.4, 74.6], floor: 'school', yaw: 0, y: 0.92, width: 0.9, ink: 'pencil' },
+  /** High up, for whoever is on the stage. */
+  looking: { zone: 'school', how: 'lens', says: 'msgLooking', then: 'msgTold', from: [-31, 55.8], floor: 'school', yaw: W, y: 3.7, width: 3.2, ink: 'pencil' },
 } as const satisfies Record<string, MessageSpec>;
 export type MessageId = keyof typeof MESSAGES;
 

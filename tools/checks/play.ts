@@ -112,12 +112,12 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   async corridor(page) {
     await start(page);
     await page.evaluate('alon.beyond()');
-    const w = await run<{ out: string[]; falls: number }>(page, `const out = []; let falls = 0;
-      for (const s of [10, 18, 27, 36, 44, 50.5, 57, 66, 75, 80]) for (let a = 0; a < 6; a++) { alon.in(s, a * 1.047); g.input.moveY = 1; g.input.run = true; alon.run(3, 1 / 30); g.input.pressJump(); alon.run(1, 1 / 30); g.input.moveY = 0; g.input.run = false; alon.run(0.8, 1 / 30); if (g.world.current.id !== 'corridor') continue; if (Math.abs(f.y + 200) > 0.6) falls++; if (!g.world.placeAt(f)) out.push([s, a, f.x.toFixed(1), f.z.toFixed(1)].join(' ')); }
-      return { out, falls }`);
+    const w = await run<{ out: string[]; falls: number }>(page, `const out = [], high = []; let falls = 0;
+      for (const s of [10, 18, 27, 36, 44, 50.5, 57, 66, 75, 80]) for (let a = 0; a < 6; a++) { alon.in(s, a * 1.047); g.input.moveY = 1; g.input.run = true; alon.run(3, 1 / 30); g.input.pressJump(); alon.run(1, 1 / 30); g.input.moveY = 0; g.input.run = false; alon.run(0.8, 1 / 30); if (g.world.current.id !== 'corridor') continue; if (Math.abs(f.y + 200) > 0.6) { falls++; high.push([s, a, f.x, f.y + 200, f.z].map((v) => +v.toFixed(1)).join(' ')); } if (!g.world.placeAt(f)) out.push([s, a, f.x.toFixed(1), f.z.toFixed(1)].join(' ')); }
+      return { out, falls, high }`);
     check('60 runs at the walls stay inside, on the floor', w.out.length === 0 && w.falls === 0, w);
-    const s = await run<{ taken: string[]; lost: string[] }>(page, `const taken = [], lost = []; for (const id of ['bench_40.4', 'bench_59', 'bench_65', 'window_chair']) { const st = g.corridor.station(id); alon.in(60); g.player.teleport(st.o.exit.x, -199.95, st.o.exit.z); alon.run(0.3); const e = g.renderer.camera.position, T = st.position; g.rig.face(Math.atan2(e.x - T.x, e.z - T.z), Math.atan2(T.y - e.y, Math.hypot(e.x - T.x, e.z - T.z))); alon.run(0.3); if (g.interactions.focus !== st) lost.push(id + ' focus'); st.use(); alon.run(1.5); if (g.station === st) taken.push(id); g.input.moveY = 1; alon.run(0.1); g.input.moveY = 0; alon.run(0.8); if (!g.world.placeAt(f) || Math.abs(f.y + 200) > 0.1) lost.push(id + ' exit'); } return { taken, lost }`);
-    check('every seat can be taken and left', s.taken.length === 4 && s.lost.length === 0, s);
+    const s = await run<{ taken: string[]; lost: string[] }>(page, `const taken = [], lost = []; for (const id of ['bench_40.4', 'bench_59', 'bench_65']) { const st = g.corridor.station(id); alon.in(60); g.player.teleport(st.o.exit.x, -199.95, st.o.exit.z); alon.run(0.3); const e = g.renderer.camera.position, T = st.position; g.rig.face(Math.atan2(e.x - T.x, e.z - T.z), Math.atan2(T.y - e.y, Math.hypot(e.x - T.x, e.z - T.z))); alon.run(0.3); if (g.interactions.focus !== st) lost.push(id + ' focus'); st.use(); alon.run(1.5); if (g.station === st) taken.push(id); g.input.moveY = 1; alon.run(0.1); g.input.moveY = 0; alon.run(0.8); if (!g.world.placeAt(f) || Math.abs(f.y + 200) > 0.1) lost.push(id + ' exit'); } return { taken, lost }`);
+    check('every seat can be taken and left', s.taken.length === 3 && s.lost.length === 0, s);
     const l = await run<Record<string, number>>(page, `alon.in(35); alon.run(1); const before = g.corridor.darkened; alon.in(60); alon.run(3); const after = g.corridor.darkened, at = g.corridor.light.out.value.x; alon.in(36); alon.run(3); return { before, after, at, back: g.corridor.darkened }`);
     check('lamps go out behind and come back', l.before === 0 && l.after! === 3 && l.at! > 40 && l.back! <= 1, l);
   },
@@ -139,10 +139,10 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const e = await run<Record<string, unknown>>(page, `const T = g.tools; T.hold(null); alon.run(0.5); const m = face('cellar', 1.2); T.hold('eraser'); alon.run(0.8); const seen = m.stage, c = T.tools.eraser.charge; T.use(); alon.run(2.5); const gone = [m.stage, m.mesh === null, T.tools.eraser.charge]; alon.go(60, 60, 0, 0); alon.run(60, 1 / 10); return { seen, c, gone, answered: m.stage, there: m.mesh !== null }`);
     check('one that is rubbed out is answered', e.seen === 1 && JSON.stringify(e.gone) === JSON.stringify([3, true, (e.c as number) - 1]) && e.answered === 4 && e.there === true, e);
     const s = await run<Record<string, unknown>>(page, `const c = {}, d = {}; g.messages.save(c); g.messages.reset({ 'message:hall': 1 }); const next = g.messages.all.map((m) => m.stage).join(''); g.messages.restore(c); g.messages.save(d); return { next, same: JSON.stringify(c) === JSON.stringify(d), n: Object.keys(c).length }`);
-    check('they are kept, and an earlier game is remembered', s.next === '200000000000' && s.same === true && s.n === 4, s);
+    check('they are kept, and an earlier game is remembered', s.next === '2' + '0'.repeat(18) && s.same === true && s.n === 4, s);
     await page.evaluate('alon.beyond()');
     const d = await run<{ bad: string[]; all: string[] }>(page, `alon.in(14); alon.run(4); ${shape}`);
-    check('and so do those behind the blue door', d.bad.length === 0 && d.all.length === 4, d);
+    check('and so do those behind the blue door', d.bad.length === 0 && d.all.length === 6, d);
     const a = await run<Record<string, unknown>>(page, `const m = g.messages.all.find((k) => k.id === 'last'), none = m.mesh === null; alon.in(60); alon.run(1); alon.in(14); alon.run(2); return { none, then: m.mesh !== null }`);
     check('one is only there after one has been somewhere else', a.none === true && a.then === true, a);
   },
@@ -153,7 +153,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate('alon.beyond()');
     const { res: r, met } = await run<{ res: Record<string, number>; met: Record<string, string> }>(page, `
       const sc = g.renderer.scene, V = f.constructor, H = g.hills, res = {}, met = {};
-      const doors = { front: H.house.frontDoor, bedroom: H.house.bedroomDoor, small: H.house.smallDoor, gate: g.way.gate };
+      const doors = { front: H.house.frontDoor, bedroom: H.house.bedroomDoor, small: H.house.smallDoor, gate: g.way.gate, lastLeft: g.corridor.last.left, lastRight: g.corridor.last.right }; sc.add(g.corridor.root, g.school.root);
       const around = (p, own) => { const out = []; sc.updateMatrixWorld(true); sc.traverse((o) => {
         if (!o.isMesh || !o.name || o.name.startsWith('collider') || !o.geometry.index) return; for (let q = o; q; q = q.parent) if (q === own || (!q.visible)) return;
         o.geometry.boundingSphere ?? o.geometry.computeBoundingSphere(); const bs = o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld); if (bs.center.distanceTo(p) > bs.radius + 2.5) return;
@@ -168,6 +168,55 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       }
       return { res, met }`);
     for (const [id, deep] of Object.entries(r)) check(`door ${id} opens clear of the walls`, deep < 0.02, { deep, met: met[id] });
+  },
+
+  /** The chair that is missing, all the way: found, carried, put back, sat on, and what that opens. */
+  async room(page) {
+    await start(page);
+    await page.evaluate('alon.beyond()');
+    await run(page, `window.path = (points) => { const cam = g.renderer.camera.position; let jump = 0, ly = cam.y, stuck = null; g.input.moveY = 1; for (const [x, z] of points) { let i = 0; for (; i < 500; i++) { const dx = x - f.x, dz = z - f.z; if (Math.hypot(dx, dz) < 0.25) break; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 30); jump = Math.max(jump, Math.abs(cam.y - ly)); ly = cam.y; } if (i === 500 && !stuck) stuck = [x, z, f.x, f.y + 200, f.z]; } g.input.moveY = 0; alon.run(0.2); return { zone: g.world.current.id, place: g.world.placeAt(f), jump, stuck }; };
+      window.aim = (p) => { const e = g.renderer.camera.position; g.rig.face(Math.atan2(e.x - p.x, e.z - p.z), Math.atan2(p.y - e.y, Math.hypot(e.x - p.x, e.z - p.z))); alon.run(0.2); };`);
+    const a = await run<Record<string, unknown>>(page, `const R = g.corridor.room; alon.at('corridor', -45, 20.8, Math.PI); alon.run(0.3); aim(R.take.position); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(1); const held = R.state, arms = [g.tools.arms.left.root.visible, g.tools.arms.right.root.visible]; const way = path([[-45, 17], [-42.6, 17], [-39.5, 17.4], [-37.15, 17.65], [-37.15, 19]]); aim(R.take.position.clone().set(-36.3, -199.4, 18.8)); return { label, held, arms, way, put: g.interactions.focus?.label() }`);
+    check('the chair by the window can be taken into the room, with both hands', a.label === 'take' && a.held === 1 && JSON.stringify(a.arms) === '[true,true]' && (a.way as { place: string; stuck: unknown }).place === 'corridor:room' && (a.way as { stuck: unknown }).stuck === null && a.put === 'put', a);
+    const c = await run<Record<string, unknown>>(page, `const R = g.corridor.room, heard = []; const play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id); return play(id, o); }; g.interactions.use(); alon.run(0.5); const state = R.state; aim(R.seat.position); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(1); const seated = g.station?.id; g.rig.face(Math.PI, 0); alon.run(4); const before = heard.includes('chime'); g.rig.face(0, 0); alon.run(12); const last = g.corridor.last, out = { state, label, seated, before, chime: heard.filter((k) => k === 'chime').length, scrapes: heard.filter((k) => k === 'scrape').length, over: R.over, drawn: R.drawn.visible && !R.tucked.visible, open: [last.left.isOpen, last.right.isOpen], label2: last.left.label() }; g.audio.play = play; return out`);
+    check('at its desk one can sit, and facing the board it rings, and the last doors open', c.state === 3 && c.label === 'sit' && c.seated === 'own_desk' && c.before === false && c.chime === 1 && c.scrapes === 17 && c.over === true && c.drawn === true && JSON.stringify(c.open) === '[false,true]' && c.label2 === 'open', c);
+    const d = await run<Record<string, unknown>>(page, `g.input.moveY = 1; alon.run(0.2); g.input.moveY = 0; alon.run(0.6); const r = path([[-37.15, 17.65], [-39.5, 17.4], [-42.6, 17], [-45, 17], [-45, 34], [-44.5, 36], [-44.5, 40]]); return { ...r, dark: g.corridor.darkened, drawn: g.corridor.root.parent !== null, sky: g.sky.mesh.visible }`);
+    check('one walks through them into the school, with no step in it', d.zone === 'school' && d.place === 'school:foyer' && d.stuck === null && (d.jump as number) < 0.12 && d.dark === 0 && d.drawn === true && d.sky === true, d);
+    const b = await run<Record<string, unknown>>(page, `const r = path([[-44.5, 36], [-45, 33]]), c = {}; g.corridor.save(c); g.corridor.reset(); const shut = g.corridor.last.right.label(); g.corridor.restore(c); return { ...r, shut, open: g.corridor.last.right.isOpen, over: g.corridor.room.over, state: g.corridor.room.state }`);
+    check('and back, and it stays as it was left', b.zone === 'corridor' && b.stuck === null && b.shut === 'attempt' && b.open === true && b.over === true && b.state === 3, b);
+    const p = await run<Record<string, unknown>>(page, `g.corridor.reset(); const R = g.corridor.room; alon.at('corridor', -45, 20.8, 0); alon.run(0.3); R.take.use(); alon.run(0.5); g.rig.face(0, 0); alon.run(0.3); R.put.use(); alon.run(0.5); const down = [R.state, R.chair.position.z < 20.4, g.tools.burden == null || !g.tools.burden.visible]; R.take.use(); alon.run(0.3); g.travel('hills'); return { down, home: R.state }`);
+    const late = await run<Record<string, unknown>>(page, `g.corridor.reset(); g.school.ready = false; let asked = 0; const was = g.corridor.onWaiting; g.corridor.onWaiting = () => asked++; alon.at('corridor', -45, 30, Math.PI); g.corridor.room.over = true; g.corridor.room.onOver(); alon.run(0.5); const shut = g.corridor.last.right.label(); g.school.ready = true; alon.run(1.5); g.corridor.onWaiting = was; return { asked, shut, then: g.corridor.last.right.isOpen }`);
+    check('if the school is late the doors wait for it', late.asked === 1 && late.shut === 'attempt' && late.then === true, late);
+    check('it can be put down anywhere, and is never lost', JSON.stringify(p.down) === '[2,true,true]' && p.home === 0, p);
+  },
+
+  /** The school: every room walked into, nothing walked through, and what changes behind one's back. */
+  async school(page) {
+    await start(page);
+    await page.evaluate('alon.beyond()');
+    await run(page, `window.path = (points) => { const cam = g.renderer.camera.position; let jump = 0, ly = cam.y, stuck = null; g.input.moveY = 1; for (const [x, z] of points) { let i = 0; for (; i < 500; i++) { const dx = x - f.x, dz = z - f.z; if (Math.hypot(dx, dz) < 0.25) break; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 30); jump = Math.max(jump, Math.abs(cam.y - ly)); ly = cam.y; } if (i === 500 && !stuck) stuck = [x, z, f.x, f.y + 200, f.z]; } g.input.moveY = 0; alon.run(0.2); return { zone: g.world.current.id, place: g.world.placeAt(f), jump, stuck }; };
+      window.aim = (p) => { const e = g.renderer.camera.position; g.rig.face(Math.atan2(e.x - p.x, e.z - p.z), Math.atan2(p.y - e.y, Math.hypot(e.x - p.x, e.z - p.z))); alon.run(0.2); };`);
+    const r = await run<Record<string, unknown>>(page, `alon.at('school', -45, 38.6, Math.PI); alon.run(0.3); const seen = [], go = (...p) => { const x = path(p); seen.push(x.place + (x.stuck ? ' stuck ' + x.stuck.map((v) => v.toFixed(1)) : '') + (x.jump > 0.25 ? ' jump ' + x.jump.toFixed(2) : '')); }; go([-45, 41]); go([-45, 47]); go([-54.5, 47.2], [-54.5, 48.6], [-57.3, 48.6]); go([-54.5, 48.6], [-54.5, 64.5]); go([-45, 64.5], [-45, 67.8]); go([-45, 64.5], [-45, 60.5], [-47.2, 58]); const top = f.y + 200; go([-45, 60.5], [-45, 64.5], [-35.6, 64.5], [-35.5, 55.8]); go([-31.8, 55.8], [-24.9, 55.8], [-24.6, 59], [-22, 59], [-21.6, 57]); const stage = f.y + 200; return { seen, top, stage }`);
+    check('every room can be walked into, up the hill and up onto the stage', JSON.stringify(r.seen) === JSON.stringify(['foyer', 'gallery', 'class', 'gallery', 'canteen', 'yard', 'gallery', 'hall'].map((k) => `school:${k}`)) && (r.top as number) > 0.9 && Math.abs((r.stage as number) - 0.85) < 0.05, r);
+    const w = await run<{ out: string[]; falls: number }>(page, `const out = []; let falls = 0; for (const [x, z, y] of [[-45, 41], [-45, 47], [-54.5, 55], [-45, 64.5], [-35.5, 55], [-45, 52, 1], [-57.5, 50], [-45, 70.9], [-28, 55.8], [-21.5, 58, 0.9]]) for (let a = 0; a < 6; a++) { alon.at('school', x, z, a * 1.047 + 0.3, 0, y); g.input.moveY = 1; g.input.run = true; alon.run(3, 1 / 30); g.input.pressJump(); alon.run(1, 1 / 30); g.input.moveY = 0; g.input.run = false; alon.run(0.8, 1 / 30); if (f.y < -200.2 || f.y > -197.5) falls++; if (!g.world.placeAt(f) && !(g.world.current.id === 'school' && [[-45, 45.5], [-45, 62.9], [-56.1, 48.6], [-45, 66.1], [-33.9, 55.8]].some(([p, q]) => Math.hypot(f.x - p, f.z - q) < 3.7 && Math.min(Math.abs(f.x - p), Math.abs(f.z - q)) < 0.3))) out.push([x, z, a, f.x.toFixed(1), f.y.toFixed(1), f.z.toFixed(1)].join(' ')); } return { out, falls }`);
+    check('60 runs at the walls and the glass stay inside, on the floor', w.out.length === 0 && w.falls === 0, w);
+    const s = await run<{ taken: string[]; lost: string[] }>(page, `const taken = [], lost = []; for (const [id, st] of g.school.stations) { alon.at('school', st.o.exit.x, st.o.exit.z, 0, 0, st.o.exit.y + 200.05); alon.run(0.3); aim(st.position); if (g.interactions.focus !== st) lost.push(id + ' focus ' + g.interactions.focus?.id); st.use(); alon.run(1); if (g.station === st) taken.push(id); g.input.moveY = 1; alon.run(0.1); g.input.moveY = 0; alon.run(0.8); if (!g.world.placeAt(f) || Math.abs(f.y - st.o.exit.y) > 0.15) lost.push(id + ' exit ' + [f.x, f.y, f.z].map((v) => v.toFixed(2))); } alon.at('school', -48, 41.4, Math.PI / 2); alon.run(0.2); path([[-49.4, 41.4]]); aim({ x: -50.45, y: -198.9, z: 41.4 }); lost.push(...(g.interactions.focus?.label() === 'attempt' ? [] : ['main'])); return { taken, lost }`);
+    check('every seat can be taken and left, and the way out only tried', s.taken.length === 6 && s.lost.length === 0, s);
+    const c = await run<Record<string, unknown>>(page, `const S = g.school; S.reset(); alon.at('school', -45, 47.1, 1.57); for (let k = 0; k < 2; k++) path([[-54.5, 47.1], [-54.5, 64.4], [-35.5, 64.4], [-35.5, 47.1], [-45, 47.1]]); const gone = S.gone, c = {}; S.save(c); S.reset(); const all = S.gone; S.restore(c); return { gone, all, back: S.gone, hidden: S.coats.filter((k) => !k.visible).length }`);
+    check('there are fewer coats with every lap, and it is remembered', (c.gone as number) >= 3 && (c.gone as number) <= 5 && c.all === 0 && c.back === c.gone && c.hidden === c.gone, c);
+    const t = await run<Record<string, unknown>>(page, `const S = g.school; S.reset(); alon.at('school', -21.6, 56.4, 0, 0, 0.9); alon.run(0.3); S.station('stage').use(); alon.run(2); const early = S.applause !== null; alon.run(3); const claps = S.applause !== null, turned = S.turned; g.input.moveY = 1; alon.run(0.1); g.input.moveY = 0; alon.run(0.3); const quiet = S.applause === null, still = S.turned; alon.at('school', -35.5, 50, 0); alon.run(0.5); return { early, claps, turned, quiet, still, then: S.turned, shown: S.seats.away.visible && !S.seats.facing.visible }`);
+    check('whoever sits on the stage is clapped until they stand up, and then the chairs turn, unseen', t.early === false && t.claps === true && t.turned === false && t.quiet === true && t.still === false && t.then === true && t.shown === true, t);
+    const m = await run<{ bad: string[]; n: number }>(page, `alon.at('school', -45, 47, 0); alon.run(6); const all = g.messages.all.filter((k) => k.spec.zone === 'school'); return { bad: all.filter((k) => !k.mesh).map((k) => k.id), n: all.length }`);
+    check('what is written there is on the walls', m.bad.length === 0 && m.n === 5, m);
+  },
+
+  async schoolevents(page) {
+    await start(page, true);
+    await page.evaluate('alon.beyond()');
+    const r = await run<Record<string, unknown>>(page, `const out = {}, heard = [], w = (id) => { g.context.time = g.time; return g.director.pool.find((e) => e.id === id).weight(g.context); }, play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id + ' ' + (o?.position ? o.position.x.toFixed(0) + ',' + o.position.z.toFixed(0) : '')); return play(id, o); }; g.time = 500;
+      alon.at('school', -54.5, 47, Math.PI); g.input.moveY = 0.7; alon.run(5); out.walk = w('across_yard') > 0; heard.length = 0; out.across = alon.force('across_yard'); alon.run(1.5); g.input.moveY = 0; alon.run(1.3); out.far = heard.some((h) => /^step_tile -3[5-7]/.test(h)); alon.run(3); out.stops = g.director.current === null;
+      alon.at('school', -60, 49.5, 0); alon.run(3); out.speaker = w('loudspeaker') > 0; heard.length = 0; out.loud = alon.force('loudspeaker'); alon.run(6); out.said = heard.filter((h) => /^(switch|breath) -61,47/.test(h)).length === 3; out.above = w('overhead') > 0; heard.length = 0; out.over = alon.force('overhead'); alon.run(12); out.chairs = heard.filter((h) => h.startsWith('scrape')).length >= 3 && g.director.current === null; g.audio.play = play; return out`);
+    for (const [k, v] of Object.entries(r)) check(k, v === true, v);
   },
 
   /** What happens there on its own. */
@@ -223,7 +272,14 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
     const r = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, place: g.world.placeAt(f), y: f.y, held: g.tools.held, key: g.way.key, gate: g.way.gate.state, lock: g.way.gate.lock }`);
     check('continues in there with the door as it was left', r.zone === 'corridor' && r.place === 'corridor:school' && Math.abs((r.y as number) + 200) < 0.1 && r.held === 'mirror' && r.key === 2 && r.gate === -1 && r.lock === null, r);
-    const k = await run<Record<string, unknown>>(page, `const c = g.save.resumable, o = JSON.parse(JSON.stringify(c)); g.restore({ ...o, zone: 'burrows', x: 9.7, y: -200, z: -1, changes: { house: 1, hatch: 1, 'tool:music': 2 } }, false); alon.run(0.5); return { zone: g.world.current.id, place: g.world.placeAt(f), key: g.way.key, music: g.tools.where('music').zone }`);
+    await run(page, `g.corridor.room.over = true; g.corridor.room.onOver(); alon.at('school', -28, 57.5, 1); g.school.clapped = true; g.school.turn(true); g.school.coats[2].visible = false; alon.run(0.5); g.store()`);
+    await page.waitForTimeout(500);
+    await page.reload();
+    await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
+    await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
+    const q = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, place: g.world.placeAt(f), turned: g.school.turned, gone: g.school.gone, open: g.corridor.last.right.isOpen, sky: g.sky.mesh.visible }`);
+    check('and in the school, as it was left', q.zone === 'school' && q.place === 'school:hall' && q.turned === true && q.gone === 1 && q.open === true && q.sky === true, q);
+    const k = await run<Record<string, unknown>>(page, `const c = g.save.resumable, o = JSON.parse(JSON.stringify(c)); g.restore({ ...o, zone: 'burrows', x: 9.7, y: -200, z: -1, changes: { house: 1, hatch: 1, 'tool:music': 2 } }, 'hills'); alon.run(0.5); return { zone: g.world.current.id, place: g.world.placeAt(f), key: g.way.key, music: g.tools.where('music').zone }`);
     check('a game kept from a world that is no longer there goes on in the cellar', k.zone === 'hills' && k.place === 'cellar' && k.key === 0 && k.music === 'hills', k);
   },
 
@@ -490,7 +546,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('button', { name: 'Continue' }).click();
     const r = await run<Record<string, number | boolean>>(page, `alon.run(0.2); return { x: Math.round(f.x), z: Math.round(f.z), time: Math.round(g.time), door: b.frontDoor.isOpen, kitchen: g.context.visited.has('kitchen'), opening: g.save.openingSeen }`);
     check('continues where it was left after reloading', r.x === 40 && r.z === 70 && (r.time as number) >= 337 && r.door === true && r.kitchen === true && r.opening === true, r);
-    const old = await run<Record<string, unknown>>(page, `const c = g.save.resumable, k = JSON.parse(JSON.stringify(c)); delete k.changes.house; k.y = 60; g.restore(k, false); alon.run(0.5); return { x: Math.round(f.x), z: Math.round(f.z), gap: f.y - g.hills.field.height(f.x, f.z) }`);
+    const old = await run<Record<string, unknown>>(page, `const c = g.save.resumable, k = JSON.parse(JSON.stringify(c)); delete k.changes.house; k.y = 60; g.restore(k, 'hills'); alon.run(0.5); return { x: Math.round(f.x), z: Math.round(f.z), gap: f.y - g.hills.field.height(f.x, f.z) }`);
     check('a game kept from before the house goes on from the first hill', old.x === 11 && old.z === 122 && Math.abs(old.gap as number) < 0.1, old);
     const stores = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((ok) => { const q = indexedDB.open('alon'); q.onsuccess = () => ok(q.result); });

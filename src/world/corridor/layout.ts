@@ -55,8 +55,26 @@ export const WINDOWS = { z: [12, 17, 22, 27], half: 0.95, y0: 1.05, y1: 2.35 } a
 export const SHUT: readonly { s: number; side: 1 | -1; school: boolean }[] = [
   { s: 14, side: 1, school: false }, { s: 17.8, side: -1, school: false }, { s: 21.6, side: 1, school: false }, { s: 25.4, side: -1, school: false }, { s: 29, side: 1, school: false },
   { s: 34, side: -1, school: false }, { s: 38.6, side: 1, school: true }, { s: 43, side: -1, school: true },
-  { s: 56, side: -1, school: true }, { s: 62, side: -1, school: true }, { s: 68, side: -1, school: true }, { s: 74, side: -1, school: true },
+  { s: 56, side: -1, school: true }, { s: 68, side: -1, school: true }, { s: 74, side: -1, school: true },
 ];
+
+/**
+ * The one door of the corridor that stands open. Behind it, desks in rows, every one with its chair
+ * but the one beside the only window whose blind is up. That chair is out in the corridor.
+ */
+export const ROOM = { s: 62, x0: -43.25, x1: -35.25, z0: 15.7, z1: 24.7, h: 3.1, door: { z: 17, half: 0.5, h: 2.1 } } as const;
+export const ROOM_WINDOWS = { z: [17.6, 19.8, 22, 24.2].map((z) => z - 0.7), half: 0.85, y0: 0.95, y1: 2.45 } as const;
+/** Desks, by their middle. Whoever sits at one faces -Z, where the board is. */
+export const DESKS: readonly { x: number; z: number }[] = [18.3, 19.6, 20.9, 22.2, 23.5].flatMap((z) => [-41.4, -39.7, -38, -36.3].map((x) => ({ x, z })));
+/** The one without a chair. */
+export const EMPTY = DESKS[3]!;
+/** Where a chair stands at its desk, and where it is once somebody has got up. */
+export const TUCKED = 0.36, DRAWN = 0.72;
+/** Where the missing chair was taken to: somebody has been looking out. */
+export const BY_WINDOW = { x: -45.25, z: 22.3, yaw: -Math.PI / 2 - 0.12 } as const;
+
+export const inRoom = (x: number, z: number, more = 0): boolean => x > ROOM.x0 - more && x < ROOM.x1 + more && z > ROOM.z0 - more && z < ROOM.z1 + more;
+const inDoorway = (x: number, z: number): boolean => x > ROOM.x0 - 0.25 && x < ROOM.x0 + 0.05 && Math.abs(z - ROOM.door.z) < ROOM.door.half;
 
 /** The point at `s` metres from the blue door, and the way on from there. */
 export const at = (s: number): { x: number; z: number; dx: number; dz: number; leg: Leg } => {
@@ -84,6 +102,7 @@ export const legAt = (x: number, z: number, more = 0.05): LegId | null => {
 
 /** Metres walked from the blue door at a point, near enough. */
 export const walked = (x: number, z: number): number => {
+  if (inRoom(x, z)) return ROOM.s;
   const id = legAt(x, z, 0.4);
   if (!id) return 0;
   const l = LEGS[id], lx = l.to[0] - l.from[0], lz = l.to[1] - l.from[1], n = Math.hypot(lx, lz);
@@ -93,6 +112,9 @@ export const walked = (x: number, z: number): number => {
 /** Is there nothing but air between two points? Around a corner there is not. */
 export const inSight = (ax: number, az: number, bx: number, bz: number): boolean => {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
-  for (let i = 0; i <= n; i++) if (!legAt(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.02)) return false;
+  for (let i = 0; i <= n; i++) {
+    const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
+    if (!legAt(x, z, 0.02) && !inRoom(x, z, 0.02) && !inDoorway(x, z)) return false;
+  }
   return true;
 };

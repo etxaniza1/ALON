@@ -265,6 +265,15 @@ const RECIPES = {
     mixInto(out, thud(rate, rng, 92, 0.05), 0.85, 1.2, rate);
     return tidy(normalise(out, 0.7), rate, 0.1);
   }),
+  /** Rubber feet and a tiled floor: somebody pulls a chair out, or pushes it in. */
+  scrape: (rate, rng) => takes(5, () => {
+    const seconds = range(rng, 0.32, 0.6), wobble = rng() * 9, from = range(rng, 210, 300);
+    const s = body(stickSlip(seconds, rate, rng, (t) => from + 90 * Math.sin((t / seconds) * Math.PI) + 14 * Math.sin(t * 40 + wobble), 0.3), rate, [{ f: 640, q: 4, gain: 1 }, { f: 1330, q: 7, gain: 0.8 }, { f: 2700, q: 6, gain: 0.35 }, { f: 240, q: 3, gain: 0.7 }]);
+    const out = silence(seconds + 0.3, rate);
+    mixInto(out, shape(s, rate, (t) => smoothstep(0, 0.03, t) * (1 - smoothstep(seconds - 0.08, seconds, t))), 0, 1, rate);
+    mixInto(out, thud(rate, rng, range(rng, 130, 190), 0.025), seconds - 0.04, 0.5, rate);
+    return tidy(normalise(out, 0.5), rate, 0.05);
+  }),
   switch: (rate, rng) => takes(2, () => tidy(normalise(latch(rate, rng), 0.4), rate)),
   /** Far things. They are made dry; distance and the open-air echo are added when they play. */
   far_metal: (rate, rng) => takes(3, () => tidy(normalise(hinge(rate, rng, range(rng, 1.4, 2.2), range(rng, 210, 260), range(rng, 150, 300)), 0.7), rate, 0.2)),

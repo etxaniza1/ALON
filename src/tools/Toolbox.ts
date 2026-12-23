@@ -9,7 +9,7 @@ import { HEAD_LAYER } from '../rendering/layers.ts';
 import { createHandMaterial, createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Body, Holding, LooseArm } from '../player/Body.ts';
 import { CORRIDOR_Y } from '../world/corridor/layout.ts';
-import { GRIPS, HOLDS, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
+import { BURDEN, GRIPS, HOLDS, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
 import { Eraser, Torch } from './uses/handy.ts';
@@ -41,6 +41,10 @@ export class Toolbox {
   private readonly target = new Color();
   private readonly kit: Kit;
   private readonly s: ToolboxServices;
+  /** Something too big for a pocket, in both hands. */
+  private burden: Mesh | null = null;
+  /** They want their hands for something else. */
+  onDrop: () => void = () => {};
   private raise = 0;
   /** 1 with something in it, on its way down to 0 while things are swapped. */
   private out = 0;
@@ -134,6 +138,35 @@ export class Toolbox {
     left.root.children[0]!.position.copy(left.arm.origin);
   }
 
+  /** Take hold of something with both hands, or let go of it with null. Whatever was in them is put away. */
+  carry(thing: Mesh | null): void {
+    this.burden?.removeFromParent();
+    if (thing) {
+      this.empty();
+      this.hand.userData.id = null;
+      this.onChange();
+      (thing.material as ShaderMaterial | undefined)?.dispose();
+      thing.material = createToolMaterial(this.light, this.from);
+      this.kit.renderer.near.add(thing);
+    } else if (this.arms) this.arms.left.root.visible = false;
+    this.burden = thing;
+    this.out = 0;
+  }
+
+  private bear(dt: number, active: boolean, thing: Mesh): void {
+    const { rig, renderer } = this.kit, { at, turn } = BURDEN.hold, { at: from, elbow } = SHOULDER, step = rig.sway;
+    this.out = damp(this.out, active ? 1 : 0, 7, dt);
+    renderer.near.visible = active && rig.zoom === null;
+    thing.position.set(at[0] + step * 0.3, at[1] + Math.sin(this.time * 1.3) * 0.003 - Math.abs(step) * 0.4 - (1 - this.out) * 0.4, at[2]);
+    thing.rotation.set(turn[0], turn[1], turn[2] + step * 0.3);
+    if (!this.arms) return;
+    for (const [arm, grip, k] of [[this.arms.right, BURDEN.right, 1], [this.arms.left, BURDEN.left, -1]] as const) {
+      arm.root.visible = true;
+      arm.arm.hold(grip, thing.position, thing.quaternion, this.probe.set(from[0] * k, from[1], from[2]), new Vector3(elbow[0] * k, elbow[1], elbow[2]));
+      arm.root.children[0]!.position.copy(arm.arm.origin);
+    }
+  }
+
   get owned(): ToolId[] { return TOOL_IDS.filter((id) => this.items[id].owned); }
   where(id: ToolId): Lying { return this.items[id].where; }
 
@@ -161,6 +194,7 @@ export class Toolbox {
 
   hold(id: ToolId | null): void {
     if (id !== null && !this.items[id].owned) return;
+    if (id !== null && this.burden) this.onDrop();
     if (this.held) this.tools[this.held].stow();
     this.held = id;
     this.next = id;
@@ -194,6 +228,7 @@ export class Toolbox {
     this.lying();
     world.current.lightAt(eye, this.target);
     this.light.lerp(this.target, 1 - Math.exp(-5 * dt));
+    if (this.burden) { this.bear(dt, active, this.burden); return; }
 
     // The old thing goes down before the new one comes up.
     const inHand = this.hand.userData.id as ToolId | null | undefined ?? null;

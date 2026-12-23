@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Body } from '../../src/player/Body.ts';
-import { GRIPS, HOLDS } from '../../src/tools/catalogue.ts';
+import { BURDEN, GRIPS as TOOLS, HOLDS } from '../../src/tools/catalogue.ts';
 import { createToolMaterial } from '../../src/rendering/toolMaterial.ts';
+const GRIPS = { ...TOOLS, chair_r: BURDEN.right, chair_l: BURDEN.left };
 const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), load = (u) => L.loadAsync(u);
 const [zen, bag] = await Promise.all([load('/models/zen.glb'), load('/models/bag.glb')]);
 zen.scene.animations = zen.animations;
@@ -41,7 +42,7 @@ const skinOf = (loose) => { const out = {}, m = loose.skin.reduce((a, b) => (a.g
 window.fit = (id, side, names, thumbAt, o = {}) => {
   const loose = side === 'R' ? R : Le, { arm, root } = loose, T = trianglesOf(names), skin = skinOf(loose), g = { ...GRIPS[id], at: [...GRIPS[id].at], bends: [0, 1, 2, 3].map(() => [0, 0, 0]), thumb: [0, 0, 0] };
   const S = side === 'R' ? 1 : -1, F = ['Indice', 'Corazon', 'Anular', 'Menique'], bone = (n) => root.getObjectByName(`${n}_${side}`);
-  const place = () => { arm.hold(g, new V(), new THREE.Quaternion(), new V(S * 0.12, -0.2, 0.36), new V(S * 0.5, -1, 0)); root.children[0].position.copy(arm.origin); root.updateMatrixWorld(true); };
+  const place = () => { arm.hold(g, new V(), new THREE.Quaternion(), new V(...(o.shoulder ?? [S * 0.12, -0.2, 0.36])), new V(...(o.elbow ?? [S * 0.5, -1, 0]))); root.children[0].position.copy(arm.origin); root.updateMatrixWorld(true); };
   const q = new V(), depth = (bones) => { let d = 1e9; for (const b of bones) { const w = bone(b).matrixWorld; for (const v of skin[`${b}_${side}`] ?? []) d = Math.min(d, distance(T, q.copy(v).applyMatrix4(w))); } return d; };
   // The flesh at the root of a finger gives; its end does not.
   const skinDeep = o.deep ?? -0.0012, soft = o.soft ?? -0.0045, n = new V(...g.palm).normalize();
@@ -69,4 +70,4 @@ window.fit = (id, side, names, thumbAt, o = {}) => {
   return { grip: { at: g.at.map(r), palm: g.palm, fingers: g.fingers, bends: g.bends.map((b) => b.map(r)), thumb: take.map(r) }, cost: r(best), closed: r(least), shift: chosen, palm: r(depth(['Mano'])) };
 };
 window.show = (names) => { tool.clear(); for (const n of names) { const m = bag.scene.getObjectByName(n).clone(); m.material = createToolMaterial(new THREE.Color(1.1, 1.1, 1.05), new V(-0.45, 0.8, 0.5)); tool.add(m); } };
-window.takeUp = (id, grip, side = 'R') => { const { arm, root } = side === 'R' ? R : Le, S = side === 'R' ? 1 : -1; R.root.visible = side === 'R'; Le.root.visible = side === 'L'; arm.hold(grip, new V(), new THREE.Quaternion(), new V(S * 0.12, -0.2, 0.36), new V(S * 0.5, -1, 0)); root.children[0].position.copy(arm.origin); };
+window.takeUp = (id, grip, side = 'R', shoulder, elbow) => { const { arm, root } = side === 'R' ? R : Le, S = side === 'R' ? 1 : -1; R.root.visible = side === 'R'; Le.root.visible = side === 'L'; arm.hold(grip, new V(), new THREE.Quaternion(), new V(...(shoulder ?? [S * 0.12, -0.2, 0.36])), new V(...(elbow ?? [S * 0.5, -1, 0]))); root.children[0].position.copy(arm.origin); };

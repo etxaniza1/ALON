@@ -50,3 +50,23 @@ export const lift = (m: Mesh, dy: number, dz = 0): Mesh => ({ ...m, position: m.
 export const span = (x: number, y0: number, y1: number, z: number): Bounds => [-x, y0, -z, x, y1, z];
 
 export { ellipsoid, limb, sphere };
+
+/** The box round a thing, for walking into: near enough, and hardly any triangles. */
+export const boxed = (m: Mesh): Mesh => {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], out = emptyMesh();
+  m.position.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3]!, v); hi[i % 3] = Math.max(hi[i % 3]!, v); });
+  for (let i = 0; i < 8; i++) { out.position.push(i & 1 ? hi[0]! : lo[0]!, i & 2 ? hi[1]! : lo[1]!, i & 4 ? hi[2]! : lo[2]!); out.normal.push(0, 1, 0); out.color.push(1, 1, 1); out.misc.push(0, 0, 0, 0); }
+  out.index.push(0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5, 2, 6, 7, 2, 7, 3, 0, 1, 5, 0, 5, 4);
+  return out;
+};
+/** Things set down somewhere, and the boxes that stand for them. */
+export class Lot {
+  readonly seen: Mesh[] = [];
+  readonly solid: Mesh[] = [];
+  /** `solid` false for what is walked over, or hangs too high to matter; `exact` for what is walked through. */
+  add(m: Mesh, x = 0, z = 0, yaw = 0, y = 0, solid: boolean | 'exact' = true): this {
+    this.seen.push(set(m, x, z, yaw, y));
+    if (solid) this.solid.push(set(solid === 'exact' ? m : boxed(m), x, z, yaw, y));
+    return this;
+  }
+}

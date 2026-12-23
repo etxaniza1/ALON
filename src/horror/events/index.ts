@@ -10,6 +10,9 @@ import { secondPlace } from './secondPlace.ts';
 import { secondShadow } from './secondShadow.ts';
 import { stillness } from './stillness.ts';
 import { stuckCloud } from './stuckCloud.ts';
+import { acrossYard } from './acrossYard.ts';
+import { loudspeaker } from './loudspeaker.ts';
+import { overhead } from './overhead.ts';
 import { television } from './television.ts';
 import { triedHandle } from './triedHandle.ts';
 
@@ -18,4 +21,6 @@ export const EVENTS: readonly HorrorEvent[] = [
   farWord, putRight, stillness, extraSteps, secondPlace, frontDoor, television, knocking, secondShadow, stuckCloud, otherLetter,
   // Behind the blue door
   triedHandle, passingBy,
+  // In the school
+  acrossYard, loudspeaker, overhead,
 ];

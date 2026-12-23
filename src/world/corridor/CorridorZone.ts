@@ -7,6 +7,7 @@ import type { StringId } from '../../config/strings.ts';
 import type { Traces } from '../../contamination/Contamination.ts';
 import type { EventBus } from '../../core/EventBus.ts';
 import { damp } from '../../core/math.ts';
+import type { Rng } from '../../core/rng.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import { seat, type Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
@@ -14,13 +15,15 @@ import { CorridorLighting, createCorridorMaterial } from '../../rendering/corrid
 import { createToolMaterial } from '../../rendering/toolMaterial.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
+import { Door } from '../hills/Door.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { CORRIDOR_Y, END, FIRST_OUT, LAMPS, LEGS, LENGTH, TURNS, at, inSight, legAt, walked, wall } from './layout.ts';
+import { Classroom } from './Classroom.ts';
+import { CORRIDOR_Y, END, FIRST_OUT, LAMPS, LEGS, LENGTH, ROOM, TURNS, at, inRoom, inSight, legAt, walked, wall } from './layout.ts';
 
 export interface CorridorServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 
 /** Where what comes from the hills takes hold: small chairs along the wall, and flowers in front of the last doors. */
-const CHAIRS = [[21.6, -1], [31.9, -1], [44.6, 1], [55, 1], [75.4, 1]] as const;
+const CHAIRS = [[21.6, -1], [31.9, -1], [43.4, 1], [55, 1], [75.4, 1]] as const;
 const FLOWERS = [[-0.9, -0.5], [0.8, -0.35], [-0.35, -0.3], [1.25, -0.9], [-1.3, -1.2], [0.25, -0.8]] as const;
 
 /** A lamp goes out this far behind whoever has passed it, and comes back this near to whoever returns. */
@@ -29,8 +32,8 @@ const OUT = { behind: 7, back: 3.5 } as const;
 const BELL = 63;
 
 /**
- * World 02: the hall of the house, for too long, and the school it turns into. At its end there are
- * doors to a place that does not exist yet, and they are locked.
+ * World 02: the hall of the house, for too long, and the school it turns into. The doors at its
+ * end stay shut until the number is made up in the one room that stands open.
  */
 export class CorridorZone implements Zone {
   readonly id = 'corridor' as const;
@@ -40,6 +43,15 @@ export class CorridorZone implements Zone {
   /** Always there, because the first of it is drawn under the house with it too. */
   readonly light = new CorridorLighting();
   readonly root = new Group();
+  /** Null until it is built, like the doors. */
+  room: Classroom | null = null;
+  last: { left: Door; right: Door } | null = null;
+  /** Is there anything behind the last doors yet? */
+  beyond: () => boolean = () => false;
+  /** The last doors have been tried, or it has rung, and it is not there. */
+  onWaiting: () => void = () => {};
+  /** Both hands take hold of something, or let go. */
+  onCarry: (thing: Mesh | null) => void = () => {};
   readonly screens: readonly Television[] = [];
   /** Built, and on the graphics card. */
   ready = false;
@@ -81,6 +93,7 @@ export class CorridorZone implements Zone {
       const source = assets.mesh(model, name);
       if (name.startsWith('collider_')) {
         const g = source.geometry as BufferGeometry;
+        if (name.includes('chairs_')) continue;
         physics.addMesh(new Float32Array(g.attributes.position!.array), new Uint32Array(g.index!.array), { x: 0, y: CORRIDOR_Y, z: 0 });
         continue;
       }
@@ -91,17 +104,22 @@ export class CorridorZone implements Zone {
     // The blue door is only drawn from this side: whoever goes back meets it in the other copy.
     physics.addBox(0, CORRIDOR_Y + 1, 0, 0.05, 1.1, 0.5);
 
-    interactions.add({
-      position: new Vector3(END.x, CORRIDOR_Y + 1.1, END.z - 0.2), size: 0.55, label: (): StringId => 'attempt',
-      use: () => { audio.play('locked', { bus: 'indoor', position: { x: END.x, y: CORRIDOR_Y + 1.1, z: END.z - 0.1 }, volume: 0.9, near: 2, echo: 0.6, rate: 0.8 }); events.emit('door:tried', { id: 'last' }); },
-    });
+    const solid = (name: string) => (): Collider => { const g = assets.mesh('corridor', name).geometry as BufferGeometry; return physics.addMesh(new Float32Array(g.attributes.position!.array), new Uint32Array(g.index!.array), { x: 0, y: CORRIDOR_Y, z: 0 }); };
+    const part = (name: string): Mesh => this.root.getObjectByName(name) as Mesh;
+    this.room = new Classroom(this.s, this.root, { tucked: part('chairs_tucked'), drawn: part('chairs_drawn'), addTucked: solid('collider_chairs_tucked'), addDrawn: solid('collider_chairs_drawn'), lightAt: (p, out) => this.lightAt(p, out) });
+    this.room.onCarry = (c) => this.onCarry(c);
+    this.root.updateMatrixWorld(true);
+    const leaf = (s: 1 | -1): Door => new Door(part(s > 0 ? 'last_left' : 'last_right'), physics, audio, events, { id: 'last', along: { x: s, z: 0 }, swing: -s * 1.5, width: END.half - 0.006, height: END.h, bus: 'indoor', leaf: 0.022, size: 0.42 });
+    this.last = { left: leaf(1), right: leaf(-1) };
+    this.room.onOver = () => this.release();
+    this.shut();
+    for (const d of [this.last.left, this.last.right]) interactions.add(d);
     const sit = (id: string, x: number, y: number, z: number, yaw: number, size: number): void => {
       const st = seat(events, id, new Vector3(x, CORRIDOR_Y + y, z), yaw, CORRIDOR_Y, size);
       this.stations.set(id, st);
       interactions.add(st);
     };
     for (const s of [40.4, 59, 65]) { const w = wall(s, -1, 0.24); sit(`bench_${s}`, w.x, 0.44, w.z, w.yaw + Math.PI, 0.55); }
-    sit('window_chair', -45.25, 0.47, 22.3, Math.PI / 2 - 0.12, 0.35);
 
     CHAIRS.forEach(([s, side], i) => {
       const w = wall(s, side, 0.26), mesh = assets.mesh('house', 'chair').clone(), light = this.lightAt(new Vector3(w.x, CORRIDOR_Y + 0.4, w.z), new Color());
@@ -125,7 +143,39 @@ export class CorridorZone implements Zone {
     }
   }
 
+  /** The last doors can only be tried. */
+  private shut(): void {
+    if (!this.last) return;
+    const lock = {
+      label: (): StringId => 'attempt',
+      use: (): boolean => { this.s.audio.play('locked', { bus: 'indoor', position: { x: END.x, y: CORRIDOR_Y + 1.1, z: END.z - 0.1 }, volume: 0.9, near: 2, echo: 0.6, rate: 0.8 }); this.s.events.emit('door:tried', { id: 'last' }); if (!this.beyond()) this.onWaiting(); return false; },
+    };
+    for (const d of [this.last.left, this.last.right]) { d.set(0); d.lock = lock; }
+  }
+  /** They are not locked any more, and one of them is no longer shut. */
+  private release(): void {
+    if (!this.last) return;
+    if (!this.beyond()) { this.onWaiting(); return; }
+    this.s.audio.play('unlock', { bus: 'indoor', group: 'effects', position: { x: END.x, y: CORRIDOR_Y + 1, z: END.z }, volume: 1, near: 9, echo: 0.8, rate: 0.8 });
+    for (const d of [this.last.left, this.last.right]) d.lock = null;
+    this.last.right.move(true, false);
+  }
+  save(into: Record<string, number>): void {
+    this.room?.save(into);
+    if (this.last) Object.assign(into, { lastLeft: this.last.left.state, lastRight: this.last.right.state });
+  }
+  restore(from: Readonly<Record<string, number>>): void {
+    this.room?.restore(from);
+    this.shut();
+    if (!this.last || !this.room?.over || !this.beyond()) return;
+    for (const d of [this.last.left, this.last.right]) d.lock = null;
+    this.last.left.set(from.lastLeft ?? 0);
+    this.last.right.set(from.lastRight ?? 1);
+  }
+
   reset(): void {
+    this.room?.reset();
+    this.shut();
     this.dark = 0;
     this.rung = false;
     this.light.out.value.x = -10;
@@ -142,6 +192,7 @@ export class CorridorZone implements Zone {
   }
 
   exit(): void {
+    this.room?.home();
     this.root.removeFromParent();
     for (const { voice } of this.voices) voice.stop(0.3);
     this.voices.length = 0;
@@ -159,7 +210,8 @@ export class CorridorZone implements Zone {
       const p = at(l.s);
       this.s.audio.play('switch', { bus: 'indoor', group: 'effects', position: { x: p.x, y: CORRIDOR_Y + p.leg.h, z: p.z }, volume: on ? 0.5 : 0.8, near: 2.4, rate: on ? 1.2 : 0.7, echo: 0.6 });
     };
-    if (next && this.dark < those.length - 1 && s > next.s + OUT.behind) { this.dark++; click(next, false); }
+    if (this.room?.over) { if (last) { this.dark--; click(last, true); } }
+    else if (next && this.dark < those.length - 1 && s > next.s + OUT.behind) { this.dark++; click(next, false); }
     else if (last && s < last.s + OUT.back) { this.dark--; click(last, true); }
     const edge = this.dark ? those[this.dark - 1]!.s + 2.3 : -10, out = this.light.out.value;
     out.x = edge < 0 && out.x < FIRST_OUT - 6 ? edge : damp(out.x < 0 ? FIRST_OUT - 5 : out.x, edge < 0 ? FIRST_OUT - 6.5 : edge, comfort.noFlashes ? 1.6 : 26, dt);
@@ -180,17 +232,24 @@ export class CorridorZone implements Zone {
 
   // -------------------------------------------------------------- every frame
 
+  /** What depends on where the player sits and looks. */
+  attend(dt: number, player: Vector3, station: string | null, sight: HorrorSight & { forward: Vector3 }, rng: Rng): void { this.room?.update(dt, player, station, sight, rng); }
+
   update(dt: number, player: Vector3): void {
     const s = walked(player.x, player.z);
+    if (this.last) { this.last.left.update(dt, player); this.last.right.update(dt, player); }
+    // What is behind them took longer than the bell.
+    if (this.room?.over && this.last?.right.lock && this.beyond()) this.release();
     this.lamps(dt, s);
     for (const v of this.voices) v.voice.setVolume(v.s < this.light.out.value.x ? 0 : v.volume, 0.1);
-    if (!this.rung && s > BELL) {
+    if (!this.rung && s > BELL && !this.room?.over) {
       this.rung = true;
       this.s.audio.play('chime', { bus: 'indoor', group: 'effects', position: { x: END.x, y: CORRIDOR_Y + 3, z: END.z + 26 }, volume: 0.9, near: 16, lowpass: 1100, echo: 0.9 });
     }
   }
 
   lightAt(p: Vector3, out: Color): Color {
+    if (inRoom(p.x, p.z)) { const k = 0.34 + 0.5 * Math.max(0, 1 - Math.hypot(p.x - ROOM.x1, (p.z - 19) * 0.7) / 5); return out.setRGB(k, k * 1.05, k * 1.07); }
     const s = walked(p.x, p.z), school = legAt(p.x, p.z, 0.3) === 'school', on = s > this.light.out.value.x ? 1 : 0.04;
     out.copy(s < LEGS.between.s ? this.light.lamps : this.light.tubes).multiplyScalar(0.42 * on);
     if (school) { const k = Math.max(0, 1 - Math.abs(p.z - 19.5) / 13) * 0.4; out.r += k; out.g += k * 1.04; out.b += k * 1.08; }
@@ -203,11 +262,11 @@ export class CorridorZone implements Zone {
   surfaceAt(p: Vector3): Surface { return walked(p.x, p.z) < (TURNS.from + TURNS.to) / 2 ? 'wood' : 'tile'; }
   enclosure(): number { return 1; }
   opening(): number { return 0; }
-  size(p: Vector3): number { const at_ = legAt(p.x, p.z, 0.3); return at_ === 'school' ? 0.55 : at_ === 'between' ? 0.35 : 0.1; }
-  placeAt(p: Vector3): string | null { const at_ = legAt(p.x, p.z, 0.3); return at_ && `corridor:${at_}`; }
+  size(p: Vector3): number { if (inRoom(p.x, p.z)) return 0.4; const at_ = legAt(p.x, p.z, 0.3); return at_ === 'school' ? 0.55 : at_ === 'between' ? 0.35 : 0.1; }
+  placeAt(p: Vector3): string | null { if (inRoom(p.x, p.z)) return 'corridor:room'; const at_ = legAt(p.x, p.z, 0.3); return at_ && `corridor:${at_}`; }
   floorAt(): number { return CORRIDOR_Y; }
   clear(e: Vector3, p: Vector3): boolean { return inSight(e.x, e.z, p.x, p.z); }
-  station(id: string): Station | null { return this.stations.get(id) ?? null; }
+  station(id: string): Station | null { return id === 'own_desk' ? (this.room?.seat ?? null) : this.stations.get(id) ?? null; }
   picture(): HTMLCanvasElement | null { return null; }
   wrap(): null { return null; }
 }

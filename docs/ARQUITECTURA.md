@@ -9,7 +9,7 @@
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
-| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/`, el pasillo tras la puerta azul; `WayOn`, la puerta, su llave y el paso entre ambos |
+| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/`, el pasillo tras la puerta azul y su aula; `school/`, el instituto tras las últimas puertas; `WayOn`, la puerta, su llave y el paso entre ambos |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
 | `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
@@ -67,7 +67,15 @@ Se pasa andando por un recodo (`WayOn`): el primer tramo existe en los dos mundo
 - `gate.glb` (la puerta y el tramo doble) llega con la casa; `corridor.glb`, con el título ya en pantalla, y no se libera. Si no ha llegado, la llave no se gasta y se vuelve a pedir al probar la puerta.
 - La casa se convierte en instituto entre `TURNS.from` y `TURNS.to` metros andados: el material decide tira a tira del papel y baldosa a baldosa del suelo.
 - Las lámparas a partir de `FIRST_OUT` se apagan detrás de quien avanza y se encienden si vuelve.
-- Las puertas del final están cerradas: el tercer mundo no existe todavía. Solo ofrecen «Probar».
+- `Classroom` es el aula abierta. Falta una silla, que está en el pasillo, junto a una ventana. Se lleva con las dos manos (`Toolbox.carry`), se deja donde sea y, en su pupitre, encaja y deja sentarse. Sentado y mirando al frente unos segundos, suena el timbre, los demás se levantan a la espalda y se abren las puertas del final. Hasta entonces solo ofrecen «Probar». Si se sale del pasillo sin haberla colocado, la silla vuelve a la ventana: no se puede perder.
+
+### El instituto
+
+- `school/layout.ts` es la única definición de su planta: vestíbulo, galería alrededor de un patio, aula, comedor y salón de actos. Está en las mismas coordenadas que el pasillo: se cruza por las puertas del final sin mover al jugador, y `Game.beside()` dibuja cada mundo desde el otro mientras se puede ver.
+- `school.glb` se pide después de `corridor.glb`. Los dos van comprimidos con `EXT_meshopt_compression`.
+- La luz indirecta está calculada, también la del cielo del patio. El sol directo lo calcula el material (`sunny`): por encima de los muros y a través de los cristales.
+- `SchoolZone` guarda lo que cambia sin que se vea: abrigos que faltan, sillas del salón y si ya han aplaudido.
+- La entrada principal está encadenada por dentro: el mundo siguiente no existe todavía. Solo ofrece «Probar».
 
 La llave está en el suelo, debajo de algo (`KEY_SPOTS`): en la primera partida, siempre bajo la cama; después, en cualquiera de los tres sitios. `check:play --only=below` hace el camino entero, ida y vuelta.
 

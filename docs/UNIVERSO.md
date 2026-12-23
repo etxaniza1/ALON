@@ -36,8 +36,8 @@ Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
 ## Fases
 
-1. The Hills (el despertar, el prado y una sola casa), las siete herramientas, y el pasillo tras la puerta azul del sótano, que acaba en las puertas de un instituto (hecho).
-2. El instituto (sin empezar).
+1. The Hills (el despertar, el prado y una sola casa), las siete herramientas, y el pasillo tras la puerta azul del sótano, con un aula en la que falta una silla (hecho).
+2. El instituto: vestíbulo, galería, patio con una colina, aula, comedor y salón de actos (hecho). Lo que haya tras su entrada principal, sin empezar.
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.
 5. The Inbetween, The Unwritten, The Goodnight y The Broadcast.

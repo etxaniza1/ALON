@@ -21,8 +21,10 @@ const ALBEDO = 0.62;
 export interface BakeLight { p: [number, number, number]; r: number; power: number; channel: number; down: boolean }
 export interface BakeJob {
   position: Float32Array; normal: Float32Array; occPosition: Float32Array; occIndex: Uint32Array;
-  terrainStart: number; doorZ: number; reach: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number; house: boolean;
+  terrainStart: number; doorZ: number; reach: number; sun: [number, number, number]; lights: BakeLight[]; from: number; stride: number; total: number; rays: number; house: boolean; yard: Yard | null;
 }
+/** A piece of ground with walls round it and nothing over it. */
+export interface Yard { x0: number; x1: number; z0: number; z1: number }
 export interface BakePart { from: number; direct: Float32Array; hits: Int32Array }
 
 export const SUN: [number, number, number] = (() => {
@@ -43,7 +45,7 @@ const terrainPatch = (mound: boolean): { position: number[]; index: number[] } =
 };
 
 /** What surrounds the models and what shines on them. */
-export interface Setting { lights: BakeLight[]; ground: 'mound' | 'lawn' | 'none'; doorZ: number; reach: number; rays: number; /** Walls with windows in them, rather than one way in. */ house?: boolean }
+export interface Setting { lights: BakeLight[]; ground: 'mound' | 'lawn' | 'none'; doorZ: number; reach: number; rays: number; /** Walls with windows in them, rather than one way in. */ house?: boolean; /** Open to the sky here, and nowhere else: skylight in the third channel, and in the fourth what the sun gives by way of other things. Where it shines itself is left to the shader. */ yard?: Yard }
 
 
 const BURROW: Setting = {
@@ -85,7 +87,7 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Settin
   await Promise.all(Array.from({ length: workers }, (_, w) => new Promise<void>((done, fail) => {
     const job: BakeJob = {
       position, normal, occPosition, occIndex: new Uint32Array(occIndex), terrainStart, doorZ, reach, sun: SUN, lights,
-      from: w, stride: workers, total, rays: RAYS, house: setting.house === true,
+      from: w, stride: workers, total, rays: RAYS, house: setting.house === true, yard: setting.yard ?? null,
     };
     const worker = new Worker(new URL('./bakeWorker.ts', import.meta.url), { workerData: job });
     worker.on('message', (r: BakePart) => {
@@ -120,6 +122,7 @@ export const bakeLight = async (statics: Mesh[], extras: Mesh[], setting: Settin
     }
     light = next;
   }
+  if (setting.yard) for (let i = 0; i < total; i++) light[i * 4 + 3]! -= direct[i * 4 + 3]!;
 
   // Two passes of neighbour averaging take out the sampling noise without softening contact shadows much.
   base = 0;

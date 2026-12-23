@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import type { Mesh } from './mesher.ts';
 
 /** One named node with one mesh. `light` is the baked light, four channels, square-root encoded 0..1. */
@@ -66,11 +66,24 @@ export const thin = (node: GlbNode): GlbNode => {
   return { ...node, mesh: out, error: 0 };
 };
 
-export const writeGlb = (path: string, nodes: GlbNode[]): void => {
+/** Positions to a quarter of a millimetre: nobody can tell, and the file is half the size. */
+const FINE = 4096;
+
+/** `packed`: compressed, for what is fetched once the game is running. */
+export const writeGlb = (path: string, nodes: GlbNode[], packed = false): void => {
   const chunks: Uint8Array[] = [];
   let offset = 0;
   const bufferViews: object[] = [], accessors: object[] = [], meshes: object[] = [], gltfNodes: object[] = [];
-  const push = (bytes: Uint8Array, target: number): number => {
+  let unpacked = 0;
+  const push = (bytes: Uint8Array, target: number, count = 0): number => {
+    if (packed) {
+      const stride = bytes.length / count, mode = target === 34963 ? 'TRIANGLES' : 'ATTRIBUTES', small = MeshoptEncoder.encodeGltfBuffer(bytes, count, stride, mode), pad = (4 - (small.length % 4)) % 4;
+      bufferViews.push({ buffer: 1, byteOffset: unpacked, byteLength: bytes.length, ...(target === 34962 ? { byteStride: stride } : {}), target, extensions: { EXT_meshopt_compression: { buffer: 0, byteOffset: offset, byteLength: small.length, byteStride: stride, count, mode } } });
+      chunks.push(small, new Uint8Array(pad));
+      offset += small.length + pad;
+      unpacked += bytes.length + ((4 - (bytes.length % 4)) % 4);
+      return bufferViews.length - 1;
+    }
     const pad = (4 - (bytes.length % 4)) % 4;
     bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.length, target });
     chunks.push(bytes, new Uint8Array(pad));
@@ -94,7 +107,7 @@ export const writeGlb = (path: string, nodes: GlbNode[]): void => {
     const misc = new Uint8Array(n * 4), light = new Uint8Array(n * 4), uv = new Float32Array(n * 2);
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     order.forEach((i, j) => {
-      const p = [m.position[i * 3]! - px, m.position[i * 3 + 1]! - py, m.position[i * 3 + 2]! - pz];
+      const p = [m.position[i * 3]! - px, m.position[i * 3 + 1]! - py, m.position[i * 3 + 2]! - pz].map((v) => (packed ? Math.round(v * FINE) / FINE : v));
       for (let c = 0; c < 3; c++) {
         pos[j * 3 + c] = p[c]!;
         lo[c] = Math.min(lo[c]!, Math.fround(p[c]!)); hi[c] = Math.max(hi[c]!, Math.fround(p[c]!));
@@ -123,7 +136,7 @@ export const writeGlb = (path: string, nodes: GlbNode[]): void => {
     }
     const prim: Record<string, number> = {};
     for (const a of attributes) {
-      const view = push(a.bytes, 34962);
+      const view = push(a.bytes, 34962, a.count);
       if (a.name === 'NORMAL') (bufferViews[view] as { byteStride?: number }).byteStride = 4;
       accessors.push({
         bufferView: view, componentType: a.componentType, count: a.count, type: a.type, normalized: a.normalized,
@@ -132,7 +145,7 @@ export const writeGlb = (path: string, nodes: GlbNode[]): void => {
       prim[a.name] = accessors.length - 1;
     }
     const small = n < 65535;
-    const view = push(raw(small ? new Uint16Array(index) : index), 34963);
+    const view = push(raw(small ? new Uint16Array(index) : index), 34963, index.length);
     accessors.push({ bufferView: view, componentType: small ? USHORT : UINT, count: index.length, type: 'SCALAR' });
     meshes.push({ name: node.name, primitives: [{ attributes: prim, indices: accessors.length - 1 }] });
     gltfNodes.push({ name: node.name, mesh: meshes.length - 1, translation: [px, py, pz] });
@@ -144,7 +157,8 @@ export const writeGlb = (path: string, nodes: GlbNode[]): void => {
     scene: 0,
     scenes: [{ nodes: gltfNodes.map((_, i) => i) }],
     nodes: gltfNodes, meshes, accessors, bufferViews,
-    buffers: [{ byteLength: offset }],
+    buffers: [{ byteLength: offset }, ...(packed ? [{ byteLength: unpacked, extensions: { EXT_meshopt_compression: { fallback: true } } }] : [])],
+    ...(packed ? { extensionsUsed: ['EXT_meshopt_compression'], extensionsRequired: ['EXT_meshopt_compression'] } : {}),
   });
   const text = Buffer.from(json.padEnd(Math.ceil(Buffer.byteLength(json) / 4) * 4, ' '));
   const head = Buffer.alloc(20), binHead = Buffer.alloc(8);

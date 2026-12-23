@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { END, FIRST_OUT, LAMPS, LEGS, LEG_IDS, LENGTH, SHUT, at, inSight, legAt, walked, wall } from '../src/world/corridor/layout.ts';
+import { BY_WINDOW, DESKS, END, EMPTY, FIRST_OUT, LAMPS, LEGS, LEG_IDS, LENGTH, ROOM, SHUT, at, inRoom, inSight, legAt, walked, wall } from '../src/world/corridor/layout.ts';
 
 describe('what is behind the blue door', () => {
   it('is one way, each piece starting where the last one ended', () => {
@@ -32,6 +32,14 @@ describe('what is behind the blue door', () => {
       expect(d.s - 0.5).toBeGreaterThan(leg.s);
       expect(d.s + 0.5).toBeLessThan(end);
     }
+  });
+
+  it('has one desk without a chair, in a room that can be seen into from its door', () => {
+    expect(DESKS.every((d) => inRoom(d.x, d.z, -0.4))).toBe(true);
+    expect(inRoom(EMPTY.x, EMPTY.z)).toBe(true);
+    expect(legAt(BY_WINDOW.x, BY_WINDOW.z)).toBe('school');
+    expect(inSight(LEGS.school.from[0], ROOM.door.z, ROOM.x0 + 1, ROOM.door.z)).toBe(true);
+    expect(inSight(LEGS.school.from[0], 22, ROOM.x0 + 1, 22)).toBe(false);
   });
 
   it('keeps a lamp lit by its last doors', () => {

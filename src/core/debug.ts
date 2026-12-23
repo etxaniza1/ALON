@@ -17,7 +17,7 @@ export const expose = (game: Game): void => {
       draw(): void { game.manual = true; game.frame(1 / 60); },
       force: (id: string): boolean => { game.context.time = game.time; return game.director.force(id, game.context); },
       /** Behind the blue door, once it is there: `await alon.beyond()` first. */
-      beyond: (): Promise<boolean> => game.corridor.prepare(),
+      beyond: (): Promise<boolean> => game.corridor.prepare().then(() => game.school.prepare()),
       /** So many metres in from the blue door, `aside` to the right of the middle. */
       in(s: number, turn = 0, pitch = 0, aside = 0): void {
         (game as unknown as { travel(to: string): void }).travel('corridor');
@@ -25,6 +25,13 @@ export const expose = (game: Game): void => {
         game.player.teleport(p.x - p.dz * aside, CORRIDOR_Y + 0.05, p.z + p.dx * aside);
         game.player.yaw = Math.atan2(-p.dx, -p.dz) + turn;
         game.rig.face(game.player.yaw, pitch);
+      },
+      /** Anywhere behind the blue door, by where it is. */
+      at(zone: 'corridor' | 'school', x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
+        (game as unknown as { travel(to: string): void }).travel(zone);
+        game.player.teleport(x, CORRIDOR_Y + y, z);
+        game.player.yaw = yaw;
+        game.rig.face(yaw, pitch);
       },
       go(x: number, z: number, yaw: number, pitch = 0, y?: number): void {
         (game as unknown as { travel(to: string): void }).travel('hills');

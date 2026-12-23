@@ -1,6 +1,6 @@
 /** Sculpts every model in the game and writes the GLB files: `npm run models`. */
 import { writeFileSync } from 'node:fs';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { HOUSE } from '../../src/world/hills/houseSite.ts';
 import { buildBag } from './bag.ts';
 import { RAYS, bakeLight } from './bake.ts';
@@ -10,9 +10,12 @@ import { thin, writeGlb, type GlbNode } from './glb.ts';
 import { HOUSE_LAMPS, HOUSE_TV, buildHouse, buildMeadow } from './house.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { buildPlaces } from './places.ts';
+import { chair } from './schoolThings.ts';
+import { AREAS } from '../../src/world/school/layout.ts';
+import { buildSchool } from './school.ts';
 import { buildShades } from './shades.ts';
 
-await MeshoptSimplifier.ready;
+await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
 const only = process.argv.slice(2).find((a) => !a.startsWith('-'));
 const OUT = 'public/models';
 
@@ -42,13 +45,19 @@ if (!only || only === 'house') {
   writeFileSync('src/world/hills/houseAnchors.json', `${JSON.stringify(anchors, null, 2)}\n`);
 }
 if (!only || only === 'corridor') {
-  const { shells, sets, twice, gate, lights } = buildCorridor(), [walls, things] = twice as [GlbNode, GlbNode];
-  const statics = [...shells, walls, ...sets.map(thin), thin(things)], every = [...statics, thin(gate)];
-  const light = await bakeLight(statics.map((n) => n.mesh), [every.at(-1)!.mesh], { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72 });
+  const { shells, sets, moving, solids, twice, gate, lights } = buildCorridor(), [walls, things] = twice as [GlbNode, GlbNode];
+  const statics = [...shells, walls, ...sets.map(thin), thin(things)], every = [...statics, ...moving.map(thin), thin(gate)];
+  const light = await bakeLight(statics.map((n) => n.mesh), every.slice(statics.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72 });
   every.forEach((n, i) => { n.light = light[i]; });
   const collider = (n: GlbNode): GlbNode => ({ name: `collider_${n.name}`, mesh: n.mesh, error: 0.03, positionOnly: true });
   const near = every.filter((n) => n.name.startsWith('twice') || n.name === 'gate'), far = every.filter((n) => !near.includes(n));
   writeGlb(`${OUT}/gate.glb`, [...near, ...near.slice(0, 2).map(collider)]);
-  writeGlb(`${OUT}/corridor.glb`, [...far, ...far.map(collider)]);
+  writeGlb(`${OUT}/corridor.glb`, [...far, ...far.filter((n) => /shell/.test(n.name)).map(collider), ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
 }
-if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades()]);
+if (!only || only === 'school') {
+  const { statics, moving, solids, lights } = buildSchool(), still = statics.map((n) => (n.error ? thin(n) : n)), every = [...still, ...moving.map((n) => (n.error ? thin(n) : n))];
+  const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72, yard: AREAS.yard });
+  every.forEach((n, i) => { n.light = light[i]; });
+  writeGlb(`${OUT}/school.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
+}
+if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }]);

@@ -37,6 +37,9 @@ Los valores están en `CONFIG.director` y `RARITY`.
 |---|---|---|---|
 | `tried_handle` | Alguien prueba, desde dentro, una puerta por la que se acaba de pasar | Andar unos segundos por el pasillo | 2 |
 | `passing_by` | Una sombra cruza sin prisa por detrás del cristal de las últimas puertas, con sus pasos | Acercarse a ellas mirándolas | 1 |
+| `across_yard` | Pasos al otro lado del patio, siempre a media vuelta; se paran un momento después que el jugador | Andar unos segundos por la galería | 3 |
+| `loudspeaker` | Se enciende un altavoz, alguien coge aire y lo apaga | Estar en una sala con altavoz | 2 |
+| `overhead` | Arrastran sillas en el piso de arriba, que no existe | Quedarse quieto en el aula o el comedor del instituto | 2 |
 
 Fuera del director, una vez por partida, suena a lo lejos un timbre al que le falta la última nota. Y las lámparas se apagan detrás.
 
@@ -56,9 +59,9 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Pasillo de la casa, escalera del sótano, y dos sitios tras la puerta azul |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, un marco vacío y el instituto; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
-| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Al final del instituto: solo tras haber estado allí y haberse ido |
+| Con la linterna | Pasillo de la casa, escalera del sótano, tres sitios tras la puerta azul y dos del instituto |
+| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, un marco vacío, el final del pasillo y el salón de actos; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. La pizarra del aula, bajo una ventana de la galería y junto a la entrada principal. Al final del pasillo: solo tras haber estado allí y haberse ido |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -82,4 +85,12 @@ No hay armas. Cada una está siempre en el mismo sitio en la primera partida; en
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio | Suena 15 s, y su melodía se extiende |
 | Espejo | Casa, baño | Muestra lo que hay detrás, y lo que se ha escrito para él |
-| Borrador | Un banco del instituto | Tres usos. Quita algo escrito, o corta lo que esté pasando |
+| Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
+
+## El instituto
+
+Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
+
+- En la galería hay doce abrigos iguales. Cada media vuelta falta uno. Siempre queda alguno.
+- En el salón de actos, quien se sienta en la silla del escenario recibe un aplauso que se corta al levantarse. Después, desde la galería, las sillas del público dan la espalda al escenario.
+- Quien ha pasado bastante por el prado encuentra hierba dentro, junto a la puerta del patio.
