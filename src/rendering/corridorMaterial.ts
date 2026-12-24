@@ -216,6 +216,13 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         // Where on the sheet it is, is told by its colour.
         else if (kind >= 30) albedo = drawing(vTint.rg - 0.5, float(kind - 30));
         else if (kind == 6) { albedo *= (n.y > 0.6 ? woodGrain(p.x, p.zy) : woodGrain(p.y, p.xz)) * (0.9 + 0.16 * vnoise(p.xz * 3.0 + p.y)); }
+        // As the house has them: sawn along x, y or z, cloth, hide, and a worktop with specks in it.
+        else if (kind == 16) albedo *= woodGrain(p.x, p.yz) * (0.92 + 0.12 * vnoise(p.xz * 2.0 + p.y));
+        else if (kind == 19) albedo *= woodGrain(p.y, p.xz) * (0.92 + 0.12 * vnoise(p.xz * 2.0 + p.y));
+        else if (kind == 20) albedo *= woodGrain(p.z, p.xy) * (0.92 + 0.12 * vnoise(p.xz * 2.0 + p.y));
+        else if (kind == 17) { vec2 t = vec2(p.x + p.z, p.y + p.z * 0.31) * 900.0; albedo *= mix(0.8 + 0.35 * abs(sin(t.x) * sin(t.y)), 0.94, smoothstep(0.6, 2.4, max(fwidth(t.x), fwidth(t.y)))) * (0.92 + 0.14 * vnoise(p.xy * 9.0 + p.z * 7.0)); }
+        else if (kind == 24) { vec3 t = mod(p, 8.0) * 520.0; albedo *= 0.94 + 0.12 * vnoise(p.xy * 14.0 + p.z * 11.0) + 0.45 * (1.0 - smoothstep(0.5, 1.6, length(fwidth(t)))) * (pebbles(t) - 0.5); }
+        else if (kind == 26) { vec2 t = p.xz * 130.0; float near = 1.0 - smoothstep(0.35, 1.2, max(fwidth(t.x), fwidth(t.y))); albedo *= 1.0 - near * 0.16 * smoothstep(0.62, 0.8, vnoise(t)) + near * 0.06 * smoothstep(0.6, 0.8, vnoise(t * 1.7 + 9.0)); }
         else if (kind == 9) { albedo *= 0.72 + 0.42 * vnoise(p.xy * 6.0 + p.z * 5.0); }
 
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
@@ -227,7 +234,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 4.0);
         vec3 r = reflect(-toEye, n);
         float picture = windowIn(r);
-        if (kind == 18 || kind == 0 && gloss > 0.88) color = light * mix(albedo, vec3(1.0), fres * 0.6) * metalSees(r, gloss, picture);
+        if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
         color += vTint * vMisc.x * ${school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(-toEye) * 1.05;

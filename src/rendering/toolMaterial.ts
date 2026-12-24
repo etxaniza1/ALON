@@ -1,5 +1,5 @@
 import { Color, DoubleSide, ShaderMaterial, type Texture, type Vector3 } from 'three';
-import { GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
+import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** Small things, in the hand or lying about. `around` is the light of wherever they are. */
 export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN_DIRECTION): ShaderMaterial =>
@@ -18,16 +18,31 @@ export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN
     fragmentShader: /* glsl */ `
       varying vec3 vTint; varying vec4 vMisc; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
       uniform vec3 uAround, uFrom; uniform float uOwn;
-      ${GLSL_TORCH}
+      ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH}
       void main() {
         vec3 n = normalize(vN), toEye = normalize(cameraPosition - vWorld), albedo = vTint, l = normalize(uFrom);
         int kind = int(vMisc.z * 255.0 + 0.5);
-        if (kind == 5) albedo = mix(albedo, vec3(0.92, 0.87, 0.75), step(0.5, fract(atan(vN.z, vN.x) * 0.955 + 0.25)));
+        if (kind == 5) albedo = mix(albedo, vec3(0.92, 0.87, 0.75), step(0.5, fract(atan(vLocal.z, vLocal.x) * 0.955 + 0.25)));
         else if (kind == 7) { vec2 d = vec2(vLocal.x + vLocal.y, vLocal.x - vLocal.y) * 6.4, c = floor(d); albedo = mix(albedo, vec3(0.78, 0.2, 0.12), mod(c.x + c.y, 2.0)); }
+        else if (kind == 6 || kind == 16) albedo *= woodGrain(vLocal.x, vLocal.yz);
+        else if (kind == 19) albedo *= woodGrain(vLocal.y, vLocal.xz);
+        else if (kind == 20) albedo *= woodGrain(vLocal.z, vLocal.xy);
+        else if (kind == 17) { vec2 t = vec2(vLocal.x + vLocal.z, vLocal.y) * 900.0; albedo *= mix(0.8 + 0.35 * abs(sin(t.x) * sin(t.y)), 0.94, smoothstep(0.6, 2.4, max(fwidth(t.x), fwidth(t.y)))); }
+        else if (kind == 24) {
+          // Hide: small, uneven pebbles, that show only from close by.
+          vec3 t = vLocal * 620.0;
+          albedo *= 1.0 + 0.5 * (1.0 - smoothstep(0.5, 1.6, length(fwidth(t)))) * (pebbles(t) - 0.5);
+        }
         vec3 light = uAround * (0.42 + 0.16 * n.y + 0.72 * max(0.0, dot(n, l)));
         light += torchLight(vWorld, n);
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 3.0), shine = pow(max(0.0, dot(n, normalize(toEye + l))), 70.0);
-        vec3 c = albedo * light + light * vMisc.w * (0.12 * fres + 0.55 * shine) + vec3(1.0, 0.9, 0.66) * vMisc.x * uOwn * 2.5;
+        vec3 r = reflect(-toEye, n);
+        // What is lit from one side holds a small picture of where that light comes from.
+        vec3 c = kind == 18
+          ? (uAround * 1.05 + torchLight(vWorld, n)) * mix(albedo, vec3(1.0), fres * 0.5) * (0.12 + metalSees(r, vMisc.w, 0.0) + 0.9 * shine)
+          : albedo * light + light * vMisc.w * (0.2 * fres + 0.5 * shine + 0.07 * smoothstep(0.25, 0.6, r.y));
+        if (kind == 25) c += uAround * vec3(0.16, 0.24, 0.42) * (0.25 + 0.75 * smoothstep(-0.2, 0.7, r.y + r.x * 0.4));
+        c += vec3(1.0, 0.9, 0.66) * vMisc.x * uOwn * 2.5;
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

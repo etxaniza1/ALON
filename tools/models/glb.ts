@@ -31,7 +31,23 @@ const FLOAT = 5126, UBYTE = 5121, BYTE = 5120, UINT = 5125, USHORT = 5123;
 const u8 = (v: number): number => Math.max(0, Math.min(255, Math.round(v * 255)));
 const s8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v * 127)));
 
-const simplify = (node: GlbNode): Uint32Array => {
+/** Points put in the middle of something flat are there for the light, which nobody has worked out yet. */
+const forLight = (m: Mesh): Uint8Array => {
+  const n = m.position.length / 3, big = new Uint8Array(n), kept = new Uint8Array(n), p = m.position, wide = 0.0025;
+  for (let t = 0; t < m.index.length; t += 3) {
+    const [a, b, c] = [m.index[t]! * 3, m.index[t + 1]! * 3, m.index[t + 2]! * 3] as const;
+    const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!, vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, area = Math.hypot(x, y, z) || 1;
+    for (const i of [a, b, c]) {
+      const flat = (x * m.normal[i]! + y * m.normal[i + 1]! + z * m.normal[i + 2]!) / area > 0.995;
+      if (!flat) big[i / 3] = 2; else if (area > 2 * wide && big[i / 3] === 0) big[i / 3] = 1;
+    }
+  }
+  for (let i = 0; i < n; i++) kept[i] = big[i] === 1 ? 1 : 0;
+  return kept;
+};
+
+const simplify = (node: GlbNode, keep: Uint8Array | null = null): Uint32Array => {
   const index = new Uint32Array(node.mesh.index);
   if (!node.error) return index;
   const count = node.mesh.position.length / 3;
@@ -45,14 +61,14 @@ const simplify = (node: GlbNode): Uint32Array => {
   }
   const weights = node.positionOnly ? new Array<number>(stride).fill(0) : [0.4, 0.4, 0.4, 1, 1, 1, 1.4, 1.4, 1, 1];
   const [out] = MeshoptSimplifier.simplifyWithAttributes(
-    index, pos, 3, attr, stride, weights, null, 0, node.error, node.lockBorder ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'],
+    index, pos, 3, attr, stride, weights, keep, 0, node.error, node.lockBorder ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'],
   );
   return out;
 };
 
 /** Thin a dense mesh out now, before anything expensive is worked out for each of its vertices. */
 export const thin = (node: GlbNode): GlbNode => {
-  const index = simplify(node), m = node.mesh, remap = new Map<number, number>();
+  const index = simplify(node, node.error ? forLight(node.mesh) : null), m = node.mesh, remap = new Map<number, number>();
   const out: Mesh = { position: [], normal: [], color: [], misc: [], index: [] };
   for (const i of index) {
     let j = remap.get(i);
@@ -63,14 +79,15 @@ export const thin = (node: GlbNode): GlbNode => {
     }
     out.index.push(j);
   }
-  return { ...node, mesh: out, error: 0 };
+  return { ...node, mesh: out };
 };
 
 /** Positions to a quarter of a millimetre: nobody can tell, and the file is half the size. */
 const FINE = 4096;
 
-/** `packed`: compressed, for what is fetched once the game is running. */
-export const writeGlb = (path: string, nodes: GlbNode[], packed = false): void => {
+/** `packed`: compressed. A number says to how many parts of a metre, for what is seen from closer by. */
+export const writeGlb = (path: string, nodes: GlbNode[], packed: boolean | number = false): void => {
+  const grid = packed === true ? FINE : Number(packed);
   const chunks: Uint8Array[] = [];
   let offset = 0;
   const bufferViews: object[] = [], accessors: object[] = [], meshes: object[] = [], gltfNodes: object[] = [];
@@ -107,7 +124,7 @@ export const writeGlb = (path: string, nodes: GlbNode[], packed = false): void =
     const misc = new Uint8Array(n * 4), light = new Uint8Array(n * 4), uv = new Float32Array(n * 2);
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     order.forEach((i, j) => {
-      const p = [m.position[i * 3]! - px, m.position[i * 3 + 1]! - py, m.position[i * 3 + 2]! - pz].map((v) => (packed ? Math.round(v * FINE) / FINE : v));
+      const p = [m.position[i * 3]! - px, m.position[i * 3 + 1]! - py, m.position[i * 3 + 2]! - pz].map((v) => (packed ? Math.round(v * grid) / grid : v));
       for (let c = 0; c < 3; c++) {
         pos[j * 3 + c] = p[c]!;
         lo[c] = Math.min(lo[c]!, Math.fround(p[c]!)); hi[c] = Math.max(hi[c]!, Math.fround(p[c]!));

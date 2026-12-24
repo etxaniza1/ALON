@@ -1,10 +1,15 @@
 /** Pictures of the game in known situations: `node tools/checks/shots.ts [name...]`. Output in .shots/ */
 import { mkdirSync } from 'node:fs';
 import { MESSAGES, type MessageSpec } from '../../src/config/messages.ts';
+import { wall } from '../../src/world/corridor/layout.ts';
 import { open } from './browser.ts';
 
 const begin = `alon.game.begin(); alon.run(21); `;
 const inside = (s: number, turn = 0, pitch = 0, aside = 0, more = ''): string => `${begin} await alon.beyond(); alon.in(${s}, ${turn}, ${pitch}, ${aside}); alon.game.director.quietUntil = 1e9; ${more} alon.run(1.2)`;
+/** A thing on the wall of the corridor, or anywhere, from as near as one gets: in front of it, `d` away, and `low` for on one's heels. */
+const facing = (zone: 'corridor' | 'school', x: number, z: number, yaw: number, d: number, pitch: number, low = false, more = ''): string =>
+  `${begin} await alon.beyond(); alon.at('${zone}', ${x + Math.sin(yaw) * d}, ${z + Math.cos(yaw) * d}, ${yaw}, ${pitch}); alon.game.director.quietUntil = 1e9; ${more} ${low ? 'alon.game.input.crouch = true;' : ''} alon.run(${low ? 1 : 0.3})`;
+const hung = (s: number, side: 1 | -1, d: number, pitch: number, low = false): string => { const w = wall(s, side); return facing('corridor', w.x, w.z, w.yaw, d, pitch, low); };
 const SHOTS: Record<string, string> = {
   title: `alon.run(2)`,
   wake11: `alon.game.begin(); alon.run(11.4)`, wake15: `alon.game.begin(); alon.run(15.2)`, wake16: `alon.game.begin(); alon.run(16.6)`,
@@ -89,6 +94,15 @@ const SHOTS: Record<string, string> = {
   sc_last: `${begin} await alon.beyond(); alon.at('corridor', -45, 33.6, 3.14, 0); { const z = alon.game.corridor; z.last.left.lock = z.last.right.lock = null; z.last.left.set(1); z.last.right.set(1); } alon.run(0.5)`,
   sc_stage: `${begin} await alon.beyond(); alon.at('school', -21.6, 55.8, 1.57, 0, 0.9); alon.game.school.station('stage').use(); alon.run(1)`,
   in_spread: inside(72, 0, -0.1, 0, 'Object.assign(alon.game.contamination.levels, { chairs: 6, flowers: 6 }); alon.game.corridor.spread(alon.game.contamination.levels, null);'),
+  // What a school is full of, a thing at a time.
+  k_phone: hung(20.1, -1, 0.95, -0.75), k_pot: hung(30.6, 1, 1, -0.75), k_ext: hung(35.35, -1, 1.1, -0.5), k_board: hung(36.8, -1, 1.2, 0), k_drawings: hung(71, -1, 1.2, 0), k_lockers: hung(46.2, 1, 1.9, -0.25), k_fountain: hung(45.4, -1, 1.1, -0.6),
+  k_hooks: hung(40.4, -1, 1.6, -0.2), k_shoes: hung(58.6, -1, 1.25, -0.6, true), k_satchel: hung(58.5, -1, 1.1, -0.75), k_bin: hung(72.6, -1, 1, -0.9), k_door: hung(68, -1, 2, -0.2), k_last: facing('corridor', -45, 37.2, Math.PI, 2, -0.1), k_frame: hung(15.3, -1, 0.95, 0),
+  k_window: facing('corridor', -46.55, 17, Math.PI / 2, 1.9, -0.25), k_tube: facing('corridor', -45, 16, 0, 1.6, 0.75), k_speaker: facing('corridor', -46.55, 24.5, Math.PI / 2, 1.5, 0.6), k_clock: facing('corridor', -43.45, 35.5, -Math.PI / 2, 1.5, 0.35),
+  k_desk: facing('corridor', -39.7, 20.2, 0, 0.85, -0.85), k_chair: facing('corridor', -45.25, 22.3, 2.6, 1.3, -0.65), k_teacher: facing('corridor', -37.45, 16.85, 0, 1.3, -0.5), k_register: facing('corridor', -37.45, 16.8, 0, 0.7, -0.9), k_chalk: facing('corridor', -39.05, 15.7, 0, 1.6, -0.2),
+  k_shelves: facing('corridor', -42.05, 24.7, Math.PI, 1.5, -0.4), k_blind: facing('corridor', -35.25, 21.3, -Math.PI / 2, 1.6, 0), k_chairs: facing('corridor', -39.7, 20.6, 0, 1.4, -0.6),
+  k_case: facing('school', -39.5, 41.4, -Math.PI / 2, 1.7, -0.15), k_main: facing('school', -50.5, 41.4, Math.PI / 2, 1.5, -0.25), k_globe: facing('school', -47.6, 40, 0, 1.6, 0.75), k_picture: facing('school', -42, 37.4, 0, 1.4, 0.05),
+  k_table: facing('school', -47, 72.6, 0, 1.25, -0.7), k_place: facing('school', -47, 72.83, 0, 0.55, -1), k_counter: facing('school', -38.1, 70.9, -Math.PI / 2, 1.9, -0.45), k_shade: facing('school', -47, 72.6, 0, 1.6, 0.5), k_stack: facing('school', -61.7, 53.2, 0, 1.6, -0.35),
+  k_piano: `${begin} await alon.beyond(); alon.at('school', -21.7, 53.5, -0.67, -0.35, 0.9); alon.game.director.quietUntil = 1e9; alon.run(0.3)`, k_bars: facing('school', -31.6, 48.4, 0, 2, 0), k_seats: facing('school', -28.4, 53, Math.PI / 2, 1.4, -0.55), k_house: facing('school', -46.4, 56.6, 3, 1.2, -0.4), k_goal: facing('school', -39.4, 51.6, -0.82, 3.6, -0.1), k_yard: facing('school', -45, 62.9, 0, 2.4, -0.1),
   far: `${begin} alon.go(-60, 40, -0.95, 0.03)`,
   tv: `${begin} alon.game.hills.house.television.set(true, true); alon.go(-3.3, 2.1, 0, -0.18, 6.25); alon.run(2); alon.draw(); alon.draw()`,
   second: `${begin} alon.game.hills.house.setSecondPlace(true); alon.go(1.9, 3.5, -0.85, -0.2, 6.25)`,

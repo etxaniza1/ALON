@@ -18,7 +18,7 @@ import type { Television } from '../hills/Television.ts';
 import { Door } from '../hills/Door.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { Classroom } from './Classroom.ts';
-import { CORRIDOR_Y, END, FIRST_OUT, LAMPS, LEGS, LENGTH, ROOM, TURNS, at, inRoom, inSight, legAt, walked, wall } from './layout.ts';
+import { CORNER, CORRIDOR_Y, END, FIRST_OUT, LAMPS, LEGS, LENGTH, ROOM, TURNS, at, inRoom, inSight, intoRoom, legAt, walked, wall } from './layout.ts';
 
 export interface CorridorServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 
@@ -28,6 +28,9 @@ const FLOWERS = [[-0.9, -0.5], [0.8, -0.35], [-0.35, -0.3], [1.25, -0.9], [-1.3,
 
 /** A lamp goes out this far behind whoever has passed it, and comes back this near to whoever returns. */
 const OUT = { behind: 7, back: 3.5 } as const;
+/** How near the corner one has to be before there is anything to see beyond it: past its edge, to the other wall. */
+const EDGE = { x: LEGS.school.from[0] + LEGS.school.w, z: LEGS.between.from[1] + LEGS.between.w };
+const AROUND = EDGE.x + (2 * LEGS.between.w * 2 * LEGS.school.w) / (CORNER - 0.7 - EDGE.z) + 0.3;
 /** From here on, once, something rings that nobody has rung. */
 const BELL = 63;
 
@@ -43,6 +46,8 @@ export class CorridorZone implements Zone {
   /** Always there, because the first of it is drawn under the house with it too. */
   readonly light = new CorridorLighting();
   readonly root = new Group();
+  private readonly within = new Group();
+  private readonly further = new Group();
   /** Null until it is built, like the doors. */
   room: Classroom | null = null;
   last: { left: Door; right: Door } | null = null;
@@ -99,8 +104,9 @@ export class CorridorZone implements Zone {
       }
       const m = source.clone();
       m.material = material;
-      this.root.add(m);
+      (name === 'room_set' || name.startsWith('chairs_') ? this.within : name === 'set_school' ? this.further : this.root).add(m);
     }
+    this.root.add(this.within, this.further);
     // The blue door is only drawn from this side: whoever goes back meets it in the other copy.
     physics.addBox(0, CORRIDOR_Y + 1, 0, 0.05, 1.1, 0.5);
 
@@ -258,7 +264,12 @@ export class CorridorZone implements Zone {
     return out;
   }
 
-  updateView(): void { /* Nothing here depends on the camera. */ }
+  /** What is behind a wall, or around the corner, is not drawn. */
+  updateView(eye: Vector3): void {
+    this.within.visible = intoRoom(eye.x, eye.z) || !legAt(eye.x, eye.z);
+    // From before the corner, nothing past it but what stands in it.
+    this.further.visible = eye.z > LEGS.between.from[1] + LEGS.between.w || eye.x < AROUND;
+  }
   surfaceAt(p: Vector3): Surface { return walked(p.x, p.z) < (TURNS.from + TURNS.to) / 2 ? 'wood' : 'tile'; }
   enclosure(): number { return 1; }
   opening(): number { return 0; }

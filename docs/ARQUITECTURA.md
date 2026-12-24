@@ -73,6 +73,7 @@ Se pasa andando por un recodo (`WayOn`): el primer tramo existe en los dos mundo
 ### El instituto
 
 - `school/layout.ts` es la única definición de su planta: vestíbulo, galería alrededor de un patio, aula, comedor y salón de actos. Está en las mismas coordenadas que el pasillo: se cruza por las puertas del final sin mover al jugador, y `Game.beside()` dibuja cada mundo desde el otro mientras se puede ver.
+- Lo que hay dentro de una habitación solo se dibuja si se puede ver algo de su puerta (`into`, `intoRoom` en los `layout.ts`), y la galería va en cuatro piezas. Las paredes se dibujan siempre.
 - `school.glb` se pide después de `corridor.glb`. Los dos van comprimidos con `EXT_meshopt_compression`.
 - La luz indirecta está calculada, también la del cielo del patio. El sol directo lo calcula el material (`sunny`): por encima de los muros y a través de los cristales.
 - `SchoolZone` guarda lo que cambia sin que se vea: abrigos que faltan, sillas del salón y si ya han aplaudido.

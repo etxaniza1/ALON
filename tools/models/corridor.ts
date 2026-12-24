@@ -1,13 +1,12 @@
-import { DESKS, DRAWN, EMPTY, END, GATE, LAMPS, LEGS, LEG_IDS, ROOM, ROOM_WINDOWS, SHUT, TUCKED, TWICE, WINDOWS, at, wall, type LegId } from '../../src/world/corridor/layout.ts';
+import { CORNER, DESKS, DRAWN, EMPTY, END, GATE, LAMPS, LEGS, LEG_IDS, ROOM, ROOM_WINDOWS, SHUT, TUCKED, TWICE, WINDOWS, at, wall, type LegId } from '../../src/world/corridor/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
-import { Lot, boxed, limb, make, metal, set, sheet, span, sphere } from './kit.ts';
+import { Lot, boxed, set, sheet } from './kit.ts';
 import { emptyMesh, filterTriangles, merge, meshSdf, type Mesh } from './mesher.ts';
-import { C } from './palette.ts';
 import * as T from './schoolThings.ts';
-import { box, cut, cylinderZ, union, type Sdf } from './sdf.ts';
-import { brick, pipe, sheetY, wallFace } from './solid.ts';
+import { box, union, type Sdf } from './sdf.ts';
+import { brick, sheetY, wallFace } from './solid.ts';
 
 /** Behind the blue door: the hall of the house going on for too long, and the school it ends in. */
 
@@ -52,38 +51,22 @@ const shells = (): { twice: Mesh; rest: GlbNode[] } => {
 // ---------------------------------------------------------------- what is in it, each at the origin facing +Z
 
 const made = crafted('house.bin.gz');
-const slab = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, r = 0.006): Sdf => box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2, r);
+/** How far a surface may be moved to save triangles, in metres. */
+const FAIR = 0.0009;
 
 const dome = made('dome');
 
-/** Round a door, standing out from the wall behind it. */
-const white = { color: C.white, gloss: 0.3 };
 /** The doors of the house, all the same one. */
 const homeDoor = made('home_door');
 /** The one from the house, or another like it. */
 export const coat = made('coat_hung');
 /** Two leaves full of light. What is behind the glass cannot be made out. Each is hung at x = 0 and goes towards `s`. */
-const DOOR = { color: '#5f7a86', gloss: 0.4 }, GLASS = { color: '#fff6e2', dayGlow: 1, pattern: 12 }, STEEL = { color: metal, gloss: 0.9 };
+const GLASS = { color: '#fff6e2', dayGlow: 1, pattern: 12 };
 const lastLeaf = (s: 1 | -1): Mesh => {
-  const w = END.half - 0.006, { h } = END, m = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, look: Parameters<typeof brick>[6], b = 0.004): Mesh => brick(Math.min(s * x0, s * x1), Math.max(s * x0, s * x1), y0, y1, z0, z1, look, b);
-  return merge(m(0.004, 0.13, 0.012, h - 0.008, -0.022, 0.022, DOOR), m(w - 0.13, w, 0.012, h - 0.008, -0.022, 0.022, DOOR), m(0.13, w - 0.13, 0.012, 0.3, -0.022, 0.022, DOOR), m(0.13, w - 0.13, 0.86, 1, -0.022, 0.022, DOOR), m(0.13, w - 0.13, h - 0.16, h - 0.008, -0.022, 0.022, DOOR),
-    m(0.13, w - 0.13, 0.3, 0.86, -0.012, 0.012, DOOR, 0), m(0.13, w - 0.13, 1, h - 0.16, -0.004, 0.004, GLASS, 0),
-    ...[-1, 1].flatMap((d) => [m(0.05, w - 0.05, 0.04, 0.25, d > 0 ? 0.022 : -0.025, d > 0 ? 0.025 : -0.022, STEEL, 0.001),
-      pipe([[s * (w - 0.075), 0.95, d * 0.022], [s * (w - 0.075), 0.95, d * 0.07], [s * (w - 0.075), 1.32, d * 0.07], [s * (w - 0.075), 1.32, d * 0.022]], 0.012, STEEL, 10)]));
+  const w = END.half - 0.006, x0 = s * 0.12, x1 = s * (w - 0.12);
+  return merge(T.made(s > 0 ? 'last_a' : 'last_b'), brick(Math.min(x0, x1), Math.max(x0, x1), 1.01, END.h - 0.14, -0.004, 0.004, GLASS, 0));
 };
-const lastFrame = (): Mesh => {
-  const { half: w, h } = END, look = { color: '#50646e', gloss: 0.4 }, z0 = -0.12, z1 = 0.12;
-  return merge(brick(-w - 0.1, -w, 0, h + 0.62, z0, z1, look, 0.006), brick(w, w + 0.1, 0, h + 0.62, z0, z1, look, 0.006), brick(-w, w, h, h + 0.09, z0, z1, look, 0.004), brick(-w, w, h + 0.53, h + 0.62, z0, z1, look, 0.004), brick(-w, w, h + 0.09, h + 0.53, -0.004, 0.004, GLASS, 0));
-};
-
-/** The blue door, as the others of the house are made, and round the hole of its key a plate. */
-const gate = (): Mesh => {
-  const w = GATE.half - 0.004, h = GATE.h, both = (z: Sdf): Sdf => (x, y, d) => z(x, y, Math.abs(d));
-  return merge(
-    make(0.026, span(w + 0.05, -0.02, h + 0.05, 0.1), [cut(slab(-w, w, 0.012, h - 0.008, -0.026, 0.026), both(union(slab(-w + 0.13, w - 0.13, 0.16, h * 0.42, 0.014, 0.1, 0.003), slab(-w + 0.13, w - 0.13, h * 0.5, h - 0.14, 0.014, 0.1, 0.003)))), { color: '#3f78b5', gloss: 0.35 }]),
-    make(0.014, span(w + 0.05, 0.78, 1.12, 0.12), [both(union(sphere(-w + 0.08, 1.02, 0.08, 0.033), limb(-w + 0.08, 1.02, 0, -w + 0.08, 1.02, 0.08, 0.013))), { color: C.butter, gloss: 0.9 }], [both(slab(-w + 0.05, -w + 0.11, 0.83, 0.95, 0.02, 0.031, 0.004)), { color: C.butter, gloss: 0.9 }]),
-    make(0.007, span(w + 0.02, 0.84, 0.94, 0.05), [both(union(cylinderZ(-w + 0.08, 0.905, 0.03, 0.009, 0.0035, 0.001), slab(-w + 0.076, -w + 0.084, 0.865, 0.905, 0.027, 0.0335, 0.001))), { color: C.ink }]));
-};
+const lastFrame = (): Mesh => merge(T.made('last_frame'), brick(-END.half, END.half, END.h + 0.09, END.h + 0.53, -0.004, 0.004, GLASS, 0));
 
 // ---------------------------------------------------------------- where it all goes
 
@@ -100,45 +83,43 @@ const buildSets = (): { twice: Mesh; rest: GlbNode[]; solids: GlbNode[] } => {
   }
   for (const d of SHUT) hang(d.school ? T.classDoor : homeDoor, d.s, d.side);
   // The photographs of the hall, again and again, without the photographs.
-  for (const [s, side] of [[12.9, -1], [15.3, -1], [15.9, 1], [19.5, 1], [20, -1], [22.9, -1], [23.6, 1], [27, 1], [27.6, -1], [30, -1]] as const) hang(T.frame(0.2, 0.26 - 0.05 * ((s * 10) % 3), s > 20 ? '#9b7a55' : C.wood), s, side, 1.5);
+  for (const [s, side] of [[12.9, -1], [15.3, -1], [15.9, 1], [19.5, 1], [20, -1], [22.9, -1], [23.6, 1], [27, 1], [27.6, -1], [30, -1]] as const) hang(T.frame(`${s > 20 ? 'pale' : 'wood'}_${(Math.round(s * 10) % 3) as 0 | 1 | 2}`), s, side, 1.5);
   // Bigger, and too high, as in a school.
-  for (const [s, side] of [[32.8, 1], [36.4, 1], [41, 1]] as const) hang(T.frame(0.42, 0.3, '#5d4c3a'), s, side, 1.72);
+  for (const [s, side] of [[32.8, 1], [36.4, 1], [41, 1]] as const) hang(T.frame('wide'), s, side, 1.72);
   // What a hall has in it.
   const flat = (m: Mesh, s: number, aside = 0, y = 0, turn = 0): void => { const { x, z, dx, dz } = at(s); of(s).add(m, x - dz * aside, z + dx * aside, Math.atan2(dx, dz) + turn, y, false); };
   flat(T.runner(2.6, 0.42), 17); flat(T.runner(2.6, 0.42), 24.4);
   hang(T.sideTable, 20.2, -1); hang(T.telephone, 20.05, -1, 0.745, 0.15);
-  hang(T.pot(), 30.6, 1, 0, 0.22);
+  hang(T.plant, 30.6, 1, 0, 0.22);
   // And then a school, a piece at a time.
-  hang(T.radiator, 34.6, 1, 0, 0.09); hang(T.extinguisher, 36.1, -1, 0, 0.1);
+  hang(T.radiator, 34.6, 1, 0, 0.09); hang(T.extinguisher, 35.35, -1, 0, 0.1);
   hang(T.board, 36.8, -1, 1.55); hang(T.drawings, 71, -1, 1.5); hang(T.drawings, 65.2, 1, 1.5);
   hang(T.lockers(5), 46.2, 1, 0, 0.21); hang(T.fountain, 45.4, -1);
   hang(T.hooks, 40.4, -1); hang(T.bench, 40.4, -1, 0, 0.24);
   for (const s of [59, 65]) { hang(T.hooks, s, -1); hang(T.bench, s, -1, 0, 0.24); }
   hang(coat, 64.72, -1, 0.33); hang(coat, 58.05, -1, 0.33);
-  hang(T.satchel('#8a4a3c'), 58.5, -1, 0.445, 0.25); hang(T.satchel('#46636e'), 65.75, -1, 0.445, 0.25); hang(T.satchel('#7a6a3a'), 39.75, -1, 0.445, 0.25);
+  hang(T.satchel('red'), 58.5, -1, 0.445, 0.25); hang(T.satchel('blue'), 65.75, -1, 0.445, 0.25); hang(T.satchel('olive'), 39.75, -1, 0.445, 0.25);
   // Under the benches, their shoes. All of them point at the wall but one pair.
-  for (const [s, c, turn] of [[58.3, '#7c2f28', 1], [58.7, '#34505c', 1], [59.4, '#4a4640', 1], [64.4, '#4a4640', 1], [64.9, '#7c2f28', 0], [65.6, '#34505c', 1], [39.9, '#4a4640', 1], [40.8, '#34505c', 1]] as const) { const w = wall(s, -1, 0.24); of(s).add(T.shoes(c), w.x, w.z, w.yaw + (turn ? Math.PI : 0) + Math.sin(s * 9) * 0.12, 0, false); }
+  for (const [s, c, turn] of [[58.3, 'red', 1], [58.7, 'blue', 1], [59.4, 'grey', 1], [64.4, 'grey', 1], [64.9, 'red', 0], [65.6, 'blue', 1], [39.9, 'grey', 1], [40.8, 'blue', 1]] as const) { const w = wall(s, -1, 0.24); of(s).add(T.shoes(c), w.x, w.z, w.yaw + (turn ? Math.PI : 0) + Math.sin(s * 9) * 0.12, 0, false); }
   hang(T.lockers(), 52.8, -1, 0, 0.21); hang(T.lockers(2), 77.2, -1, 0, 0.21); hang(T.extinguisher, 69.8, -1, 0, 0.1); hang(T.bin, 72.6, -1, 0, 0.22); hang(T.fountain, 78.4, 1);
   for (const z of WINDOWS.z) {
-    rooms.school.add(T.windowFrame(WINDOWS.half, WINDOWS.y0, WINDOWS.y1, 0.27), OUTER, z, Math.PI / 2).add(T.radiator, OUTER + 0.11, z, Math.PI / 2).add(paneSheet(), OUTER - 0.29, z, Math.PI / 2, 0, false);
+    rooms.school.add(T.windowFrame('corridor'), OUTER, z, Math.PI / 2).add(T.radiator, OUTER + 0.11, z, Math.PI / 2).add(paneSheet(), OUTER - 0.29, z, Math.PI / 2, 0, false);
     for (const dz of [-0.45, 0.45]) LIGHTS.push({ p: [OUTER - 0.02, 1.75, z + dz], r: 0.4, power: 3.4, channel: 2, down: false });
   }
   // A hair further back than the leaves themselves: whoever jumps at them is not to be caught on it.
   const { half: gap, h: top } = END;
-  for (const [x0, x1, y0] of [[-gap - 0.1, -gap, 0], [gap, gap + 0.1, 0], [-gap - 0.1, gap + 0.1, top]] as const) rooms.school.solid.push(set(boxed(brick(x0, x1, y0, top + 0.62, -0.09, 0.09, white, 0)), END.x, END.z));
+  for (const [x0, x1, y0] of [[-gap - 0.1, -gap, 0], [gap, gap + 0.1, 0], [-gap - 0.1, gap + 0.1, top]] as const) rooms.school.solid.push(set(boxed(brick(x0, x1, y0, top + 0.62, -0.09, 0.09, GLASS, 0)), END.x, END.z));
   rooms.school.add(lastFrame(), END.x, END.z, 0, 0, false).add(T.clock, END.x + LEGS.school.w, END.z - 1.7, -Math.PI / 2, 2.25, false).add(T.speaker, OUTER, 24.5, Math.PI / 2, 2.6, false);
   for (const dx of [-0.5, 0.5]) LIGHTS.push({ p: [END.x + dx, 1.6, END.z - 0.45], r: 0.3, power: 2.6, channel: 3, down: false });
   // What reaches the other side of them, from the room there.
   for (const dx of [-0.6, 0.6]) LIGHTS.push({ p: [END.x + dx, 1.5, END.z + 1.1], r: 0.3, power: 1.5, channel: 3, down: false });
   // Where the hall stops being one.
-  const { w, h } = LEGS.hall;
-  rooms.between.add(make(0.034, span(w + 0.2, -0.05, h + 0.2, 0.16), [cut(slab(-w - 0.11, w + 0.11, -0.02, h + 0.11, -0.05, 0.1), slab(-w + 0.02, w - 0.02, -0.2, h - 0.02, -1, 1)), { color: C.white, gloss: 0.3 }]), -26, 5.2, -Math.PI / 2, 0, 'exact');
-  const deep = make(0.032, span(GATE.half + 0.16, -0.06, GATE.h + 0.16, 0.24), [cut(slab(-GATE.half - 0.075, GATE.half + 0.075, -0.05, GATE.h + 0.075, -0.18, 0.18), slab(-GATE.half, GATE.half, -0.2, GATE.h, -1, 1)), { color: C.white, gloss: 0.3 }], [box(0, 0, 0, GATE.half + 0.04, 0.012, 0.17, 0.006), { color: C.wood, pattern: 6 }]);
-  rooms.sill.add(deep, 0, 0, Math.PI / 2, 0, 'exact');
+  rooms.between.add(T.made('hall_casing'), -25.975, 5.2, -Math.PI / 2, 0, 'exact');
+  rooms.sill.add(T.made('gate_casing'), 0, 0, Math.PI / 2, 0, 'exact');
   const inside = classroom(), rest = LEG_IDS.filter((id) => !TWICE.includes(id));
   return {
     twice: merge(...TWICE.flatMap((id) => rooms[id].seen)),
-    rest: [...rest.map((id) => ({ name: `set_${id}`, mesh: merge(...rooms[id].seen), error: 0.0012 })), ...inside.nodes],
+    rest: [...rest.flatMap((id) => rooms[id].split((_, z) => `set_${id === 'school' && z < CORNER ? 'corner' : id}`, FAIR)), ...inside.nodes],
     solids: [{ name: 'set', mesh: merge(...rest.flatMap((id) => rooms[id].solid)) }, ...inside.solids],
   };
 };
@@ -147,24 +128,22 @@ const classroom = (): { nodes: GlbNode[]; solids: GlbNode[] } => {
   const { x0, x1, z0, z1, h, door } = ROOM, look = { color: '#ffffff', pattern: 1 }, { half, y0, y1, z: windows } = ROOM_WINDOWS;
   const shell = merge(sheetY(x0, x1, z0, z1, 0, 1, look), sheetY(x0, x1, z0, z1, h, -1, look), wallFace('x', z0, 1, x0, x1, 0, h, look), wallFace('x', z1, -1, x0, x1, 0, h, look),
     wallFace('z', x0, 1, z0, z1, 0, h, look, [{ a0: door.z - door.half, a1: door.z + door.half, y0: 0, y1: door.h }]), wallFace('z', x1, -1, z0, z1, 0, h, look, windows.map((z) => ({ a0: z - half, a1: z + half, y0, y1 }))));
-  const things = new Lot(), raw = (...m: Mesh[]): void => { for (const k of m) things.add(k); };
+  const things = new Lot();
   for (const [i, d] of DESKS.entries()) { const turn = Math.sin(i * 5.3) * 0.03; things.add(T.desk, d.x, d.z, Math.PI + turn); if (i % 3 !== 1) things.add(T.paper(Math.sin(i * 3.1) * 0.25), d.x + 0.03, d.z + 0.02, Math.PI, 0, false); }
-  const RIM = { color: '#6f7f77', gloss: 0.35 }, w = door.half;
   // The frame goes right through the wall, and the leaf stands back against it, inside.
-  raw(brick(x0 - 0.235, x0 + 0.035, 0, door.h + 0.09, door.z - w - 0.09, door.z - w, RIM, 0.006), brick(x0 - 0.235, x0 + 0.035, 0, door.h + 0.09, door.z + w, door.z + w + 0.09, RIM, 0.006), brick(x0 - 0.235, x0 + 0.035, door.h, door.h + 0.09, door.z - w, door.z + w, RIM, 0.006), brick(x0 - 0.22, x0 + 0.02, 0, 0.012, door.z - w, door.z + w, { color: metal, gloss: 0.9 }, 0.003));
-  things.add(T.classLeaf(w - 0.01, door.h - 0.01, '#8fa79a'), x0 + 0.1, door.z + w * 2 + 0.1, Math.PI / 2 + 0.06);
+  things.add(T.made('lining_room'), x0, door.z, Math.PI / 2, 0, 'exact').add(T.made('leaf_room_l'), x0 + 0.1, door.z + door.half * 2 + 0.1, Math.PI / 2 + 0.06);
   windows.forEach((z, i) => {
-    things.add(T.windowFrame(half, y0, y1, 0.24), x1, z, -Math.PI / 2);
+    things.add(T.windowFrame('room'), x1, z, -Math.PI / 2);
     const own = Math.abs(z - EMPTY.z) < 1.2;
     things.add(paneSheet(half, y0, y1), x1 + 0.27, z, -Math.PI / 2, 0, false);
-    if (!own) things.add(T.blind(half - 0.06, y0 + 0.05, y1 - 0.05), x1 + 0.09, z, -Math.PI / 2, 0, false);
-    LIGHTS.push({ p: [x1 - 0.02, 1.75, z], r: 0.5, power: own ? 22 : 8, channel: 2, down: false });
+    if (!own) things.add(T.blind, x1 + 0.09, z, -Math.PI / 2, 0, false);
+    LIGHTS.push({ p: [x1 - 0.02, 1.75, z], r: 0.5, power: own ? 12 : 5, channel: 2, down: false });
     if (i % 2) things.add(T.radiator, x1 - 0.11, z, -Math.PI / 2);
   });
-  things.add(T.blackboard, (x0 + x1) / 2 + 0.2, z0, 0).add(T.speaker, (x0 + x1) / 2 + 0.2, z0, 0, 2.62).add(T.clock, x1 - 1.1, z0, 0, 2.5).add(T.teacherDesk, x1 - 2.2, z0 + 1.15, 0).add(T.register, x1 - 2.2, z0 + 1.1, 0.08).add(T.bin, x0 + 0.35, z0 + 0.35).add(T.shelves(1), x0 + 1.2, z1, Math.PI).add(T.shelves(2), x0 + 2.45, z1, Math.PI).add(T.drawings, x1 - 2.6, z1, Math.PI, 1.55).add(T.frame(0.3, 0.42, '#5d4c3a'), x0, 21.4, Math.PI / 2, 1.75);
+  things.add(T.blackboard, (x0 + x1) / 2 + 0.2, z0, 0).add(T.speaker, (x0 + x1) / 2 + 0.2, z0, 0, 2.62).add(T.clock, x1 - 1.1, z0, 0, 2.5).add(T.teacherDesk, x1 - 2.2, z0 + 1.15, 0).add(T.register, x1 - 2.2, z0 + 1.1, 0.08).add(T.bin, x0 + 0.35, z0 + 0.35).add(T.shelves(1), x0 + 1.2, z1, Math.PI).add(T.shelves(2), x0 + 2.45, z1, Math.PI).add(T.drawings, x1 - 2.6, z1, Math.PI, 1.55).add(T.frame('tall'), x0, 21.4, Math.PI / 2, 1.75);
   for (const [x, z] of [[-41, 18.6], [-37.6, 18.6], [-41, 22], [-37.6, 22]] as const) { things.add(T.tubeLamp, x, z, 0, h, false); LIGHTS.push({ p: [x, h - 0.24, z], r: 0.3, power: 5.5, channel: 1, down: false }); }
   const seats = (off: number, turned: number): Lot => { const lot = new Lot(); DESKS.filter((d) => d !== EMPTY).forEach((d, i) => lot.add(T.chair, d.x + Math.sin(i * 2.7) * 0.02 * (1 + turned * 3), d.z + off + Math.sin(i * 4.1) * 0.03, Math.PI + Math.sin(i * 1.9) * (0.03 + turned * 0.3))); return lot; }, tucked = seats(TUCKED, 0), drawn = seats(DRAWN, 1);
-  return { nodes: [{ name: 'room_shell', mesh: shell, error: 0.004, lockBorder: true }, { name: 'room_set', mesh: merge(...things.seen), error: 0.002 }, { name: 'chairs_tucked', mesh: merge(...tucked.seen), error: 0.002 }, { name: 'chairs_drawn', mesh: merge(...drawn.seen), error: 0.002 }],
+  return { nodes: [{ name: 'room_shell', mesh: shell, error: 0.004, lockBorder: true }, { name: 'room_set', mesh: merge(...things.seen), error: FAIR }, { name: 'chairs_tucked', mesh: merge(...tucked.seen), error: FAIR }, { name: 'chairs_drawn', mesh: merge(...drawn.seen), error: FAIR }],
     solids: [{ name: 'room_set', mesh: merge(...things.solid) }, { name: 'chairs_tucked', mesh: merge(...tucked.solid) }, { name: 'chairs_drawn', mesh: merge(...drawn.solid) }] };
 };
 /** What can be seen of the outside is worked out by the shader, for whoever stands wherever they stand. */
@@ -183,9 +162,9 @@ export const buildCorridor = (): CorridorParts => {
   return {
     shells: walls.rest.map((n) => ({ ...n, ...rigid })), solids: things.solids, sets: things.rest.filter((n) => n.name !== 'chairs_drawn'),
     // Whatever does not stay where it is only receives light.
-    moving: [...things.rest.filter((n) => n.name === 'chairs_drawn'), ...([-1, 1] as const).map((s) => ({ name: s < 0 ? 'last_right' : 'last_left', mesh: set(lastLeaf(s), END.x - s * END.half, END.z), pivot: [END.x - s * END.half, 0, END.z] as [number, number, number], error: 0.002 })),],
-    twice: [{ name: 'twice_shell', mesh: walls.twice, ...rigid }, { name: 'twice_set', mesh: things.twice, error: 0.0012 }],
-    gate: { name: 'gate', mesh: set(gate(), 0, 0, Math.PI / 2), pivot: [0, 0, -GATE.half], error: 0.002 },
+    moving: [...things.rest.filter((n) => n.name === 'chairs_drawn'), ...([-1, 1] as const).map((s) => ({ name: s < 0 ? 'last_right' : 'last_left', mesh: set(lastLeaf(s), END.x - s * END.half, END.z), pivot: [END.x - s * END.half, 0, END.z] as [number, number, number], error: FAIR })),],
+    twice: [{ name: 'twice_shell', mesh: walls.twice, ...rigid }, { name: 'twice_set', mesh: things.twice, error: FAIR }],
+    gate: { name: 'gate', mesh: set(T.made('gate'), 0, 0, Math.PI / 2), pivot: [0, 0, -GATE.half], error: FAIR },
     lights: LIGHTS,
   };
 };

@@ -887,6 +887,7 @@ export class Game {
     shared.uPlayer.value.copy(ground);
     this.sun.follow(ground);
     zone.updateView(eye);
+    for (const next of [this.corridor, this.school]) if (next !== zone && next.root.parent) next.updateView(eye);
     this.audio.setListener(eye, this.rig.forward, this.up.set(0, 1, 0));
     this.audio.setEnclosure(this.world.enclosure, zone.opening(eye), zone.size(eye));
     this.renderer.render();

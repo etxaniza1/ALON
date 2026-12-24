@@ -4,11 +4,11 @@ import { linear, type Mesh } from './mesher.ts';
 
 /** What tools/blender wrote: its things by name, each ready to be used as any other mesh. */
 export const crafted = (file: string): ((name: string) => Mesh) => {
-  interface Stuff { color: string; gloss?: number; pattern?: number; lampGlow?: number }
+  interface Stuff { color: string; gloss?: number; pattern?: number; lampGlow?: number; dayGlow?: number }
   interface Entry { at: number; points: number; triangles: number }
   const raw = gunzipSync(readFileSync(new URL(`../blender/${file}`, import.meta.url))), size = raw.readUInt32LE(0);
   const head = JSON.parse(raw.toString('utf8', 4, 4 + size)) as { stuff: Record<string, Stuff>; things: Record<string, Entry> };
-  const stuff = Object.values(head.stuff).map((s) => ({ color: linear(s.color), misc: [s.lampGlow ?? 0, 0, (s.pattern ?? 0) / 255, s.gloss ?? 0] }));
+  const stuff = Object.values(head.stuff).map((s) => ({ color: linear(s.color), misc: [s.lampGlow ?? 0, s.dayGlow ?? 0, (s.pattern ?? 0) / 255, s.gloss ?? 0] }));
   const start = raw.byteOffset + 4 + size;
   return (name) => {
     const e = head.things[name];

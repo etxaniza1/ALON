@@ -15,7 +15,7 @@ import { END } from '../corridor/layout.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, areaAt, hill, inSight, placeOf, round } from './layout.ts';
+import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
 
 export interface SchoolServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 
@@ -35,6 +35,7 @@ export class SchoolZone implements Zone {
   readonly passages: readonly Passage[] = [{ id: 'last', to: 'corridor', position: new Vector3(END.x, SCHOOL_Y + 1, END.z) }];
   readonly light = new SchoolLighting();
   readonly root = new Group();
+  private readonly rooms: Readonly<Record<RoomId, Group>> = { class: new Group(), canteen: new Group(), hall: new Group() };
   readonly screens: readonly Television[] = [];
   ready = false;
   onBuilt: () => Promise<void> = () => Promise.resolve();
@@ -83,8 +84,9 @@ export class SchoolZone implements Zone {
       const m = source.clone();
       m.material = name === 'glass' ? createPaneMaterial() : material;
       if (name === 'glass') m.renderOrder = 2;
-      this.root.add(m);
+      (name === 'set_class' ? this.rooms.class : name === 'set_canteen' ? this.rooms.canteen : name === 'set_hall' || name.startsWith('seats') ? this.rooms.hall : this.root).add(m);
     }
+    this.root.add(...Object.values(this.rooms));
     const part = (name: string): Mesh => this.root.getObjectByName(name) as Mesh;
     this.seats = { facing: part('seats'), away: part('seats_turned') };
     this.crept = part('crept');
@@ -175,7 +177,8 @@ export class SchoolZone implements Zone {
   // -------------------------------------------------------------- what others ask
 
   update(): void { /* Nothing here moves by itself. */ }
-  updateView(): void { /* Nothing here depends on the camera. */ }
+  /** What is in the rooms is only drawn while there is a way to look into them. */
+  updateView(eye: Vector3): void { for (const id of ROOMS) this.rooms[id].visible = into(id, eye.x, eye.z); }
   lightAt(p: Vector3, out: Color): Color {
     const id = areaAt(p.x, p.z, 0.3), near = (x: number, z: number, r: number): number => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
     if (id === 'yard') return out.setRGB(1.35, 1.32, 1.22);

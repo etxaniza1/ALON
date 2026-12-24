@@ -48,6 +48,9 @@ export const LAMPS: readonly { s: number; tube: boolean }[] = [
 /** Lamps from here on go out behind whoever has passed them. */
 export const FIRST_OUT = 34;
 
+/** What stands before this, where the last leg begins, is seen from the one before it too. */
+export const CORNER = 10;
+
 /** Windows in the outer wall of the school, by their middle along z. */
 export const WINDOWS = { z: [12, 17, 22, 27], half: 0.95, y0: 1.05, y1: 2.35 } as const;
 
@@ -117,4 +120,12 @@ export const inSight = (ax: number, az: number, bx: number, bz: number): boolean
     if (!legAt(x, z, 0.02) && !inRoom(x, z, 0.02) && !inDoorway(x, z)) return false;
   }
   return true;
+};
+
+/** Can anything of what is in the open room be seen from here? Through its door, or from within. */
+export const intoRoom = (x: number, z: number): boolean => {
+  if (inRoom(x, z, 0.3)) return true;
+  const { x0, door } = ROOM, reach = door.half - 0.02;
+  for (let i = -6; i <= 6; i++) if (inSight(x, z, x0 - 0.1, door.z + (i / 6) * reach)) return true;
+  return false;
 };

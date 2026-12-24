@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BY_WINDOW, DESKS, END, EMPTY, FIRST_OUT, LAMPS, LEGS, LEG_IDS, LENGTH, ROOM, SHUT, at, inRoom, inSight, legAt, walked, wall } from '../src/world/corridor/layout.ts';
+import { BY_WINDOW, DESKS, END, EMPTY, FIRST_OUT, LAMPS, LEGS, LEG_IDS, LENGTH, ROOM, SHUT, at, inRoom, inSight, intoRoom, legAt, walked, wall } from '../src/world/corridor/layout.ts';
 
 describe('what is behind the blue door', () => {
   it('is one way, each piece starting where the last one ended', () => {
@@ -46,5 +46,18 @@ describe('what is behind the blue door', () => {
     expect(LAMPS.filter((l) => l.s >= FIRST_OUT).length).toBeGreaterThan(5);
     expect(LENGTH - LAMPS.at(-1)!.s).toBeLessThan(7);
     expect(END.z).toBe(LEGS.school.to[1]);
+  });
+
+  it('draws the room and the last leg whenever there is a line to them', () => {
+    let n = 0, lines = 0, missed = 0;
+    const random = (): number => { const v = Math.sin(++n * 127.1) * 43758.5453; return v - Math.floor(v); };
+    for (let i = 0; i < 6000; i++) {
+      const p = at(random() * LENGTH), side = (random() * 2 - 1) * (p.leg.w - 0.3), x = p.x - p.dz * side, z = p.z + p.dx * side;
+      const tx = ROOM.x0 + 0.3 + random() * (ROOM.x1 - ROOM.x0 - 0.6), tz = ROOM.z0 + 0.3 + random() * (ROOM.z1 - ROOM.z0 - 0.6);
+      if (inSight(x, z, tx, tz)) { lines++; if (!intoRoom(x, z)) missed++; }
+    }
+    expect(lines).toBeGreaterThan(30);
+    expect(missed).toBe(0);
+    expect(intoRoom(-20, 5.2)).toBe(false);
   });
 });

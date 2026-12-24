@@ -97,6 +97,8 @@ float woodGrain(float along, vec2 across) {
   float fibre = (vnoise(t) - 0.5) * (1.0 - smoothstep(0.4, 1.4, fwidth(t.y)));
   return 1.05 - 0.2 * mix(late, 0.38, smoothstep(0.35, 1.0, w)) + 0.24 * fibre + 0.12 * (bow - 0.5);
 }
+/** The same bumps whichever way a thing is turned. */
+float pebbles(vec3 p) { float k = floor(p.z), f = p.z - k; return mix(vnoise(p.xy + k * 37.0), vnoise(p.xy + (k + 1.0) * 37.0), f * f * (3.0 - 2.0 * f)); }
 /** A small picture of a window, with its cross, held by whatever is polished. */
 float windowIn(vec3 r) {
   vec2 pane = abs(r.xz / max(0.12, r.y + 0.35) - vec2(0.55, 0.5));

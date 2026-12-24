@@ -16,8 +16,9 @@ class Thing:
 
     def __init__(self, name): self.name, self.parts = name, []; Thing.all[name] = self
 
-    def add(self, shape, stuff, bevel=0., seg=2, sharp=38, sub=0, fine=0., mirror=None, bend=None):
-        """shape: (points, faces). bevel: rounds every edge sharper than 30 degrees. sub: rounds the whole. fine: no edge longer than this, for the light."""
+    def add(self, shape, stuff, bevel=0., seg=2, sharp=38, sub=0, fine=0., mirror=None, bend=None, one=None):
+        """shape: (points, faces). bevel: rounds every edge sharper than 30 degrees. sub: rounds the whole. fine: no edge longer than this, for the light.
+        one: an open strip that is only ever seen from this side (a direction, or 'out' of its middle)."""
         p, f = shape
         me = bpy.data.meshes.new('m'); me.from_pydata([(x, -z, y) for x, y, z in np.asarray(p, float)], [], [list(map(int, q)) for q in f]); me.validate()
         o = bpy.data.objects.new('m', me); bpy.context.collection.objects.link(o)
@@ -44,10 +45,15 @@ class Thing:
         t = lambda a: np.c_[a[:, 0], a[:, 2], -a[:, 1]]
         P, N = t(co), t(no)
         if bend: P, N = bent(P, N, bend)
+        tris = np.arange(n).reshape(-1, 3)
+        if open_ and one is not None:
+            g = np.cross(P[1::3] - P[::3], P[2::3] - P[::3]); away = (P[::3] - (P.min(0) + P.max(0)) / 2) if isinstance(one, str) else np.array(one, float)
+            if (g * away).sum() < 0: N = -N; tris = tris[:, ::-1]
+            open_ = False
         for sgn in ((1,) if mirror is None else (1, -1)):
             q, k = P.copy(), N.copy()
             if sgn < 0: q[:, 'xyz'.index(mirror)] *= -1; k[:, 'xyz'.index(mirror)] *= -1
-            tri = np.arange(n).reshape(-1, 3); self.parts.append((q, k, tri[:, ::-1] if sgn < 0 else tri, stuff))
+            tri = tris; self.parts.append((q, k, tri[:, ::-1] if sgn < 0 else tri, stuff))
             # an open strip has no inside to tell its face by, so it gets both
             if open_: self.parts.append((q, -k, tri[:, ::-1], stuff))
         for x in (me, done, fin): bpy.data.meshes.remove(x)
@@ -139,13 +145,19 @@ def curve(pts, n=8):
 
 
 def tube(pts, r, n=10, squash=1., up=(0, 1, 0), cap=True):
-    """Along a line. `r` may be one for each point."""
-    p = np.array(pts, float); r = np.broadcast_to(np.asarray(r, float), len(p)); T = np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); u = np.array(up, float)
+    """Along a line, or round and back to where it began (cap='loop'). `r` may be one for each point."""
+    p = np.array(pts, float); r = np.broadcast_to(np.asarray(r, float), len(p)); T = np.roll(p, -1, 0) - np.roll(p, 1, 0) if cap == 'loop' else np.gradient(p, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); u = np.array(up, float)
     if abs(T[0] @ u) > .95: u = A(1, 0, 0) if abs(T[0][0]) < .9 else A(0, 0, 1)
     L = []; s = unit(np.cross(T[0], u))
     for q, t, k in zip(p, T, r):
         s = unit(s - t * (s @ t)); w = np.cross(s, t); L.append([q + k * (math.cos(a) * s + math.sin(a) * w * squash) for a in np.arange(n) / n * TAU])
-    return loft(L, (cap, cap))
+    return loft(L + L[:1], (False, False)) if cap == 'loop' else loft(L, (cap, cap))
+
+
+def panel(w, h, z, at=(0, 0), step=.15, tuck=.01):
+    """What a frame holds, facing +Z: its rim goes in under the frame, and what is seen of it takes the light from close by."""
+    ax = lambda k: np.r_[-k - tuck, np.linspace(-k + .012, k - .012, max(2, math.ceil(2 * k / step) + 1)), k + tuck]
+    X, Y = ax(w), ax(h); return sheet(lambda u, v: (at[0] + X[round(u * (len(X) - 1))], at[1] + Y[round(v * (len(Y) - 1))], z), len(X) - 1, len(Y) - 1)
 
 
 def sheet(f, nu, nv, thick=0.):

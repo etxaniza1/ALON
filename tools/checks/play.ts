@@ -272,6 +272,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
     const r = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, place: g.world.placeAt(f), y: f.y, held: g.tools.held, key: g.way.key, gate: g.way.gate.state, lock: g.way.gate.lock }`);
     check('continues in there with the door as it was left', r.zone === 'corridor' && r.place === 'corridor:school' && Math.abs((r.y as number) + 200) < 0.1 && r.held === 'mirror' && r.key === 2 && r.gate === -1 && r.lock === null, r);
+    await page.evaluate('alon.beyond()');
     await run(page, `g.corridor.room.over = true; g.corridor.room.onOver(); alon.at('school', -28, 57.5, 1); g.school.clapped = true; g.school.turn(true); g.school.coats[2].visible = false; alon.run(0.5); g.store()`);
     await page.waitForTimeout(500);
     await page.reload();

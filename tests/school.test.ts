@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { END } from '../src/world/corridor/layout.ts';
-import { ALONE, AREAS, AREA_IDS, COATS, HILL, PUPILS, SEATS, SPARE, STAGE, TABLES, WAYS, YOURS, areaAt, hill, inSight, placeOf, ring, round } from '../src/world/school/layout.ts';
+import { ALONE, AREAS, AREA_IDS, COATS, HILL, PUPILS, ROOMS, SEATS, SPARE, STAGE, TABLES, WAYS, YOURS, areaAt, hill, inSight, into, placeOf, ring, round } from '../src/world/school/layout.ts';
 
 describe('what is behind the last doors', () => {
   it('goes on from them, and no two rooms are in the same place', () => {
@@ -40,5 +40,21 @@ describe('what is behind the last doors', () => {
     expect(SEATS.every((s) => s.x < STAGE.x - 1)).toBe(true);
     expect(ALONE.x).toBeGreaterThan(STAGE.x);
     expect(new Set(COATS.map((c) => `${c.x} ${c.z}`)).size).toBe(COATS.length);
+  });
+
+  it('draws what is in a room whenever there is a line to it', () => {
+    let n = 0, lines = 0, missed = 0;
+    const random = (): number => { const v = Math.sin(++n * 127.1) * 43758.5453; return v - Math.floor(v); };
+    const within = (id: keyof typeof AREAS): [number, number] => { const a = AREAS[id]; return [a.x0 + 0.3 + random() * (a.x1 - a.x0 - 0.6), a.z0 + 0.3 + random() * (a.z1 - a.z0 - 0.6)]; };
+    for (const id of ROOMS) for (const from of AREA_IDS) for (let i = 0; i < 400; i++) {
+      const [x, z] = within(from), [tx, tz] = within(id);
+      if (!inSight(x, z, tx, tz)) continue;
+      lines++;
+      if (!into(id, x, z)) missed++;
+    }
+    expect(lines).toBeGreaterThan(500);
+    expect(missed).toBe(0);
+    expect(into('canteen', -60, 54.5)).toBe(false);
+    expect(into('class', -28, 60)).toBe(false);
   });
 });

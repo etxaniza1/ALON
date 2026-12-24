@@ -60,4 +60,4 @@ if (!only || only === 'school') {
   every.forEach((n, i) => { n.light = light[i]; });
   writeGlb(`${OUT}/school.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
 }
-if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }]);
+if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }], 32768);

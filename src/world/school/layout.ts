@@ -107,3 +107,15 @@ export const round = (x: number, z: number): number | null => {
   if (!id || placeOf(id) !== 'gallery') return null;
   return ((Math.atan2(x + 45, z - 55.8) / (Math.PI * 2)) + 1) % 1;
 };
+
+/** The rooms off the gallery, which hide what is in them from nearly everywhere. */
+export const ROOMS = ['class', 'canteen', 'hall'] as const;
+export type RoomId = (typeof ROOMS)[number];
+/** Can anything of what is in one of them be seen from here? Through its way in, or from within. */
+export const into = (id: RoomId, x: number, z: number): boolean => {
+  const from = areaAt(x, z);
+  if (!from || from === id) return true;
+  const w = WAYS[id], reach = w.half - 0.02, n = Math.ceil(reach / 0.09);
+  for (let i = -n; i <= n; i++) { const d = (i / n) * reach; if (w.across === 'z' ? inSight(x, z, w.x + d, w.z) : inSight(x, z, w.x, w.z + d)) return true; }
+  return false;
+};
