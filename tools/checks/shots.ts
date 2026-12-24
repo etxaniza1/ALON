@@ -76,6 +76,7 @@ const SHOTS: Record<string, string> = {
   room_sit: `${begin} await alon.beyond(); alon.at('corridor', -37, 19, -1, 0); { const r = alon.game.corridor.room; r.take.use(); alon.run(0.5); r.put.use(); r.seat.use(); alon.run(1.5); }`,
   room_after: `${begin} await alon.beyond(); alon.at('corridor', -37, 19, -1, 0); { const r = alon.game.corridor.room; r.take.use(); alon.run(0.5); r.put.use(); r.seat.use(); alon.run(12); alon.at('corridor', -40.4, 16.4, 3.6, -0.15); alon.run(0.3); }`,
   // The school.
+  w_near: facing('corridor', -46.55, 27, Math.PI / 2, 0.55, -0.3), w_side: facing('corridor', -46.55, 22, Math.PI / 2 - 0.7, 1.2, -0.05), w_class: facing('school', -65.2, 51.3, Math.PI / 2, 1.3, -0.1), w_room: facing('corridor', -35.25, 16.9, -Math.PI / 2, 1.2, -0.05),
   sc_foyer: `${begin} await alon.beyond(); alon.at('school', -45, 38.2, 3.14, 0); alon.run(0.4)`,
   sc_main: `${begin} await alon.beyond(); alon.at('school', -42, 43.4, 1.3, 0); alon.run(0.4)`,
   sc_south: `${begin} await alon.beyond(); alon.at('school', -54.5, 47, -1.75, 0); alon.run(0.4)`,

@@ -23,6 +23,10 @@ export const shared = {
   uBlobs: { value: Array.from({ length: MAX_BLOBS }, () => new Vector4(0, 0, 0, 0)) },
   /** What grows near the origin: red = bare of grass, green = open soil. Written once by the zone. */
   uSoil: { value: null as Texture | null },
+  /** What is outside the windows behind the blue door, and the clouds over everything. Put here once they are loaded. */
+  uMeadow: { value: null as Texture | null },
+  uLawn: { value: null as Texture | null },
+  uClouds: { value: null as Texture | null },
   /** The torch in the hand: where it is, where it points, and how bright (0 when it is off). */
   uTorchAt: { value: new Vector3() },
   uTorchTo: { value: new Vector3(0, 0, -1) },

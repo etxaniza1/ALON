@@ -1,6 +1,8 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
 import { AREAS, PANES } from '../world/school/layout.ts';
+import { glslMeadow } from './meadow.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** The parts of the light behind the blue door. Baked apart, so each can be changed without the others. */
@@ -76,7 +78,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     fragmentShader: /* glsl */ `
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
       uniform vec3 uShift, uLamps, uTubes, uOutside, uBeyond; uniform vec2 uOut, uPassing;
-      ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH}
+      ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH} ${glslMeadow(isTouchDevice())}
       ${school ? SUNSHINE : ''}
 
       // Metres walked from the blue door.
@@ -125,26 +127,6 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         a = mix(a, vec3(0.62, 0.6, 0.5), step(0.8, vnoise(q * 75.0)) * 0.5);
         return a * mix(1.0, 0.72, joint(t, 0.01)) * (0.86 + 0.18 * vnoise(q * 1.3));
       }
-      /** A meadow, and on it, a long way off, one house. It stays where it is while the window goes by. */
-      vec3 meadow(vec3 d) {
-        // The same one on either side of the building.
-        vec3 e = cameraPosition - uShift; if (d.x > 0.0) { e.x = -90.0 - e.x; d.x = -d.x; }
-        float t = (-150.0 - e.x) / min(d.x, -0.02);
-        vec2 q = vec2(e.z + d.z * t, e.y + d.y * t), k = vec2(e.z + d.z * t * 2.2, e.y + d.y * t * 2.2);
-        vec3 c = mix(vec3(0.62, 0.8, 0.95), vec3(0.2, 0.46, 0.88), smoothstep(0.0, 75.0, q.y));
-        float puff = vnoise(k * vec2(0.012, 0.03)) * 0.65 + vnoise(k * vec2(0.035, 0.08)) * 0.35;
-        c = mix(c, vec3(0.97, 0.97, 0.95), smoothstep(0.55, 0.7, puff) * smoothstep(4.0, 26.0, k.y));
-        c = mix(vec3(0.3, 0.5, 0.28), c, edge((k.y - 7.0 - 6.0 * sin(k.x * 0.013 + 1.0) - 3.0 * sin(k.x * 0.031)) * 0.2));
-        float top = 3.0 + 7.5 * exp(-pow((q.x - 20.0) / 46.0, 2.0));
-        vec3 grass = mix(vec3(0.1, 0.33, 0.04), vec3(0.24, 0.5, 0.08), vnoise(q * vec2(0.12, 0.9))) * (0.75 + 0.03 * clamp(q.y, -8.0, 10.0));
-        vec2 h = q - vec2(20.0, top - 0.3); float roof = 5.2 - abs(h.x) * 0.62;
-        vec3 house = mix(vec3(0.42, 0.13, 0.09), vec3(0.84, 0.8, 0.68), step(h.y, 2.7));
-        house = mix(house, vec3(0.2, 0.42, 0.68), step(abs(h.x), 0.45) * step(h.y, 2.0));
-        house = mix(house, vec3(0.1, 0.12, 0.14), step(abs(abs(h.x) - 2.6), 0.6) * step(abs(h.y - 1.6), 0.55));
-        c = mix(house, c, step(h.y < 2.7 ? 4.6 : 5.0, abs(h.x)) + step(roof, h.y) - step(h.y < 2.7 ? 4.6 : 5.0, abs(h.x)) * step(roof, h.y));
-        return mix(grass, c, edge((q.y - top) * 0.6));
-      }
-
       /** What children draw. All of them have drawn the same. */
       vec3 drawing(vec2 q, float id) {
         q += 0.02 * (vec2(vnoise(q * 9.0 + id), vnoise(q * 9.0 - id)) - 0.5) + 0.05 * (vec2(hash12(vec2(id, 3.0)), hash12(vec2(id, 5.0))) - 0.5);
@@ -237,7 +219,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
         color += vTint * vMisc.x * ${school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
-        if (kind == 3) color = meadow(-toEye) * 1.05;
+        if (kind == 3) color = meadow(p, cameraPosition - uShift);
         else if (kind == 12) {
           // Glass with a wire in it, and too much light behind.
           vec2 w = vec2(p.x + p.z + p.y, p.x + p.z - p.y) * 14.0, g = abs(fract(w) - 0.5);

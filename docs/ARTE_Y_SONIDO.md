@@ -24,6 +24,8 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 ## Paisaje
 
+Lo que se ve por las ventanas del pasillo y del instituto (la colina con la casa, las colinas del fondo, la hierba de debajo) son imágenes propias hechas en Blender con `tools/blender/meadow.py`. `src/rendering/meadow.ts` pone cada una a su distancia, así que se separan entre sí al andar, y encima va el mismo cielo que en The Hills. Las medidas están en `src/config/meadow.ts`: si cambian, hay que cambiarlas también en el programa de Blender y volver a hacer las imágenes.
+
 Las nubes son un panorama propio calculado una vez (`tools/sky`). El azul lo pinta el shader. La hierba cercana son briznas; la lejana es color y textura con el mismo tono. Las paredes de la casa están pintadas con las mismas colinas de fuera.
 
 ## Sonido

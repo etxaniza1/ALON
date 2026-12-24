@@ -22,6 +22,9 @@ export const MANIFEST = {
   },
   textures: {
     clouds: 'textures/clouds.webp',
+    /** Through the windows of the school: what stands up in the meadow, and its lawn from above. */
+    meadow: 'textures/meadow.webp',
+    lawn: 'textures/lawn.webp',
   },
 } as const;
 

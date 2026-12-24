@@ -27,7 +27,7 @@ npm install
 npm run dev
 ```
 
-Los objetos se modelan antes en Blender: `pip install bpy numpy && python tools/blender/house.py` (o `school.py`, o `bag.py`). `npm run models` vuelve a esculpir los modelos y a calcular la luz de los interiores. Tarda varios minutos; se puede pedir una parte (`house`, `corridor`, `school`, `bag`) y una versión rápida (`-- corridor --draft`). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
+Los objetos se modelan antes en Blender: `pip install bpy numpy && python tools/blender/house.py` (o `school.py`, o `bag.py`). El paisaje de las ventanas del instituto se hace con `tools/blender/meadow.py` (necesita también `pillow`; unos diez minutos, o segundos con `--draft`). `npm run models` vuelve a esculpir los modelos y a calcular la luz de los interiores. Tarda varios minutos; se puede pedir una parte (`house`, `corridor`, `school`, `bag`) y una versión rápida (`-- corridor --draft`). `npm run sky` recalcula las nubes y necesita `ffmpeg`.
 
 - [Arquitectura](docs/ARQUITECTURA.md)
 - [Terror: director, acontecimientos y entidades](docs/TERROR.md)

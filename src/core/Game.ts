@@ -29,6 +29,7 @@ import { Messages } from '../messages/Messages.ts';
 import { HIDDEN_LAYER } from '../rendering/layers.ts';
 import { Reflection } from '../rendering/Reflection.ts';
 import { Renderer } from '../rendering/Renderer.ts';
+import { setMeadow } from '../rendering/meadow.ts';
 import { shared } from '../rendering/shared.ts';
 import { SkyDome } from '../rendering/SkyDome.ts';
 import { SunLight } from '../rendering/SunLight.ts';
@@ -162,6 +163,7 @@ export class Game {
     const { scene, camera } = this.renderer;
     this.sky = new SkyDome(p.assets.texture('clouds'));
     scene.add(this.sky.mesh);
+    setMeadow(p.assets.texture('meadow'), p.assets.texture('lawn'), p.assets.texture('clouds'), touch ? 2 : 8);
     this.sun = new SunLight(scene, profile.shadowSize);
 
     this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile });
