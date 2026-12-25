@@ -1,7 +1,13 @@
 /** How the player's body moves with them. Metres, seconds and radians. */
 export const BODY = {
   /** Where the mark goes, under an eye, before anything has moved: metres, and from its middle to its tip. */
-  mark: { at: [-0.041, 1.483], tall: 0.0115 },
+  mark: { at: [-0.041, 1.4835], tall: 0.0068 },
+  /** Before anything has moved, too: the height of the brows. */
+  brow: 1.5395,
+  /** Between one blink and the next, at the least and at the most, and how long it takes. */
+  blink: { least: 2.2, most: 5.5, takes: 0.2 },
+  /** Eyes are never quite still: how much they move, of all they can, and for how long they look at one place. */
+  darts: { by: 0.3, least: 0.5, most: 2.4 },
   /** The body stands this much behind the eyes, so that looking down shows a chest and not its inside. */
   behind: 0.08,
   /** And this much more with the chin on the chest, or one would look down one's own collar. */

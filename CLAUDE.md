@@ -16,7 +16,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - El miedo nace del contraste con un lugar feliz, a plena luz. Sin sustos constantes, sin abuso de VHS, ruido, niebla ni oscuridad.
 - La incertidumbre va primero. Un acontecimiento puede ocurrir sin que nadie lo vea.
 - Lo que existe dentro del mundo (carta, escritos, voces) está siempre en inglés: `inWorld()`. Menús, botones y subtítulos van con `t()`, en inglés de partida y en español si se elige.
-- El protagonista habla, poco y sin saber más que el jugador (`src/config/voice.ts`). No hay narrador.
+- El protagonista habla, poco y sin saber más que el jugador (`src/config/voice.ts`). El bufón habla solo en su escena, por encargo del autor (2026-12-25), y no explica nada. No hay narrador.
 - Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. La única llave es la de la puerta azul, por encargo del autor, y no sirve hasta tener el espejo cambiado; no se añaden otras sin preguntar. Sin música constante.
 - Una puerta se abre siempre alejándose de quien la abre.
 - Todo diseño, modelo y sonido es original. No se copian personajes ni assets protegidos.

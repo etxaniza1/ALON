@@ -236,7 +236,7 @@ export class Game {
     };
 
     this.hud = new Hud(host, touch);
-    this.speech = new Speech(p.audio, (id) => this.hud.setCaption(this.settings.subtitles ? id : null));
+    this.speech = new Speech(p.audio, (id, him) => this.hud.setCaption(this.settings.subtitles ? id : null, him));
     this.thrown = new Thrown({ scene, assets: p.assets, physics: p.physics, audio: p.audio });
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
       renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, physics: p.physics, entities: this.entities, observer: this.observer, contamination: this.contamination,
@@ -302,7 +302,7 @@ export class Game {
     // Without a body of their own to give it to, there is nothing to give.
     if (!this.body) { this.jester.met = true; return; }
     this.gift = new Gift({
-      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, rig: this.rig, player: this.player, tools: this.tools,
+      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools,
       zone: () => this.world.current, done: () => this.receive(),
     }, this.jester, this.body);
     this.jester.onMet = () => this.meet();
@@ -356,9 +356,9 @@ export class Game {
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
     body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
     body.update(dt, {
-      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0,
+      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0, lips: this.speech.own,
       holding: this.tools.inHand(),
-      shown: this.mode !== 'title' && (!station || seat !== null) && rig.zoom === null,
+      shown: this.mode !== 'title' && (!station || seat !== null) && (rig.zoom === null || this.mode === 'cinema'),
     });
   }
 

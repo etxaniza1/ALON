@@ -65,8 +65,8 @@ export class Hud {
   }
 
   /** What is being said, or null for nothing. */
-  setCaption(id: StringId | null): void {
-    if (id) this.words.textContent = t(id);
+  setCaption(id: StringId | null, him = false): void {
+    if (id) { this.words.textContent = t(id); this.words.classList.toggle('him', him); }
     this.words.classList.toggle('on', id !== null);
   }
 

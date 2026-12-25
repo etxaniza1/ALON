@@ -108,6 +108,7 @@ kbd { font: inherit; font-size: .85rem; min-width: 1.6rem; padding: 0 .35rem; te
 /* What is said. Between the stick and the buttons, or above them where the screen is narrow. */
 .caption { position: fixed; left: 50%; bottom: calc(max(9vh, 34px) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(34rem, 46vw); padding: .2rem .8rem; border-radius: 10px; background: rgb(0 0 0 / 42%); text-align: center; text-wrap: balance; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 12; }
 .caption.on { opacity: 1; }
+.caption.him { font-style: italic; color: #f3dcc0; }
 @media (max-aspect-ratio: 1/1) { .caption { max-width: 88vw; bottom: calc(320px + env(safe-area-inset-bottom)); } }
 
 /* What is carried */

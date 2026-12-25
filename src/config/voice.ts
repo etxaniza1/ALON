@@ -2,7 +2,8 @@ import type { StringId } from './strings.ts';
 
 /**
  * What the player's own character says aloud, always in English, and its caption. Only questions and
- * what anybody would see: nothing here knows more than the player does.
+ * what anybody would see: nothing here knows more than the player does. The lines with `him` are said
+ * by the one in the bathroom, who explains nothing either.
  */
 export const LINES = {
   where: { file: 'voice/where.mp3', caption: 'sayWhere' },
@@ -11,12 +12,22 @@ export const LINES = {
   hello: { file: 'voice/hello.mp3', caption: 'sayHello' },
   me: { file: 'voice/me.mp3', caption: 'sayMe' },
   place: { file: 'voice/place.mp3', caption: 'sayPlace' },
-} as const satisfies Record<string, { file: string; caption: StringId }>;
+  nobody: { file: 'voice/gift_nobody.mp3', caption: 'sayNobody' },
+  who: { file: 'voice/gift_who.mp3', caption: 'sayWho' },
+  twice: { file: 'voice/gift_twice.mp3', caption: 'sayTwice', him: true },
+  there: { file: 'voice/gift_there.mp3', caption: 'sayThere' },
+  wrong: { file: 'voice/gift_wrong.mp3', caption: 'sayWrong', him: true },
+  card: { file: 'voice/gift_card.mp3', caption: 'sayCard', him: true },
+  forgot: { file: 'voice/gift_forgot.mp3', caption: 'sayForgot' },
+  other: { file: 'voice/gift_other.mp3', caption: 'sayOther', him: true },
+  done: { file: 'voice/gift_done.mp3', caption: 'sayDone' },
+  give: { file: 'voice/gift_give.mp3', caption: 'sayGive', him: true },
+} as const satisfies Record<string, { file: string; caption: StringId; him?: true }>;
 export type LineId = keyof typeof LINES;
 
 export const VOICE = {
   /** They speak under their breath, out in the wind: that gives way a little meanwhile. */
-  volume: 1.15, wind: 0.5,
+  volume: 1.15, wind: 0.5, him: 1.25,
   /** Seconds into waking up: sitting, with the hills in front; and on their feet, looking up from the letter. */
   waking: { where: 13.1, remember: 18.1 },
   /** After reading the letter, coming in, and finding out where the hall leads. */

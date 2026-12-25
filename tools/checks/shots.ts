@@ -26,7 +26,7 @@ const SHOTS: Record<string, string> = {
   ...Object.fromEntries(['torch', 'radio', 'camera'].map((t) => [`glass_${t}`, `${begin} alon.game.tools.take('${t}'); alon.go(2.9, -2.6, 0, -0.02, 9.15); alon.run(1); alon.draw()`])),
   bodyheld: `${begin} alon.go(20, 100, 0.7, -1.1); alon.game.tools.take('torch'); alon.run(1)`, shadowheld: `${begin} alon.go(20, 100, 3.8, -0.45); alon.game.tools.take('radio'); alon.run(1)`,
   // What happens the first time he is seen, at so many tenths of a second.
-  ...Object.fromEntries([10, 30, 45, 75, 90, 105, 114, 126, 134, 148, 158, 168, 176, 190, 200, 214, 222, 229, 236, 245].map((t) => [`gift_${t}`,
+  ...Object.fromEntries([25, 86, 99, 125, 160, 200, 340, 392, 406, 417, 432, 441, 472, 480, 490, 500, 545, 590, 607].map((t) => [`gift_${t}`,
     `${begin} alon.go(3.1, -2.6, Math.PI - 0.1, 0, alon.game.reflection.glass.getWorldPosition(new (alon.game.player.position.constructor)()).y - 1.4); alon.game.tools.take('mirror'); alon.run(3, 1 / 20); alon.game.tools.use(); for (let i = 0; i < 90 && alon.game.mode !== 'cinema'; i++) alon.run(1 / 30); alon.run(${t / 10}, 1 / 30); alon.draw()`])),
   // The other mirror, and what it gives back.
   ...Object.fromEntries((Object.entries({ power_up: 'g.tools.use(); alon.run(0.9);', power_sun: 'hold(0.75);', power_full: 'hold(1.7);', power_ray: 'hold(1.8); alon.run(0.3);' }) as [string, string][]).map(([n, does]) => [n,

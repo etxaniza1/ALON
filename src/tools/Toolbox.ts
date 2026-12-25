@@ -161,7 +161,7 @@ export class Toolbox {
   private bear(dt: number, active: boolean, thing: Mesh): void {
     const { rig, renderer } = this.kit, { at, turn } = BURDEN.hold, { at: from, elbow } = SHOULDER, step = rig.sway;
     this.out = damp(this.out, active ? 1 : 0, 7, dt);
-    renderer.near.visible = active && rig.zoom === null;
+    renderer.near.visible = active && (rig.zoom === null || this.pose.k > 0);
     thing.position.set(at[0] + step * 0.3, at[1] + Math.sin(this.time * 1.3) * 0.003 - Math.abs(step) * 0.4 - (1 - this.out) * 0.4, at[2]);
     thing.rotation.set(turn[0], turn[1], turn[2] + step * 0.3);
     if (!this.arms) return;
@@ -256,7 +256,7 @@ export class Toolbox {
         this.raise = this.out = 0;
       }
     } else this.out = damp(this.out, this.next && active ? 1 : 0, 9, dt);
-    renderer.near.visible = active && inHand !== null && rig.zoom === null;
+    renderer.near.visible = active && inHand !== null && (rig.zoom === null || this.pose.k > 0);
     if (!inHand) return;
     const tool = this.tools[inHand];
     if (this.held && active) tool.update(dt);
