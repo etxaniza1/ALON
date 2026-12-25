@@ -35,15 +35,18 @@ export class Binoculars implements Tool {
   stow(): void { if (this.up) { this.up = false; this.lower(); } }
 }
 
-/** Held out in front and a little to one side: whoever holds it is at the edge, and in the middle is what lies behind. */
-const OUT = { ahead: 0.62, aside: 0.3 };
+/**
+ * Where it looks back from: far enough for whoever holds it to be in it whole, and to one side, so
+ * that they do not cover what is behind. Nearer when there is no room, and then it takes in more.
+ */
+const OUT = [{ ahead: 2.1, aside: 0.45, below: 0.72, fov: 56 }, { ahead: 1.3, aside: 0.32, below: 0.45, fov: 66 }, { ahead: 0.8, aside: 0.2, below: 0.16, fov: 68 }] as const;
 
 /** It shows what is behind, and what has been written there for it. */
 export class Mirror implements Tool {
   readonly parts: readonly Mesh[];
   private readonly kit: Kit;
   private readonly eye = new PerspectiveCamera(46, 1, 0.1, 3000);
-  private readonly target = new WebGLRenderTarget(320, 320, { type: HalfFloatType, samples: 2 });
+  private readonly target = new WebGLRenderTarget(448, 448, { type: HalfFloatType, samples: 2 });
   private readonly glass;
   private up = false;
   private shown = 0;
@@ -72,12 +75,13 @@ export class Mirror implements Tool {
     this.glass.uniforms.uShown!.value = this.shown;
     if (!this.up || this.frame++ % 2) return;
     const { rig, renderer, world } = this.kit, main = rig.camera, e = this.eye;
-    const s = Math.sin(rig.yaw), c = Math.cos(rig.yaw);
-    e.position.set(main.position.x - s * OUT.ahead + c * OUT.aside, main.position.y - 0.03, main.position.z - c * OUT.ahead - s * OUT.aside);
-    // Close to a wall there is no room for it, and what it shows is seen from the eyes.
-    const room = world.current.clear(main.position, e.position);
-    if (!room) e.position.copy(main.position);
-    if (room) e.layers.enable(HEAD_LAYER); else e.layers.disable(HEAD_LAYER);
+    const s = Math.sin(rig.yaw), c = Math.cos(rig.yaw), from = main.position;
+    const out = OUT.find((o) => world.current.clear(from, e.position.set(from.x - s * o.ahead + c * o.aside, from.y - o.below, from.z - c * o.ahead - s * o.aside)));
+    // Right against a wall there is no room for it, and what it shows is seen from the eyes.
+    if (!out) e.position.copy(from);
+    if (out) e.layers.enable(HEAD_LAYER); else e.layers.disable(HEAD_LAYER);
+    e.fov = out?.fov ?? 46;
+    e.updateProjectionMatrix();
     e.rotation.set(-rig.pitch * 0.6, rig.yaw + Math.PI, 0, 'YXZ');
     e.updateMatrixWorld();
     world.current.updateView(e.position, e);

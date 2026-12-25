@@ -102,8 +102,8 @@ export class Toolbox {
     for (const [k, d] of this.doubles) d.visible = shown && k === id;
     if (!id || !shown || !this.arms) return null;
     const { at, turn } = this.holding, eye = this.kit.rig.camera;
-    // A little lower than it looks, or in a mirror it would be held up to the chin.
-    at.copy(this.hand.position).setY(this.hand.position.y - 0.1).applyQuaternion(eye.quaternion).add(eye.position);
+    // A little lower than it looks, or in a mirror it would be held up to the chin. Lower still the mirror, not to hide the face it shows.
+    at.copy(this.hand.position).setY(this.hand.position.y - (id === 'mirror' ? 0.5 : 0.1)).applyQuaternion(eye.quaternion).add(eye.position);
     turn.copy(eye.quaternion).multiply(this.hand.quaternion);
     return { grip: GRIPS[id], at, turn, thing: this.double(id) };
   }
