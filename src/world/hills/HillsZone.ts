@@ -6,12 +6,13 @@ import type { EventBus } from '../../core/EventBus.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { createTerrainMaterial } from '../../rendering/materials.ts';
-import { SOIL_SPAN, shared } from '../../rendering/shared.ts';
+import { SOIL_SPAN, SUN_DIRECTION, shared } from '../../rendering/shared.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import { createGrassTexture } from '../../rendering/textures.ts';
+import type { Returned } from '../returns.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { House } from './House.ts';
-import { HOUSE, WAY_ON, soil } from './houseSite.ts';
+import { HOUSE, LOOSE, WAY_ON, soil } from './houseSite.ts';
 import { GrassField } from './GrassField.ts';
 import { WORLD_SIZE, type HeightField } from './HeightField.ts';
 import type { Station } from '../../interactions/Station.ts';
@@ -132,6 +133,14 @@ export class HillsZone implements Zone {
 
   get floor(): number { return SITE.base + HOUSE.floor; }
   get screens(): Television[] { return [this.house.television]; }
+  private readonly loose: Returned[] = LOOSE.map(({ what, at: [x, y, z] }) => ({ what, at: new Vector3(x, SITE.base + y, z) }));
+  private readonly far: Returned = { what: 'sun', at: new Vector3() };
+  returns(eye: Vector3): readonly Returned[] {
+    // Lit by the sun or by the screen, whichever there is.
+    if (this.enclosure(eye) < 0.6) { this.far.at.copy(SUN_DIRECTION).multiplyScalar(500).add(eye); return [this.far]; }
+    const { television: tv } = this.house;
+    return tv.on ? [...this.loose, { what: 'lamp', at: tv.position }] : this.loose;
+  }
   station(id: string): Station | null { return this.house.stations.get(id) ?? null; }
   picture(index: number): HTMLCanvasElement | null { return this.house.pictures[index]?.canvas ?? null; }
   floorAt(x: number, z: number): number { return this.field.height(x, z); }

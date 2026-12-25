@@ -25,6 +25,14 @@ const SHOTS: Record<string, string> = {
     [`twice${k}${n}`, `${begin} alon.go(${x}, ${z}, Math.PI + ${turn}, 0, 6.25); alon.game.tools.take('mirror'); alon.run(6, 1 / 20); alon.game.tools.use(); alon.run(${s}); alon.draw()`]))),
   ...Object.fromEntries(['torch', 'radio', 'camera'].map((t) => [`glass_${t}`, `${begin} alon.game.tools.take('${t}'); alon.go(2.9, -2.6, 0, -0.02, 6.25); alon.run(1); alon.draw()`])),
   bodyheld: `${begin} alon.go(20, 100, 0.7, -1.1); alon.game.tools.take('torch'); alon.run(1)`, shadowheld: `${begin} alon.go(20, 100, 3.8, -0.45); alon.game.tools.take('radio'); alon.run(1)`,
+  // What happens the first time he is seen, at so many tenths of a second.
+  ...Object.fromEntries([10, 30, 45, 75, 90, 105, 114, 126, 134, 148, 158, 168, 176, 190, 200, 214, 222, 229, 236, 245].map((t) => [`gift_${t}`,
+    `${begin} alon.go(3.1, -2.6, Math.PI - 0.1, 0, alon.game.reflection.glass.getWorldPosition(new (alon.game.player.position.constructor)()).y - 1.4); alon.game.tools.take('mirror'); alon.run(3, 1 / 20); alon.game.tools.use(); for (let i = 0; i < 90 && alon.game.mode !== 'cinema'; i++) alon.run(1 / 30); alon.run(${t / 10}, 1 / 30); alon.draw()`])),
+  // The other mirror, and what it gives back.
+  ...Object.fromEntries((Object.entries({ power_up: 'g.tools.use(); alon.run(0.9);', power_sun: 'hold(0.75);', power_full: 'hold(1.7);', power_ray: 'hold(1.8); alon.run(0.3);' }) as [string, string][]).map(([n, does]) => [n,
+    `${begin} const g = alon.game; g.give(true); g.tools.take('mirror'); alon.go(20, 100, 0.68 + Math.PI * 0, -0.72); alon.run(1); const hold = (s) => { g.input.using = true; g.tools.use(); alon.run(s, 1 / 30); g.input.using = ${n === 'power_ray' ? 'false' : 'true'}; }; ${does} alon.draw()`])),
+  power_chair: `${begin} const g = alon.game; g.give(true); g.tools.take('mirror'); alon.go(2.4, 1.6, 3.4, -0.05, 6.25); alon.run(1); g.input.using = true; g.tools.use(); alon.run(1.6, 1 / 30); g.input.using = false; g.rig.face(1.3, 0); alon.run(0.35, 1 / 60); alon.draw()`,
+  door_mark: `${begin} alon.go(1.9, -1.3, Math.PI / 2, -0.1, 3.55); alon.run(1); alon.draw()`,
   // The mark under the eye, once they have it.
   marked: `${begin} alon.go(20, 100, 3.9, 0); alon.game.body.mark.value = 1; alon.run(1); { const g = alon.game, c = g.renderer.camera, y = g.rig.yaw, r = g.renderer.render.bind(g.renderer); g.renderer.render = () => { const p = g.player.position; c.layers.enable(6); c.fov = 22; c.updateProjectionMatrix(); c.position.set(p.x - Math.sin(y), p.y + 1.6, p.z - Math.cos(y)); c.lookAt(p.x, p.y + 1.56, p.z); c.updateMatrixWorld(); r(); c.layers.disable(6); }; }`,
   // From outside, which nobody in the game ever is.

@@ -67,6 +67,24 @@ Los números están en `CONFIG.twice`. `npm run shots -- twice twiceafter` lo en
 
 Para añadir uno al director: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
+## La escena del baño
+
+La primera vez que se le ve, el juego toma el mando 25 segundos (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`): todo calla, el jugador se gira y no hay nadie, levanta otra vez el espejo de mano y está justo detrás, el reflejo deja de imitarle, llega una carta que por un lado es un corazón y por el otro una pica, y la pica se le queda bajo el ojo. Después el espejo de mano es otro.
+
+- Es obligatoria: sin ella la llave no abre la puerta azul, que solo se puede probar. Las dos pistas son una pica pequeña dibujada en esa puerta y otra junto al espejo del baño. Nadie dice qué significan.
+- Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido no hay giros.
+- Se puede pausar. Solo se puede saltar si ya se ha visto en otra partida. Si se sale a mitad, se repite.
+- Después él sigue apareciendo de vez en cuando en el doble reflejo, y se va en cuanto se le ve.
+
+### Lo que hace el espejo cambiado
+
+Un toque lo sube y lo baja. Manteniendo el botón (clic o Q; en móvil, el de la herramienta) absorbe lo que refleja, y al soltar lo dispara hacia delante. Números en `CONFIG.giveBack`.
+
+- El sol y las lámparas salen como un rayo, que ilumina lo mismo que la linterna y por tanto también enseña lo que solo se lee con ella.
+- Las cosas (sillas, el reloj, la pelota) salen como una copia del revés, que vuela, choca y se queda donde cae. La de verdad no se mueve. Hay cinco a la vez como mucho, y desaparecen cuando nadie las mira.
+- Lo que cada zona puede dar está en `Zone.returns()`.
+- Devolver el ataque de una criatura está decidido, pero no está hecho: no hay ninguna que ataque.
+
 ## Nadie
 
 No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie, salvo en el doble reflejo del baño. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
@@ -97,7 +115,7 @@ No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retras
 
 ## Herramientas (`src/tools/`)
 
-No hay armas. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
+Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
 
 | Herramienta | Dónde, la primera vez | Para qué sirve |
 |---|---|---|
@@ -106,7 +124,7 @@ No hay armas. Cada una está siempre en el mismo sitio en la primera partida; en
 | Cámara | Casa, dormitorio | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio | Suena 15 s, y su melodía se extiende |
-| Espejo | Casa, baño | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más |
+| Espejo | Casa, baño | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
 | Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto

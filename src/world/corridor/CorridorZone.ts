@@ -16,9 +16,10 @@ import { createToolMaterial } from '../../rendering/toolMaterial.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
 import { Door } from '../hills/Door.ts';
+import type { Returned } from '../returns.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { Classroom } from './Classroom.ts';
-import { CORNER, CORRIDOR_Y, END, FIRST_OUT, LAMPS, LEGS, LENGTH, ROOM, TURNS, at, inRoom, inSight, intoRoom, legAt, walked, wall } from './layout.ts';
+import { CORNER, CORRIDOR_Y, DESKS, END, FIRST_OUT, LAMPS, LEGS, LENGTH, ROOM, TURNS, at, inRoom, inSight, intoRoom, legAt, walked, wall } from './layout.ts';
 
 export interface CorridorServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 
@@ -202,6 +203,14 @@ export class CorridorZone implements Zone {
     this.root.removeFromParent();
     for (const { voice } of this.voices) voice.stop(0.3);
     this.voices.length = 0;
+  }
+
+  private readonly lit: Returned[] = LAMPS.map(({ s }) => { const p = at(s); return { what: 'lamp', at: new Vector3(p.x, CORRIDOR_Y + p.leg.h - 0.12, p.z) }; });
+  private readonly seats: Returned[] = DESKS.map(({ x, z }) => ({ what: 'school_chair', at: new Vector3(x, CORRIDOR_Y + 0.65, z + 0.5) }));
+  returns(eye: Vector3): readonly Returned[] {
+    if (inRoom(eye.x, eye.z)) return this.seats;
+    const first = LAMPS.findIndex((l) => l.s >= FIRST_OUT);
+    return this.lit.filter((_, i) => i < first || i >= first + this.dark);
   }
 
   // -------------------------------------------------------------- things that change

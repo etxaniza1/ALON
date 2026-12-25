@@ -1,7 +1,7 @@
 import { Matrix3, Matrix4, PerspectiveCamera, Vector3, type Group } from 'three';
 
 /** The round glass, in the space of the thing it is part of. */
-const RADIUS = 0.075, FACE = 0.0065, RIM = 12;
+const FACE = 0.0065, RIM = 12;
 const NORMAL = new Matrix3();
 
 /**
@@ -9,6 +9,8 @@ const NORMAL = new Matrix3();
  * back through it as if it were a window of exactly its size.
  */
 export class Behind {
+  /** How far from its middle the glass reaches. */
+  radius = 0.075;
   readonly eye = new PerspectiveCamera(50, 1, 0.1, 3000);
   /** From a point of the glass to its place in the picture. */
   readonly picture = new Matrix4();
@@ -35,7 +37,7 @@ export class Behind {
     let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity, near = Infinity;
     for (let i = 0; i < RIM; i++) {
       const a = (i / RIM) * Math.PI * 2;
-      p.set(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS, FACE).applyMatrix4(held).applyMatrix4(this.inverse);
+      p.set(Math.cos(a) * this.radius, Math.sin(a) * this.radius, FACE).applyMatrix4(held).applyMatrix4(this.inverse);
       const d = Math.max(0.02, -p.z);
       l = Math.min(l, p.x / d); r = Math.max(r, p.x / d); b = Math.min(b, p.y / d); t = Math.max(t, p.y / d);
       near = Math.min(near, d);
@@ -48,11 +50,14 @@ export class Behind {
   }
 
   /** Is this point inside the round of the glass, seen from the player's eye? */
-  shows(at: Vector3): boolean {
+  shows(at: Vector3): boolean { return this.off(at) < 0.92; }
+
+  /** How far from the middle of the glass it is seen: 1 at the rim, more outside. */
+  off(at: Vector3): number {
     const { p, eye } = this;
     p.copy(at).applyMatrix4(this.inverse);
-    if (-p.z < eye.near) return false;
+    if (-p.z < eye.near) return Infinity;
     p.applyMatrix4(eye.projectionMatrix);
-    return Math.hypot(p.x, p.y) < 0.92;
+    return Math.hypot(p.x, p.y);
   }
 }

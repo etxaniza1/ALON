@@ -37,14 +37,18 @@ const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
   return shade;
 };
 
-/** How far each point of the face is from the middle of the mark. Behind the face there is none. */
-const measure = (m: SkinnedMesh): void => {
+/** How far each point of the face is from the middle of the mark. Behind the face there is none. Returns the nearest one. */
+const measure = (m: SkinnedMesh): number => {
   const { position } = m.geometry.attributes, p = new Vector3(), { at: [x, y], tall } = BODY.mark, out = new Float32Array(position!.count * 3);
+  let nearest = 0, least = Infinity;
   for (let i = 0; i < position!.count; i++) {
     m.getVertexPosition(i, p);
     out.set([(p.x - x) / tall, (p.y - y) / tall, p.z], i * 3);
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (p.z > 0 && d < least) { least = d; nearest = i; }
   }
   m.geometry.setAttribute('mark', new BufferAttribute(out, 3));
+  return nearest;
 };
 
 export interface BodyState {
@@ -59,6 +63,8 @@ export interface BodyState {
   waking: number | null;
   reading: boolean;
   shown: boolean;
+  /** The head turned aside on its own. The player's eyes do not go with it. */
+  aside?: number;
   /** What is in their right hand, and where, as the player sees it. */
   holding: Holding | null;
 }
@@ -72,6 +78,7 @@ export class Body {
   readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
   /** The mark under one eye: 0 without it, 1 with it. */
   readonly mark = { value: 0 };
+  private cheek: { mesh: SkinnedMesh; point: number } | null = null;
   /** Which way the feet point. */
   yaw = 0;
   private readonly mixer: AnimationMixer;
@@ -111,7 +118,7 @@ export class Body {
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
       const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? this.mark : null);
-      if (face) measure(m); else made.set(from, material);
+      if (face) this.cheek = { mesh: m, point: measure(m) }; else made.set(from, material);
       m.material = material;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -146,6 +153,13 @@ export class Body {
       this.arms[n] = ready(c);
     }
     for (const n of [...Object.keys(BODY.back), 'Cabeza', ...Object.keys(this.bones).filter((b) => /_R$/.test(b) && ARM.test(b))]) this.before.set(this.bones[n]!, this.bones[n]!.quaternion.clone());
+  }
+
+  /** Where the mark is, or would be, at this moment. */
+  under(out: Vector3): Vector3 {
+    if (!this.cheek) return out.copy(this.group.position);
+    const { mesh, point } = this.cheek;
+    return mesh.getVertexPosition(point, out).applyMatrix4(mesh.matrixWorld);
   }
 
   /** A hand goes out towards something. */
@@ -295,6 +309,7 @@ export class Body {
     for (const [n, share] of Object.entries(BODY.back)) this.bones[n]!.quaternion.premultiply(this.turn.setFromAxisAngle(UP, off * share));
     this.bones.Cuello!.quaternion.multiply(this.turn.setFromAxisAngle(SIDE, -s.pitch * 0.25));
     this.bones.Cabeza!.quaternion.multiply(this.turn.setFromAxisAngle(SIDE, -s.pitch * 0.4));
+    if (s.aside) this.bones.Cabeza!.quaternion.multiply(this.turn.setFromAxisAngle(UP, s.aside));
   }
 }
 

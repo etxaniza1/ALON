@@ -1,4 +1,4 @@
-import { AnimationMixer, Color, Group, MeshBasicMaterial, SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
+import { AnimationMixer, type AnimationAction, LoopOnce, LoopRepeat, Color, Group, MeshBasicMaterial, SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
 import { comfort } from '../../config/comfort.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { createBodyMaterial, type BodyLighting } from '../../rendering/bodyMaterial.ts';
@@ -24,6 +24,11 @@ export class Jester {
   private looked = 0;
   private glimpsed = 0;
   private unseen: number = T.again;
+  private readonly acts = new Map<string, AnimationAction>();
+  private act: AnimationAction | null = null;
+  /** Until they have met he always comes, and does not go at once: whoever is told takes it from there. */
+  met = false;
+  onMet: () => void = () => {};
 
   constructor(model: Group) {
     model.traverse((o) => {
@@ -37,8 +42,8 @@ export class Jester {
     this.group.add(model);
     this.group.visible = false;
     this.mixer = new AnimationMixer(model);
-    const rest = model.animations.find((a) => a.name === 'Reposo');
-    if (rest) this.mixer.clipAction(rest).play();
+    for (const a of model.animations) this.acts.set(a.name, this.mixer.clipAction(a));
+    this.play('Reposo');
     this.mixer.update(0);
   }
 
@@ -47,6 +52,27 @@ export class Jester {
     renderer.warm(this.group);
     this.group.traverse((o) => o.layers.set(TWICE_LAYER));
   }
+
+  /** From what he is doing into something else. What is done once ends where it ends. */
+  play(name: 'Reposo' | 'Reverencia' | 'Reir', fade = 0): void {
+    const next = this.acts.get(name);
+    if (!next || next === this.act) return;
+    next.reset().setLoop(name === 'Reverencia' ? LoopOnce : LoopRepeat, Infinity);
+    next.clampWhenFinished = true;
+    next.play();
+    if (this.act && fade > 0) next.crossFadeFrom(this.act, fade, false); else this.act?.stop();
+    this.act = next;
+  }
+
+  /** In a scene: there or not, where, and looking at what. */
+  place(at: Vector3, towards: Vector3, zone: Zone): void {
+    this.group.position.copy(at);
+    this.group.rotation.y = Math.atan2(towards.x - at.x, towards.z - at.z);
+    this.group.updateMatrixWorld(true);
+    zone.lightAt(this.at.copy(at).setY(at.y + 1.2), this.light.around.value);
+  }
+  appear(there: boolean): void { this.group.visible = there; if (!there) this.looked = this.glimpsed = this.unseen = 0; }
+  live(dt: number): void { this.mixer.update(dt); this.group.updateMatrixWorld(true); }
 
   get here(): boolean { return this.group.visible; }
 
@@ -68,7 +94,7 @@ export class Jester {
     if (!this.here) {
       if (double <= 0) { this.unseen += dt; return; }
       // Never caught arriving: he is there from the first moment, or not at all.
-      if (before <= 0 && this.unseen >= T.again && !comfort.calm) this.stand(mirror!, zone);
+      if (before <= 0 && (this.met ? this.unseen >= T.again && !comfort.calm : true)) this.stand(mirror!, zone);
       return;
     }
     if (double <= 0) {
@@ -80,6 +106,7 @@ export class Jester {
     this.mixer.update(dt);
     if (double > T.some) this.glimpsed += dt; else if (this.glimpsed === 0) this.stand(mirror!, zone);
     if (double > T.plain) this.looked += dt;
+    if (!this.met) { if (this.looked >= T.known || this.glimpsed >= T.glimpsed) this.onMet(); return; }
     if (this.looked >= T.looked || this.glimpsed >= T.glimpsed) this.leave();
   }
 

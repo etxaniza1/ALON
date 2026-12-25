@@ -20,8 +20,8 @@ const hold = async (page: Page, keys: string[], seconds: number): Promise<void> 
   await run(page, `alon.run(${seconds})`);
   for (const k of keys) await page.keyboard.up(k);
 };
-/** Unless `lively`, nothing happens on its own: the check decides. */
-const start = (page: Page, lively = false): Promise<void> => run(page, `g.save.openingSeen = false; g.begin(); alon.run(0.2); g.opening?.skip(); alon.run(0.3); g.director.stop(g.context); g.director.quietUntil = ${lively ? 100 : 1e9};`);
+/** Unless `lively`, nothing happens on its own: the check decides. They have already met him, and only the scene about that says otherwise. */
+const start = (page: Page, lively = false): Promise<void> => run(page, `g.save.openingSeen = false; g.begin(); alon.run(0.2); g.opening?.skip(); alon.run(0.3); g.director.stop(g.context); g.director.quietUntil = ${lively ? 100 : 1e9}; g.given = g.jester.met = true;`);
 
 /** Running at every wall of a room, and jumping at it. */
 const walls = async (page: Page, rooms: string[]): Promise<void> => {
@@ -582,6 +582,61 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       alon.go(3.1, -2.6, Math.PI - 0.1, 0, B.y); g.jester.reset(); J.up(); alon.run(0.5); g.renderer.renderTo = J.renderTo; g.jester.group.visible = true; const he = read(); g.jester.group.visible = false; const nobody = read();
       const lend = g.reflection.lend; g.reflection.lend = (from, r, z, look) => look(); g.jester.group.visible = true; const a = read(); g.jester.group.visible = false; const c = read(); g.reflection.lend = lend; g.jester.reset(); J.down(); return { inGlass: differ(he, nobody), withoutGlass: differ(a, c) }`);
     check('only the glass within the glass shows him', drawn.inGlass > 5000 && drawn.withoutGlass === 0, drawn);
+  },
+
+  /** The first time he is seen, what he leaves, and what that can do. */
+  async gift(page) {
+    // Pausing lets go of the mouse a moment later, and that would pause it again.
+    await run(page, 'g.keys.mouse = false');
+    await start(page);
+    await page.evaluate('alon.beyond()');
+    await run(page, `const R = g.renderer; R.renderTo = () => {}; g.give(false); window.Y = g.reflection.glass.getWorldPosition(new (g.player.position.constructor)()).y - 1.4;
+      window.meet = () => { alon.go(3.1, -2.6, Math.PI - 0.1, 0, Y); alon.run(0.5); if (!g.tools.mirror.busy) g.tools.use(); for (let i = 0; i < 120 && g.mode === 'play'; i++) alon.run(1 / 30); return g.mode; };`);
+    const shut = await run<Record<string, unknown>>(page, `g.way.thing.use(); alon.go(2.2, -1.3, Math.PI / 2, 0, 3.55); alon.run(0.4); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(1); return { label, open: g.way.gate.isOpen, key: g.way.key }`);
+    check('until then the key does not open the blue door, and is not lost', shut.label === 'attempt' && shut.open === false && shut.key === 1, shut);
+    const met = await run<Record<string, unknown>>(page, `g.settings.calmVisuals = true; g.applyComfort(); g.tools.take('mirror'); alon.run(0.5); const mode = meet(); g.settings.calmVisuals = false; g.applyComfort(); const x = f.x; g.input.moveY = 1; alon.run(0.1); return { mode, mark: g.body.mark.value, given: g.given }`);
+    check('seeing him in both mirrors begins the scene, whatever the settings', met.mode === 'cinema' && met.mark === 0 && met.given === false, met);
+    await page.keyboard.press('e');
+    const kept = await run<Record<string, unknown>>(page, `alon.run(3); const skipped = g.mode !== 'cinema'; g.pause(); const paused = g.mode, t = g.gift.time; alon.run(1); const still = g.gift.time === t; g.unpause(); return { skipped, paused, still, back: g.mode, gift: g.save.resumable?.changes?.gift }`);
+    check('the first time it cannot be skipped, and it can be paused', !kept.skipped && kept.paused === 'paused' && kept.still === true && kept.back === 'cinema' && !kept.gift, kept);
+    const all = await run<Record<string, number | boolean | string>>(page, `const j = g.jester, seen = { turned: false, there: 0, alone: true, aside: 0, card: 0, plain: true }; let t = 0; while (g.mode === 'cinema' && t < 40) { alon.run(1 / 30); t += 1 / 30;
+        if (Math.cos(g.rig.yaw) > 0.98) { seen.turned = true; if (j.here) seen.alone = false; } if (j.here) seen.there += 1 / 30; seen.aside = Math.max(seen.aside, Math.abs(g.gift.aside)); if (g.gift.card.group.visible) seen.card += 1 / 30;
+        j.group.traverse((o) => { if (o.isMesh && o.layers.test(g.renderer.camera.layers)) seen.plain = false; }); }
+      return { ...seen, t, mode: g.mode, mark: g.body.mark.value, changed: g.tools.mirror.changed, given: g.given, z: f.z, here: j.here, wind: g.audio.still }`);
+    check('Zen turns round and there is nobody; then he is there, and only in the mirror', all.turned === true && all.alone === true && (all.there as number) > 10 && all.plain === true && all.here === false, all);
+    check('the reflection does something of its own, and the card comes', (all.aside as number) > 0.4 && (all.card as number) > 3, [all.aside, all.card]);
+    check('it leaves the mark and the other mirror, and the player is let go', all.mode === 'play' && all.mark === 1 && all.changed === true && all.given === true && all.wind === 1, all);
+    const again = await run<Record<string, unknown>>(page, `g.tools.mirror.lift(false); alon.run(2); return { mode: meet(), free: (() => { const z = f.z; g.input.moveY = 1; alon.run(0.6); g.input.moveY = 0; return Math.abs(f.z - z) > 0.3; })() }`);
+    check('it happens once, and one can walk away', again.mode === 'play' && again.free === true, again);
+    const open = await run<Record<string, unknown>>(page, `g.tools.hold(null); alon.go(2.2, -1.3, Math.PI / 2, 0, 3.55); alon.run(0.4); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(2); return { label, open: g.way.gate.isOpen }`);
+    check('now the key opens the door', open.label === 'useKey' && open.open === true, open);
+    // The button: a tap raises and lowers; held it takes in, and let go it gives back.
+    await run(page, `g.tools.hold('mirror'); alon.go(20, 100, 0.7, -0.8); alon.run(1);`);
+    const tap = async (): Promise<boolean> => { await page.keyboard.down('q'); await run(page, 'alon.run(0.1)'); await page.keyboard.up('q'); return run<boolean>(page, 'alon.run(0.5); return g.tools.mirror.busy'); };
+    const taps = [await tap(), await tap()];
+    check('a tap raises it, another lowers it', taps[0] !== taps[1], taps);
+    await run(page, 'g.tools.mirror.lift(false); alon.run(1)');
+    await page.keyboard.down('q');
+    const sun = await run<Record<string, unknown>>(page, `alon.run(0.6); const part = g.tools.mirror.back.pull; alon.run(1.4); return { part, pull: g.tools.mirror.back.pull, what: g.tools.mirror.back.target?.what }`);
+    check('held down with the sun in it, it takes the sun in', sun.what === 'sun' && sun.pull === 1 && (sun.part as number) < 1, sun);
+    await page.keyboard.up('q');
+    const ray = await run<Record<string, unknown>>(page, `alon.run(0.3); const T = g.tools.mirror.back.ray, on = T.on && T.mesh.visible; alon.run(2.5); return { on, off: !T.on && !T.mesh.visible, busy: g.tools.mirror.busy }`);
+    check('and let go it comes out as a ray, which ends', ray.on === true && ray.off === true && ray.busy === true, ray);
+    const early = await run<Record<string, unknown>>(page, `g.input.using = true; g.tools.use(); alon.run(0.6); g.input.using = false; alon.run(0.1); const none = !g.tools.mirror.back.ray.on, busy = g.tools.mirror.busy; alon.run(1); g.rig.face(0.7, 0.6); alon.run(0.3); g.input.using = true; g.tools.use(); alon.run(2); const pull = g.tools.mirror.back.pull; g.input.using = false; alon.run(0.2); return { none, busy, pull, ray: g.tools.mirror.back.ray.on }`);
+    check('let go too soon, or with nothing in it, nothing comes out', early.none === true && early.pull === 0 && early.ray === false && early.busy === true, early);
+    const chair = await run<Record<string, unknown>>(page, `const m = g.tools.mirror; g.tools.mirror.lift(true); alon.go(2.6, 1.4, 0, 0, g.hills.floor); alon.run(0.5); let best = 9, at = [0, 0];
+      for (let a = -0.8; a < 0.8; a += 0.1) for (let p = -0.4; p <= 0.5; p += 0.1) { g.rig.face(a, p); alon.run(0.07); const o = m.behind.off(g.world.current.returns(g.rig.camera.position).find((r) => r.what === 'back_chair').at); if (o < best) { best = o; at = [a, p]; } }
+      g.rig.face(...at); alon.run(0.3); g.input.using = true; g.tools.use(); alon.run(1.6); const what = m.back.target?.what; g.rig.face(1.4, 0); alon.run(0.2); g.input.using = false; alon.run(0.15); const one = g.thrown.all[0], from = one?.group.position.clone(); alon.run(0.35); const far = one?.group.position.distanceTo(from); alon.run(3); const p = one?.group.position, v = one?.body.linvel();
+      return { what, n: g.thrown.all.length, far, rest: v && Math.hypot(v.x, v.y, v.z), floor: p && p.y - g.hills.floor, x: p?.x }`);
+    check('a chair in it is thrown, and comes to rest on something', chair.what === 'back_chair' && chair.n === 1 && (chair.far as number) > 1 && (chair.rest as number) < 0.3 && (chair.floor as number) > 0 && (chair.floor as number) < 1.3, chair);
+    const through = await run<Record<string, unknown>>(page, `const out = []; for (let i = 0; i < 12; i++) { alon.go(-0.6, 1.8, 0, 0, g.hills.floor); g.rig.face(i * 0.524, -0.1); alon.run(0.1); g.thrown.toss('back_chair', g.rig.camera.position, g.rig.forward, g.world.current); alon.run(2.5); const p = g.thrown.all.at(-1).group.position; if (Math.abs(p.x) > 5.3 || p.y < g.hills.floor - 0.1 || p.z < -5.1 || (p.z > 4.3 && !b.frontDoor.isOpen)) out.push([i, p.x, p.y, p.z]); } return { out, n: g.thrown.all.length }`);
+    check('nothing thrown goes through a wall or the floor, and there are never many', (through.out as unknown[]).length === 0 && (through.n as number) >= 3 && (through.n as number) <= 5, through);
+    const fades = await run<Record<string, unknown>>(page, `alon.go(30, 100, 3.8, 0); alon.run(20, 1 / 30); return { n: g.thrown.all.length }`);
+    check('unseen, the copies are gone after a while', fades.n === 0, fades);
+    const saved = await run<Record<string, unknown>>(page, `g.store(); const c = JSON.parse(JSON.stringify(g.save.resumable)); g.give(false); const none = [g.body.mark.value, g.tools.mirror.changed]; g.restore(c, 'hills'); const got = [g.body.mark.value, g.tools.mirror.changed, g.given]; delete c.changes.gift; c.changes.key = 2; g.restore(c, 'hills'); return { none, got, old: [g.given, g.way.gate.lock === null] }`);
+    check('it is kept, and an older game that is already past the door is not shut out', JSON.stringify(saved) === '{"none":[0,false],"got":[1,true,true],"old":[false,true]}', saved);
+    const skip = await run<Record<string, unknown>>(page, `g.save.memory.witnessed.gift = 1; g.give(false); g.jester.reset(); g.tools.hold('mirror'); alon.run(1); g.tools.mirror.lift(false); alon.run(1); const mode = meet(); alon.run(1.5); g.input.pressAny(); alon.run(0.1); return { mode, then: g.mode, given: g.given, mark: g.body.mark.value }`);
+    check('in a later run it can be skipped, and gives the same', skip.mode === 'cinema' && skip.then === 'play' && skip.given === true && skip.mark === 1, skip);
   },
 
   async calm(page) {

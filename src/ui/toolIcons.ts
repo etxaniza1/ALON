@@ -13,4 +13,7 @@ export const TOOL_ICONS: Record<ToolId, string> = {
   eraser: svg('<path d="m9 18-5-5 9-9 7 7-7 7zM9 8l7 7M7 21h13"/>'),
 };
 
+/** The mirror, once it is the other one. */
+export const SPADE_ICON = svg('<path d="M12 3.500c1.500 3 5.500 4.500 5.500 8a2.800 2.800 0 0 1-5.500.8 2.800 2.800 0 0 1-5.500-.8c0-3.500 4-5 5.500-8zM12 13v8"/><path d="M7.500 7C6 4.500 4 5 3.500 7.500M16.500 7C18 4.500 20 5 20.500 7.500"/>');
+
 export const KEY_ICON = svg('<circle cx="7.500" cy="12" r="4"/><path d="M11.500 12H21M17 12v3.500M20 12v2.500"/>');

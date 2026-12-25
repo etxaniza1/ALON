@@ -1,6 +1,6 @@
 # Arquitectura
 
-`Game` (`src/core/Game.ts`) crea cada sistema una vez, lleva el bucle y cambia entre título, despertar, juego, lectura y pausa. No contiene reglas de ningún sistema.
+`Game` (`src/core/Game.ts`) crea cada sistema una vez, lleva el bucle y cambia entre título, despertar, juego, lectura, escena y pausa. No contiene reglas de ningún sistema.
 
 | Carpeta | Se encarga de |
 |---|---|
