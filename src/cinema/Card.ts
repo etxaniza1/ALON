@@ -2,6 +2,7 @@ import { CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMes
 import { clamp01, smoothstep, TAU } from '../core/math.ts';
 import { createRng, range } from '../core/rng.ts';
 import { SPADE } from '../rendering/bodyMaterial.ts';
+import { VOID_LAYER } from '../rendering/layers.ts';
 import { createInkMaterial, NOISE } from './ink.ts';
 
 /** Half of a card's width and height, in metres. He has large hands. */
@@ -131,6 +132,7 @@ export class Card {
     });
     const mesh = new Mesh(new PlaneGeometry(HALF[0] * 2, HALF[1] * 2, 24, 1), m);
     mesh.frustumCulled = false;
+    mesh.layers.enable(VOID_LAYER);
     this.group.add(mesh);
     this.reset();
   }
@@ -161,6 +163,7 @@ export class Ink {
     this.mesh = new InstancedMesh(new SphereGeometry(1, 14, 10), createInkMaterial(light), DROPS);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
+    this.mesh.layers.enable(VOID_LAYER);
     this.mesh.visible = false;
     const rng = createRng(52), scale = FIGURE * HALF[1], inside = (x: number, y: number): boolean => {
       const ax = Math.abs(x), leaf = y < -0.02 ? 1 : Math.max(ax - 0.7 * (1 - Math.min(1, (y + 0.02) / 1.02)) ** 1.25, y - 1);

@@ -1,16 +1,16 @@
-import { AnimationMixer, type AnimationAction, type Bone, LoopOnce, LoopRepeat, Color, Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector2, Vector3, type MeshStandardMaterial } from 'three';
+import { AnimationMixer, type AnimationAction, type Bone, LoopOnce, LoopRepeat, Color, Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
 import { comfort } from '../../config/comfort.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { damp, lerp, smoothstep } from '../../core/math.ts';
 import { createBodyMaterial, type BodyLighting } from '../../rendering/bodyMaterial.ts';
-import { TWICE_LAYER } from '../../rendering/layers.ts';
+import { TWICE_LAYER, VOID_LAYER } from '../../rendering/layers.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import type { Mirror } from '../../tools/uses/lenses.ts';
 import { MIRROR } from '../../world/hills/houseSite.ts';
 import type { Zone } from '../../world/Zone.ts';
 import type { Lips } from '../../config/lips.ts';
 import { LOOKS, POSES, type HandPose, type Look, type LookId, type Pose, type PoseId } from './acting.ts';
-import { createEyes, polish, type Lids, type Wet } from './skin.ts';
+import { createEyes, polish, type Lids } from './skin.ts';
 
 const T = CONFIG.twice, X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 const SIDES = ['Right', 'Left'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const, BACK = ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2'] as const;
@@ -22,6 +22,8 @@ const BODY = { fast: 7.5, damp: 0.72 }, FACE = 11, HORN = { fast: 13, damp: 0.28
 const ARM = { takes: 0.72, late: 0.14 };
 /** How far a wrist bends, and how far a hand and its forearm turn between them. */
 const WRIST = { bend: 1.35, turn: 1.75 };
+/** How high his face is. */
+const HEAD = 1.72;
 type Side = (typeof SIDES)[number];
 interface Arm { /** Shoulder to wrist, and then the fingers. */ bones: Bone[]; wanted: HandPose; from: Quaternion[]; now: Quaternion[]; since: number }
 const flat = (p: Pose): number[] => [p.lean, p.side, p.twist, p.nod, p.turn, p.tilt, p.shrug];
@@ -33,8 +35,6 @@ const flat = (p: Pose): number[] => [p.lean, p.side, p.twist, p.nod, p.turn, p.t
 export class Jester {
   readonly group = new Group();
   private readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 1 } };
-  /** The ink that he has come out of: from which floor, and up to how high above it he is still covered. */
-  readonly wet: Wet = { value: new Vector2(0, -9) };
   private readonly mixer: AnimationMixer;
   private readonly at = new Vector3();
   /** How much of the double reflection there was a moment ago. */
@@ -72,7 +72,7 @@ export class Jester {
       if (!(o instanceof SkinnedMesh)) return;
       const from = o.material as MeshStandardMaterial;
       // What is inside his mouth is in the shade of it.
-      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light), this.wet); }
+      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light)); }
       else { const eyes = createEyes(o); o.material = eyes.material; this.lids = eyes.lids; }
       if (o.morphTargetDictionary && o.morphTargetInfluences?.length) { this.mouths.push(o); this.mouth = o.morphTargetDictionary; }
       o.frustumCulled = false;
@@ -84,6 +84,7 @@ export class Jester {
     }
     model.scale.setScalar(T.tall);
     this.group.add(model);
+    this.group.rotation.order = 'YXZ';
     this.group.visible = false;
     this.mixer = new AnimationMixer(model);
     for (const a of model.animations) this.acts.set(a.name, this.mixer.clipAction(a));
@@ -108,12 +109,14 @@ export class Jester {
     this.action = next;
   }
 
-  /** In a scene: there or not, where, and looking at what. */
-  place(at: Vector3, towards: Vector3, zone: Zone, turned = 0): void {
-    this.group.position.copy(at);
-    this.group.rotation.y = Math.atan2(towards.x - at.x, towards.z - at.z) + turned;
-    this.group.updateMatrixWorld(true);
-    zone.lightAt(this.at.copy(at).setY(Math.max(at.y, towards.y) + 1.2), this.light.around.value);
+  /** In a scene: where his feet would be, looking at what, and in what light. `over` tips him forward, and `round` turns him over sideways, both about his head. */
+  place(at: Vector3, towards: Vector3, light: Color, over = 0, round = 0): void {
+    const { group } = this;
+    group.rotation.set(over, Math.atan2(towards.x - at.x, towards.z - at.z), round);
+    group.position.copy(at);
+    if (over || round) group.position.add(this.at.set(0, -HEAD, 0).applyQuaternion(group.quaternion)).setY(group.position.y + HEAD);
+    group.updateMatrixWorld(true);
+    this.light.around.value.copy(light);
   }
   appear(there: boolean): void { this.group.visible = there; this.fresh = true; if (!there) this.looked = this.glimpsed = this.unseen = 0; }
   live(dt: number): void {
@@ -154,7 +157,7 @@ export class Jester {
   }
 
   /** Before every eye, or only in a reflection of a reflection. */
-  show(plainly: boolean): void { this.group.traverse((o) => { o.layers.set(TWICE_LAYER); if (plainly) o.layers.enable(0); }); }
+  show(plainly: boolean): void { this.group.traverse((o) => { o.layers.set(TWICE_LAYER); if (plainly) { o.layers.enable(0); o.layers.enable(VOID_LAYER); } }); }
 
   /** A body has weight: it starts late, goes a little too far, and comes back. */
   private move(dt: number): void {
@@ -183,10 +186,11 @@ export class Jester {
   }
 
   private perform(dt: number): void {
-    const { acting: a, bones, pose: p } = this, at = new Vector3(), to = new Vector3(), q = new Quaternion(), bone = (n: string): Bone | undefined => bones.get(n), yaw = this.group.rotation.y;
-    const ahead = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), left = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), about = (axis: Vector3, by: number): Quaternion => new Quaternion().setFromAxisAngle(axis, by);
+    const { acting: a, bones, pose: p } = this, at = new Vector3(), to = new Vector3(), q = new Quaternion(), bone = (n: string): Bone | undefined => bones.get(n), own = this.group.quaternion;
+    // Whichever way up he is.
+    const ahead = new Vector3(0, 0, 1).applyQuaternion(own), up = new Vector3(0, 1, 0).applyQuaternion(own), left = new Vector3(1, 0, 0).applyQuaternion(own), about = (axis: Vector3, by: number): Quaternion => new Quaternion().setFromAxisAngle(axis, by);
     const [lean, side, twist, nod, aim, tilt, shrug] = p as [number, number, number, number, number, number, number], turn = aim + a.shake;
-    const back = about(left, lean / 3).multiply(about(ahead, (side + a.sway) / 3)).multiply(about(UP, twist / 3));
+    const back = about(left, lean / 3).multiply(about(ahead, (side + a.sway) / 3)).multiply(about(up, twist / 3));
     for (const n of BACK) { const b = bone(n); if (b) this.turn(b, back); }
     for (const [n, s] of [['Left', 1], ['Right', -1]] as const) { const b = bone(`mixamorig${n}Shoulder`); if (b && shrug) this.turn(b, about(ahead, shrug * s)); }
     // Half with the neck, the rest with the head. What his back does, his head does not.
@@ -196,14 +200,14 @@ export class Jester {
       b.getWorldPosition(at);
       to.copy(a.look).sub(at).normalize();
       q.identity().slerp(new Quaternion().setFromUnitVectors(ahead, to), a.eyes * 0.6 * part);
-      if (part < 1) q.premultiply(back.clone().invert()); else q.premultiply(back.clone().invert()).premultiply(about(left, nod)).premultiply(about(UP, turn)).premultiply(about(ahead, tilt));
+      if (part < 1) q.premultiply(back.clone().invert()); else q.premultiply(back.clone().invert()).premultiply(about(left, nod)).premultiply(about(up, turn)).premultiply(about(ahead, tilt));
       this.turn(b, q);
     }
     const jaw = bone('Jaw');
     if (jaw && a.lips[0] > 0) { jaw.quaternion.multiply(q.setFromAxisAngle(X, 0.22 * a.lips[0])); jaw.updateMatrixWorld(true); }
     for (const side of SIDES) {
       const h = this.arms[side].wanted, out = side === 'Right' ? -1 : 1;
-      this.gesture(side, dt, side === 'Right' ? a.reach : 0, (n) => { const v = [h.at, h.palm, h.fingers][n]!; return ahead.clone().multiplyScalar(v[2]).addScaledVector(UP, v[1]).addScaledVector(left, v[0] * out); });
+      this.gesture(side, dt, side === 'Right' ? a.reach : 0, (n) => { const v = [h.at, h.palm, h.fingers][n]!; return ahead.clone().multiplyScalar(v[2]).addScaledVector(up, v[1]).addScaledVector(left, v[0] * out); });
     }
   }
 
@@ -237,14 +241,14 @@ export class Jester {
    * bends about follows from that. A wrist does not turn on itself: the forearm takes half of it.
    */
   private solve(side: Side, at: Vector3, palm: Vector3, fingers: Vector3, curl: HandPose['curl']): void {
-    const { bones } = this, upper = bones.get(`mixamorig${side}Arm`), lower = bones.get(`mixamorig${side}ForeArm`), hand = bones.get(`mixamorig${side}Hand`), out = side === 'Right' ? -1 : 1, yaw = this.group.rotation.y;
+    const { bones } = this, upper = bones.get(`mixamorig${side}Arm`), lower = bones.get(`mixamorig${side}ForeArm`), hand = bones.get(`mixamorig${side}Hand`), out = side === 'Right' ? -1 : 1;
     if (!upper || !lower || !hand) return;
     const s = upper.getWorldPosition(new Vector3()), one = s.distanceTo(lower.getWorldPosition(new Vector3())), two = lower.getWorldPosition(new Vector3()).distanceTo(hand.getWorldPosition(new Vector3()));
     const way = at.clone().sub(s), d = Math.min(way.length(), (one + two) * 0.985);
     way.normalize();
     const along = (one * one - two * two + d * d) / (2 * d), off = Math.sqrt(Math.max(0, one * one - along * along));
     // The elbow low and out.
-    const pole = new Vector3(out * Math.cos(yaw) * 0.55, -1, -out * Math.sin(yaw) * 0.55);
+    const pole = new Vector3(out * 0.55, -1, 0).applyQuaternion(this.group.quaternion);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
     const elbow = s.clone().addScaledVector(way, along).addScaledVector(pole, off), end = s.clone().addScaledVector(way, d);
     const hinge = way.clone().cross(pole).normalize(), first = elbow.clone().sub(s).normalize(), second = end.sub(elbow).normalize();
@@ -325,7 +329,7 @@ export class Jester {
     const { twice: { spot }, behind: { eye: { position: at } } } = mirror, { group } = this;
     group.position.copy(spot);
     // Facing whoever looks: out of the glass, back at the other one.
-    group.rotation.y = Math.atan2(at.x - spot.x, 2 * MIRROR.z - at.z - spot.z);
+    group.rotation.set(0, Math.atan2(at.x - spot.x, 2 * MIRROR.z - at.z - spot.z), 0);
     group.updateMatrixWorld(true);
     zone.lightAt(this.at.copy(spot).setY(spot.y + 1.2), this.light.around.value);
     group.visible = true;

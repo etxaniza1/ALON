@@ -25,7 +25,7 @@ export class SkyDome {
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze },
+      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uNight: shared.uNight },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -35,7 +35,7 @@ export class SkyDome {
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
         uniform sampler2D uClouds, uFace;
-        uniform float uDrift, uHeldAt;
+        uniform float uDrift, uHeldAt, uNight;
         uniform vec4 uHeld;
         uniform vec3 uSun, uSunIs, uSunDirection, uHaze;
         vec2 clouds(vec2 uv) {
@@ -68,6 +68,8 @@ export class SkyDome {
           vec4 face = texture2D(uFace, clamp(on * 0.5 + 0.5, 0.0, 1.0));
           face.a *= uSunIs.y * step(0.0, dot(d, uSun)) * step(max(abs(on.x), abs(on.y)), 1.0);
           sky = mix(sky, mix(vec3(dot(pow(face.rgb, vec3(2.2)), vec3(0.3, 0.6, 0.1))), pow(face.rgb, vec3(2.2)), 0.72) * vec3(1.2, 1.24, 1.3), face.a);
+          // Dark, and hardly darker where there are clouds.
+          sky = mix(sky, vec3(0.0011, 0.0013, 0.0019) * (1.0 - 0.45 * a) + vec3(0.0012, 0.0014, 0.002) * smoothstep(0.3, 0.0, d.y), uNight);
           gl_FragColor = vec4(sky, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

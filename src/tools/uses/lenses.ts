@@ -1,6 +1,6 @@
 import { HalfFloatType, type BufferGeometry, WebGLRenderTarget, type Mesh } from 'three';
 import { damp } from '../../core/math.ts';
-import { BODY_LAYER, HEAD_LAYER, HIDDEN_LAYER, TWICE_LAYER } from '../../rendering/layers.ts';
+import { BODY_LAYER, HEAD_LAYER, HIDDEN_LAYER, TWICE_LAYER, VOID_LAYER } from '../../rendering/layers.ts';
 import { createPictureMaterial } from '../../rendering/toolMaterial.ts';
 import type { Kit, Tool } from '../Tool.ts';
 import { Behind } from './behind.ts';
@@ -57,6 +57,7 @@ export class Mirror implements Tool {
   private readonly looks: { plain: [BufferGeometry, BufferGeometry]; changed: [BufferGeometry, BufferGeometry] };
   /** It is the other one now, and what is thrown at it goes back. */
   changed = false;
+  private lonely = false;
   readonly rebound: Rebound;
 
   constructor(kit: Kit) {
@@ -67,7 +68,7 @@ export class Mirror implements Tool {
     this.parts = [kit.model('mirror'), glass];
     this.looks = { plain: [this.parts[0]!.geometry, glass.geometry], changed: [kit.model('mirror_spade').geometry, shards()] };
     this.rebound = new Rebound(kit);
-    for (const l of [HIDDEN_LAYER, BODY_LAYER, HEAD_LAYER]) this.behind.eye.layers.enable(l);
+    this.alone(false);
   }
 
   get busy(): boolean { return this.up; }
@@ -89,6 +90,15 @@ export class Mirror implements Tool {
   attend(closely: boolean): void { this.target.setSize(closely ? 1024 : 512, closely ? 1024 : 512); }
   reveal(him: boolean): void { if (him) this.behind.eye.layers.enable(TWICE_LAYER); else this.behind.eye.layers.disable(TWICE_LAYER); }
 
+  /** Where there is nothing else, there is nothing else behind them either. */
+  alone(on: boolean): void {
+    this.lonely = on;
+    const { layers } = this.behind.eye;
+    if (on) layers.set(VOID_LAYER); else { layers.set(0); layers.enable(HIDDEN_LAYER); }
+    layers.enable(BODY_LAYER);
+    layers.enable(HEAD_LAYER);
+  }
+
   use(): void { this.lift(!this.up); }
 
   lift(up: boolean): void {
@@ -108,7 +118,7 @@ export class Mirror implements Tool {
     this.behind.look(rig.camera, hand, renderer.spread);
     this.twice.update(rig.camera.position, this.behind, world.current);
     const draw = (): void => { world.current.updateView(eye.position, eye); renderer.renderTo(this.target, eye); };
-    if (this.twice.within) reflection.lend(eye.position, renderer, world.current, draw); else draw();
+    if (this.twice.within && !this.lonely) reflection.lend(eye.position, renderer, world.current, draw); else draw();
   }
 
   stow(): void { this.rebound.drop(); this.up = false; this.shown = 0; this.twice.amount = 0; this.glass.uniforms.uShown!.value = 0; }

@@ -338,7 +338,7 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
     fragmentShader: /* glsl */ `
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vLocal;
       uniform vec3 uDaylight, uLamps, uTelevision, uSite, uSunDirection;
-      uniform float uDoorway;
+      uniform float uDoorway, uNight;
       ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}
 
       /** How much this point shines. What paints the walls may change it. */
@@ -428,7 +428,7 @@ export const createBakedMaterial = (light: BurrowLighting, look: HouseLook = BUR
         } else {
           color += light * shine * (fres * 0.34 + window_ * 0.3 + picture * 0.42 * shine);
         }
-        if (kind == 7) color = mix(vec3(0.02, 0.028, 0.036), vec3(0.5, 0.72, 0.95) * 0.8, clamp(0.12 + fres + max(0.0, r.y) * 0.35, 0.0, 1.0));
+        if (kind == 7) color = mix(vec3(0.02, 0.028, 0.036), vec3(0.5, 0.72, 0.95) * 0.8 * (1.0 - 0.98 * uNight), clamp(0.12 + fres + max(0.0, r.y) * 0.35, 0.0, 1.0));
 
         color += vTint * vMisc.x * uLamps * 1.5;
         color += (kind == 3 ? albedo : vTint) * vMisc.y * uDaylight * 1.35;
