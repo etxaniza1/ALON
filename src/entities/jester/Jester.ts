@@ -24,6 +24,8 @@ const ARM = { takes: 0.72, late: 0.14 };
 /** How far a wrist bends, and how far a hand and its forearm turn between them. */
 /** Where an elbow goes unless told: low and out. */
 const LOW: HandPose['elbow'] = [0.55, -1, 0];
+/** How far an upper arm turns on itself. */
+const ROLL = 0.75;
 const WRIST = { bend: 1.35, turn: 1.75 };
 /** How high his face is. */
 const HEAD = 1.72;
@@ -288,6 +290,12 @@ export class Jester {
     const along = (one * one - two * two + d * d) / (2 * d), off = Math.sqrt(Math.max(0, one * one - along * along));
     const pole = new Vector3(out * aside[0], aside[1], aside[2]).applyQuaternion(this.group.quaternion);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
+    // An upper arm that turns too far on itself comes out of the shoulder as thin as a thread. From how it
+    // hangs, swung to where it goes, the elbow is there; and from there it goes only so far round.
+    const hung = upper.getWorldQuaternion(new Quaternion()), easy = new Vector3(1, 0, 0).applyQuaternion(hung).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0).applyQuaternion(hung), way)).cross(way);
+    easy.addScaledVector(way, -easy.dot(way)).normalize();
+    const round = Math.atan2(easy.clone().cross(pole).dot(way), easy.dot(pole));
+    if (Math.abs(round) > ROLL) pole.copy(easy).applyAxisAngle(way, Math.sign(round) * ROLL);
     const elbow = s.clone().addScaledVector(way, along).addScaledVector(pole, off), end = s.clone().addScaledVector(way, d);
     const hinge = way.clone().cross(pole).normalize(), first = elbow.clone().sub(s).normalize(), second = end.sub(elbow).normalize();
     const like = (x: Vector3, y: Vector3): Quaternion => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)));

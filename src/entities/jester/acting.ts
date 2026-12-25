@@ -34,8 +34,8 @@ export const POSES = {
   greeting: pose({ lean: 0.16, side: 0.1, tilt: -0.24, shrug: 0.1, l: { at: [0.17, 1.58, 0.4], palm: [-0.15, 0, 1], fingers: [0.12, 1, 0.05], curl: [0.05, 0.05, 0.05, 0.05, 0.05, 0.12] } }),
   /** The bow. First up, with one hand drawn high and wide; then down over one knee, that hand to his waist and the other out behind him; and from there he looks up. */
   gathering: pose({ lean: -0.16, nod: -0.16, twist: -0.12, tilt: -0.06, step: 0.35, r: { at: [0.5, 1.72, 0.3], palm: [-0.1, 0.35, 0.95], fingers: [0.55, 0.85, 0.05], curl: OPEN }, l: { at: [0.42, 1.12, 0.22], palm: [0, 0.6, 0.8], fingers: [0.9, -0.1, 0.4], curl: SOFT } }),
-  bowing: pose({ lean: 0.62, nod: 0.5, twist: 0.1, sink: 1, step: 1, r: { at: [0.03, 1.0, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.3, -0.08], palm: [0.1, 0.9, 0.35], fingers: [0.95, 0.2, -0.3], curl: OPEN } }),
-  lookingup: pose({ lean: 0.5, nod: -0.9, tilt: 0.22, twist: 0.1, sink: 0.9, step: 1, r: { at: [0.03, 1.04, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.37, -0.05], palm: [0.1, 0.9, 0.35], fingers: [0.95, 0.25, -0.25], curl: OPEN } }),
+  bowing: pose({ lean: 0.62, nod: 0.5, twist: 0.1, sink: 1, step: 1, r: { at: [0.03, 1.0, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.3, -0.08], palm: [0.05, 0.45, 0.88], fingers: [0.97, 0.14, -0.15], curl: OPEN, elbow: [0, -0.45, -1] } }),
+  lookingup: pose({ lean: 0.5, nod: -0.9, tilt: 0.22, twist: 0.1, sink: 0.9, step: 1, r: { at: [0.03, 1.04, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.37, -0.05], palm: [0.05, 0.45, 0.88], fingers: [0.97, 0.14, -0.15], curl: OPEN, elbow: [0, -0.45, -1] } }),
   /** Too near, and curious about them. */
   peering: pose({ lean: 0.2, side: 0.05, tilt: 0.34, nod: -0.05, shrug: 0.1 }),
   upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),
