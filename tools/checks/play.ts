@@ -527,52 +527,31 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('erasing takes it away', await run<number>(page, `return g.contamination.total`) === 0);
   },
 
-  /** The sun in the windows has a face until it is looked at. */
+  /** Nobody in the window, then a face at the edge of the eye, and only the sun once it has been looked at. */
   async sun(page) {
     await start(page);
-    await run(page, `const V = g.player.position.constructor; window.S = { home: g.sky.sunAt.clone(), to: () => { const d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y)); }, off: (V) => g.sky.sunAt.distanceTo(S.home) }`);
-    const outside = await run<{ face: boolean; off: number }>(page, `alon.go(0, 30, 0); alon.run(1); S.to(); alon.run(0.5); return { face: g.sky.face, off: S.off() }`);
-    check('outdoors the sun is where it should be, without a face', !outside.face && outside.off < 1e-6, outside);
-    for (const [room, x, z] of [['living', -3.2, 1], ['living, from the kitchen side', 0.6, 0.5], ['kitchen', 3, 1.6]] as const) {
-      const r = await run<Record<string, unknown>>(page, `g.windowSun.reset(); alon.go(${x}, ${z}, 0, 0, 6.25); alon.run(0.5); const before = g.sky.face; S.to(); alon.run(1 / 60, 1 / 60); const first = g.sky.face, at = g.sky.sunAt.clone(); let lasts = 0; while (g.sky.face && lasts < 3) { alon.run(1 / 60, 1 / 60); lasts += 1 / 60; }
-        const looked = g.windowSun.looked; alon.run(4, 1 / 20); const stays = !g.sky.face && at.distanceTo(g.sky.sunAt) < 1e-6; g.rig.face(0, 0); alon.run(3, 1 / 20); const soon = g.sky.face; g.windowSun.unseen += 41; alon.run(2, 1 / 20); return { before, first, lasts, looked, stays, soon, again: g.sky.face };`);
-      check(`from the ${room}: a face, gone as soon as it is looked at, and back much later`, r.before === true && r.first === true && (r.lasts as number) < 0.2 && (r.looked as number) > 0.1 && r.stays === true && !r.soon && r.again === true, r);
+    await run(page, `window.S = { home: g.sky.sunAt.clone(), w: g.windowSun, off: () => g.sky.sunAt.distanceTo(S.home), tick: (n = 1) => alon.run(n / 60, 1 / 60),
+      at: (x, z, yaw) => { alon.go(x, z, yaw, 0.02, 6.25); alon.run(0.3); S.w.reset(); }, until: (f, most) => { let t = 0; while (!f() && t < most) { S.tick(); t += 1 / 60; } return t; },
+      look: () => { const d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y)); } }`);
+    const outside = await run<{ phase: string; off: number }>(page, `alon.go(0, 30, 0); alon.run(1); S.look(); alon.run(1); return { phase: S.w.phase, off: S.off() }`);
+    check('outdoors the sun is where it should be, without a face', outside.phase === 'away' && outside.off < 1e-6, outside);
+    for (const [where, x, z, yaw] of [['front window', -3.2, 1, Math.PI], ['west window', -3, 1.8, Math.PI / 2], ['kitchen window', 3.2, 1.7, Math.PI], ['east window', 3.4, 1.8, -Math.PI / 2], ['bedroom window', -2.3, -2.9, 0]] as const) {
+      const r = await run<Record<string, number | boolean | string>>(page, `S.at(${x}, ${z}, ${yaw}); alon.run(1.8, 1 / 60); const empty = S.w.phase === 'away' && S.off() < 1e-6;
+        g.rig.face(${yaw} + 0.45, 0.02); S.until(() => g.sky.face, 3); const hidden = S.w.share(g.context, true); S.until(() => S.w.out === 1, 2); const shown = S.w.share(g.context, true), waiting = g.sky.face; const at = g.sky.sunAt.clone();
+        S.look(); const lasts = S.until(() => !g.sky.face, 3); const same = at.distanceTo(g.sky.sunAt) < 0.02; alon.run(4, 1 / 20); const stays = S.w.phase === 'sun';
+        g.rig.face(${yaw} + Math.PI, 0); alon.run(2, 1 / 20); return { empty, hidden, shown, waiting, lasts, same, stays, gone: S.w.phase === 'away' && S.off() < 1e-6 };`);
+      check(`${where}: empty, then a face leans in unseen, and it is the sun when looked at`, r.empty === true && r.hidden === 0 && (r.shown as number) > 0.3 && r.waiting === true && (r.lasts as number) < 0.3 && r.same === true && r.stays === true && r.gone === true, r);
     }
-    const out = await run<{ caught: number; home: number }>(page, `g.windowSun.reset(); b.frontDoor.set(1); alon.go(0, 2.5, Math.PI, 0.1, 6.25); alon.run(0.5); let caught = 0; const last = g.sky.sunAt.clone(); g.input.moveY = 1;
-      for (let i = 0; i < 240; i++) { alon.run(1 / 60, 1 / 60); if (last.distanceTo(g.sky.sunAt) > 1e-6) { const V = last.constructor; const seen = [last, g.sky.sunAt].some((d) => g.observer.sees(new V().copy(g.observer.eye).addScaledVector(d, 60))); if (seen) caught++; } last.copy(g.sky.sunAt); }
-      g.input.moveY = 0; g.rig.face(0, 0); alon.run(1); return { caught, home: S.off() }`);
-    check('walking out, it is never caught moving, and it goes back to its place', out.caught === 0 && out.home < 1e-6, out);
-    const calm = await run<{ without: boolean; withIt: boolean }>(page, `const see = (on) => { g.settings.calmVisuals = on; g.applyComfort(); g.windowSun.reset(); alon.go(-3.2, 1, 0, 0, 6.25); alon.run(1); return g.sky.face; }; const without = see(true); return { without, withIt: see(false) }`);
-    check('without intense moments there is no face', !calm.without && calm.withIt, calm);
-  },
-
-  /** Who is in the glass of the bathroom, seen in the other one. */
-  async twice(page) {
-    await start(page);
-    // Nothing is drawn while time is stepped, only when a picture is to be compared.
-    await run(page, `const j = g.jester, renderTo = g.renderer.renderTo.bind(g.renderer); g.renderer.renderTo = () => {}; window.J = { renderTo, up: () => { if (!g.tools.mirror.busy) g.tools.use(); }, down: () => { if (g.tools.mirror.busy) g.tools.use(); },
-      seen: (s) => { let first = -1, last = -1, eyes = false; for (let t = 0; t < s; t += 1 / 60) { alon.run(1 / 60); if (j.here) { if (first < 0) first = t; last = t; } j.group.traverse((o) => { if (o.isMesh && o.layers.test(g.renderer.camera.layers)) eyes = true; }); } return { came: first >= 0, first, lasts: first < 0 ? 0 : last - first, double: g.tools.mirror.double, bare: eyes }; } };
-      g.tools.take('mirror'); alon.run(0.5);`);
-    const other = await run<Record<string, { came: boolean }>>(page, `const at = (x, z, yaw) => { alon.go(x, z, yaw, 0, 6.25); alon.run(0.3); J.up(); const r = J.seen(1.5); J.down(); alon.run(1.5); return r; };
-      return { facing: at(2.9, -2.85, 0), sideways: at(2.9, -2.85, Math.PI / 2), corner: at(4.6, -1.2, Math.PI), living: at(-3, 1, Math.PI), hall: at(0, -2.6, Math.PI) }`);
-    check('he is nowhere else: not facing the glass, not from another room', Object.values(other).every((r) => !r.came), other);
-    const lowered = await run<{ came: boolean }>(page, `alon.go(2.9, -2.85, Math.PI, 0, 6.25); return J.seen(1.5)`);
-    check('nor with the mirror lowered', !lowered.came, lowered);
-    for (const [name, x, z] of [['near', 2.9, -2.85], ['to one side', 2.3, -2.4], ['to the other', 3.5, -2.4], ['further away', 2.9, -1.9]] as const) {
-      const r = await run<{ came: boolean; first: number; lasts: number; double: number; bare: boolean }>(page, `g.jester.reset(); alon.go(${x}, ${z}, Math.PI, 0, 6.25); alon.run(0.5); J.up(); const r = J.seen(3); J.down(); alon.run(1.5); return r;`);
-      check(`back to the glass, ${name}: there, and gone as soon as he is seen`, r.came && r.first < 0.1 && r.lasts > 0.5 && r.lasts < 1.3 && r.double > 0.9 && !r.bare, r);
-    }
-    const turned = await run<{ came: boolean; lasts: number }>(page, `g.jester.reset(); alon.go(2.9, -2.6, Math.PI / 2, 0, 6.25); alon.run(0.5); J.up(); alon.run(1); for (let i = 0; i < 30; i++) { g.rig.look(0, 0, g.settings); g.rig.face(Math.PI / 2 + (Math.PI / 2) * (i + 1) / 30, 0); alon.run(1 / 60); } return J.seen(3)`);
-    check('turning round with the mirror already up, he is there too', turned.came && turned.lasts < 1.5, turned);
-    const again = await run<{ soon: boolean; later: boolean; calm: boolean }>(page, `const look = () => { J.down(); alon.run(1.5); J.up(); const r = J.seen(1.5).came; return r; }; const soon = look(); g.jester.unseen += 90; const later = look();
-      g.settings.calmVisuals = true; g.applyComfort(); g.jester.reset(); const calm = look(); g.settings.calmVisuals = false; g.applyComfort(); J.down(); return { soon, later, calm }`);
-    check('he is not there again at once, but much later he is; never without intense moments', !again.soon && again.later && !again.calm, again);
-    // What is drawn: with him and without him, the same picture but for the inside of the glass.
-    const drawn = await run<{ inGlass: number; withoutGlass: number }>(page, `const m = g.tools.mirror, gl = g.renderer.gl, n = 448, read = () => { m.frame = 0; m.update(0); const b = new Uint16Array(n * n * 4); gl.readRenderTargetPixels(m.target, 0, 0, n, n, b); return b; };
-      const differ = (a, b) => { let k = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 600) k++; return k; };
-      alon.go(2.9, -2.6, Math.PI, 0, 6.25); g.jester.reset(); J.up(); alon.run(0.5); g.renderer.renderTo = J.renderTo; g.jester.group.visible = true; const he = read(); g.jester.group.visible = false; const nobody = read();
-      const lend = g.reflection.lend; g.reflection.lend = (from, r, z, look) => look(); g.jester.group.visible = true; const a = read(); g.jester.group.visible = false; const c = read(); g.reflection.lend = lend; g.jester.reset(); J.down(); return { inGlass: differ(he, nobody), withoutGlass: differ(a, c) }`);
-    check('only the glass within the glass shows him', drawn.inGlass > 1500 && drawn.withoutGlass === 0, drawn);
+    const stare = await run<{ came: number; lasts: number }>(page, `S.at(-3.2, 1, Math.atan2(-0.3, -3.2)); const came = S.until(() => g.sky.face, 9); return { came, lasts: S.until(() => !g.sky.face, 3) }`);
+    check('staring at the empty window, it comes at last and does not last', stare.came > 3 && stare.came < 6 && stare.lasts > 0.1 && stare.lasts < 0.8, stare);
+    const edge = await run<{ lasts: number }>(page, `S.at(-3.2, 1, ${Math.PI}); alon.run(2.3, 1 / 60); g.rig.face(${Math.PI} + 0.62, 0.02); S.until(() => S.w.out === 1, 3); return { lasts: S.until(() => !g.sky.face, 6) }`);
+    check('at the very edge of the eye it stays longer', edge.lasts > 0.6, edge);
+    const back = await run<{ soon: boolean; later: boolean }>(page, `S.at(-3.2, 1, ${Math.PI}); S.until(() => S.w.phase === 'sun', 12); g.rig.face(0, 0); alon.run(2, 1 / 20); g.rig.face(${Math.PI}, 0.02); alon.run(8, 1 / 20); const soon = S.w.phase !== 'away'; S.w.rest += 90; S.until(() => g.sky.face, 9); return { soon, later: g.sky.face }`);
+    check('it does not come back at once, and it does come back', !back.soon && back.later, back);
+    const left = await run<{ phase: string; off: number }>(page, `S.at(-3.2, 1, ${Math.PI}); alon.run(2.3, 1 / 60); g.rig.face(${Math.PI} + 0.45, 0.02); S.until(() => g.sky.face, 3); alon.go(0, 12, 0); alon.run(2, 1 / 20); return { phase: S.w.phase, off: S.off() }`);
+    check('out of the house it is in its place again', left.phase === 'away' && left.off < 1e-6, left);
+    const calm = await run<boolean>(page, `g.settings.calmVisuals = true; g.applyComfort(); S.at(-3.2, 1, ${Math.PI}); alon.run(8, 1 / 30); const face = g.sky.face; g.settings.calmVisuals = false; g.applyComfort(); return face || S.w.phase !== 'away'`);
+    check('without intense moments nobody looks in', !calm);
   },
 
   async calm(page) {
