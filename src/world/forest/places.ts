@@ -78,6 +78,7 @@ export class Places {
     add('boulders', pile.done(), skins.solid, true);
 
     this.watch(add, skins);
+    this.blast(add, skins);
     this.settle(0, 0, true);
   }
 
@@ -158,6 +159,26 @@ export class Places {
     add('hide', s.done(), skins.solid);
     for (const x of [-1, 1]) for (const z of [-1, 1]) this.solid.hide.push({ c: this.s.physics.addCylinder(0, 0, 0, 1.6, 0.1), x: x * 0.85, y: 1.4, z: z * 0.85 });
     this.solid.hide.push({ c: this.s.physics.addBox(0, 0, 0, 0.32, 1.7, 0.3, PLACES.hide.yaw), x: -1.35, y: 1.6, z: 0 });
+  }
+
+  /** Trunks that lie away from the middle, all of them, and what is left standing of a few. */
+  private blast(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
+    const rng = createRng(911), s = new Shape();
+    for (const [x, z, r] of SOLID.burnt) {
+      // Broken off, with a point on the side that held longest.
+      const h = range(rng, 2.6, 5.4), line: V3[] = [], thick: number[] = [], l = Math.hypot(x, z);
+      for (let k = 0; k <= 7; k++) { const u = k / 7; line.push([x + (x / l) * 0.5 * u * u, -0.2 + h * u, z + (z / l) * 0.5 * u * u]); thick.push(r * (k ? 1.05 - 0.35 * u : 1.5) * (k > 5 ? (7.15 - k) * 0.55 : 1)); }
+      tube(s, line, thick, 16, (t, k) => 1 + 0.08 * Math.sin(5 * t + r * 40) + (k > 4 ? 0.3 * Math.sin(3 * t + r * 70) : 0));
+    }
+    for (let n = 0; n < 11; n++) {
+      const a = ((n + 0.35 * rng()) / 11) * 6.283, from = range(rng, 8.4, 11), long = range(rng, 5, 9), r = range(rng, 0.16, 0.34), c = Math.cos(a), d = Math.sin(a), line: V3[] = [], thick: number[] = [];
+      // Room to get in between them, from where one is led.
+      if (Math.abs(Math.atan2(Math.sin(a - 0.947), Math.cos(a - 0.947))) < 0.4) continue;
+      for (let k = 0; k <= 8; k++) { const u = k / 8, out = from + long * u, bow = 0.25 * Math.sin(u * 3 + n), x = c * out - d * bow, z = d * out + c * bow; line.push([x, swell(placeX('burnt') + x, placeZ('burnt') + z) - swell(placeX('burnt'), placeZ('burnt')) + r * 0.55, z]); thick.push(r * (1 - 0.6 * u) * (k ? 1 : 0.55)); }
+      tube(s, line, thick, 12, (t, k) => 1 + 0.07 * Math.sin(4 * t + k));
+      for (let k = 0; k < 4; k++) { const q = bent(rng, line[3 + k]!, [c + range(rng, -0.6, 0.6), range(rng, 0.5, 1.3), d + range(rng, -0.6, 0.6)], range(rng, 0.5, 1.6), r * 0.32, 0.012, 4, 0.5, 0); tube(s, q.line, q.r, 6); }
+    }
+    add('burnt', s.done(), skins.bark, true);
   }
 
   /** Each to the nearest there is of it. */

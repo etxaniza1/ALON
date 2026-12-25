@@ -258,7 +258,31 @@ caer = (4.4, keyed([
     (3.20, {'hips': V(0, -1.560, .98), 'head': V(80, 23, 0), 'jaw': 6}), (3.34, {'hips': V(0, -1.585, .98), 'head': V(84, 22, 0), 'jaw': 8, 'curlD': V(8, 8, 10, 14, 4)}), (3.9, {'curlD': V(26, 24, 20, 20, 10), 'jaw': 4, 'stir': .15}), (4.4, {'curlD': V(14, 14, 14, 16, 6), 'jaw': 4, 'stir': 0}),
 ], 4.4))
 
-CLIPS = {'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False)}
+# by itself, on the ground, with its back to whoever comes: its knees up, and its face down between them
+SIT = dict(hips=V(0, -1.43, -.30), hipr=V(6, 0, 0), trunk=V(58, 0, 0), neck=V(16, 0, 0), head=V(66, 0, 8), footI=V(.26, .02, .62), footD=V(-.24, .02, .54), footrI=V(0, 10, 0), footrD=V(0, -10, 0), kneeI=V(.35, 1, .5), kneeD=V(-.35, 1, .5), handI=V(.30, .30, .92), handD=V(-.34, .26, .86), elbowI=V(1, .1, 0), elbowD=V(-1, .1, 0), curlI=V(30, 34, 38, 40, 18), curlD=V(34, 36, 38, 42, 18))
+FLOOR = dict(handI=V(.62, .05, .10), handD=V(-.66, .05, .02), aimI=FLAT['I'], aimD=FLAT['D'], curlI=V(6, 4, 4, 6, 0), curlD=V(6, 4, 4, 6, 0), spreadI=12, spreadD=12)
+
+
+def sentado(t):
+    T = 6.; a = W * t / T; p = zero(); p.update({k: np.copy(v) for k, v in SIT.items()}); b = math.sin(a)
+    # it rocks, hardly at all, and picks at something in front of it
+    add(p, trunk=V(2.5 * b, 0, 1.5 * math.sin(a + 1)), head=V(3 * math.sin(a - .6), 0, 3 * math.sin(a + .4)), clavI=V(0, 0, 3 * b), clavD=V(0, 0, -3 * b), handI=V(0, .02 * math.sin(3 * a), .02 * math.sin(2 * a)))
+    p['curlI'] = p['curlI'] + V(*[9 * math.sin(3 * a - .8 * i) for i in range(4)], 5 * math.sin(3 * a)); return p
+
+
+levantarse = (5.8, keyed([
+    (0, {**SIT, 'aimI': NO, 'aimD': NO, 'spreadI': 0, 'spreadD': 0, 'stir': 1}),
+    # it has heard them: it stops, and its face comes up, and round
+    (.5, {'trunk': V(56, 0, 0), 'head': V(60, 0, 0)}), (1.5, {'trunk': V(30, 0, 0), 'neck': V(0, 0, 0), 'head': V(-4, 0, 0), 'handI': SIT['handI'], 'handD': SIT['handD'], 'stir': 1}),
+    (2.0, {'head': V(-4, 4, 0), 'trunk': V(28, 2, 0), 'neck': V(0, 0, 0)}), (2.75, {'trunk': V(24, 34, 0), 'neck': V(0, 40, 0), 'head': V(4, 156, 14), 'stir': 1, 'aimI': NO, 'aimD': NO, 'spreadI': 0, 'spreadD': 0, 'curlI': SIT['curlI'], 'curlD': SIT['curlD'], 'handI': SIT['handI'], 'handD': SIT['handD'], 'jaw': 0}),
+    (3.35, {'head': V(4, 160, 20), 'trunk': V(24, 40, 0), 'neck': V(0, 40, 0), 'jaw': 6, 'hips': SIT['hips'], 'hipr': SIT['hipr'], 'footI': SIT['footI'], 'footD': SIT['footD'], 'kneeI': SIT['kneeI'], 'kneeD': SIT['kneeD'], 'elbowI': V(1, .4, -.4), 'elbowD': V(-1, .4, -.4), **FLOOR}),
+    # and then all of the rest of it, over its own knees
+    (4.0, {'hips': V(0, -1.12, .10), 'hipr': V(44, 0, 0), 'trunk': V(40, 6, 0), 'neck': V(-10, 6, 0), 'head': V(16, 20, 8), 'footI': V(.26, 0, .34), 'footD': V(-.24, 0, .24), 'jaw': 2, 'handI': V(.62, .05, .52), 'handD': V(-.62, .05, .46), 'aimI': FLAT['I'], 'aimD': FLAT['D'], 'curlI': V(6, 4, 4, 6, 0), 'curlD': V(6, 4, 4, 6, 0), 'spreadI': 12, 'spreadD': 12, 'kneeI': V(.6, .2, 1), 'kneeD': V(-.6, .2, 1)}),
+    (4.9, {'hips': V(0, -.46, .06), 'hipr': V(30, 0, 0), 'trunk': V(48, 0, 0), 'neck': V(-6, 0, 0), 'head': V(20, 0, -6), 'footI': V(.24, 0, .20), 'footD': V(-.20, 0, 0), 'aimI': NO, 'aimD': NO, 'handI': V(.46, .40, .50), 'handD': V(-.46, .36, .40)}),
+    (5.8, {**STAND, 'kneeI': V(.1, 0, 1), 'kneeD': V(-.1, 0, 1), 'footrI': V(0, 6, 0), 'footrD': V(0, -6, 0), 'jaw': 0, 'spreadI': 0, 'spreadD': 0, 'aimI': NO, 'aimD': NO, 'stir': 1}),
+], 5.8))
+
+CLIPS = {'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False), 'Sentado': (6., sentado, True), 'Levantarse': (*levantarse, False)}
 TORN = ('Rayo%02d', None)
 
 

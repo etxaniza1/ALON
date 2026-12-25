@@ -41,7 +41,7 @@ export const MANIFEST = {
     litter: 'textures/forest/litter.webp',
     oakbark: 'textures/forest/oakbark.webp',
     birchbark: 'textures/forest/birchbark.webp',
-    leaves: 'textures/forest/leaves.webp',
+    bramble: 'textures/forest/bramble.webp',
     plants: 'textures/forest/plants.webp',
     fall: 'textures/forest/fall.webp',
   },

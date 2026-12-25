@@ -24,11 +24,11 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 ## Quien hay en el bosque
 
-Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las diez animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
+Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las doce animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
 
-Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica.
+Las texturas del bosque (`public/textures/forest/`: cortezas de 1024×2048, agujas, helechos, zarzas, hierbas y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, con las curvas suavizadas de cerca. Los bordes de agujas y hierbas se suavizan con `alphaToCoverage`.
 
-Por elección del autor (2026-12-25) el bosque está **sin hojas** y sin flores, a plena luz, bajo un cielo todo blanco: solo pinos y abetos conservan las agujas. Los colores están apagados (argumento `grey` de cada material en `src/rendering/forestMaterial.ts`), y lo único con color es quien hay en él. Probó antes uno verde y otro seco, y no le encajaron.
+Por elección del autor (2026-12-25) el bosque está **sin hojas** y sin flores, a plena luz, bajo un cielo todo blanco: solo pinos y abetos conservan las agujas. Los colores están apagados (argumento `grey` de cada material en `src/rendering/forestMaterial.ts`), y lo único con color es quien hay en él, y los rayos que ha dejado. Probó antes uno verde y otro seco, y no le encajaron.
 
 ## Paisaje
 

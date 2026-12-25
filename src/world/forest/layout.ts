@@ -52,6 +52,8 @@ export const PLACES = {
   boulders: { x: 96, z: 16, r: 9, yaw: 1.1 },
   /** Somebody used to wait up there for something to come by. */
   hide: { x: -100, z: 6, r: 5, yaw: 2 },
+  /** Something hot came down here, or got up. Everything lies away from the middle of it. */
+  burnt: { x: -40, z: -108, r: 16, yaw: 0 },
 } as const;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
@@ -59,6 +61,15 @@ export const placeX = (id: PlaceId): number => MOUTH.x + PLACES[id].x;
 export const placeZ = (id: PlaceId): number => MOUTH.z + PLACES[id].z;
 /** How far a point is from a place, the nearest there is of it. */
 export const fromPlace = (id: PlaceId, x: number, z: number): number => Math.hypot(nearest(placeX(id), x) - x, nearest(placeZ(id), z) - z);
+
+/** How much is left of what a point was before it burnt: 0 to 1. */
+export const spared = (x: number, z: number): number => smoothstep(16, 42, fromPlace('burnt', x, z));
+
+/**
+ * Where something of somebody is still burning, one after another, from the way out: past the hollow oak,
+ * the boulders, the stone and the stumps to where it was torn from. From each of them the next can be seen.
+ */
+export const TRAIL: readonly (readonly [number, number])[] = [[-1, 28], [30, 32], [55, 37], [73, 29], [81, 18], [85, -4], [67, -29], [36, -40], [15, -58], [2, -62], [-6, -83], [-27, -90]];
 
 const A = (Math.PI * 2) / SPAN;
 /** Slow, wide differences: -1 to 1 or so, the same again every `SPAN`. */
@@ -123,14 +134,14 @@ const seedling = (i: number, j: number): Seedling | null => {
   const dx = x - nearest(MOUTH.x, x), dz = z - nearest(MOUTH.z, z);
   // The stairs, and a few steps before them.
   if (Math.abs(dx) < 3 && dz > -7.5 && dz < 6.5) return null;
-  const { oak, birch } = woodAt(x, z), p = dice(i, j, 7), pick = (list: readonly (readonly [Kind, number])[]): Kind => { let sum = 0; for (const [, w] of list) sum += w; let q = p * sum; for (const [k, w] of list) if ((q -= w) < 0) return k; return 'pine'; };
-  const pine = Math.max(0, 1 - oak - birch), kind = pick([['oak', 0.5 * oak + 0.05 * pine + 0.05 * birch], ['birch', 0.62 * birch + 0.08 * oak + 0.07 * pine], ['pine', 0.6 * pine + 0.14 * oak + 0.1 * birch], ['fir', 0.17 * pine + 0.06 * oak + 0.07 * birch], ['dead', 0.07 * pine + 0.07 * oak + 0.06 * birch], ['hazel', 0.18 * oak + 0.12 * birch + 0.03 * pine]]);
+  const live = spared(x, z), whole = woodAt(x, z), oak = whole.oak * live, birch = whole.birch * live, p = dice(i, j, 7), pick = (list: readonly (readonly [Kind, number])[]): Kind => { let sum = 0; for (const [, w] of list) sum += w; let q = p * sum; for (const [k, w] of list) if ((q -= w) < 0) return k; return 'pine'; };
+  const pine = Math.max(0, 1 - oak - birch), kind = pick([['oak', 0.5 * oak + 0.05 * pine + 0.05 * birch], ['birch', 0.62 * birch + 0.08 * oak + 0.07 * pine], ['pine', 0.6 * pine + 0.14 * oak + 0.1 * birch], ['fir', 0.17 * pine + 0.06 * oak + 0.07 * birch], ['dead', 0.07 * pine + 0.07 * oak + 0.06 * birch + 2.2 * (1 - live)], ['hazel', 0.18 * oak + 0.12 * birch + 0.03 * pine]]);
   const { forms, size } = KINDS[kind], q = dice(i, j, 4), form = Math.min(forms.length - 1, Math.floor(dice(i, j, 5) * forms.length)), f = forms[form]!;
   // Many are of a middling size, and a few are not.
   const big = size[0] + (size[1] - size[0]) * (kind === 'fir' ? q * q : 0.5 + 4 * (q - 0.5) ** 3), wide = big * (0.85 + 0.3 * dice(i, j, 6)) * (kind === 'pine' ? big ** 0.35 : 1);
   if (Math.abs(dx) < 3 + f.r * wide + (kind === 'oak' ? 2 : 0) && dz > -9 && dz < 8) return null;
   for (const id of PLACE_IDS) if (fromPlace(id, x, z) < PLACES[id].r + f.r * wide) return null;
-  return { x, z, r: f.r * wide, yaw: dice(i, j, 8) * Math.PI * 2, tall: big * (0.92 + 0.16 * dice(i, j, 9)), wide, kind, form, tone: dice(i, j, 10), burnt: kind === 'pine' && f.r * wide > 0.2 && dice(i, j, 11) < 0.12 && Math.hypot(dx, dz) > 30, room: f.room * Math.max(0.55, wide), first: (kind === 'oak' ? 1 : 0) + dice(i, j, 12) };
+  return { x, z, r: f.r * wide, yaw: dice(i, j, 8) * Math.PI * 2, tall: big * (0.92 + 0.16 * dice(i, j, 9)), wide, kind, form, tone: dice(i, j, 10), burnt: kind === 'pine' && f.r * wide > 0.2 && dice(i, j, 11) < 0.12 + 0.88 * (1 - live) && Math.hypot(dx, dz) > 30, room: f.room * Math.max(0.55, wide), first: (kind === 'oak' ? 1 : 0) + dice(i, j, 12) };
 };
 let grown: (Tree | null)[] | null = null;
 /** The tree in a cell, once whatever was there first has kept others from coming too close. */
@@ -165,6 +176,7 @@ export const treesNear = (x: number, z: number, reach: number): Tree[] => {
 export const SOLID: Record<PlaceId, readonly (readonly [number, number, number])[]> = {
   elder: [[0, 0, 2.7]], pond: [], dial: [[0, 0, 0.5]], fallen: [...[-8, -6.6, -5.2, -3.8, -2.4, -1, 0.4, 1.8, 3.2, 4.6, 6].map((x) => [x, 0, 1] as const), [7.6, 0, 1.9]],
   swing: [[0, 0, 0.75]], stumps: [], boulders: [[0, 0, 2.6], [3.6, 1.2, 1.7], [-2.6, 2.9, 1.5], [1.2, -3.4, 1.3]], hide: [[0, 0, 1]],
+  burnt: [[7.2, -3.4, 0.3], [-5.6, 7.4, 0.34], [2.4, 9.6, 0.26], [-9.6, -2.2, 0.3], [3.6, -9.8, 0.36]],
 };
 export interface Post { x: number; z: number; r: number }
 /** Those that are near a point, where they are. */

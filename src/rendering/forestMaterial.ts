@@ -1,12 +1,18 @@
-import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
+import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 
 /** Every row ends in the same bright air, long before the trees do. */
 const AIR = /* glsl */ `
-  uniform vec3 uHaze; uniform float uSeen;
+  uniform vec3 uHaze; uniform float uSeen; uniform vec4 uEmber; uniform vec2 uAsh;
+  vec3 warm(vec3 c, vec3 at) { vec3 r = at - uEmber.xyz; return c * vec3(1.0, 0.52, 0.13) * uEmber.w / (0.35 + dot(r, r)); }
+  /** 1 where it is all charcoal. */
+  float charred(vec3 at) { return 1.0 - smoothstep(13.0, 34.0, distance(at.xz, uAsh) + 7.0 * (vnoise(at.xz * 0.23) - 0.5)); }
   vec3 woodAir(vec3 c, float d) { return mix(c, uHaze * 1.12, 0.94 * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
 /** Bark and stone keep a little of it. */
 const FADED = 'c = mix(vec3(l), c, 0.35) * 0.95;';
+/** What still burns, for everything round it: where, and how brightly. And the middle of what has burnt already. */
+export const ember: { value: Vector4 } = { value: new Vector4(0, -999, 0, 0) };
+export const ash: { value: Vector2 } = { value: new Vector2(1e4, 1e4) };
 /** How far the trees go, for all of it. */
 export const seen: { value: number } = { value: 110 };
 
@@ -14,7 +20,7 @@ type Edit = (s: { vertexShader: string; fragmentShader: string; uniforms: Record
 /** `grey`: what is left of its colour `c`, of brightness `l`. */
 const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit, grey = ''): MeshLambertMaterial => {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uSeen: seen }, own);
+    Object.assign(s.uniforms, shared, { uSeen: seen, uEmber: ember, uAsh: ash }, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -25,7 +31,7 @@ const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>
         vWorld = (modelMatrix * standing).xyz; }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${GLSL_NOISE} ${AIR}`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = woodAir(outgoingLight, distance(vWorld, cameraPosition));\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += warm(diffuseColor.rgb, vWorld);\noutgoingLight = woodAir(outgoingLight, distance(vWorld, cameraPosition));\n#include <opaque_fragment>');
     edit(s);
     if (grey) s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_fragment>', `{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); ${grey} diffuseColor.rgb = c; }\n#include <lights_lambert_fragment>`);
   };
@@ -51,11 +57,14 @@ export const createLitter = (needles: Texture, leaves: Texture): MeshLambertMate
     vec3 lie = mix(needles, fallen, broad) * (0.72 + 0.5 * vnoise(p / 6.7));
     float damp_ = vnoise(p / 5.1) * 0.6 + vnoise(p / 1.7 + 8.0) * 0.28 + vnoise(p * 2.9) * 0.12, moss = smoothstep(0.55, 0.68, damp_ + (vKind.z - 0.45) * 0.28);
     vec3 green = mix(vec3(0.05, 0.085, 0.018), vec3(0.14, 0.2, 0.035), vnoise(p * 21.0) * 0.6 + 0.4 * vnoise(p * 57.0)) * mix(vec3(1.0), vec3(1.35, 1.2, 0.8), vnoise(p / 11.0));
-    lie = mix(lie, green * vec3(1.0, 0.88, 1.0), moss * 0.8);
+    lie = mix(lie, green * vec3(1.0, 0.88, 1.0) * (0.45 + 5.0 * dot(lie, vec3(0.3, 0.6, 0.1))), moss * 0.6);
     // Under water, and as far up the bank as it has been.
     float mud = smoothstep(0.25, 0.75, vKind.w + (vnoise(p * 1.6) - 0.5) * 0.35);
-    diffuseColor.rgb = mix(lie, vec3(0.05, 0.04, 0.026) * (0.7 + 0.6 * vnoise(p * 9.0)), mud * 0.92);`);
-}, 'float n = vnoise(vWorld.xz * 0.35) * 0.6 + vnoise(vWorld.xz * 2.7) * 0.4; c = mix(vec3(0.34, 0.25, 0.18), vec3(0.2, 0.15, 0.115), n) * (0.35 + l * 3.6);');
+    diffuseColor.rgb = mix(lie, vec3(0.05, 0.04, 0.026) * (0.7 + 0.6 * vnoise(p * 9.0)), mud * 0.92);
+    // Ash over charcoal, and what is left of the needles further out.
+    float burnt_ = charred(vWorld), flakes = vnoise(p * 7.0) * 0.5 + vnoise(p * 31.0) * 0.5;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.034, 0.031, 0.029), vec3(0.17, 0.155, 0.15), smoothstep(0.5, 0.85, flakes * 0.6 + 0.5 * vnoise(p * 0.8))) * (0.6 + 2.2 * dot(needles, vec3(0.33))), smoothstep(0.1, 0.75, burnt_ + (flakes - 0.5) * 0.4));`);
+}, 'float n = vnoise(vWorld.xz * 0.35) * 0.6 + vnoise(vWorld.xz * 2.7) * 0.4; c = mix(vec3(0.34, 0.25, 0.18), vec3(0.2, 0.15, 0.115), n) * (0.35 + l * 3.6); float gone = charred(vWorld); c = mix(c, vec3(0.05, 0.046, 0.044) * (0.4 + l * 13.0), smoothstep(0.1, 0.7, gone + (n - 0.5) * 0.35));');
 
 export type Bark = 'pine' | 'oak' | 'birch' | 'dead';
 const SKIN: Record<Bark, string> = {
@@ -83,6 +92,7 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
       float grown = smoothstep(0.3, 0.62, vnoise(vAt.xz * 2.3 + vAt.y * 1.7) * 0.6 + bark.a * 0.55); low *= mix(grown, 1.0, smoothstep(0.5, 0.0, vUp)); top *= 0.25 + 0.75 * grown;
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.075, 0.02), vec3(0.13, 0.15, 0.04), vnoise(vOn * 60.0) * 0.6 + bark.a * 0.4), max(low * 0.75, top * ${kind === 'oak' ? '0.8' : '0.35'}));
       diffuseColor.rgb *= (0.45 + 0.55 * smoothstep(-0.05, 0.4, vUp)) * vShade;
+      { float c = charred(vWorld); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.019, 0.018) * (0.5 + 1.6 * bark.a), min(1.0, c * 1.3)); }
       if (vBurnt > 0.5) {
         // Five long fingers and the heel of a hand, from one side round to the other.
         vec2 q = vec2(atan(vAt.z, vAt.x) * 0.26, vAt.y - 2.3) * 0.72; float hot = smoothstep(0.17, 0.08, length((q - vec2(0.0, -0.05)) * vec2(1.0, 0.8)));
@@ -97,7 +107,7 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
         float near = 1.0 - smoothstep(6.0, 22.0, vViewPosition.z);
         if (near > 0.0) {
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
-          float hx = dFdx(bark.a), hy = dFdy(bark.a);
+          float hx = texture2D(uMap, vOn + dFdx(vOn)).a - bark.a, hy = texture2D(uMap, vOn + dFdy(vOn)).a - bark.a;
           normal = normalize(abs(det) * normal - sign(det) * ${{ pine: '0.035', oak: '0.05', birch: '0.008', dead: '0.025' }[kind]} * near * (hx * r1 + hy * r2));
         }
       }`);
@@ -106,9 +116,9 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
 export type Leaf = 'bramble' | 'needles' | 'fern' | 'plant';
 /** Boughs, ferns and flowers: cut out of a picture, moved by the air, and lit through. */
 export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
-  map.colorSpace = SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
+  map.colorSpace = SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
   const low = kind === 'fern' || kind === 'plant';
-  return wood(`leaves-${kind}`, new MeshLambertMaterial({ map, alphaTest: 0.42, side: DoubleSide }), {}, (s) => {
+  return wood(`leaves-${kind}`, new MeshLambertMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide }), {}, (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade; uniform float uTime, uWindStrength; uniform vec3 uPlayer; varying float vUp;')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTone = tone; vUp = position.y; vShade = shade;
@@ -122,7 +132,7 @@ export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
                 : `transformed += normal * ${kind === 'bramble' ? '0.03' : '0.012'} * uWindStrength * sin(uTime * 2.3 + position.x * 3.0 + position.y * 5.0 + at.x);`} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone; varying float vUp, vShade;')
       // Far away a thin thing must not wear away to nothing.
-      .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.35 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * ${kind === 'bramble' || kind === 'plant' ? '1024.0' : '512.0'}));\n#include <alphatest_fragment>`)
+      .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.35 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.0));\n#include <alphatest_fragment>`)
       .replace('#include <color_fragment>', `diffuseColor.rgb *= ${{
         fern: '(0.75 + 0.5 * vTone) * (0.45 + 0.75 * smoothstep(0.0, 0.5, vUp)) * vec3(0.85, 0.72, 0.62)',
         plant: '(0.72 + 0.35 * vTone) * vShade * vec3(0.7, 0.7, 0.64)',
@@ -145,11 +155,18 @@ export const createSolid = (): MeshLambertMaterial => wood('solid', new MeshLamb
         vAt += fract(instanceMatrix[3].xyz * 0.37) * 9.0; vN = normalize(mat3(instanceMatrix) * normal);
       #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShade; varying vec4 vTint; varying vec3 vAt, vN;').replace('#include <color_fragment>', /* glsl */ `
-    vec3 q = vAt * 2.3; float grain = vnoise(q.xz * 3.0 + q.y * 2.0) * 0.5 + vnoise(q.xy * 8.0 + q.z * 3.0) * 0.3 + vnoise(q.zy * 23.0) * 0.2, rough_ = min(1.0, vTint.a * 2.0);
+    vec3 q = vAt * 2.3; float grain = vnoise(q.xz * 3.0 + q.y * 2.0) * 0.5 + vnoise(q.xy * 8.0 + q.z * 3.0) * 0.3 + vnoise(q.zy * 23.0) * 0.12 + (vnoise(q.xy * 61.0 + q.z * 47.0) * 0.6 + vnoise(q.zx * 140.0 + q.y * 90.0) * 0.4) * 0.35 * (1.0 - smoothstep(3.0, 14.0, vViewPosition.z)), rough_ = min(1.0, vTint.a * 2.0);
     diffuseColor.rgb = vTint.rgb * mix(1.0, 0.6 + 0.75 * grain, rough_) * vShade;
     float lichen = smoothstep(0.62, 0.7, vnoise(q.xz * 1.7 + q.y) * 0.7 + 0.3 * grain) * vTint.a; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.33), lichen * 0.45);
     float moss = smoothstep(0.3, 0.62, vN.y * 0.75 + (vnoise(q.xz * 1.1 + 3.0) - 0.4) * 0.8) * vTint.a;
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.08, 0.018), vec3(0.13, 0.19, 0.035), vnoise(vAt.xz * 19.0)), moss * 0.9);`);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.08, 0.018), vec3(0.13, 0.19, 0.035), vnoise(vAt.xz * 19.0)), moss * 0.9);`)
+    .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
+      if (rough_ > 0.5 && vViewPosition.z < 16.0) {
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx), ax = dFdx(vAt), ay = dFdy(vAt); float det = dot(dx, r1);
+        #define PITS(p) (vnoise(p.xz * 9.0 + p.y * 7.0) * 0.6 + vnoise(p.zy * 27.0 + p.x * 21.0) * 0.3 + vnoise(p.xy * 71.0 + p.z * 60.0) * 0.1)
+        float h0 = PITS(vAt), hx = PITS((vAt + ax)) - h0, hy = PITS((vAt + ay)) - h0;
+        normal = normalize(abs(det) * normal - sign(det) * 0.045 * (1.0 - smoothstep(7.0, 16.0, vViewPosition.z)) * (hx * r1 + hy * r2));
+      }`);
 }, FADED);
 
 /** Still, dark, and full of whatever stands round it. */
@@ -189,7 +206,7 @@ export const createStairs = (): MeshLambertMaterial => wood('stairs', new MeshLa
 });
 
 /** Its own skin, and what little of its own light it has left: in its face, and in what has cracked. */
-export const createSunSkin = (source: MeshStandardMaterial, glow: { value: number }, face: boolean): MeshLambertMaterial => {
+export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial, glow: { value: number }, face: boolean): MeshLambertMaterial => {
   const map = source.map!; map.anisotropy = 4;
   return wood(`sun-${face}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) } }, (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow; uniform vec3 uGold;').replace('outgoingLight = woodAir(', /* glsl */ `

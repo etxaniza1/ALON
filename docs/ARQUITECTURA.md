@@ -73,12 +73,13 @@ Se abre con su llave y da a una escalera que baja. Abajo está el laboratorio (`
 
 Las puertas del fondo dan a dos tramos de escalera (`CLIMB`) que suben a un bosque a plena luz (`world/forest/`). La escalera existe en los dos mundos, así que `Game.crossStairs` cambia de uno a otro por el medio sin mover al jugador, y `Game.beside` dibuja cada uno desde el otro mientras se puede ver. Si el bosque no ha llegado, las puertas no se abren.
 
-- `forest/layout.ts` es la única definición: qué clase de bosque hay en cada punto (`woodAt`), cada árbol (`tree`), las lomas (`swell`), los ocho sitios distintos (`PLACES`), el hueco de la escalera y `inSight`, que dice si entre dos puntos hay un tronco. **Se repite** cada 256 m (`SPAN`). Los árboles se reparten por turnos: los robles primero, y nadie crece demasiado cerca de otro. `KINDS` dice de qué tamaños puede ser cada clase.
-- Todo se construye al llegar, poco a poco y sin fichero de modelo: árboles y plantas en `growth.ts`, los sitios en `places.ts`. Cada árbol tiene tres versiones según lo cerca que esté; hasta dónde llega cada una está en `QUALITY`, y se puede cambiar jugando. Lo pequeño (hierba, flores, setas, piedras) lo reparte `ForestZone.sow`.
+- `forest/layout.ts` es la única definición: qué clase de bosque hay en cada punto (`woodAt`), cada árbol (`tree`), las lomas (`swell`), los nueve sitios distintos (`PLACES`), los rayos que llevan de uno a otro (`TRAIL`), el hueco de la escalera y `inSight`, que dice si entre dos puntos hay un tronco. **Se repite** cada 256 m (`SPAN`). Los árboles se reparten por turnos: los robles primero, y nadie crece demasiado cerca de otro. `KINDS` dice de qué tamaños puede ser cada clase.
+- Todo se construye al llegar, poco a poco y sin fichero de modelo: árboles y plantas en `growth.ts`, los sitios en `places.ts`. Cada árbol tiene tres versiones según lo cerca que esté; hasta dónde llega cada una está en `QUALITY`, y se puede cambiar jugando. Lo pequeño (hierba, helechos, setas, piedras) lo reparte `ForestZone.sow`.
 - El suelo se pisa y se dibuja con los mismos triángulos, uno cada 4 m. Los sitios especiales están siempre en la copia más cercana del bosque (`Places.settle`).
 - Solo tienen colisión los troncos de alrededor (`CONFIG.forest`), que se mueven con el jugador.
+- `Trail` enciende y apaga los rayos; `ember` y `ash` (`forestMaterial.ts`) dicen a todos los materiales dónde arde algo y dónde está ya quemado. Mientras el sol no se ha levantado, `ForestZone.led` le dice a `Stalker` de dónde viene la luz y cuánta queda.
 - La luz no viene del cielo. `Stalker.light` dice de dónde y cuánta, y `SunLight.aim` orienta con ella las sombras. En el cielo no hay sol (`sky.hang`) mientras él esté.
-- `check:play --only=wood,woodplaces,woodfight,woodhurt` lo recorre y lo juega. `npm run shots -- wood_elder` y las demás `wood_*` lo enseñan.
+- `check:play --only=wood,woodplaces,woodtrail,woodfight,woodhurt` lo recorre y lo juega. `npm run shots -- wood_elder` y las demás `wood_*` lo enseñan.
 
 ### Lo de antes, guardado: el pasillo y el instituto
 

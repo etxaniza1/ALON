@@ -36,20 +36,27 @@ def save(name, rgb, alpha=None, quality=86):
     im.save(OUT / f'{name}.webp', quality=quality, method=6, exact=True); im.save(OUT / f'{name}.png')
 
 
-def bark(h=1024, w=512):
+def weathered(h, w):
+    """What one sees with a nose against it: hair cracks along the grain, a few across it, and grit. About 0."""
+    hair = np.clip(1 - np.abs(noise(h, w, 26, 70, 3) - .5) * 30, 0, 1); split = np.clip(1 - np.abs(noise(h, w, 60, 20, 4) - .5) * 34, 0, 1) * np.clip((noise(h, w, 12, 8, 3) - .5) * 8, 0, 1)
+    streak = noise(h, w, 64, 512, 1) - .5; grit = rng.random((h, w)); grit = (grit + np.roll(grit, 1, 0)) / 2 - .5
+    return .34 * streak + .3 * grit - .5 * hair - .35 * split + .1
+
+
+def bark(h=2048, w=1024):
     """Plates, longer than they are wide, with dark gaps between them. The height of it goes in the alpha."""
     yy, xx = np.mgrid[0:h, 0:w].astype(float)
-    n = 150; p = np.c_[rng.random(n) * w, rng.random(n) * h]; S = np.array([1., .36])
+    q = w / 512; n = 150; p = np.c_[rng.random(n) * w, rng.random(n) * h]; S = np.array([1., .36])
     tiles = np.concatenate([p + [i * w, j * h] for i in (-1, 0, 1) for j in (-1, 0, 1)])
-    bend = (noise(h, w, 8, 4) - .5) * 60; bend2 = (noise(h, w, 24, 10) - .5) * 26
+    bend = (noise(h, w, 8, 4, 6) - .5) * 60 * q; bend2 = (noise(h, w, 24, 10, 6) - .5) * 26 * q
     d, i = cKDTree(tiles * S).query(np.c_[(xx + bend + bend2).ravel(), (yy + bend * .7).ravel()] * S, k=2)
     gap = (d[:, 1] - d[:, 0]).reshape(h, w); which = (i[:, 0] % n).reshape(h, w); one = rng.random(n)[which]
-    fibre = noise(h, w, 10, 90, 3); fine = noise(h, w, 128, 128, 3); flake = noise(h, w, 30, 16, 4)
-    top = np.clip(gap / 15, 0, 1) ** .7
-    height = top * (.55 + .3 * one + .3 * (flake - .5)) + .16 * (fibre - .5) + .08 * (fine - .5)
+    fibre = noise(h, w, 10, 90, 4); fine = noise(h, w, 128, 128, 4); flake = noise(h, w, 30, 16, 6)
+    top = np.clip(gap / (15 * q), 0, 1) ** .7
+    worn = weathered(h, w); height = top * (.55 + .3 * one + .3 * (flake - .5)) + .16 * (fibre - .5) + .08 * (fine - .5) + .13 * worn * top
     c = ramp(.15 + .55 * one + .7 * (flake - .5) + .35 * (fibre - .5), (84, 62, 50), (124, 96, 78), (150, 122, 101), (172, 148, 128))
     c = c * (.62 + .38 * top)[..., None] + np.array([34, 24, 19]) * ((1 - top) * .4)[..., None]
-    c *= (1 + .3 * (fine - .5) + .25 * (np.roll(height, 2, 0) - height))[..., None]
+    c *= (1 + .3 * (fine - .5) + .5 * worn + 1.1 * (np.roll(height, 3, 0) - height))[..., None]
     lichen = np.clip((noise(h, w, 6, 4, 5) - .6) * 9, 0, 1) * np.clip((fine - .4) * 5, 0, 1) * top
     c += (np.array([146, 156, 128]) - c) * (.5 * lichen)[..., None]
     save('bark', c, np.clip(height, .02, 1) * 255)
@@ -62,10 +69,10 @@ def twig(d, x, y, a, length, colour, seed, needle, S):
         t = k / max(1, steps - 1); a += r.normal(0, .03); x2, y2 = x + np.cos(a) * 2.1 * S, y + np.sin(a) * 2.1 * S
         d.line((x, y, x2, y2), fill=(92, 66, 44, 255), width=max(1, round((2.6 - 1.7 * t) * S)))
         for side in (-1, 1):
-            for _ in range(2):
+            for _ in range(3):
                 ang = a + side * r.uniform(.35, 1.15) * (1 - .45 * t); L = needle * r.uniform(.65, 1.1) * S * (1 - .25 * t); v = r.uniform(.6, 1.25)
                 col = tuple(int(np.clip(c * v + r.normal(0, 7), 0, 255)) for c in colour)
-                d.line((x, y, x + np.cos(ang) * L, y + np.sin(ang) * L), fill=(*col, 255), width=max(1, round(.95 * S)))
+                d.line((x, y, x + np.cos(ang) * L, y + np.sin(ang) * L), fill=(*col, 255), width=max(1, round(.62 * S)))
         x, y = x2, y2
 
 
@@ -77,7 +84,7 @@ def bleed(im, tone):
     return np.where(w > 1e-3, out / np.maximum(w, 1e-3), tone), a[..., 3]
 
 
-def branch(w=512, h=512, S=3):
+def branch(w=512, h=512, S=4, out=1024):
     """A bough from the left edge to the right, shoots along both its sides."""
     im = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(im); y = h * S / 2; x, a = 0., 0.
     r = np.random.default_rng(3); pts = []
@@ -94,10 +101,10 @@ def branch(w=512, h=512, S=3):
             for s2 in (-1, 1): twig(d, px + np.cos(pa) * L * .45, py + np.sin(pa) * L * .45, pa + s2 * .6, L * .42, tone * 1.06, 400 + i * 2 + s2, 22, S)
     twig(d, *pts[-1], 30 * S, (86, 112, 58), 9, 24, S)
     for (ax, ay, _), (bx, by, _) in zip(pts, pts[1:]): d.line((ax, ay, bx, by), fill=(84, 62, 46, 255), width=max(1, round((7 - 5.5 * ax / (w * S)) * S)))
-    im = im.resize((w, h), Image.LANCZOS); rgb, al = bleed(im, np.array([62, 88, 48.])); save('branch', rgb, np.clip((al - 10) * 1.5, 0, 255))
+    im = im.resize((out, out), Image.LANCZOS); rgb, al = bleed(im, np.array([62, 88, 48.])); save('branch', rgb, np.clip((al - 6) * 1.3, 0, 255))
 
 
-def frond(w=256, h=512, S=4):
+def frond(w=256, h=512, S=6, k_=2):
     """Of a fern: from the bottom edge up."""
     im = Image.new('RGBA', (w * S, h * S)); d = ImageDraw.Draw(im); r = np.random.default_rng(8); cx = w * S / 2; n = 30
     for k in range(n):
@@ -111,7 +118,7 @@ def frond(w=256, h=512, S=4):
                     d.polygon([(px - np.sin(a) * o, py + np.cos(a) * o), (tx, ty), (px + np.sin(a) * o * 1.3, py - np.cos(a) * o * 1.3)], fill=(*c, 255))
             d.line((cx, y, cx + np.sin(a) * L * .96, y - np.cos(a) * L * .96 - L * .09), fill=(104, 124, 58, 255), width=S)
     d.line((cx, h * S, cx, h * S * .07), fill=(124, 118, 66, 255), width=round(2.4 * S))
-    im = im.resize((w, h), Image.LANCZOS); rgb, al = bleed(im, np.array([88, 118, 50.])); save('frond', rgb, np.clip((al - 10) * 1.5, 0, 255))
+    im = im.resize((w * k_, h * k_), Image.LANCZOS); rgb, al = bleed(im, np.array([88, 118, 50.])); save('frond', rgb, np.clip((al - 10) * 1.5, 0, 255))
 
 
 def litter(n=1024, S=2):
@@ -132,31 +139,31 @@ def litter(n=1024, S=2):
     save('litter', a, quality=80)
 
 
-def oakbark(h=1024, w=512):
+def oakbark(h=2048, w=1024):
     """Long ridges that part and meet again, with deep cracks between them and across them."""
-    yy, xx = np.mgrid[0:h, 0:w].astype(float); bend = (noise(h, w, 7, 3) - .5) * 95 + (noise(h, w, 20, 8) - .5) * 34
+    yy, xx = np.mgrid[0:h, 0:w].astype(float); q = w / 512; bend = ((noise(h, w, 7, 3, 6) - .5) * 95 + (noise(h, w, 20, 8, 6) - .5) * 34) * q
     n = 9; u = (xx + bend) / w * n; ridge = np.abs(np.sin(np.pi * u)) ** .55
     u2 = (xx - bend * .8) / w * 6 + .3; ridge = np.minimum(ridge, .25 + np.abs(np.sin(np.pi * u2)) ** .5)
-    across = noise(h, w, 34, 7, 3); cut = np.clip((np.abs(across - .5) - .012) * 26, 0, 1); fine = noise(h, w, 128, 90, 3); fibre = noise(h, w, 12, 100, 3)
-    height = np.clip(ridge * (.55 + .45 * cut) + .16 * (fibre - .5) + .1 * (fine - .5), 0, 1)
-    c = ramp(height * .75 + .5 * (noise(h, w, 9, 6, 5) - .5), (30, 25, 21), (74, 64, 54), (112, 100, 86), (150, 139, 122)) * (1 + .4 * (fine - .5) + .5 * (np.roll(height, 3, 0) - height))[..., None]
+    across = noise(h, w, 34, 7, 5); cut = np.clip((np.abs(across - .5) - .012) * 26, 0, 1); fine = noise(h, w, 128, 90, 4); fibre = noise(h, w, 12, 100, 4)
+    worn = weathered(h, w); height = np.clip(ridge * (.55 + .45 * cut) + .16 * (fibre - .5) + .1 * (fine - .5) + .13 * worn, 0, 1)
+    c = ramp(height * .75 + .5 * (noise(h, w, 9, 6, 5) - .5), (30, 25, 21), (74, 64, 54), (112, 100, 86), (150, 139, 122)) * (1 + .4 * (fine - .5) + .55 * worn + 1.1 * (np.roll(height, 4, 0) - height))[..., None]
     lichen = np.clip((noise(h, w, 7, 4, 5) - .56) * 9, 0, 1) * np.clip((fine - .36) * 5, 0, 1) * np.clip(height * 1.6 - .5, 0, 1)
     c += (np.array([140, 152, 116]) - c) * (.6 * lichen)[..., None]; save('oakbark', c, np.clip(height, .02, 1) * 255, 80)
 
 
-def birchbark(h=1024, w=512, S=2):
+def birchbark(h=2048, w=1024, S=2):
     """White, peeling round, with its dark mouths, and black and broken where a bough was."""
-    r = np.random.default_rng(21); a = noise(h, w, 24, 3, 5); fine = noise(h, w, 128, 64, 3)
-    base = ramp(.55 + .9 * (a - .5) + .25 * (fine - .5), (186, 176, 160), (222, 217, 206), (240, 238, 231)); im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).resize((w * S, h * S), Image.BICUBIC); d = ImageDraw.Draw(im); W, H = w * S, h * S
+    r = np.random.default_rng(21); a = noise(h, w, 24, 3, 7); fine = noise(h, w, 128, 64, 4)
+    base = ramp(.55 + .9 * (a - .5) + .25 * (fine - .5), (186, 176, 160), (222, 217, 206), (240, 238, 231)); im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).resize((w * S, h * S), Image.BICUBIC); d = ImageDraw.Draw(im); W, H = w * S, h * S; S = S * w // 512
     for _ in range(420):
         x, y, L, t = r.random() * W, r.random() * H, r.uniform(8, 74) * S * r.random() ** .6 + 5, r.uniform(1, 3.4) * S; c = tuple(int(v * r.uniform(.7, 1.3)) for v in (72, 60, 52))
         for ox in (-W, 0, W): d.ellipse((x + ox - L / 2, y - t / 2, x + ox + L / 2, y + t / 2), fill=c)
     for _ in range(11):
         x, y, R = r.random() * W, r.uniform(.06, .94) * H, r.uniform(12, 32) * S
         for ox in (-W, 0, W):
-            for k in range(70):
-                q = r.normal(0, .36, 2); d.ellipse((x + ox + q[0] * R * 1.5 - 5, y + abs(q[0]) * R * .9 + q[1] * R * .5 - 5, x + ox + q[0] * R * 1.5 + r.uniform(5, 26), y + abs(q[0]) * R * .9 + q[1] * R * .5 + r.uniform(3, 11)), fill=(38, 32, 30))
-    c = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float); peel = np.clip((noise(h, w, 40, 2, 3) - .62) * 9, 0, 1); c += (np.array([196, 150, 118]) - c) * (.5 * peel)[..., None]
+            for k in range(150):
+                q = r.normal(0, .36, 2); d.ellipse((x + ox + q[0] * R * 1.5 - 2.5 * S, y + abs(q[0]) * R * .9 + q[1] * R * .5 - 2.5 * S, x + ox + q[0] * R * 1.5 + r.uniform(2.5, 13) * S, y + abs(q[0]) * R * .9 + q[1] * R * .5 + r.uniform(1.5, 5.5) * S), fill=(38, 32, 30))
+    c = np.asarray(im.resize((w, h), Image.LANCZOS)).astype(float); peel = np.clip((noise(h, w, 40, 2, 3) - .62) * 9, 0, 1); c += (np.array([196, 150, 118]) - c) * (.5 * peel)[..., None]; c *= (1 + .1 * (noise(h, w, 512, 40, 2) - .5) + .12 * (rng.random((h, w)) - .5) - .12 * np.clip(1 - np.abs(noise(h, w, 90, 5, 4) - .5) * 40, 0, 1))[..., None]
     save('birchbark', c, np.clip(.4 + .5 * c[..., 0] / 255 + .15 * (fine - .5), .02, 1) * 255, 80)
 
 
@@ -191,18 +198,18 @@ def cluster(kind, tones, size, count, seed, n=512, S=3, thorn=False):
         ex, ey = x + np.cos(a) * L * 1.1, y + np.sin(a) * L * 1.1
         if min(ex, ey) < 8 * S or max(ex, ey) > N - 8 * S: continue
         leaf(d, x, y, a, L, kind, np.array(tones[r.integers(len(tones))]) * lit, S, r)
-    return im.resize((n, n), Image.LANCZOS)
+    return im.resize((n * 2, n * 2), Image.LANCZOS)
 
 
-def sheet(name, four, tone, quality=84):
-    im = Image.new('RGBA', (1024, 1024))
-    for k, i in enumerate(four): im.paste(i, ((k % 2) * 512, (k // 2) * 512))
+def sheet(name, row, tone, quality=84):
+    """Pictures side by side."""
+    n = row[0].width; im = Image.new('RGBA', (n * len(row), n))
+    for k, i in enumerate(row): im.paste(i, (k * n, 0))
     rgb, al = bleed(im, np.array(tone, float)); save(name, rgb, np.clip((al - 10) * 1.5, 0, 255), quality)
 
 
-def leaves():
-    sheet('leaves', (cluster('oak', [(86, 110, 40), (104, 124, 46), (74, 96, 38), (128, 126, 48)], 86, 150, 5), cluster('birch', [(128, 150, 54), (146, 162, 62), (112, 138, 50), (172, 160, 60)], 46, 210, 6),
-                     cluster('hazel', [(98, 128, 52), (112, 142, 58), (84, 114, 48)], 100, 95, 7), cluster('bramble', [(70, 98, 42), (86, 112, 46), (112, 92, 48)], 74, 130, 8, thorn=True)), (92, 116, 46))
+def bramble():
+    sheet('bramble', (cluster('bramble', [(70, 98, 42), (86, 112, 46), (112, 92, 48)], 74, 130, 8, S=4, thorn=True),), (92, 116, 46))
 
 
 def blade(d, x, y, a, L, w, c, S, r, droop=.5):
@@ -213,35 +220,17 @@ def blade(d, x, y, a, L, w, c, S, r, droop=.5):
     return pts
 
 
-def plants(n=512, S=3):
-    """Grass, wood anemones, foxgloves and reeds, each standing on the lower edge of its quarter."""
+def plants(n=512, S=4):
+    """Grass, and reeds, each standing on the lower edge."""
     N = n * S; out = []
     def new(): im = Image.new('RGBA', (N, N)); return im, ImageDraw.Draw(im)
     r = np.random.default_rng(31); im, d = new()
-    for _ in range(95): x = r.normal(.5, .13); blade(d, x * N, N, (x - .5) * 2.6 + r.normal(0, .16), N * r.uniform(.4, .9), 2.6 * S, [(118, 134, 60), (96, 120, 52), (150, 146, 82)][r.integers(3)], S, r, r.uniform(.3, 1.3))
-    out.append(im); im, d = new()
-    for _ in range(26):
-        x, y = N * r.uniform(.12, .88), N * r.uniform(.55, .8); d.line((N * .5 + (x - N * .5) * .6, N, x, y), fill=(92, 104, 52, 255), width=2 * S)
-        for a in np.arange(5) * 1.256 + r.random() * 6: leaf(d, x, y, a, N * r.uniform(.07, .1), 'bramble', np.array((86, 118, 54)) * r.uniform(.75, 1.15), S, r)
-    for _ in range(12):
-        x, y = N * r.uniform(.14, .86), N * r.uniform(.2, .52); d.line((N * .5 + (x - N * .5) * .7, N, x, y), fill=(112, 104, 62, 255), width=round(1.7 * S)); R = N * r.uniform(.038, .055)
-        for a in np.arange(6) * 1.047 + r.random():
-            cx, cy = x + np.cos(a) * R * .75, y + np.sin(a) * R * .5; v = int(r.uniform(218, 250)); d.ellipse((cx - R * .55, cy - R * .4, cx + R * .55, cy + R * .4), fill=(v, v, min(255, v + 4), 255), outline=(188, 186, 196, 255))
-        d.ellipse((x - R * .28, y - R * .2, x + R * .28, y + R * .2), fill=(216, 196, 74, 255))
-    out.append(im); im, d = new()
-    for _ in range(16): a = r.uniform(-1.4, 1.4); leaf(d, N * .5, N * .97, -1.571 + a, N * r.uniform(.22, .36), 'plain', np.array((104, 132, 70)) * r.uniform(.75, 1.1), S, r)
-    for x0, top, lean in ((.5, .06, .02), (.37, .3, -.1), (.66, .24, .1)):
-        for k in range(60):
-            t = k / 59; y = N * (.96 - (.96 - top) * t); x = N * (x0 + lean * t * t + (.5 - x0) * (1 - t) ** 3); d.ellipse((x - 2.4 * S, y - 3 * S, x + 2.4 * S, y + 3 * S), fill=(118, 134, 78, 255))
-            if t < .34 or k % 2: continue
-            q = (t - .34) / .66; L = N * (.088 - .062 * q); e = 1 if (k // 2) % 2 else -1
-            for m in range(8): f = m / 7; w = L * (.2 + .2 * f); bx, by = x + e * L * f * .75, y + L * f * .75; g = 1 - .25 * f + r.normal(0, .02); d.ellipse((bx - w, by - w * .8, bx + w, by + w * .8), fill=(int(182 * g), int(92 * g), int(158 * g), 255))
-            d.ellipse((bx - w * .7, by - w * .35, bx + w * .7, by + w * .6), fill=(226, 190, 214, 255))
+    for _ in range(150): x = float(np.clip(r.normal(.5, .075), .32, .68)); blade(d, x * N, N, (x - .5) * 2.4 + r.normal(0, .12), N * r.uniform(.36, .74), 1.5 * S, [(118, 134, 60), (96, 120, 52), (150, 146, 82)][r.integers(3)], S, r, r.uniform(.15, .75))
     out.append(im); im, d = new()
     for k in range(34):
-        x = r.normal(.5, .15); pts = blade(d, x * N, N, (x - .5) * .9 + r.normal(0, .05), N * r.uniform(.6, .97), 3.4 * S, [(120, 132, 74), (148, 142, 92), (98, 116, 62)][r.integers(3)], S, r, r.uniform(.05, .4))
-        if k % 5 == 0: px, py, a = pts[8]; d.line((px, py, px + np.sin(a) * 52 * S, py - np.cos(a) * 52 * S), fill=(86, 58, 40, 255), width=11 * S)
-    out.append(im); sheet('plants', [i.resize((n, n), Image.LANCZOS) for i in out], (108, 124, 60))
+        x = float(np.clip(r.normal(.5, .11), .28, .72)); pts = blade(d, x * N, N, (x - .5) * .6 + r.normal(0, .05), N * r.uniform(.6, .97), 3.4 * S, [(120, 132, 74), (148, 142, 92), (98, 116, 62)][r.integers(3)], S, r, r.uniform(.05, .4))
+        if k % 5 == 0: px, py, a = pts[8]; [d.ellipse((px + np.sin(a) * q * S - 5.2 * S, py - np.cos(a) * q * S - 5.2 * S, px + np.sin(a) * q * S + 5.2 * S, py - np.cos(a) * q * S + 5.2 * S), fill=tuple(int(v * r.uniform(.86, 1.12)) for v in (86, 58, 40)) + (255,)) for q in range(0, 54, 2)]
+    out.append(im); sheet('plants', [i.resize((n * 2, n * 2), Image.LANCZOS) for i in out], (108, 124, 60))
 
 
 def fall(n=1024, S=2):
@@ -254,5 +243,5 @@ def fall(n=1024, S=2):
     save('fall', np.asarray(im.convert('RGB').resize((n, n), Image.LANCZOS)).astype(float) * (.84 + .32 * noise(n, n, 5, 5, 4))[..., None], quality=76)
 
 
-ALL = dict(bark=bark, branch=branch, frond=frond, litter=litter, oakbark=oakbark, birchbark=birchbark, leaves=leaves, plants=plants, fall=fall)
+ALL = dict(bark=bark, branch=branch, frond=frond, litter=litter, oakbark=oakbark, birchbark=birchbark, bramble=bramble, plants=plants, fall=fall)
 for f in sys.argv[2:] or ALL: ALL[f]()

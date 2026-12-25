@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildClimb } from '../tools/models/climb.ts';
 import { grow } from '../src/world/forest/growth.ts';
 import { DOWN } from '../src/world/lab/layout.ts';
-import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
+import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
 
 describe('the wood', () => {
   it('is the same again after a whole wood', () => {
@@ -61,6 +61,17 @@ describe('the wood', () => {
     for (let x = -43.31; x > MOUTH.x; x -= 0.05) if (!floor(x, 4.013)) holes.push(`x ${x.toFixed(2)}`);
     for (let z = 4.013; z < CLIMB.top - 0.01; z += 0.05) if (!floor(MOUTH.x + 0.0131, z)) holes.push(`z ${z.toFixed(2)}`);
     expect(holes).toEqual([]);
+  });
+  it('leads from the way out to where it burnt, each step in sight of the last', () => {
+    const steps = [[0, 0], ...TRAIL, [PLACES.burnt.x, PLACES.burnt.z]] as const;
+    for (let k = 1; k < steps.length; k++) {
+      const [ax, az] = steps[k - 1]!, [bx, bz] = steps[k]!;
+      expect(Math.hypot(bx - ax, bz - az)).toBeLessThan(34);
+      if (k < steps.length - 1) {
+        expect(inSight(MOUTH.x + ax, MOUTH.z + az, MOUTH.x + bx, MOUTH.z + bz)).toBe(true);
+        for (const t of treesNear(MOUTH.x + bx, MOUTH.z + bz, 4)) expect(Math.hypot(t.x - MOUTH.x - bx, t.z - MOUTH.z - bz) - t.r).toBeGreaterThan(1);
+      }
+    }
   });
   it('is not seen through its trees', () => {
     const t = treesNear(MOUTH.x, MOUTH.z + 30, 9)[0]!;
