@@ -6,3 +6,5 @@ export const HAND_LAYER = 4;
 export const BODY_LAYER = 5;
 /** Their head: in the way of their own eyes, so only mirrors are given it. */
 export const HEAD_LAYER = 6;
+/** Who is only in a reflection of a reflection. No other eye is ever given it. */
+export const TWICE_LAYER = 7;

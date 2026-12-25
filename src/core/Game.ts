@@ -11,6 +11,7 @@ import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/st
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
+import { Jester } from '../entities/jester/Jester.ts';
 import { Second } from '../entities/second/Second.ts';
 import { Director } from '../horror/Director.ts';
 import { WindowSun } from '../horror/WindowSun.ts';
@@ -101,7 +102,9 @@ export class Game {
   body: Body | null = null;
   /** Settles when the body has arrived, or will not. */
   readonly company: Promise<void>;
-  private readonly reflection: Reflection;
+  /** Him, once he has arrived. Nobody misses him if he does not. */
+  jester: Jester | null = null;
+  private readonly reflection = new Reflection();
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
   private readonly sky: SkyDome;
@@ -228,7 +231,7 @@ export class Game {
     this.speech = new Speech(p.audio, (id) => this.hud.setCaption(this.settings.subtitles ? id : null));
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
       renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, entities: this.entities, observer: this.observer, contamination: this.contamination,
-      world: this.world, hills: this.hills, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
+      world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
@@ -255,9 +258,8 @@ export class Game {
       this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
-    this.reflection = new Reflection();
     this.hills.house.group.add(this.reflection.glass);
-    this.company = Promise.all([this.embody(p.assets), this.learnLines(), this.corridor.prepare().then(() => this.school.prepare())]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.corridor.prepare().then(() => this.school.prepare())]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -276,6 +278,13 @@ export class Game {
     this.renderer.warm(body.group);
     this.tools.handOver(body);
     this.body = body;
+  }
+
+  private async invite(assets: AssetLoader): Promise<void> {
+    try { await assets.fetch('jester'); } catch { return; }
+    this.jester = new Jester(assets.figure('jester'));
+    this.renderer.scene.add(this.jester.group);
+    this.jester.warm(this.renderer);
   }
 
   /** Without their voice there are still the captions. */
@@ -538,6 +547,7 @@ export class Game {
     this.tools.reset(this.save.memory.runs > 0);
     this.speech.reset();
     this.facing = 0;
+    this.jester?.reset();
     this.messages.reset(this.save.memory.witnessed);
     this.lastEntity = -1e4;
     this.wallStale = true;
@@ -867,6 +877,7 @@ export class Game {
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.windowSun.update(dt, c);
+    this.jester?.update(dt, this.tools.held === 'mirror' ? this.tools.mirror : null, this.world.current);
     this.director.update(dt, c);
     this.entities.update(dt, this.observer);
     this.trail.update(dt, p.feet.x, p.feet.y, p.feet.z, this.rig.yaw);

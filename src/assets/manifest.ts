@@ -10,6 +10,8 @@ export const MANIFEST = {
   later: {
     /** The player's own body: fetched behind the title, and kept. */
     zen: 'models/zen.glb',
+    /** Whoever is in the glass of the bathroom, seen in another glass. */
+    jester: 'models/jester.glb',
     /** The rest of what is behind the blue door: fetched as soon as the game stands, and kept. */
     corridor: 'models/corridor.glb',
     /** What is behind the last doors of that. */
