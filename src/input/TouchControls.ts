@@ -60,10 +60,7 @@ export class TouchControls {
     });
     button('pause', icon('pause'), 'Pause', onPause);
     this.act = button('act', '', 'Interact', () => input.pressInteract());
-    this.tool = button('tool', '', 'Use', () => { input.pressUse(); input.using = true; });
-    // Held down it goes on, wherever the thumb slides to.
-    this.tool.addEventListener('pointerdown', (e) => this.tool.setPointerCapture(e.pointerId));
-    for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) this.tool.addEventListener(up, () => { input.using = false; });
+    this.tool = button('tool', '', 'Use', () => input.pressUse());
     this.bag = button('swap', icon('swap'), 'Change', () => input.cycle(1));
     this.setAction(null);
 
