@@ -9,7 +9,7 @@ import { HEAD_LAYER } from '../rendering/layers.ts';
 import { createHandMaterial, createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Body, Holding, LooseArm } from '../player/Body.ts';
 import { CORRIDOR_Y } from '../world/corridor/layout.ts';
-import { BURDEN, GRIPS, HOLDS, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
+import { BURDEN, GRIPS, HOLDS, IN_PLAY, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
 import { Eraser, Torch } from './uses/handy.ts';
@@ -22,7 +22,7 @@ export interface ToolboxServices { scene: Scene; assets: AssetLoader; physics: P
 
 /**
  * The seven things: where they lie, which ones the player carries, and the one in the hand.
- * Each is one of a kind.
+ * Each is one of a kind. Only those of `IN_PLAY` can be found.
  */
 export class Toolbox {
   held: ToolId | null = null;
@@ -286,7 +286,7 @@ export class Toolbox {
   /** Drop each thing onto whatever is under it, the first time its world is there. */
   private lying(): void {
     const zone = this.kit.world.current.id;
-    for (const id of TOOL_IDS) {
+    for (const id of IN_PLAY) {
       const i = this.items[id], here = i.where.zone === zone && !i.owned;
       if (!here) { i.mesh.visible = false; if (i.where.zone !== zone) i.placed = false; continue; }
       if (!i.placed) {
@@ -316,11 +316,13 @@ export class Toolbox {
   restore(from: Readonly<Record<string, number>>): void {
     for (const id of TOOL_IDS) {
       const i = this.items[id], state = from[`tool:${id}`] ?? 0;
-      i.owned = state === 1;
+      // A game kept from when there were others goes on without them.
+      i.owned = state === 1 && IN_PLAY.includes(id);
       this.lay(i, LYING[id][state === 3 ? 1 : 0]);
     }
     this.tools.eraser.charge = from.eraser ?? 3;
-    this.hold(TOOL_IDS[from.held ?? -1] ?? null);
+    const held = TOOL_IDS[from.held ?? -1];
+    this.hold(held && this.items[held].owned ? held : null);
   }
 }
 

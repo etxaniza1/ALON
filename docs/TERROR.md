@@ -108,8 +108,8 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Pasillo de la casa, escalera del sótano, tres sitios tras la puerta azul y dos del instituto |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, un marco vacío, el final del pasillo y el salón de actos; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
+| Con la linterna (ahora no está en el juego) | Tres sitios tras la puerta azul y dos del instituto |
+| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. Tras la puerta azul: un marco vacío, el final del pasillo y el salón de actos |
 | A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. La pizarra del aula, bajo una ventana de la galería y junto a la entrada principal. Al final del pasillo: solo tras haber estado allí y haberse ido |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
@@ -123,6 +123,8 @@ Para añadir una: su texto en `strings.ts` y su línea en `MESSAGES`.
 No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retraso.
 
 ## Herramientas (`src/tools/`)
+
+De momento solo se encuentra el espejo, por encargo del autor (2026-12-25): las demás no tenían todavía para qué servir. Siguen enteras en el código, con sus modelos y sus comprobaciones. Para devolver una al juego basta añadirla a `IN_PLAY` (`src/tools/catalogue.ts`); los sitios de la tabla son los que tendría. Sin la caja de música no se contrae `melody`, y sin el borrador no se borra nada de lo escrito.
 
 Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
 
