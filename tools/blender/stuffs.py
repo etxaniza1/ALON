@@ -3,7 +3,7 @@ STUFFS = {
     'wood': dict(color='#b9763d', pattern=16, gloss=.35), 'wood_light': dict(color='#cf9254', pattern=16, gloss=.35), 'wood_dark': dict(color='#7d4a26', pattern=16, gloss=.35),
     'brass': dict(color='#d9ab4c', pattern=18, gloss=.8), 'chrome': dict(color='#d5dae0', pattern=18, gloss=1.), 'iron': dict(color='#34333a', gloss=.35), 'steel': dict(color='#c3c9cf', pattern=18, gloss=.7),
     'cream': dict(color='#f0dfb8', gloss=.55), 'white': dict(color='#f1ece0', gloss=.35), 'white_dim': dict(color='#dcd5c5', gloss=.1), 'china': dict(color='#dcdad2', gloss=1.), 'china_line': dict(color='#3f74ab', gloss=1.),
-    'ink': dict(color='#26232d'), 'ink_shiny': dict(color='#26232d', gloss=.9), 'paper': dict(color='#f3ecd9'), 'rug': dict(color='#c0503c', pattern=2),
+    'green_cloth': dict(color='#7c8a68', pattern=17), 'ink': dict(color='#26232d'), 'ink_shiny': dict(color='#26232d', gloss=.9), 'paper': dict(color='#f3ecd9'), 'rug': dict(color='#c0503c', pattern=2),
     'red_cloth': dict(color='#c94a36', pattern=17), 'coral_cloth': dict(color='#d9694c', pattern=17), 'red_piping': dict(color='#9e3426', pattern=17),
     'shade': dict(color='#ffe2b0', lampGlow=.85), 'bulb': dict(color='#ffe9c4', lampGlow=1.), 'blue_glass': dict(color='#7cbbe8', gloss=1.),
     'raincoat': dict(color='#efbe35', gloss=.75), 'raincoat_in': dict(color='#6f5a1c'),

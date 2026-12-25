@@ -206,7 +206,7 @@ export class Game {
     this.messages = new Messages({
       physics: p.physics,
       root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
-      floor: (of) => ({ house: this.hills.floor, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
+      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
@@ -654,7 +654,9 @@ export class Game {
     const lost = c.zone !== below;
     if (lost) this.player.teleport(WAY_ON.x + 1.2, SITE.base + HOUSE.cellar + 0.05, WAY_ON.z);
     // Kept from when the hills held other things: what stood under those feet may be gone.
-    else if (c.zone === 'hills' && c.changes.house !== 1) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
+    else if (c.zone === 'hills' && !c.changes.house) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
+    // From when it had one floor: other things stand in its back rooms now.
+    else if (c.zone === 'hills' && c.changes.house === 1 && c.y > SITE.base - 0.3 && this.hills.placeAt(new Vector3(c.x, c.y, c.z)) !== 'garden' && c.z < -0.4 && Math.abs(c.x) < HOUSE.x) this.player.teleport(0.05, SITE.base + HOUSE.floor + 0.05, -2.4);
     else this.player.teleport(c.x, c.y + 0.05, c.z);
     this.player.yaw = c.yaw;
     this.rig.face(c.yaw, c.pitch);
@@ -762,7 +764,7 @@ export class Game {
     if (this.mode === 'title' || this.opening) return;
     const p = this.player.feet, b = this.hills.house;
     const changes: Record<string, number> = { frontDoor: b.frontDoor.state, bedroomDoor: b.bedroomDoor.state, smallDoor: b.smallDoor.state, secondPlace: b.hasSecondPlace ? 1 : 0 };
-    changes.house = 1;
+    changes.house = 2;
     changes.letter = Object.keys(LETTERS).indexOf(this.hills.letter.text);
     this.tools.save(changes);
     this.messages.save(changes);

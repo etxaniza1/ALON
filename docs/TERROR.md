@@ -123,10 +123,10 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 |---|---|---|
 | Linterna | Casa, cocina | Alumbra; revela dibujos y frases en algunas paredes |
 | Prismáticos | Casa, salón | Acercan, y dejan ver lo que a simple vista no está |
-| Cámara | Casa, dormitorio | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
+| Cámara | Casa, dormitorio (arriba) | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
 | Radio | Casa, cocina | Capta el otro mundo |
-| Caja de música | Casa, arcón del dormitorio | Suena 15 s, y su melodía se extiende |
-| Espejo | Casa, baño | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
+| Caja de música | Casa, arcón del dormitorio (arriba) | Suena 15 s, y su melodía se extiende |
+| Espejo | Casa, baño (arriba) | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
 | Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto

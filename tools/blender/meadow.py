@@ -113,15 +113,15 @@ def ground(f, x0, x1, y0, y1, nx, ny, mat, shade=1.):
 
 def house(at, turn=0.):
     """The house of the meadow, as src/world/hills/houseSite.ts has it: its front towards whoever looks."""
-    X, B, F, EAVES, RIDGE_, S = 5.4, 5.2, 4.2, 3., 6.78, .7
+    X, B, F, EAVES, RIDGE_, S = 5.4, 5.2, 4.2, 5.9, 9.68, .7; UP = 2.9   # UP: from one floor to the next
     white, red, blue, dark, trim, brick, stone = (material(n, c, rough=r) for n, c, r in (('white', (.80, .79, .72), .6), ('red', (.62, .085, .035), .6), ('blue', (.09, .36, .72), .4), ('dark', (.035, .05, .06), .1), ('trim', (.9, .89, .84), .5), ('brick', (.42, .12, .07), .9), ('stone', (.42, .4, .36), .9)))
     parts = []; add = lambda v, f, m: parts.append(mesh('h', v, f, m))
     def box(x0, x1, y0, y1, z0, z1, m): add([(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m)
     top = lambda x: RIDGE_ - S * abs(x)
     box(-X + .03, X - .03, -F + .03, B, -.6, EAVES, white); add([(-X + .03, y, EAVES) for y in (-F + .03, B)] + [(X - .03, y, EAVES) for y in (-F + .03, B)] + [(0, y, top(0)) for y in (-F + .03, B)], [(0, 2, 4), (1, 5, 3), (0, 4, 5, 1), (2, 3, 5, 4)], white)
-    for i in range(24):   # boards, each over the one below it: from there, not one by one
+    for i in range(34):   # boards, each over the one below it: from there, not one by one
         z = i * .29
-        if z > 6.6: break
+        if z > RIDGE_ - .2: break
         w, u = (X if q < EAVES else (RIDGE_ - q) / S - .02 for q in (z, z + .3))
         if u > .1: add([(-w, -F - .028, z), (w, -F - .028, z), (u, -F + .004, z + .3), (-u, -F + .004, z + .3), (-w, -F + .02, z), (w, -F + .02, z)], [(0, 1, 2, 3), (4, 5, 1, 0)], white)
         if z + .3 < EAVES:
@@ -133,13 +133,13 @@ def house(at, turn=0.):
             add([(s * x, y, top(x) + e) for x, e in ((a, .1), (b, .145)) for y in (-F - .42, B + .42)] + [(s * b, y, top(b) + .1) for y in (-F - .42, B + .42)], [(0, 1, 3, 2), (2, 3, 5, 4)], red)
         add([(s * x, y, top(x) + z) for x in (0, 6.05) for y in (-F - .43, -F - .39) for z in (-.1, .1)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], trim)
         box(s * X - .07, s * X + .07, -F - .05, -F + .09, -.2, EAVES, trim)
-    for at_, h, z0, z1 in ((-2.9, .75, 1.15, 2.3), (3.2, .75, 1.15, 2.3)):
+    for at_, h, z0, z1 in ((-2.9, .75, 1.15, 2.3), (3.2, .75, 1.15, 2.3), (-2.9, .75, 4.05, 5.2), (3.2, .75, 4.05, 5.2), (0, .5, 4.3, 5.2)):
         box(at_ - h, at_ + h, -F - .034, -F, z0, z1, dark)
         for a, b, c, d in ((-h - .1, -h, z0 - .1, z1 + .1), (h, h + .1, z0 - .1, z1 + .1), (-h, h, z1, z1 + .1), (-h - .16, h + .16, z0 - .12, z0), (-.03, .03, z0, z1), (-h, h, (z0 + z1) / 2 - .025, (z0 + z1) / 2 + .025)): box(at_ + a, at_ + b, -F - .08, -F, c, d, trim)
         for s in (-1, 1): box(at_ + s * (h - .13) - .13, at_ + s * (h - .13) + .13, -F - .04, -F, z0, z1, material('curtain', (.62, .55, .40)))
     box(-.5, .5, -F - .05, -F, .2, 2.25, blue); box(-.62, -.5, -F - .09, -F, .1, 2.37, trim); box(.5, .62, -F - .09, -F, .1, 2.37, trim); box(-.62, .62, -F - .09, -F, 2.25, 2.37, trim); box(-.85, .85, -F - .75, -F, -.4, .1, stone)
-    n = 28; add([(.38 * math.cos(i * 2 * math.pi / n), -F - .06, 5.35 + .38 * math.sin(i * 2 * math.pi / n)) for i in range(n)], [tuple(range(n))], trim); add([(.30 * math.cos(i * 2 * math.pi / n), -F - .07, 5.35 + .30 * math.sin(i * 2 * math.pi / n)) for i in range(n)], [tuple(range(n))], dark); box(-.3, .3, -F - .085, -F - .06, 5.335, 5.365, trim); box(-.015, .015, -F - .085, -F - .06, 5.05, 5.65, trim)
-    box(2.9, 3.5, 1.2, 1.8, 3.6, 6.1, brick); box(2.84, 3.56, 1.14, 1.86, 6.1, 6.24, brick); box(3.05, 3.35, 1.35, 1.65, 6.24, 6.46, brick)
+    n = 28; add([(.38 * math.cos(i * 2 * math.pi / n), -F - .06, 5.35 + UP + .38 * math.sin(i * 2 * math.pi / n)) for i in range(n)], [tuple(range(n))], trim); add([(.30 * math.cos(i * 2 * math.pi / n), -F - .07, 5.35 + UP + .30 * math.sin(i * 2 * math.pi / n)) for i in range(n)], [tuple(range(n))], dark); box(-.3, .3, -F - .085, -F - .06, 5.335 + UP, 5.365 + UP, trim); box(-.015, .015, -F - .085, -F - .06, 5.05 + UP, 5.65 + UP, trim)
+    box(2.9, 3.5, 1.2, 1.8, 3.6 + UP, 6.1 + UP, brick); box(2.84, 3.56, 1.14, 1.86, 6.1 + UP, 6.24 + UP, brick); box(3.05, 3.35, 1.35, 1.65, 6.24 + UP, 6.46 + UP, brick)
     for o in parts: o.location = at; o.rotation_euler = (0, 0, turn)
 
 def do_ridge():
@@ -192,8 +192,9 @@ def do_lawn():
 def do_join():
     from PIL import Image
     H = 1024; sheet = np.zeros((H, W, 4), np.float32); y = 0; gap = 32
+    before = Image.open(os.path.join(OUT, 'meadow.webp')).convert('RGBA'); drawn = lambda name: os.path.exists(os.path.join(TMP, name + '.png'))   # What has not been drawn again stays as it was.
     for name, h in ROWS.items():
-        a = np.asarray(Image.open(os.path.join(TMP, name + '.png')).convert('RGBA').resize((W, h), Image.LANCZOS), np.float32) / 255; al = a[..., 3:]
+        a = np.asarray(Image.open(os.path.join(TMP, name + '.png')).convert('RGBA').resize((W, h), Image.LANCZOS) if drawn(name) else before.crop((0, y + gap, W, y + gap + h)), np.float32) / 255; al = a[..., 3:]
         # Where there is nothing the colour of what is nearest goes on, so that no edge turns dark from afar.
         c = a[..., :3].copy(); known = al[..., 0] > .5
         for _ in range(40):
@@ -202,6 +203,6 @@ def do_join():
         c[~known] = c[al[..., 0] > .5].mean(0); block = np.concatenate([c, al], 2); top, bottom = np.repeat(block[:1], gap, 0), np.repeat(block[-1:], gap, 0); top[..., 3] = 0
         sheet[y:y + gap] = top; sheet[y + gap:y + gap + h] = block; sheet[y + gap + h:y + 2 * gap + h][:max(0, H - y - gap - h)] = bottom[:max(0, H - y - gap - h)]; print(name, 'from', y + gap, 'to', y + gap + h); y += h + 2 * gap - (24 if name != 'grass' else 0)
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'meadow.webp'), quality=88, method=6, exact=True)
-    Image.open(os.path.join(TMP, 'lawn.png')).convert('RGB').resize((1024, 1024)).save(os.path.join(OUT, 'lawn.webp'), quality=80, method=6)
+    if drawn('lawn'): Image.open(os.path.join(TMP, 'lawn.png')).convert('RGB').resize((1024, 1024)).save(os.path.join(OUT, 'lawn.webp'), quality=80, method=6)
 
 for w in WHAT: globals()['do_' + w]()

@@ -14,7 +14,7 @@ export interface MessageSpec {
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'cellar' | 'corridor' | 'school';
+  floor: 'house' | 'upper' | 'cellar' | 'corridor' | 'school';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -27,10 +27,10 @@ const N = Math.PI, E = Math.PI / 2, W = -E;
 
 export const MESSAGES = {
   hall: { zone: 'hills', how: 'torch', says: 'msgCount', then: 'msgWrong', from: [0, -2.8], floor: 'house', yaw: E, y: 1.42, width: 1.1, ink: 'pencil' },
-  stairs: { zone: 'hills', how: 'torch', says: 'msgNobody', then: 'msgTold', from: [2.9, -4.4], floor: 'house', yaw: N, y: 0.3, width: 1.7, ink: 'pencil' },
+  stairs: { zone: 'hills', how: 'torch', says: 'msgNobody', then: 'msgTold', from: [2, -4.4], floor: 'house', yaw: N, y: 0.3, width: 1.7, ink: 'pencil' },
   cellar: { zone: 'hills', how: 'plain', says: 'count', from: [2.2, -2], floor: 'cellar', yaw: N, y: 1.3, width: 0.8, ink: 'chalk' },
-  bedroom: { zone: 'hills', how: 'lens', says: 'msgNotHere', from: [-2, -3.2], floor: 'house', yaw: E, y: 1.45, width: 1.7, ink: 'pencil' },
-  bathroom: { zone: 'hills', how: 'lens', says: 'msgBefore', from: [2.5, -2.7], floor: 'house', yaw: W, y: 1.6, width: 1.4, ink: 'pencil', mirrored: true },
+  bedroom: { zone: 'hills', how: 'lens', says: 'msgNotHere', from: [-2, -3.2], floor: 'upper', yaw: E, y: 1.45, width: 1.7, ink: 'pencil' },
+  bathroom: { zone: 'hills', how: 'lens', says: 'msgBefore', from: [2.5, -2.7], floor: 'upper', yaw: W, y: 1.6, width: 1.4, ink: 'pencil', mirrored: true },
   /** On the front of the house, for whoever looks at it from the hill with good lenses. */
   front: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [0, 9], floor: 'house', yaw: N, y: 3.55, width: 3.4, ink: 'pencil' },
   /** By the blue door, for whoever has tried it. */

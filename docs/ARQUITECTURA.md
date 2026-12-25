@@ -52,6 +52,8 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 - `TerrainView` dibuja seis rejillas concéntricas, cada una el doble de gruesa. `TerrainCollider` usa los mismos triángulos alrededor del jugador.
 - `GrassField` coloca la hierba en la GPU leyendo las alturas de una textura.
 - La casa no es otro nivel: está en el prado, a escala real, con su sótano debajo. El terreno tiene un hueco solo donde ella lo tapa. `hills/houseSite.ts` es la única definición de sus medidas; la usan el juego, las pruebas y las herramientas de modelado.
+- Tiene dos pisos. Abajo, salón, cocina, pasillo, estudio y el pie de la escalera; arriba, rellano, dormitorio, baño y una sala larga casi vacía. `roomAt` tiene en cuenta la altura: el dormitorio y el baño están justo encima del estudio y del pie de la escalera. La escalera que sube pasa por encima de la del sótano; se pisa una rampa (`climbHeight`) y los peldaños solo se ven. `House.updateView` dibuja los muebles de arriba solo cuando pueden verse.
+- `PlayerController` comprueba con una bola lo que hay bajo los pies: en rampas así de empinadas, el controlador de Rapier a veces cree que no hay suelo.
 - En The Hills no hay nada más que la casa y la carta. `check:play --only=empty` lo comprueba.
 
 ### Puertas

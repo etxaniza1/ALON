@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
-import { HOUSE, ROOMS, WAY_ON, WINDOWS, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
+import { CLIMB, HOUSE, ROOMS, STAIRS, WAY_ON, WINDOWS, climbHeight, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
 import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
 let field: HeightField;
@@ -38,7 +38,8 @@ describe('the hills', () => {
 
 describe('the house', () => {
   it('knows its rooms, and its cellar from its garden', () => {
-    for (const [id, [x0, x1, z0, z1]] of Object.entries(ROOMS)) expect(roomAt((x0 + x1) / 2, id === 'cellar' ? -1 : 1, (z0 + z1) / 2)).toBe(id);
+    const upstairs = ['landing', 'bedroom', 'bathroom', 'long', 'climb'];
+    for (const [id, [x0, x1, z0, z1]] of Object.entries(ROOMS)) expect(roomAt((x0 + x1) / 2, id === 'cellar' ? -1 : upstairs.includes(id) ? HOUSE.upper + 1 : id === 'stairs' ? 0 : 1, id === 'long' || id === 'hall' ? (z0 + z1) / 2 + 0.01 : (z0 + z1) / 2)).toBe(id);
     expect(roomAt(0, 1, 5)).toBeNull();
     expect(roomAt(0, 0, 18)).toBeNull();
   });
@@ -53,11 +54,22 @@ describe('the house', () => {
     expect(roomAt(WAY_ON.x + 0.05, HOUSE.cellar + 0.5, WAY_ON.z)).toBe('cellar');
   });
 
+  it('has a way up over the way down, with room for a head between them', () => {
+    expect(climbHeight(STAIRS.to + 0.9)).toBe(HOUSE.floor);
+    expect(climbHeight(0.8)).toBeCloseTo(HOUSE.upper, 6);
+    expect(Math.atan((HOUSE.upper - HOUSE.floor) / (CLIMB.from - CLIMB.to))).toBeLessThan((45 * Math.PI) / 180);
+    for (let x = 1; x < 5.1; x += 0.05) {
+      expect(Math.max(HOUSE.floor - 0.25, climbHeight(x) - 0.36) - rampHeight(x)).toBeGreaterThan(2);
+      expect(roomAt(x, climbHeight(x) + 0.05, -4.4)).toBe('climb');
+      expect(roomAt(x, rampHeight(x) + 0.05, -4.4)).toBe('stairs');
+    }
+  });
+
   it('has windows clear of its corners and under its eaves', () => {
     for (const w of WINDOWS) {
       const long = w.side === 'front' || w.side === 'back' ? HOUSE.x : w.at > 0 ? HOUSE.front : -HOUSE.back;
       expect(Math.abs(w.at) + w.half).toBeLessThan(long - 0.4);
-      expect(w.y1).toBeLessThan(HOUSE.ceiling);
+      expect(w.y1).toBeLessThan(w.y0 > HOUSE.upper ? HOUSE.upperTop : HOUSE.ceiling);
     }
   });
 });

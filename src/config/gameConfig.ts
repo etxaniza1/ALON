@@ -14,6 +14,11 @@ export const CONFIG = {
     airControl: 1.6,
     jumpSpeed: 4.3,
     gravity: 12.5,
+    /** Air under the feet that still counts as standing: that left by the steepest stairs, and that opened in a step by whoever runs down them. */
+    footing: 0.09,
+    keepFooting: 0.18,
+    /** How fast the feet find the floor when they stand still over it. */
+    settle: 0.6,
     /** Metres between one foot and the other. They are those of the body's own movements, so that no foot slides. */
     stride: { stroll: 0.595, walk: 0.9, run: 1.62, crouch: 0.6 },
     /** Slower than walking: a thumb that barely pushes. */
