@@ -3,7 +3,7 @@ import type { Collider } from '@dimforge/rapier3d-compat';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
-import type { QualityProfile } from '../../config/quality.ts';
+import { QUALITY, type QualityProfile } from '../../config/quality.ts';
 import type { Observer } from '../../entities/Entity.ts';
 import { Stalker, type StalkerServices } from '../../entities/sun/Stalker.ts';
 import { smoothstep } from '../../core/math.ts';
@@ -52,6 +52,7 @@ export class ForestZone implements Zone {
   onBuilt: () => Promise<void> = () => Promise.resolve();
   stalker: Stalker | null = null;
   private readonly s: ForestServices;
+  private sizes: QualityProfile['forest'];
   private near: [{ trunk: Many; crown: Many }, { trunk: Many; crown: Many }] | null = null;
   private far: { trunk: Many; crown: Many } | null = null;
   private ferns: Many | null = null;
@@ -61,7 +62,13 @@ export class ForestZone implements Zone {
   private readonly dummy = new Object3D();
   private job: Promise<boolean> | null = null;
 
-  constructor(s: ForestServices) { this.s = s; }
+  constructor(s: ForestServices) { this.s = s; this.sizes = s.quality.forest; }
+
+  setQuality(profile: QualityProfile): void {
+    this.sizes = profile.forest;
+    seen.value = this.sizes.reach;
+    this.cell = '';
+  }
 
   prepare(): Promise<boolean> {
     if (this.ready) return Promise.resolve(true);
@@ -79,7 +86,7 @@ export class ForestZone implements Zone {
   }
 
   private build(): void {
-    const { assets, physics, quality } = this.s, bark = createBark(assets.texture('bark')), leaves = createLeaves(assets.texture('branch'), false);
+    const { assets, physics } = this.s, most = QUALITY.high.forest, bark = createBark(assets.texture('bark')), leaves = createLeaves(assets.texture('branch'), false);
     this.root.position.y = this.climb.position.y = LAB_Y;
     const stairs = assets.mesh('lab', 'climb').clone();
     stairs.material = createStairs();
@@ -95,8 +102,9 @@ export class ForestZone implements Zone {
     physics.addMesh(land.attributes.position!.array as Float32Array, Uint32Array.from(land.index!.array), this.root.position);
     this.root.add(ground);
 
-    seen.value = quality.forest.reach;
-    const close = Math.ceil((Math.PI * (quality.forest.near + ROW) ** 2) / ROW ** 2) + 8, all = Math.ceil((Math.PI * (quality.forest.reach + ROW) ** 2) / ROW ** 2) + 8;
+    // Room for as much as there can ever be: how much of it is drawn can change at any moment.
+    seen.value = this.sizes.reach;
+    const close = Math.ceil((Math.PI * (most.near + ROW) ** 2) / ROW ** 2) + 8, all = Math.ceil((Math.PI * (most.reach + ROW) ** 2) / ROW ** 2) + 8;
     const kind = (k: 0 | 1): { trunk: Many; crown: Many } => { const g = pine(k, 1); return { trunk: new Many(g.trunk, bark, close, true), crown: new Many(g.crown, leaves, close, false) }; }, g = farPine(1);
     this.near = [kind(0), kind(1)];
     this.far = { trunk: new Many(g.trunk, bark, all, true), crown: new Many(g.crown, leaves, all, false) };
@@ -113,7 +121,7 @@ export class ForestZone implements Zone {
 
   /** The ground, for as far as can be seen from the last place before the wood is the same again. */
   private land(): BufferGeometry {
-    const far = SPAN / 2 + this.s.quality.forest.reach + 8, lines = (at: number, ...exact: number[]): number[] => {
+    const far = SPAN / 2 + QUALITY.high.forest.reach + 8, lines = (at: number, ...exact: number[]): number[] => {
       const all: number[] = [...exact];
       for (let v = -far; v <= far; v += 4) if (!exact.some((e) => Math.abs(at + v - e) < 1)) all.push(at + v);
       return all.sort((a, b) => a - b);
@@ -134,12 +142,12 @@ export class ForestZone implements Zone {
 
   /** What stands around a point: drawn, and in the way. */
   private plant(x: number, z: number): void {
-    const { near, far, ferns, dummy } = this, { forest } = this.s.quality;
+    const { near, far, ferns, dummy, sizes } = this;
     if (!near || !far || !ferns) return;
     const cx = MOUTH.x + (rowOf(x) + 0.5) * ROW, cz = MOUTH.z + (lineOf(z) + 0.5) * ROW, every = [near[0].trunk, near[0].crown, near[1].trunk, near[1].crown, far.trunk, far.crown];
     for (const m of every) m.begin();
-    for (const t of treesNear(cx, cz, forest.reach)) {
-      const close = Math.hypot(t.x - cx, t.z - cz) < forest.near, kind = close ? near[t.kind] : far;
+    for (const t of treesNear(cx, cz, sizes.reach)) {
+      const close = Math.hypot(t.x - cx, t.z - cz) < sizes.near, kind = close ? near[t.kind] : far;
       dummy.position.set(t.x, GROUND + swell(t.x, t.z), t.z);
       dummy.rotation.set(0, t.yaw, 0);
       dummy.scale.set(t.r, t.tall, t.r);
@@ -157,13 +165,13 @@ export class ForestZone implements Zone {
 
   /** Ferns, in the damp. */
   private sow(cx: number, cz: number): void {
-    const { ferns, dummy } = this, n = Math.ceil(this.s.quality.forest.ferns / ROW);
+    const { ferns, dummy } = this, n = Math.ceil(this.sizes.ferns / ROW);
     if (!ferns) return;
     ferns.begin();
     for (let i = rowOf(cx) - n; i <= rowOf(cx) + n; i++) for (let j = lineOf(cz) - n; j <= lineOf(cz) + n; j++) for (let k = 0; k < 9; k++) {
       const a = ((i % ROWS) + ROWS) % ROWS, b = ((j % ROWS) + ROWS) % ROWS, r = (q: number): number => { const s = Math.sin(a * 41.3 + b * 17.9 + k * 131.7 + q * 7.7) * 43758.5453; return s - Math.floor(s); };
       const x = MOUTH.x + (i + r(1)) * ROW, z = MOUTH.z + (j + r(2)) * ROW, u = ((a + r(1)) / ROWS) * Math.PI * 2, v = ((b + r(2)) / ROWS) * Math.PI * 2, damp = 0.5 + 0.28 * Math.sin(3 * u + 2 * v) + 0.22 * Math.sin(5 * v - 4 * u + 1);
-      if (r(3) > damp * damp * 0.85 || Math.hypot(x - cx, z - cz) > this.s.quality.forest.ferns) continue;
+      if (r(3) > damp * damp * 0.85 || Math.hypot(x - cx, z - cz) > this.sizes.ferns) continue;
       if (Math.abs(x - nearest(MOUTH.x, x)) < 1.9 && z - nearest(MOUTH.z, z) > -5.2 && z - nearest(MOUTH.z, z) < 2.5) continue;
       dummy.position.set(x, GROUND + swell(x, z) - 0.02, z);
       dummy.rotation.set(0, r(4) * 6.28, 0);

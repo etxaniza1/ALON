@@ -37,7 +37,7 @@ Un mundo nuevo añade los suyos a `TRACE_IDS`.
 ## Fases
 
 1. The Hills (el despertar, el prado y una sola casa), y las siete herramientas (hecho).
-2. Dos zonas nuevas, por encargo del autor (2026-12-25): la que hay bajo el sótano, tras la puerta azul, y un bosque con algo dentro. Sin empezar: falta que el autor decida qué son. Mientras, tras la puerta azul hay un tramo de pasillo que acaba en una pared.
+2. Dos zonas nuevas, por encargo del autor (2026-12-25): un laboratorio abandonado bajo el sótano, tras la puerta azul, y un bosque con alguien dentro, al que se sube desde él (hecho).
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.
 5. The Inbetween, The Unwritten, The Goodnight y The Broadcast.

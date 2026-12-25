@@ -485,6 +485,7 @@ export class Game {
       this.renderer.setMaxPixelRatio(q.maxPixelRatio);
       this.sun.setShadowSize(q.shadowSize);
       this.hills.setQuality(q);
+      this.forest.setQuality(q);
     }
   }
 

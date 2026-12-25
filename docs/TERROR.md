@@ -94,11 +94,32 @@ El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve 
 - Tiene que venir por el aire, hacia el jugador y por delante (`Thrown.meets`). Por la espalda no lo para.
 - Vuelve más deprisa de lo que vino, y del revés, como todo lo que sale de un espejo.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
-- Todavía no hay nadie en el juego que lance nada, así que de momento el jugador no puede usarlo.
+- Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
+
+## El laboratorio (`src/world/lab/`)
+
+Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde dentro. La última está limpia y abierta. Nadie dice qué pasó.
+
+- Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas con el espejo rompen el cristal.
+- No hay que saber hacerlo: sin espejo, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
+- Entonces se abre la salida del fondo. Los números están en `CONFIG.trial`.
+
+## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
+
+Un bosque plantado en filas, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe siempre por dónde anda. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
+
+1. **Se asoma** tres veces por detrás de un árbol, cada vez más cerca. Nunca se le ve llegar, y se va cuando se le ha mirado un rato.
+2. **Viene**, se para y ruge.
+3. **Se arranca un rayo y lo lanza.** Con el espejo en alto y de frente, vuelve a él. Tres lo derriban.
+4. **Corre a cuatro patas y pega con la mano.** El espejo no sirve contra eso: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra.
+
+- Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
+- Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.
+- Los números están en `CONFIG.stalker`.
 
 ## Nadie
 
-No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie, salvo en el doble reflejo del baño. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
+En The Hills no hay nadie, y no se ve moverse a nadie, salvo en el doble reflejo del baño. En el laboratorio tampoco. En el bosque sí. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
 
 - **Sin escribir**: sonidos y sombras sin nadie detrás.
 - **Olvidado**: los lugares y los objetos.

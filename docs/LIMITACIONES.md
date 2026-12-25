@@ -6,7 +6,8 @@
 - **Sonido.** Está comprobado que ningún sonido sale roto, mudo o saturado, y que cada uno se lanza cuando debe. Cómo suena de verdad lo tiene que juzgar una persona.
 - **iPhone.** Safari no permite pantalla completa en páginas; la opción no aparece. No se ha probado en un iPhone real.
 - **Descarga.** Comprimido: unos 6 MB al empezar, de los que 1,7 son el motor de físicas y 1 el cuerpo del jugador, que llega con el título ya en pantalla. El pasillo y el instituto guardados (5,5 MB) ya no se descargan.
-- **Mundos.** Solo se puede jugar The Hills. Tras la puerta azul hay un tramo de pasillo que acaba en una pared: la zona que irá ahí no está hecha. El pasillo largo, el aula y el instituto existen, guardados. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
+- **Mundos.** Se puede jugar The Hills, el laboratorio y el bosque. Del bosque no se sale a ninguna otra parte: solo se vuelve. El pasillo largo, el aula y el instituto existen, guardados. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
+- **Laboratorio y bosque.** Probados jugando con las comprobaciones, no por una persona. No se han medido en un móvil real: en calidad baja el bosque dibuja unos 350.000 triángulos, menos que el prado. La dificultad de quien hay en el bosque está puesta a ojo. Los pies de esa figura no se adaptan a la cuesta.
 - **Instituto (guardado).** La hierba del patio no se mueve con el viento, y el jugador no proyecta sombra en ella.
 - **Manos.** Sujetan las siete herramientas, pero los dedos no se mueven al usarlas: no aprietan el botón ni dan cuerda. Al abrir una puerta con algo en la mano, el brazo no se estira.
 - **Pies en cuesta.** El cuerpo sigue la altura del suelo bajo el jugador, no la de cada pie: en una ladera, uno puede quedar algo hundido en la hierba.
@@ -16,4 +17,4 @@
 - **Sombras.** En calidad baja las hay, pero solo cerca del jugador.
 - **Ctrl+W.** Un navegador en ventana no deja que una página use esa combinación. En pantalla completa, Chrome y Edge sí la ceden al juego, y Ctrl sirve para agacharse. En ventana, y siempre en Firefox y Safari, se usa C, y si se pulsa Ctrl+W jugando el navegador pregunta antes de cerrar.
 - **Doble reflejo del baño.** Con el espejo de mano en alto y el del baño detrás, la habitación se dibuja dos veces más, un fotograma sí y otro no. No se ha medido en un móvil real.
-- **El espejo cambiado.** Devuelve lo que le lancen, pero todavía no hay nadie que lance nada: está probado con objetos lanzados por las comprobaciones. Lo lanzado no abre puertas ni rompe nada, y no se guarda al salir. El sonido de la escena y del disparo se ha medido, no se ha escuchado.
+- **El espejo cambiado.** Lo lanzado no abre puertas y no se guarda al salir. El sonido de la escena y de lo devuelto se ha medido, no se ha escuchado.
