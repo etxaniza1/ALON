@@ -1,17 +1,29 @@
-import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
+import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 
 /** Every row ends in the same bright air, long before the trees do. */
 const AIR = /* glsl */ `
   uniform vec3 uHaze; uniform float uSeen;
   vec3 woodAir(vec3 c, float d) { return mix(c, uHaze * 1.12, 0.94 * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
+/** Who is about, and what it does to a wood: where (x, z), how far round, and how much of it. */
+export const scorch: { value: Vector4 } = { value: new Vector4(0, 0, 12, 0) };
+const HEAT = /* glsl */ `
+  uniform vec4 uScorch;
+  // 1 where all of it has gone to charcoal. y: the edge, still going.
+  vec2 scorched(vec3 at) {
+    if (uScorch.w <= 0.01) return vec2(0.0);
+    float d = distance(at.xz, uScorch.xy) + (vnoise(at.xz * 0.9 + at.y * 0.7) - 0.5) * 5.0 + (vnoise(at.xz * 5.0 + at.y * 4.0) - 0.5) * 1.6, r = uScorch.z * uScorch.w;
+    float k = 1.0 - smoothstep(r * 0.55, r, d);
+    return vec2(k, smoothstep(0.3, 0.5, k) * smoothstep(0.75, 0.55, k));
+  }`;
 /** How far the trees go, for all of it. */
 export const seen: { value: number } = { value: 110 };
 
 type Edit = (s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, IUniform> }) => void;
-const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit): MeshLambertMaterial => {
+/** `dry`: what has become of its colour `c`, of brightness `l`. */
+const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit, dry = ''): MeshLambertMaterial => {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uSeen: seen }, own);
+    Object.assign(s.uniforms, shared, { uSeen: seen, uScorch: scorch }, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -21,9 +33,16 @@ const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>
         #endif
         vWorld = (modelMatrix * standing).xyz; }`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${GLSL_NOISE} ${AIR}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${GLSL_NOISE} ${AIR} ${HEAT}`)
       .replace('#include <opaque_fragment>', 'outgoingLight = woodAir(outgoingLight, distance(vWorld, cameraPosition));\n#include <opaque_fragment>');
     edit(s);
+    if (dry) s.fragmentShader = s.fragmentShader
+      .replace('#include <lights_lambert_fragment>', `vec2 heat = scorched(vWorld);
+        { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)), n = vnoise(vWorld.xz * 0.35) * 0.6 + vnoise(vWorld.xz * 2.7 + vWorld.y * 2.0) * 0.4; ${dry}
+          diffuseColor.rgb = mix(c, vec3(0.028, 0.024, 0.021) * (0.5 + 1.1 * vnoise(vWorld.xz * 13.0 + vWorld.y * 11.0)), heat.x * 0.94); }
+        #include <lights_lambert_fragment>`)
+      .replace('outgoingLight = woodAir(', 'outgoingLight += vec3(1.3, 0.3, 0.04) * heat.y * smoothstep(0.62, 0.9, vnoise(vWorld.xz * 23.0 + vWorld.y * 19.0)) * smoothstep(0.35, 0.7, vnoise(vWorld.xz * 2.1 + vWorld.y * 1.7)) * (0.7 + 0.3 * sin(uTime * 3.0 + vWorld.x * 4.0));\noutgoingLight = woodAir(')
+      .replace('#include <common>', '#include <common>\nuniform float uTime;');
   };
   m.customProgramCacheKey = () => `wood-${key}`;
   return m;
@@ -50,8 +69,16 @@ export const createLitter = (needles: Texture, leaves: Texture): MeshLambertMate
     lie = mix(lie, green * vec3(1.0, 0.88, 1.0), moss * 0.8);
     // Under water, and as far up the bank as it has been.
     float mud = smoothstep(0.25, 0.75, vKind.w + (vnoise(p * 1.6) - 0.5) * 0.35);
-    diffuseColor.rgb = mix(lie, vec3(0.05, 0.04, 0.026) * (0.7 + 0.6 * vnoise(p * 9.0)), mud * 0.92);`);
-});
+    diffuseColor.rgb = mix(lie, vec3(0.05, 0.04, 0.026) * (0.7 + 0.6 * vnoise(p * 9.0)), mud * 0.92);
+    // Nothing has fallen on it for a long time: bare earth, open in plates, and worst of all round what is left of the pond.
+    float bare = max(moss, mud) * (1.0 - smoothstep(9.0, 24.0, d)), open_ = 0.0;
+    if (bare > 0.01) {
+      vec2 q = p * 3.4 + 0.9 * vec2(vnoise(p * 2.3), vnoise(p * 2.7 + 9.0)) + 0.25 * vnoise(p * 11.0), c0 = floor(q); float a = 9.0, b = 9.0;
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 o = c0 + vec2(float(i), float(j)); float e = distance(q, o + 0.15 + 0.7 * vec2(hash12(o), hash12(o + 31.7))); if (e < a) { b = a; a = e; } else b = min(b, e); }
+      open_ = smoothstep(0.075 * (0.3 + 1.1 * vnoise(p * 1.9 + 5.0)), 0.0, b - a) * smoothstep(0.35, 0.8, bare);
+    }`);
+}, `c = mix(vec3(0.66, 0.53, 0.35), vec3(0.42, 0.30, 0.185), n) * (0.2 + l * 3.3);
+  c = mix(c, mix(vec3(0.44, 0.37, 0.28), vec3(0.33, 0.265, 0.195), vnoise(p * 3.0)) * (0.85 + 0.3 * vnoise(p * 31.0)), max(moss * 0.8, mud)); c *= 1.0 - 0.8 * open_;`);
 
 export type Bark = 'pine' | 'oak' | 'birch' | 'dead';
 const SKIN: Record<Bark, string> = {
@@ -97,9 +124,18 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
           normal = normalize(abs(det) * normal - sign(det) * ${{ pine: '0.035', oak: '0.05', birch: '0.008', dead: '0.025' }[kind]} * near * (hx * r1 + hy * r2));
         }
       }`);
-});
+}, `vec3 pale = vec3(${{ pine: '0.60, 0.50, 0.40', oak: '0.52, 0.45, 0.37', birch: '0.56, 0.53, 0.47', dead: '0.60, 0.55, 0.47' }[kind]}); c = mix(vec3(l), pale * l * 2.1, 0.75);
+  // Fire has been up one side of some of them, once.
+  float once = smoothstep(0.55, 0.8, vnoise(vWorld.xz * 0.13 + 7.0)) * smoothstep(2.8, 0.2, vUp + 1.6 * vnoise(vOn * vec2(7.0, 3.0))); c = mix(c, vec3(0.03, 0.026, 0.023) * (0.6 + bark.a), once * 0.85); if (vBurnt > 0.5) c = mix(c, diffuseColor.rgb, smoothstep(0.06, 0.03, l));`);
 
 export type Leaf = 'crown' | 'needles' | 'fern' | 'plant';
+/** Each has its own way of drying: to leather, to rust, to straw. A few have not finished. */
+const DRY: Record<Leaf, string> = {
+  crown: 'c = mix(mix(vec3(0.50, 0.40, 0.26), vec3(0.34, 0.225, 0.135), n), vec3(0.58, 0.50, 0.32), smoothstep(0.7, 1.0, vTone) * 0.7) * (0.14 + l * 2.8); c = mix(c, vec3(0.30, 0.29, 0.17) * (0.2 + l * 2.6), smoothstep(0.22, 0.05, vTone) * 0.7);',
+  needles: 'c = mix(vec3(0.40, 0.27, 0.165), vec3(0.32, 0.275, 0.19), smoothstep(0.3, 0.7, vTone)) * (0.16 + l * 3.4);',
+  fern: 'c = mix(vec3(0.40, 0.26, 0.145), vec3(0.52, 0.39, 0.23), vTone) * (0.12 + l * 3.0);',
+  plant: 'c = mix(vec3(0.68, 0.56, 0.36), vec3(0.50, 0.38, 0.22), vTone) * (0.16 + l * 2.4);',
+};
 /** Boughs, ferns and flowers: cut out of a picture, moved by the air, and lit through. */
 export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
   map.colorSpace = SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
@@ -130,7 +166,10 @@ export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         { vec3 toEye = normalize(cameraPosition - vWorld); vec3 sun = directionalLights[0].direction; vec3 eyeWay = normalize((viewMatrix * vec4(-toEye, 0.0)).xyz);
           reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * ${kind === 'crown' ? '0.24' : '0.16'} * (0.4 + pow(max(0.0, dot(eyeWay, sun)), 3.0)); }`);
-  });
+    // Half of them are down already.
+    if (kind === 'crown') s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'if (vnoise(vLeaf.xz * 1.3 + vLeaf.y * 1.1) * 0.65 + vnoise(vLeaf.zy * 3.1 + vLeaf.x) * 0.35 > 0.56) discard;\n#include <alphatest_fragment>').replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;');
+    if (kind === 'crown') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = position + tone * 17.0;');
+  }, DRY[kind]);
 };
 
 /** Stone, sawn wood, mushrooms: a colour of their own, and moss on whatever looks up. */
@@ -147,7 +186,7 @@ export const createSolid = (): MeshLambertMaterial => wood('solid', new MeshLamb
     float lichen = smoothstep(0.62, 0.7, vnoise(q.xz * 1.7 + q.y) * 0.7 + 0.3 * grain) * vTint.a; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.44, 0.33), lichen * 0.45);
     float moss = smoothstep(0.3, 0.62, vN.y * 0.75 + (vnoise(q.xz * 1.1 + 3.0) - 0.4) * 0.8) * vTint.a;
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.08, 0.018), vec3(0.13, 0.19, 0.035), vnoise(vAt.xz * 19.0)), moss * 0.9);`);
-});
+}, 'c = mix(c, vec3(0.58, 0.50, 0.39) * l * 2.2, 0.8);');
 
 /** Still, dark, and full of whatever stands round it. */
 export const createWater = (): MeshLambertMaterial => wood('water', new MeshLambertMaterial({ transparent: true, depthWrite: false }), {}, (s) => {
@@ -161,9 +200,9 @@ export const createWater = (): MeshLambertMaterial => wood('water', new MeshLamb
         // The trunks on the other side, the crowns over them, and what is left of the sky.
         float a = atan(r.z, r.x), h = r.y / max(0.05, length(r.xz)), trunks = smoothstep(0.52, 0.7, vnoise(vec2(a * 26.0, 0.5)) * 0.75 + vnoise(vec2(a * 71.0, 4.5)) * 0.35), leaf = vnoise(vec2(a * 17.0, h * 7.0)) * 0.6 + vnoise(vec2(a * 43.0, h * 19.0)) * 0.4;
         vec3 sky = mix(uHaze, uHaze * vec3(0.62, 0.8, 1.05), smoothstep(0.2, 1.4, h)), seenIn = mix(sky, vec3(0.05, 0.04, 0.03), trunks * smoothstep(0.75, 0.35, h));
-        seenIn = mix(seenIn, vec3(0.045, 0.075, 0.025), smoothstep(0.42, 0.56, leaf + 0.22 - 0.24 * smoothstep(0.7, 2.6, h)) * smoothstep(0.22, 0.5, h));
+        seenIn = mix(seenIn, vec3(0.12, 0.085, 0.045), smoothstep(0.42, 0.56, leaf + 0.22 - 0.24 * smoothstep(0.7, 2.6, h)) * smoothstep(0.22, 0.5, h));
         float f = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(-eye, n)), 4.0), light = dot(directionalLights[0].color, vec3(0.33)) * 0.3;
-        outgoingLight = mix(vec3(0.016, 0.02, 0.011), seenIn * min(1.0, 0.35 + light), f); diffuseColor.a = mix(0.72, 1.0, f) * smoothstep(0.0, 0.16, vDeep + 0.05 * (vnoise(p * 3.0) - 0.5)); }
+        outgoingLight = mix(vec3(0.035, 0.027, 0.016), seenIn * min(1.0, 0.35 + light), f); diffuseColor.a = mix(0.72, 1.0, f) * smoothstep(0.0, 0.16, vDeep + 0.05 * (vnoise(p * 3.0) - 0.5)); }
       outgoingLight = woodAir(`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = diffuseColor.a;');
 });
 
@@ -177,7 +216,7 @@ export const createStairs = (): MeshLambertMaterial => wood('stairs', new MeshLa
       diffuseColor.rgb = vTint * (0.8 + 0.26 * vnoise(q * 1.7) + 0.14 * (vnoise(q * 23.0) - 0.5)) * mix(0.82, 1.0, smoothstep(0.5, 0.485, board)) * mix(vec3(1.0), vec3(0.6, 0.55, 0.45), smoothstep(0.55, 0.9, run) * 0.7);
       // What grows and what falls gets in as far as the light does.
       float in_ = smoothstep(0.45, 0.85, vSky), bits = vnoise(q * 34.0) * 0.5 + vnoise(q * 9.0) * 0.5;
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.11, 0.03), in_ * smoothstep(0.52, 0.72, vnoise(q * 2.3) * 0.7 + 0.3 * vnoise(q * 13.0)) * 0.8);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.055), in_ * smoothstep(0.52, 0.72, vnoise(q * 2.3) * 0.7 + 0.3 * vnoise(q * 13.0)) * 0.8);
       if (vN.y > 0.6) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.105, 0.045) * (0.5 + bits), smoothstep(0.06, 0.8, vSky) * smoothstep(0.2, 0.5, bits + 0.2 * vSky) * 0.9);`)
     .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
       reflectedLight.directDiffuse *= smoothstep(0.32, 0.4, vSky);

@@ -1,7 +1,9 @@
-import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
 import { CONFIG } from '../config/gameConfig.ts';
 import { damp } from '../core/math.ts';
 import { SUN_DIRECTION, shared } from './shared.ts';
+
+const CLEAR = shared.uHaze.value.clone(), PARCHED = new Color(0.8, 0.7, 0.54);
 
 /** Drawn first, always centred on the camera. Clouds come from the offline panorama. */
 export class SkyDome {
@@ -14,6 +16,8 @@ export class SkyDome {
   private readonly sun = { value: SUN_DIRECTION.clone() };
   /** x: it hangs somewhere it should not be, and no cloud covers it. y: it has a face. z: how far its head is tilted. */
   private readonly sunIs = { value: new Vector3() };
+  /** How much of the blue the heat has taken. */
+  private readonly parched = { value: 0 };
   private pace = 1;
   private paceTarget = 1;
   private hold = 0;
@@ -25,7 +29,7 @@ export class SkyDome {
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze },
+      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uParched: this.parched },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -35,7 +39,7 @@ export class SkyDome {
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
         uniform sampler2D uClouds, uFace;
-        uniform float uDrift, uHeldAt;
+        uniform float uDrift, uHeldAt, uParched;
         uniform vec4 uHeld;
         uniform vec3 uSun, uSunIs, uSunDirection, uHaze;
         vec2 clouds(vec2 uv) {
@@ -68,7 +72,8 @@ export class SkyDome {
           vec4 face = texture2D(uFace, clamp(on * 0.5 + 0.5, 0.0, 1.0));
           face.a *= uSunIs.y * step(0.0, dot(d, uSun)) * step(max(abs(on.x), abs(on.y)), 1.0);
           sky = mix(sky, mix(vec3(dot(pow(face.rgb, vec3(2.2)), vec3(0.3, 0.6, 0.1))), pow(face.rgb, vec3(2.2)), 0.72) * vec3(1.2, 1.24, 1.3), face.a);
-          gl_FragColor = vec4(sky, 1.0);
+          vec3 white = mix(uHaze * 1.12, mix(vec3(0.6, 0.62, 0.6), sky, 0.22), smoothstep(0.0, 0.7, h));
+          gl_FragColor = vec4(mix(sky, white, uParched * (1.0 - face.a)), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -96,6 +101,10 @@ export class SkyDome {
   get sunAt(): Vector3 { return this.sun.value; }
   set face(on: boolean) { this.sunIs.value.y = on ? 1 : 0; }
   get face(): boolean { return this.sunIs.value.y > 0; }
+
+  /** Over the wood it is white with heat, and so is the air under it. */
+  get dry(): boolean { return this.parched.value > 0; }
+  set dry(on: boolean) { this.parched.value = on ? 1 : 0; shared.uHaze.value.copy(on ? PARCHED : CLEAR); }
 
   /** `wind` 0 freezes the sky as well. */
   update(dt: number, wind: number): void {

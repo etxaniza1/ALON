@@ -28,6 +28,8 @@ Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`
 
 Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, y hojas en las puntas.
 
+El bosque está **seco**, por elección del autor (2026-12-25): hojas de cuero, paja, tierra agrietada, una charca a medio secar y un cielo blanco de calor, a plena luz. Las texturas siguen siendo las verdes; cómo se seca cada una está en `DRY` y en el argumento `dry` de cada material (`src/rendering/forestMaterial.ts`).
+
 ## Paisaje
 
 Lo que se ve por las ventanas del pasillo y del instituto (la colina con la casa, las colinas del fondo, la hierba de debajo) son imágenes propias hechas en Blender con `tools/blender/meadow.py`. `src/rendering/meadow.ts` pone cada una a su distancia, así que se separan entre sí al andar, y encima va el mismo cielo que en The Hills. Las medidas están en `src/config/meadow.ts`: si cambian, hay que cambiarlas también en el programa de Blender y volver a hacer las imágenes.

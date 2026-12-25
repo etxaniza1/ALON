@@ -1,7 +1,7 @@
 import { Color, DirectionalLight, HemisphereLight, Scene, Vector3 } from 'three';
 import { SUN_DIRECTION } from './shared.ts';
 
-const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(1, 0.9, 0.72), sky: new Color(0.62, 0.78, 1), ground: new Color(0.36, 0.33, 0.26) };
+const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(1, 0.86, 0.62), sky: new Color(0.93, 0.87, 0.76), ground: new Color(0.48, 0.38, 0.24) };
 
 /** Sun and sky light, with one shadow map that travels with the player. */
 export class SunLight {

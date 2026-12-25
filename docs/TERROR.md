@@ -106,7 +106,7 @@ Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde den
 
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
 
-Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe siempre por dónde anda. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
+Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe siempre por dónde anda. Todo se vuelve carbón a su alrededor, con el borde todavía encendido, y se apaga cuando se va (`scorch`): menos cuando solo se asoma. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
 
 0. **No está.** Hasta que se llevan unos tres minutos y 190 m andados (`CONFIG.stalker.calm`) no hay nadie. La luz viene de lejos y gira despacio; algunos pinos tienen una mano quemada en la corteza, y tres veces se oye algo.
 1. **Se asoma** tres veces por detrás de un árbol, cada vez más cerca. Nunca se le ve llegar, y se va cuando se le ha mirado un rato.
