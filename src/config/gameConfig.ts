@@ -31,24 +31,36 @@ export const CONFIG = {
     /** Chance per second that a permitted event is allowed to begin, once the quiet is over. */
     pressure: 0.06,
   },
-  /** The sun through the windows of the house. Angles in degrees. */
+  /** The sun through the windows of the house. Angles in degrees, times in seconds. */
   windowSun: {
     /** From the middle of its face to the rim, and to the tips of the rays. */
     disc: 4,
     rays: 5.95,
-    /** Where it hangs: never lower or higher than this. */
+    /** How high it looks in: never lower or higher than this. */
     low: 5.3,
-    high: 28,
-    /** Beside the bar in the middle of the window, as a share of half its width; and how far its frame comes down. */
-    aside: 0.45,
+    high: 14,
+    /** What the frame hides of the opening, in metres. */
     frame: 0.06,
-    /** How long the face lasts once it is looked at, and at the most while it is only somewhere on the screen. */
-    looked: 0.13,
-    glimpsed: 0.55,
-    /** Looked at: this near the middle of the view. */
-    gaze: 20,
-    /** Out of sight for this long, it has a face again. */
-    again: 45,
+    /** An empty window is on the screen for this long before anybody looks in. */
+    settle: 2.2,
+    /** It comes from a side at least this far from where the player is looking, or from either after staring this long. */
+    blind: 15,
+    stare: 5,
+    /** How long it takes to lean in, how far past the edge its middle gets, and how far its head is tilted. */
+    slide: 0.4,
+    lean: 1.6,
+    tilt: 13,
+    /**
+     * Seconds of seeing all of it straight ahead that turn it into the sun. Less of it, or further from the middle
+     * of the view, counts for less: at `sharp` degrees about a third, and never under `dull` while it is on the screen.
+     */
+    seen: 0.09,
+    sharp: 14,
+    dull: 0.04,
+    /** Out of that room for this long, it goes. */
+    left: 3,
+    /** Once it has been seen, it stays away for something in this range. */
+    again: [40, 90] as const,
   },
   /** What the changed mirror can do: held down it takes in what it reflects, let go it gives it back. Seconds, metres and kilograms. */
   giveBack: {

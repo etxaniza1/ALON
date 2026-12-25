@@ -45,12 +45,14 @@ Fuera del director, una vez por partida, suena a lo lejos un timbre al que le fa
 
 ## El sol de las ventanas (`src/horror/WindowSun.ts`)
 
-Visto por una ventana desde dentro de la casa, el sol tiene cara. En cuanto se mira, es un sol. No lo decide el director: pasa siempre.
+Al mirar por una ventana desde dentro de la casa no hay nadie. Después una cara se asoma desde detrás del marco, por el lado que el jugador no está mirando. En cuanto la ve de verdad, es el sol. No lo decide el director: pasa siempre.
 
-- Mientras nadie lo ve, espera detrás de la ventana del frente o del este más cercana, más bajo de lo que le toca. La luz y las sombras no cambian. Nunca se mueve a la vista.
-- La cara dura 0,13 s desde que queda cerca del centro de la vista, y como mucho 0,55 s si solo está en un borde de la pantalla. El cambio es de un fotograma al siguiente.
-- Vuelve a tener cara tras 45 s sin verlo. Fuera de la casa está en su sitio y no la tiene nunca.
-- Con «Evitar momentos visuales intensos», sin cara.
+- **Primero, la ventana vacía.** Tiene que haber estado en pantalla 2,2 s. Entonces espera a que un lado quede a más de 15° de donde se mira, y sale por ese. Si el jugador se queda mirándola fijamente, sale a los 5 s.
+- **Se asoma en 0,4 s**, con la cabeza ladeada, y solo cuando ese lado está en pantalla. Se queda pegada al marco aunque el jugador se mueva.
+- **Verla de verdad** es un cálculo: qué parte del disco se ve por el cristal y a qué distancia está del centro de la vista. De frente dura una o dos décimas; por el rabillo del ojo, segundos. El cambio es de un fotograma al siguiente, en el mismo sitio.
+- Se va cuando nadie la mira y tarda entre 40 y 90 s en volver.
+- Sirve cualquier ventana de `WINDOWS`, de cualquier piso. La luz y las sombras no cambian. Fuera de la casa el sol está en su sitio.
+- Con «Evitar momentos visuales intensos», no se asoma nadie.
 
 Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textures/sun.webp`.
 
