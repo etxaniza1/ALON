@@ -34,7 +34,7 @@ import { pip } from '../rendering/pip.ts';
 import { Reflection } from '../rendering/Reflection.ts';
 import { Renderer } from '../rendering/Renderer.ts';
 import { setMeadow } from '../rendering/meadow.ts';
-import { SUN_DIRECTION, shared } from '../rendering/shared.ts';
+import { SUN_DIRECTION, setNight, shared } from '../rendering/shared.ts';
 import { SkyDome } from '../rendering/SkyDome.ts';
 import { SunLight } from '../rendering/SunLight.ts';
 import { SaveSystem } from '../save/SaveSystem.ts';
@@ -372,7 +372,7 @@ export class Game {
     if (!this.body) { this.jester.met = true; return; }
     this.gift = new Gift({
       scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools,
-      zone: () => this.world.current, done: () => this.receive(),
+      zone: () => this.world.current, lids: (open) => this.hud.setEyelids(open), done: () => this.receive(),
     }, this.jester, this.body);
     this.jester.onMet = () => this.meet();
     // They may have gone on from where they were before he got here.
@@ -404,7 +404,7 @@ export class Game {
   private give(to: boolean): void {
     this.given = to;
     this.tools.change(to);
-    if (this.body) this.body.mark.value = to ? 1 : 0;
+    if (this.body) this.body.ink.spade.value = this.body.ink.tattoo.value = to ? 1 : 0;
     if (this.jester) this.jester.met = to || !this.gift;
   }
 
@@ -420,7 +420,7 @@ export class Game {
     const { body, player, rig, station } = this;
     if (!body) return;
     const seat = station && station.o.zoom === undefined ? station.position : null, eye = this.renderer.camera.position;
-    const waking = this.opening?.time ?? null, floor = waking === null ? rig.floor(player) : player.position.y - 0.05;
+    const waking = this.opening?.time ?? this.gift?.waking ?? null, floor = waking === null ? rig.floor(player) : player.position.y - (this.opening ? 0.05 : 0);
     this.world.current.lightAt(this.bodyAt.set(eye.x, floor + 0.9, eye.z), this.bodyLight);
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
     body.light.indoors.value = damp(body.light.indoors.value, this.outdoors ? this.world.enclosure : 1, 8, dt);
@@ -954,6 +954,8 @@ export class Game {
       this.physics.step(dt || STEP);
       this.time += dt;
       rig.update(dt, player, this.settings);
+      this.gift!.look(this.renderer.camera);
+      this.renderer.camera.getWorldDirection(rig.forward);
       return;
     }
     if (this.mode === 'reading') {
@@ -1061,7 +1063,7 @@ export class Game {
     this.recover(dt);
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
-    this.windowSun.update(dt, c);
+    if (!this.dark) this.windowSun.update(dt, c);
     this.thrown.update(dt, this.world.current, this.observer, this.guard);
     this.jester?.update(dt, this.tools.held === 'mirror' ? this.tools.mirror : null, this.world.current);
     this.director.update(dt, c);
@@ -1069,6 +1071,20 @@ export class Game {
     this.trail.update(dt, p.feet.x, p.feet.y, p.feet.z, this.rig.yaw);
     this.sinceSave += dt;
     if (this.sinceSave > CONFIG.save.autosave) { this.sinceSave = 0; this.store(); }
+  }
+
+  /** Since they met him there is no day over the hills, until there is a sun again. */
+  private get dark(): boolean {
+    if (this.world.current.id !== 'hills' || this.mode === 'title') return false;
+    return this.gift?.on ? this.gift.night : this.given && !this.forest.stalker?.over;
+  }
+  private darken(): void {
+    const night = this.dark ? 1 : 0;
+    if (night === shared.uNight.value) return;
+    setNight(night);
+    this.sun.darken(night);
+    this.hills.night = night;
+    this.windowSun.reset();
   }
 
   private draw(dt: number): void {
@@ -1083,9 +1099,10 @@ export class Game {
     shared.uWindTravel.value.y += dt * wind * 1.15;
     shared.uWindStrength.value = wind;
     this.sky.update(dt, wind);
+    this.darken();
     this.updateBody(dt);
-    this.tools.update(dt, (this.mode === 'play' || this.mode === 'cinema') && !this.station?.o.zoom);
-    this.reflection.update(zone.id === 'hills' && this.body?.group.visible ? this.rig : null, this.renderer, zone);
+    this.tools.update(dt, (this.mode === 'play' || (this.mode === 'cinema' && !this.gift?.lying)) && !this.station?.o.zoom);
+    this.reflection.update(zone.id === 'hills' && this.body?.group.visible && !this.renderer.empty ? this.rig : null, this.renderer, zone);
     if (zone.id === 'hills') this.way.update(dt, this.mode === 'title' ? eye : this.player.feet, (p, out) => this.hills.lightAt(p, out));
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);
     const ground = this.mode === 'title' || this.opening ? eye : this.player.position;

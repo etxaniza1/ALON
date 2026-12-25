@@ -6,6 +6,10 @@ export const MAX_BLOBS = 26;
 /** Direction towards the sun. The model baker and the cloud panorama use the same one. */
 export const SUN_DIRECTION = new Vector3(0.42, 0.74, 0.52).normalize();
 
+/** How much is left of each thing when the sky is dark: what comes from all of it, the air far away, and the day in a house. */
+export const NIGHT = { sky: 0.02, air: 0.005, house: 0.02 } as const;
+const DAY = new Color(0.42, 0.66, 0.93);
+
 /**
  * Uniforms every outdoor material shares, updated once per frame.
  * They are passed by reference, so writing `.value` here reaches all of them.
@@ -16,7 +20,9 @@ export const shared = {
   uWindTravel: { value: new Vector2() },
   uWindStrength: { value: 1 },
   uSunDirection: { value: SUN_DIRECTION },
-  uHaze: { value: new Color(0.42, 0.66, 0.93) },
+  uHaze: { value: DAY.clone() },
+  /** 1 when there is nothing in the sky, not even the day. */
+  uNight: { value: 0 },
   uHazeDensity: { value: 0.00034 },
   uCloudShade: { value: 0.42 },
   uPlayer: { value: new Vector3() },
@@ -31,6 +37,13 @@ export const shared = {
   uTorchAt: { value: new Vector3() },
   uTorchTo: { value: new Vector3(0, 0, -1) },
   uTorch: { value: 0 },
+};
+
+/** Day or night, all at once. */
+export const setNight = (night: number): void => {
+  if (night === shared.uNight.value) return;
+  shared.uNight.value = night;
+  shared.uHaze.value.copy(DAY).multiplyScalar(1 + (NIGHT.air - 1) * night);
 };
 
 /** A soft cone from the hand. Materials that light themselves add it to their own light. */

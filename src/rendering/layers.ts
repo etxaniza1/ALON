@@ -8,3 +8,5 @@ export const BODY_LAYER = 5;
 export const HEAD_LAYER = 6;
 /** Who is only in a reflection of a reflection. No other eye is ever given it. */
 export const TWICE_LAYER = 7;
+/** What there still is where there is nothing: him, and what he holds. Their own body and what lights it, too. */
+export const VOID_LAYER = 8;

@@ -3,8 +3,10 @@ import { START } from '../world/hills/HeightField.ts';
 import type { HeightField } from '../world/hills/HeightField.ts';
 import { lerp, smoothstep } from '../core/math.ts';
 
+type Keys = readonly (readonly [number, number, number, number, number])[];
+
 /** Keyframes: seconds, eye height above the ground, pitch, yaw offset, roll. */
-const KEYS: readonly (readonly [number, number, number, number, number])[] = [
+const KEYS: Keys = [
   [0, 0.2, 1.12, 0.35, 0.16],
   [5.6, 0.2, 1.12, 0.35, 0.16],
   [9.2, 0.21, 0.92, -0.16, -0.06],
@@ -44,11 +46,32 @@ const along = (keys: readonly (readonly [number, number])[], time: number): numb
   return sum / 5;
 };
 
+/** Between the last of these that is past and the next. */
+export const lidsAt = (lids: readonly (readonly [number, number])[], time: number): number => {
+  for (let i = 1; i < lids.length; i++) {
+    const [t1, v1] = lids[i]!, [t0, v0] = lids[i - 1]!;
+    if (time < t1) return lerp(v0, v1, smoothstep(t0, t1, time));
+  }
+  return 1;
+};
+
+const euler = new Euler(0, 0, 0, 'YXZ');
+/** The eyes of somebody who gets up from lying on their back, to stand at `x`, `z` facing `yaw`. The body has its own way of doing it, and these go with it. */
+export const getUp = (camera: PerspectiveCamera, keys: Keys, time: number, x: number, z: number, yaw: number, ground: (x: number, z: number) => number): void => {
+  let i = 1;
+  while (i < keys.length - 1 && time > keys[i]![0]) i++;
+  const a = keys[i - 1]!, b = keys[i]!, k = smoothstep(a[0], b[0], time), breath = Math.sin(time * 1.5) * 0.004, back = along(BACK, time);
+  const at = { x: x + Math.sin(yaw) * back, z: z + Math.cos(yaw) * back };
+  camera.position.set(at.x, ground(at.x, at.z) + lerp(a[1], b[1], k) + along(LIFT, time) + breath, at.z);
+  euler.set(lerp(a[2], b[2], k) + breath, yaw + lerp(a[3], b[3], k), lerp(a[4], b[4], k));
+  camera.quaternion.setFromEuler(euler);
+  camera.updateMatrixWorld();
+};
+
 /** Waking up. Drives the camera until the player is standing, then hands over. */
 export class Opening {
   time = 0;
   readonly duration = KEYS[KEYS.length - 1]![0];
-  private readonly euler = new Euler(0, 0, 0, 'YXZ');
   private readonly field: HeightField;
 
   constructor(field: HeightField) {
@@ -63,25 +86,10 @@ export class Opening {
     this.time = Math.max(this.time, this.duration);
   }
 
-  get eyelids(): number {
-    for (let i = 1; i < LIDS.length; i++) {
-      const [t1, v1] = LIDS[i]!, [t0, v0] = LIDS[i - 1]!;
-      if (this.time < t1) return lerp(v0, v1, smoothstep(t0, t1, this.time));
-    }
-    return 1;
-  }
+  get eyelids(): number { return lidsAt(LIDS, this.time); }
 
   update(dt: number, camera: PerspectiveCamera): void {
     this.time += dt;
-    let i = 1;
-    while (i < KEYS.length - 1 && this.time > KEYS[i]![0]) i++;
-    const a = KEYS[i - 1]!, b = KEYS[i]!, k = smoothstep(a[0], b[0], this.time);
-    const breath = Math.sin(this.time * 1.5) * 0.004;
-    const back = along(BACK, this.time);
-    const x = START.x + Math.sin(START_YAW) * back, z = START.z + Math.cos(START_YAW) * back;
-    camera.position.set(x, this.field.height(x, z) + lerp(a[1], b[1], k) + along(LIFT, this.time) + breath, z);
-    this.euler.set(lerp(a[2], b[2], k) + breath, START_YAW + lerp(a[3], b[3], k), lerp(a[4], b[4], k));
-    camera.quaternion.setFromEuler(this.euler);
-    camera.updateMatrixWorld();
+    getUp(camera, KEYS, this.time, START.x, START.z, START_YAW, (x, z) => this.field.height(x, z));
   }
 }

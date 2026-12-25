@@ -15,13 +15,20 @@ export const LINES = {
   nobody: { file: 'voice/gift_nobody.mp3', caption: 'sayNobody' },
   who: { file: 'voice/gift_who.mp3', caption: 'sayWho' },
   twice: { file: 'voice/gift_twice.mp3', caption: 'sayTwice', him: true },
-  there: { file: 'voice/gift_there.mp3', caption: 'sayThere' },
-  wrong: { file: 'voice/gift_wrong.mp3', caption: 'sayWrong', him: true },
+  dark: { file: 'voice/gift_dark.mp3', caption: 'sayDark' },
+  listens: { file: 'voice/gift_listens.mp3', caption: 'sayListens', him: true },
+  why: { file: 'voice/gift_why.mp3', caption: 'sayWhy' },
+  called: { file: 'voice/gift_called.mp3', caption: 'sayCalled', him: true },
+  caller: { file: 'voice/gift_caller.mp3', caption: 'sayCaller' },
+  wants: { file: 'voice/gift_wants.mp3', caption: 'sayWants', him: true },
+  empty: { file: 'voice/gift_empty.mp3', caption: 'sayEmpty' },
+  others: { file: 'voice/gift_others.mp3', caption: 'sayOthers', him: true },
   card: { file: 'voice/gift_card.mp3', caption: 'sayCard', him: true },
   forgot: { file: 'voice/gift_forgot.mp3', caption: 'sayForgot' },
   other: { file: 'voice/gift_other.mp3', caption: 'sayOther', him: true },
   done: { file: 'voice/gift_done.mp3', caption: 'sayDone' },
   give: { file: 'voice/gift_give.mp3', caption: 'sayGive', him: true },
+  wake: { file: 'voice/gift_wake.mp3', caption: 'sayWake', him: true },
 } as const satisfies Record<string, { file: string; caption: StringId; him?: true }>;
 export type LineId = keyof typeof LINES;
 

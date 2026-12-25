@@ -73,17 +73,21 @@ Para añadir uno al director: un fichero en `src/horror/events/` que implemente 
 
 ## La escena del baño
 
-La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
+La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
 
-1. Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
-2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira.
-3. Baja el espejo y se gira otra vez de golpe. No hay nadie, pero en el cristal hay una pica de tinta, que se corre, cae al suelo y hace un charco (`src/cinema/Pour.ts`). Él sube del charco girando, encogido y cubierto de tinta; abre los brazos, la tinta le escurre, y lo último son los ojos. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
-4. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. Él se inclina y la sopla: la tinta deja el papel y va a la cara del jugador; la carta arde (`src/cinema/Card.ts`).
-5. En el espejo se ve la tinta correr bajo el ojo y recogerse en una pica pequeña. Él dice la última frase, el espejo sube entre los dos, y ya no está. El espejo de mano es otro.
+1. En el cristal dentro del cristal, él se asoma por un lado, saluda moviendo los dedos y mira a los ojos (`Jester.lurk`). Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
+2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira. Dura poco más de un segundo.
+3. Baja el espejo y se gira otra vez de golpe. No hay nadie, ni en la habitación ni en el cristal. Cuando ha dado tiempo a comprobarlo, él salta del espejo de la pared a su cara, y todo se vuelve negro (encargo del autor, 2026-12-25).
+4. No queda nada: ni baño, ni suelo, ni ruido. El protagonista se vuelve y no hay nadie. Lo oye a su espalda: está cabeza abajo, muy cerca y con un dedo en los labios, y se da la vuelta. Cuando le preguntan quién es, hace una reverencia entera, con un pie atrás, y desde abajo levanta la vista. Hablan de por qué está aquí el protagonista; las frases están en `config/voice.ts` y ninguna explica nada.
+5. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. Él se inclina y la sopla: la tinta deja el papel y va a la mano derecha del jugador, que la ha levantado delante de los ojos; la carta arde (`src/cinema/Card.ts`).
+6. En el dorso de la mano, la tinta corre y se recoge en una pica pequeña, sobre el nudillo del índice, donde empieza el dedo. De ella sale una línea hasta el centro de la mano, y allí se dibuja un aro con un rombo y tres líneas hacia los otros nudillos, que no llegan. Esos tres están vacíos a propósito, por encargo del autor: aún no hay nada en ellos. El espejo de mano gira y es otro. Él le cubre los ojos con la mano.
+7. El protagonista despierta en el suelo del baño. Fuera es de noche. Se levanta, y ahí acaba (`WAKING`; las cámaras son las del despertar del principio, en `player/Opening.ts`).
 
+- El negro es una capa de dibujo (`VOID_LAYER`): la cámara y el espejo de mano solo ven esa y el cuerpo del protagonista. Nadie se mueve del baño.
+- Desde la escena, en The Hills no hay sol ni día: cielo negro, y dentro de la casa solo lámparas. Dura hasta que se vence al sol del bosque, que es quien falta en el cielo (`Game.dark`, `NIGHT` en `rendering/shared.ts`). Mientras tanto no se asoma nadie a las ventanas.
 - El bufón no se ríe ni enseña los dientes sin hablar. Cada frase tiene su postura y su cara (`acts` en `config/gift.ts`; cómo es cada una, en `entities/jester/acting.ts`). Lo que siente el protagonista se le ve en los espejos (`feels`).
 - Es obligatoria: sin ella la llave no abre la puerta azul, que solo se puede probar. Las dos pistas son una pica pequeña dibujada en esa puerta y otra junto al espejo del baño. Nadie dice qué significan.
-- Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido los giros y los acercamientos son cortes.
+- Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido los giros y los acercamientos son cortes, y con él o con los momentos intensos evitados no hay salto: se hace el negro y ya está.
 - Se puede pausar. Solo se puede saltar si ya se ha visto en otra partida. Si se sale a mitad, se repite.
 - Después él sigue apareciendo de vez en cuando en el doble reflejo, y se va en cuanto se le ve.
 

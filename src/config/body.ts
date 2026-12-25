@@ -1,7 +1,13 @@
+/** The back of the right hand, in metres from the wrist: to its outer side, and towards the fingers. From the first finger to the last. */
+export const HAND = {
+  knuckles: [[-0.0315, 0.0655], [-0.0102, 0.069], [0.0132, 0.066], [0.034, 0.06]],
+  middle: [0.0005, 0.034],
+  /** A spade from its middle to its tip, and how far round the middle it is drawn. */
+  spade: 0.0085, ring: 0.0125,
+} as const;
+
 /** How the player's body moves with them. Metres, seconds and radians. */
 export const BODY = {
-  /** Where the mark goes, under an eye, before anything has moved: metres, and from its middle to its tip. */
-  mark: { at: [-0.041, 1.4835], tall: 0.0068 },
   /** Before anything has moved, too: the height of the brows. */
   brow: 1.5395,
   /** Between one blink and the next, at the least and at the most, and how long it takes. */

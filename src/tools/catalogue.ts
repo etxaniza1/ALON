@@ -52,6 +52,11 @@ export const GRIPS: Record<ToolId | 'print', Grip> = {
   eraser: { at: [0.001, 0.015, 0.017], palm: [-0.15, -1, 0], fingers: [-1, 0.15, -0.25], bends: [[0.72, 0.955, 0.592], [0.79, 0.705, 0.437], [0.765, 0.705, 0.437], [0.4, 0.59, 0.366]], thumb: [0.1, -0.5, 0.15, 0.6] },
   print: { at: [-0.02, -0.036, -0.005], palm: [0, 0, 1], fingers: [0.75, 0.65, 0], bends: [[-0.12, 0.08, 0.05], [0.035, 0.205, 0.127], [0.33, 0.05, 0.031], [0.27, 0.14, 0.087]], thumb: [-0.75, -0.09, 0.9, 0.4] },
 };
+/** The right hand on its own, the back of it to the eyes: up, and from where it comes. A little closed, as nobody holds it quite straight. */
+export const BARE: { at: Hold['at']; turn: Hold['turn']; from: Hold['at']; turned: Hold['turn']; grip: Grip } = {
+  at: [0.05, -0.064, -0.3], turn: [-0.12, 0.1, 0.12], from: [0.16, -0.36, -0.2], turned: [-0.9, 0.5, -0.3],
+  grip: { at: [0, 0, 0], palm: [0, 0, -1], fingers: [0, 1, 0], bends: [[0.22, 0.3, 0.18], [0.3, 0.38, 0.22], [0.36, 0.42, 0.25], [0.34, 0.4, 0.24]], thumb: [0.35, -0.55, 0.05, 0.1] },
+};
 /** A chair, by the sides of its back, and where it is while it is carried. */
 export const BURDEN: { hold: Hold; right: Grip; left: Grip } = {
   hold: { at: [0, -0.96, -0.74], turn: [0.04, Math.PI, 0.03] },
