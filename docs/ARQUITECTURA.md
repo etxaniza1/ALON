@@ -78,7 +78,8 @@ Las puertas del fondo dan a dos tramos de escalera (`CLIMB`) que suben a un bosq
 - El suelo se pisa y se dibuja con los mismos triángulos, uno cada 4 m. Los sitios especiales están siempre en la copia más cercana del bosque (`Places.settle`).
 - Solo tienen colisión los troncos de alrededor (`CONFIG.forest`), que se mueven con el jugador.
 - `Trail` enciende y apaga los rayos; `ember` y `ash` (`forestMaterial.ts`) dicen a todos los materiales dónde arde algo y dónde está ya quemado. Mientras el sol no se ha levantado, `ForestZone.led` le dice a `Stalker` de dónde viene la luz y cuánta queda.
-- La luz no viene del cielo. `Stalker.light` dice de dónde y cuánta, y `SunLight.aim` orienta con ella las sombras. En el cielo no hay sol (`sky.hang`) mientras él esté.
+- La luz no viene del cielo. `Stalker.light` dice de dónde y cuánta, y `SunLight.aim` orienta con ella las sombras. En el cielo no hay sol (`sky.hang`) mientras él esté. `Stalker.air` es de qué color deja el cielo, el aire y la luz que rebota (`SkyDome.stain`).
+- Las tres fases son una tabla, `CONFIG.stalker.phases`, y todo se acerca poco a poco a lo que toca. La cara quemada (`worn.webp`) es la misma pintura punto por punto, así que el material mezcla las dos (`createSunSkin`, `Worn`). La boca y la cabeza se mueven encima de la animación (`Stalker.pose`); la boca, con `Speech.his`.
 - `check:play --only=wood,woodplaces,woodtrail,woodfight,woodhurt` lo recorre y lo juega. `npm run shots -- wood_elder` y las demás `wood_*` lo enseñan.
 
 ### Lo de antes, guardado: el pasillo y el instituto

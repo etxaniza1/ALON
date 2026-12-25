@@ -24,7 +24,7 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 ## Quien hay en el bosque
 
-Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las doce animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
+Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las doce animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills, y la de la última fase (`public/textures/forest/worn.webp`), otra generada a partir de esa y llevada a los mismos ojos, boca y rayos.
 
 Las texturas del bosque (`public/textures/forest/`: cortezas de 1024×2048, agujas, helechos, zarzas, hierbas y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, con las curvas suavizadas de cerca. Los bordes de agujas y hierbas se suavizan con `alphaToCoverage`.
 
@@ -41,7 +41,7 @@ Las nubes son un panorama propio calculado una vez (`tools/sky`). El azul lo pin
 `src/audio/library.ts` sintetiza todo al arrancar, con varias tomas por sonido. La única grabación es la voz.
 
 - La cara del sol (`public/textures/sun.webp`) es una imagen generada con ElevenLabs (`gpt-image-2.5-sunburst`) a partir de una descripción escrita, recortada sobre transparente. Sirven para ella las mismas condiciones que para la voz.
-- La voz del protagonista (`public/voice/`) está generada con ElevenLabs: modelo `eleven_v4`, voz «Lip» (`DGqQmo441r9TwJq0migX`), siempre la misma. La del bufón es «Callum» (`N2lVS1w4EtoT3dr4eOWO`), con el mismo modelo; sus frases y las que el protagonista le dice son `gift_*.mp3`. Se hizo con el plan gratuito, que obliga a poner «elevenlabs.io» en el título (está en la pantalla de inicio) y no permite uso comercial. Para vender el juego hay que volver a generarla con un plan de pago.
+- La voz del protagonista (`public/voice/`) está generada con ElevenLabs: modelo `eleven_v4`, voz «Lip» (`DGqQmo441r9TwJq0migX`), siempre la misma. La del bufón es «Callum» (`N2lVS1w4EtoT3dr4eOWO`), con el mismo modelo; sus frases y las que el protagonista le dice son `gift_*.mp3`. La del sol del bosque es «Bill» (`pqHfZKP75CvOlQylNhV4`), y la que habla una vez por su boca, «Chris» (`iP95p4xoKVk53GoZ742B`): son `sun_*.mp3`. En la segunda fase se le suman su misma voz más grave y una octava por debajo; en la tercera, más capas, un temblor y un eco que llega antes que la palabra (hecho con ffmpeg). Se hizo con el plan gratuito, que obliga a poner «elevenlabs.io» en el título (está en la pantalla de inicio) y no permite uso comercial. Para vender el juego hay que volver a generarla con un plan de pago.
 
 - Cuatro buses: exterior, interior, cuerpo del jugador y directo.
 - Dentro, el exterior llega apagado; una puerta abierta deja pasar parte.

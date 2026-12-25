@@ -73,7 +73,7 @@ Para añadir uno al director: un fichero en `src/horror/events/` que implemente 
 
 ## La escena del baño
 
-La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
+La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Con el sol del bosque, es lo único del juego en lo que alguien habla con el jugador.
 
 1. Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
 2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira.
@@ -110,13 +110,24 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 
 0. **No está, y no sale por casualidad.** Por el bosque hay doce rayos suyos clavados en el suelo (`TRAIL` en `layout.ts`, `Trail.ts`). Solo arde uno, y es lo único con color. Al llegar a él se apaga, y se enciende otro más adentro, a la vista desde el anterior; la luz del bosque viene de ese rayo, así que las sombras también lo señalan. Con cada uno queda menos día. Quien no los siga no encuentra a nadie, tampoco en el claro. Por encargo del autor (2026-12-25): algo tiene que llevar hasta él.
 1. **Está sentado** en un claro quemado, de espaldas a quien llega, con todos los troncos tumbados hacia fuera. Nadie lo ve aparecer. A menos de 9,5 m (`CONFIG.stalker.wakes`) lo oye: levanta la cabeza, la vuelve del todo sin mover el cuerpo y se pone de pie. Vuelve el día.
-2. **Ruge.** Si se le pierde de vista, vuelve al rato por detrás de un árbol.
-3. **Se arranca un rayo y lo lanza.** Con el espejo en alto y de frente, vuelve a él. Tres lo derriban.
-4. **Corre a cuatro patas y pega con la mano.** El espejo no sirve contra eso: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra.
+2. **Habla, lanza y pega**, y es tres cosas distintas, una detrás de otra. Por encargo del autor (2026-12-25): tres fases, de menos a más *creepypasta*, con palabras. Pasa de una a otra cada dos rayos que le devuelven (`each`); seis lo derriban.
+
+| Fase | Cómo es | Qué hace | Qué queda de luz |
+| --- | --- | --- | --- |
+| Primera | La cara pintada de siempre, dorada | Escucha, se presenta, dice «Catch» y juega: solo lanza, despacio, y si uno se acerca se aparta. No toca a nadie | La de siempre |
+| Segunda | La cara se agrieta y el cuerpo se le hace carbón, con brasas debajo | Ruge, corre a cuatro patas y pega con la mano, además de lanzar | Cielo de incendio |
+| Tercera | Quemada del todo: ceniza, dos huecos negros con un punto blanco, demasiados dientes. Más alto | Lo mismo, más deprisa y a veces dos rayos seguidos. No se le ve moverse, solo haberse movido (`still`), corre más si nadie lo mira (`unseen`), y a ratos lleva la cabeza mal puesta | Casi ninguna |
+
+- Entre una y otra **se deja caer**, encogido, y dice lo que no iba a decir. Mientras, no se le puede hacer nada, y se le puede mirar de cerca: la última frase la dice levantando la cara. En la segunda caída alguien contesta «Present.» por su boca con otra voz, que no viene de ningún sitio.
+- El espejo devuelve los rayos, puesto en alto y de frente. Contra la mano no sirve: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
+- Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
+- Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
+- «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón.
+- Sus frases (`sun*` en `config/voice.ts`) cuentan que hubo tres antes, que alguien leyó un nombre en voz alta, que otro mira a través de él y que el uno de la carta no es quien lee. No dicen quién, ni por qué. No se añaden otras sin preguntar.
 
 - Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
 - Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.
-- Cuántos rayos se han apagado, y si él se ha levantado ya, se guarda. Una vez levantado no vuelve a sentarse.
+- Cuántos rayos se han apagado, si él se ha levantado ya y cuántos ha recibido (y con eso la fase) se guarda. Una vez levantado no vuelve a sentarse.
 - Los números están en `CONFIG.stalker` y `CONFIG.trail`.
 
 ### Lo que se encuentra en el bosque
