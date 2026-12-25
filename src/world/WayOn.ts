@@ -1,4 +1,4 @@
-import { Group, Mesh, Vector3, type BufferGeometry, type Color } from 'three';
+import { BufferAttribute, Group, Mesh, PlaneGeometry, Vector3, type BufferGeometry, type Color } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
 import type { StringId } from '../config/strings.ts';
@@ -28,19 +28,39 @@ export const KEY_SPOTS = [
   { x: 3.35, z: 0.84, floor: HOUSE.cellar, yaw: -0.9, place: 'cellar' },
 ] as const;
 
+/** Where the passage stops for now, seen from the blue door: just short of where it is cut off. */
+const STOP = { x: LEGS.lead.to[0] + 0.05, lamp: { x: LEGS.lead.from[0] - 2.4, y: LEGS.lead.h - 0.22 } } as const;
+
+/** A wall across the passage, papered like the rest, with the light the last lamp throws on it. */
+const wallAcross = (): PlaneGeometry => {
+  const { h, w, from: [, z] } = LEGS.lead, g = new PlaneGeometry(w * 2 + 0.02, h, 10, 18).rotateY(Math.PI / 2).translate(STOP.x, h / 2, z);
+  const p = g.attributes.position as BufferAttribute, light = new Float32Array(p.count * 4), look = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) {
+    // As it was baked into the walls beside it: what comes straight from the lamp, and what the rest gives back.
+    const dx = STOP.lamp.x - p.getX(i), d2 = dx * dx + (STOP.lamp.y - p.getY(i)) ** 2 + (z - p.getZ(i)) ** 2;
+    light[i * 4] = Math.sqrt((0.16 + (0.4 * dx) / d2 ** 1.5) / 4);
+    look[i * 4 + 2] = 1 / 255;
+  }
+  g.setAttribute('_tint', new BufferAttribute(new Float32Array(p.count * 4).fill(1), 4));
+  g.setAttribute('_misc', new BufferAttribute(look, 4));
+  g.setAttribute('_light', new BufferAttribute(light, 4));
+  return g;
+};
+
 /** 0 it is still where it was, 1 in the player's pocket, 2 it has opened the door. */
 export type KeyState = 0 | 1 | 2;
 
 /**
  * The blue door in the cellar, its key, and the bent passage behind it. The passage exists in both
  * worlds, the same to the last shadow. In its middle neither end can be seen, and that is where one
- * world is exchanged for the other: nothing fades, nothing loads, nobody is told.
+ * world is exchanged for the other: nothing fades, nothing loads, nobody is told. While there is no
+ * other world built, one simply walks on, and round the last corner there is a wall.
  */
 export class WayOn {
   readonly group = new Group();
   readonly gate: Door;
-  /** The door opens once there is somewhere for it to lead. */
-  ready: () => boolean = () => false;
+  /** The door only opens if there is somewhere for it to lead. For now that is a wall, and it is always there. */
+  ready: () => boolean = () => true;
   /** The key has changed hands. */
   onKey: () => void = () => {};
   /** Somebody turned the key and there is nothing behind the door yet. */
@@ -66,6 +86,8 @@ export class WayOn {
       m.material = material;
       group.add(m);
     }
+    group.add(new Mesh(wallAcross(), material));
+    physics.addBox(origin.x + STOP.x - 0.1, origin.y + LEGS.lead.h / 2, origin.z + LEGS.lead.from[1], 0.1, LEGS.lead.h / 2, LEGS.lead.w + 0.1);
     group.updateMatrixWorld(true);
     this.gate = new Door(group.getObjectByName('gate') as Mesh, physics, audio, s.events, { id: 'gate', along: { x: 0, z: 1 }, swing: -1.52, width: GATE.half * 2, height: GATE.h, bus: 'indoor', leaf: 0.03 });
     // On the leaf, on the side of the cellar, no higher than a child would reach.

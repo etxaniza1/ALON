@@ -16,7 +16,7 @@ export const expose = (game: Game): void => {
       },
       draw(): void { game.manual = true; game.frame(1 / 60); },
       force: (id: string): boolean => { game.context.time = game.time; return game.director.force(id, game.context); },
-      /** Behind the blue door, once it is there: `await alon.beyond()` first. */
+      /** The hall and the school of what came before, which the game itself never asks for: `await alon.beyond()` first. With them there, the blue door leads to them. */
       beyond: (): Promise<boolean> => game.corridor.prepare().then(() => game.school.prepare()),
       /** So many metres in from the blue door, `aside` to the right of the middle. */
       in(s: number, turn = 0, pitch = 0, aside = 0): void {

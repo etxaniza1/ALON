@@ -9,7 +9,7 @@
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
-| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/`, el pasillo tras la puerta azul y su aula; `school/`, el instituto tras las últimas puertas; `WayOn`, la puerta, su llave y el paso entre ambos |
+| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/` y `school/`, el pasillo y el instituto, guardados; `WayOn`, la puerta azul, su llave y el paso que hay detrás |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
 | `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
@@ -62,13 +62,21 @@ Se abren en los dos sentidos, siempre alejándose de quien la abre (`Door.away`)
 
 Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (`swept` en `tools/models/sdf.ts`), o gira sobre la esquina de la hoja si va en un marco (`leaf` en `Door`), y deja de estorbar al paso. `check:play --only=doors` mide que ninguna atraviese nada, en los dos sentidos.
 
-### Dos mundos y el paso entre ellos
+### La puerta azul, por ahora
+
+Se abre con su llave y da al primer tramo del pasillo (`gate.glb`). Tras la última esquina hay una pared empapelada con algo escrito, que pone `WayOn` (`wallAcross`). No se cambia de mundo: todo eso está en The Hills. `check:play --only=stop` lo recorre.
+
+Una zona nueva tras la puerta se une por el mismo recodo: basta con que exista y con cambiar `crossBend` y `crossing`. La pared no estorba, porque desde la mitad del recodo no se ve.
+
+### Lo de antes, guardado: el pasillo y el instituto
+
+Lo que sigue está hecho y **el juego no lo usa**. `Game` crea las dos zonas, pero nadie llama a su `prepare()`: no se descargan, no se construyen y no se puede entrar. Con `?debug`, `await alon.beyond()` las trae y todo funciona como antes; así las siguen probando `check:play` (`below`, `corridor`, `room`, `school`...) y se podrán usar para el recuerdo que quiere el autor. Una partida guardada allí continúa delante de la puerta azul.
 
 Tras la puerta azul del sótano, el pasillo de la casa sigue más de lo que cabe y acaba siendo el de un instituto. Vive 200 m por debajo, en otras coordenadas. `corridor/layout.ts` es la única definición de su planta: tramos, lámparas, puertas falsas y ventanas. La usan el juego, su material, las pruebas y las herramientas de modelado.
 
 Se pasa andando por un recodo (`WayOn`): el primer tramo existe en los dos mundos, igual hasta la última sombra. En su mitad no se ve ninguno de los dos extremos, y ahí se cambia uno por otro conservando posición, velocidad y mirada.
 
-- `gate.glb` (la puerta y el tramo doble) llega con la casa; `corridor.glb`, con el título ya en pantalla, y no se libera. Si no ha llegado, la llave no se gasta y se vuelve a pedir al probar la puerta.
+- `gate.glb` (la puerta y el tramo doble) llega con la casa; `corridor.glb`, cuando se llama a `prepare()`, y no se libera. Si no ha llegado, no se cruza.
 - La casa se convierte en instituto entre `TURNS.from` y `TURNS.to` metros andados: el material decide tira a tira del papel y baldosa a baldosa del suelo.
 - Las lámparas a partir de `FIRST_OUT` se apagan detrás de quien avanza y se encienden si vuelve.
 - `Classroom` es el aula abierta. Falta una silla, que está en el pasillo, junto a una ventana. Se lleva con las dos manos (`Toolbox.carry`), se deja donde sea y, en su pupitre, encaja y deja sentarse. Sentado y mirando al frente unos segundos, suena el timbre, los demás se levantan a la espalda y se abren las puertas del final. Hasta entonces solo ofrecen «Probar». Si se sale del pasillo sin haberla colocado, la silla vuelve a la ventana: no se puede perder.

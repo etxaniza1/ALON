@@ -5,14 +5,13 @@
 - **Paisaje de las ventanas.** Lo que se ve por las ventanas del pasillo y del instituto son imágenes a distintas distancias, no un terreno por el que se pueda andar. Es el mismo a los dos lados del edificio. En pantallas táctiles lleva la mitad de filas de hierba. No se ha medido su coste en un móvil real.
 - **Sonido.** Está comprobado que ningún sonido sale roto, mudo o saturado, y que cada uno se lanza cuando debe. Cómo suena de verdad lo tiene que juzgar una persona.
 - **iPhone.** Safari no permite pantalla completa en páginas; la opción no aparece. No se ha probado en un iPhone real.
-- **Descarga.** Comprimido: unos 6 MB al empezar, de los que 1,7 son el motor de físicas y 1 el cuerpo del jugador, que llega con el título ya en pantalla. Durante el título se descargan también el pasillo tras la puerta azul (1,5 MB) y el instituto (4 MB). Si el instituto no ha llegado cuando suena el timbre, las puertas del final se abren en cuanto llega; sin conexión siguen cerradas.
-- **Mundos.** Existen The Hills, el pasillo tras la puerta azul con su aula, y el instituto. La entrada principal del instituto está encadenada: detrás no hay nada todavía. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
-- **Instituto.** La hierba del patio no se mueve con el viento, y el jugador no proyecta sombra en ella.
+- **Descarga.** Comprimido: unos 6 MB al empezar, de los que 1,7 son el motor de físicas y 1 el cuerpo del jugador, que llega con el título ya en pantalla. El pasillo y el instituto guardados (5,5 MB) ya no se descargan.
+- **Mundos.** Solo se puede jugar The Hills. Tras la puerta azul hay un tramo de pasillo que acaba en una pared: la zona que irá ahí no está hecha. El pasillo largo, el aula y el instituto existen, guardados. Los demás de [UNIVERSO](UNIVERSO.md) no están empezados.
+- **Instituto (guardado).** La hierba del patio no se mueve con el viento, y el jugador no proyecta sombra en ella.
 - **Manos.** Sujetan las siete herramientas, pero los dedos no se mueven al usarlas: no aprietan el botón ni dan cuerda. Al abrir una puerta con algo en la mano, el brazo no se estira.
 - **Pies en cuesta.** El cuerpo sigue la altura del suelo bajo el jugador, no la de cada pie: en una ladera, uno puede quedar algo hundido en la hierba.
 - **La voz.** Se ha comprobado con reconocimiento de voz y midiendo el volumen, pero nadie la ha escuchado dentro del juego. Las bocas siguen los sonidos de cada palabra, sacados de las grabaciones con un programa de reconocimiento y no revisados de oído. Tampoco se ha escuchado la voz del bufón.
 - **Lo escrito.** Está siempre en inglés. En calidad baja la imagen de los televisores es pequeña y cuesta más leer en ella.
-- **Segundo mundo sin conexión.** Se descarga durante el título. Si no llega, la llave no abre la puerta del sótano; se vuelve a intentar cada vez que se prueba.
 - **Memoria entre partidas.** Influye en qué ocurre, en dónde están las herramientas y en la contaminación. Los recorridos se guardan, pero todavía no aparecen en el juego.
 - **Sombras.** En calidad baja las hay, pero solo cerca del jugador.
 - **Ctrl+W.** Un navegador en ventana no deja que una página use esa combinación. En pantalla completa, Chrome y Edge sí la ceden al juego, y Ctrl sirve para agacharse. En ventana, y siempre en Firefox y Safari, se usa C, y si se pulsa Ctrl+W jugando el navegador pregunta antes de cerrar.

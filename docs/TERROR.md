@@ -33,6 +33,8 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 ## Acontecimientos tras la puerta azul
 
+Del pasillo y el instituto, que están guardados: hoy no ocurre ninguno en el juego.
+
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
 | `tried_handle` | Alguien prueba, desde dentro, una puerta por la que se acaba de pasar | Andar unos segundos por el pasillo | 2 |
@@ -108,9 +110,9 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Pasillo de la casa, escalera del sótano, tres sitios tras la puerta azul y dos del instituto |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa, un marco vacío, el final del pasillo y el salón de actos; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
-| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. La pizarra del aula, bajo una ventana de la galería y junto a la entrada principal. Al final del pasillo: solo tras haber estado allí y haberse ido |
+| Con la linterna | Pasillo de la casa y escalera del sótano. Guardados: tres en el pasillo y dos en el instituto |
+| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
+| A simple vista | Sótano: una raya por cada partida empezada, una frase junto a la puerta azul y otra en la pared donde acaba el pasillo. Las demás, en lo guardado |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -134,9 +136,11 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio (arriba) | Suena 15 s, y su melodía se extiende |
 | Espejo | Casa, baño (arriba) | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
-| Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
+| Borrador | Un banco del pasillo guardado: hoy no se puede encontrar | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto
+
+Guardado: hoy no se puede entrar.
 
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
 

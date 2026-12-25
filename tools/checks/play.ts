@@ -127,7 +127,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await start(page);
     const shape = `const bad = [], all = []; for (const m of g.messages.all) { if (m.spec.zone !== g.messages.zone || m.spec.after) continue; if (!m.mesh) { bad.push(m.id + ' none'); continue; } const p = m.mesh.geometry.attributes.position; let far = 0; for (let j = 0; j < 5; j++) for (let i = 1; i < 15; i++) { const a = j * 15 + i; far = Math.max(far, Math.hypot(p.getX(a) - p.getX(a - 1), p.getZ(a) - p.getZ(a - 1)) / (m.spec.width / 14)); } all.push(m.id + ' ' + far.toFixed(2)); if (far > 2.2) bad.push(m.id + ' ' + far.toFixed(2)); } return { bad, all };`;
     const up = await run<{ bad: string[]; all: string[] }>(page, `alon.run(4); ${shape}`);
-    check('in the hills each lies on a wall, all of it', up.bad.length === 0 && up.all.length === 7, up);
+    check('in the hills each lies on a wall, all of it', up.bad.length === 0 && up.all.length === 8, up);
     // Stand in front of it, as whoever wrote it did.
     await run(page, `window.face = (id, d = 2.4, back = false) => { const m = g.messages.all.find((k) => k.id === id), { yaw } = m.spec, x = m.middle.x - Math.sin(yaw) * d, z = m.middle.z - Math.cos(yaw) * d; const to = yaw + Math.PI + (back ? Math.PI : 0); alon.go(x, z, to, 0, m.middle.y - m.spec.y + 0.05); alon.run(0.4); return m; }`);
     const t = await run<Record<string, unknown>>(page, `const T = g.tools; T.take('torch'); const m = face('hall', 0.95); alon.run(1); const dark = m.stage; T.hold('torch'); alon.run(0.8); T.use(); alon.run(1); const lit = m.stage, was = m.mesh.uuid; alon.run(80, 1 / 10); const near = m.mesh.uuid === was;
@@ -139,7 +139,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const e = await run<Record<string, unknown>>(page, `const T = g.tools; T.hold(null); alon.run(0.5); const m = face('cellar', 1.2); T.hold('eraser'); alon.run(0.8); const seen = m.stage, c = T.tools.eraser.charge; T.use(); alon.run(2.5); const gone = [m.stage, m.mesh === null, T.tools.eraser.charge]; alon.go(60, 60, 0, 0); alon.run(60, 1 / 10); return { seen, c, gone, answered: m.stage, there: m.mesh !== null }`);
     check('one that is rubbed out is answered', e.seen === 1 && JSON.stringify(e.gone) === JSON.stringify([3, true, (e.c as number) - 1]) && e.answered === 4 && e.there === true, e);
     const s = await run<Record<string, unknown>>(page, `const c = {}, d = {}; g.messages.save(c); g.messages.reset({ 'message:hall': 1 }); const next = g.messages.all.map((m) => m.stage).join(''); g.messages.restore(c); g.messages.save(d); return { next, same: JSON.stringify(c) === JSON.stringify(d), n: Object.keys(c).length }`);
-    check('they are kept, and an earlier game is remembered', s.next === '2' + '0'.repeat(18) && s.same === true && s.n === 4, s);
+    check('they are kept, and an earlier game is remembered', s.next === '2' + '0'.repeat(19) && s.same === true && s.n === 4, s);
     await page.evaluate('alon.beyond()');
     const d = await run<{ bad: string[]; all: string[] }>(page, `alon.in(14); alon.run(4); ${shape}`);
     check('and so do those behind the blue door', d.bad.length === 0 && d.all.length === 6, d);
@@ -271,6 +271,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await settled();
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
+    await page.evaluate('alon.beyond()');
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
     const r = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, place: g.world.placeAt(f), y: f.y, held: g.tools.held, key: g.way.key, gate: g.way.gate.state, lock: g.way.gate.lock }`);
     check('continues in there with the door as it was left', r.zone === 'corridor' && r.place === 'corridor:school' && Math.abs((r.y as number) + 200) < 0.1 && r.held === 'mirror' && r.key === 2 && r.gate === -1 && r.lock === null, r);
@@ -279,18 +280,35 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await settled();
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
+    await page.evaluate('window.kept = JSON.stringify(alon.game.save.resumable)');
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
+    const h = await run<Record<string, unknown>>(page, 'return { zone: g.world.current.id, place: g.world.placeAt(f), x: f.x, key: g.way.key }');
+    check('whoever left off in what has been put away goes on before the blue door', h.zone === 'hills' && h.place === 'cellar' && (h.x as number) > 0.5 && h.key === 2, h);
+    await page.evaluate('alon.beyond()');
+    await run(page, "g.restore(JSON.parse(kept), 'school'); alon.run(0.5)");
     const q = await run<Record<string, unknown>>(page, `return { zone: g.world.current.id, place: g.world.placeAt(f), turned: g.school.turned, gone: g.school.gone, open: g.corridor.last.right.isOpen, sky: g.sky.mesh.visible }`);
     check('and in the school, as it was left', q.zone === 'school' && q.place === 'school:hall' && q.turned === true && q.gone === 1 && q.open === true && q.sky === true, q);
     const k = await run<Record<string, unknown>>(page, `const c = g.save.resumable, o = JSON.parse(JSON.stringify(c)); g.restore({ ...o, zone: 'burrows', x: 9.7, y: -200, z: -1, changes: { house: 1, hatch: 1, 'tool:music': 2 } }, 'hills'); alon.run(0.5); return { zone: g.world.current.id, place: g.world.placeAt(f), key: g.way.key, music: g.tools.where('music').zone }`);
     check('a game kept from a world that is no longer there goes on in the cellar', k.zone === 'hills' && k.place === 'cellar' && k.key === 0 && k.music === 'hills', k);
   },
 
+  /** What there is behind the blue door while nothing further has been made: a passage, and the end of it. */
+  async stop(page) {
+    await start(page);
+    const r = await run<Record<string, unknown>>(page, `const go = (points) => { g.input.moveY = 1; for (const [x, z] of points) for (let i = 0; i < 200; i++) { const dx = x - f.x, dz = z - f.z; if (Math.hypot(dx, dz) < 0.2) break; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 30); } g.input.moveY = 0; alon.run(0.3); return [f.x, f.y - 3.5, f.z]; };
+      g.way.thing.use(); alon.go(2.2, -1.3, 1.57, 0, 3.55); alon.run(0.4); g.interactions.use(); alon.run(2); const open = g.way.gate.isOpen, end = go([[1.5, -1.3], [-3.35, -1.3], [-3.35, 3.9], [-9, 3.9]]); g.input.run = true; g.input.moveY = 1; alon.run(1); g.input.pressJump(); alon.run(2); g.input.reset(); const held = f.x; alon.run(2);
+      const m = g.messages.all.find((k) => k.id === 'stop'), read = m.stage, zone = g.world.current.id, place = g.world.placeAt(f), inside = g.world.enclosure; const back = go([[-3.35, 3.9], [-3.35, -1.3], [2, -1.3]]);
+      return { open, end, held, read, zone, place, inside, back, asked: performance.getEntriesByType('resource').filter((e) => /corridor|school/.test(e.name)).length }`);
+    check('the blue door opens on a passage that ends in a wall, with something written on it', r.open === true && r.zone === 'hills' && r.place === 'cellar' && r.inside === 1 && (r.held as number) < -6 && (r.held as number) > -6.75 && Math.abs((r.end as number[])[1]!) < 0.1 && r.read === 1, r);
+    check('and one can walk back out of it', Math.abs((r.back as number[])[0]! - 2) < 0.3, r.back);
+    check('the hall and the school are not even fetched', r.asked === 0, r.asked);
+  },
+
   /** Starting over, and trying the door, while what is behind it is still being fetched. */
   async slow(page) {
     await start(page);
-    const r = await run<Record<string, unknown>>(page, `g.corridor.ready = false; g.way.thing.use(); alon.go(2.2, -1.3, 1.57, 0, 3.55); alon.run(0.4); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(1); const open = g.way.gate.isOpen, key = g.way.key; let error = null; try { g.begin(); alon.run(0.5); } catch (e) { error = String(e); } return g.corridor.prepare().then((there) => ({ label, open, key, there, error, again: g.way.key }))`);
-    check('the key is not lost, and a new game can begin meanwhile', r.label === 'useKey' && r.open === false && r.key === 1 && r.there === true && r.error === null && r.again === 0, r);
+    const r = await run<Record<string, unknown>>(page, `g.way.ready = () => false; g.way.thing.use(); alon.go(2.2, -1.3, 1.57, 0, 3.55); alon.run(0.4); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(1); const open = g.way.gate.isOpen, key = g.way.key; let error = null; try { g.begin(); alon.run(0.5); } catch (e) { error = String(e); } g.way.ready = () => true; return { label, open, key, error, again: g.way.key }`);
+    check('the key is not lost, and a new game can begin meanwhile', r.label === 'useKey' && r.open === false && r.key === 1 && r.error === null && r.again === 0, r);
   },
 
   async opening(page) {

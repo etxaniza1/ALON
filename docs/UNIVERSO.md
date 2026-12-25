@@ -30,17 +30,19 @@ Al tocar un lugar o presenciar algo, un rastro empieza a extenderse a otros. Se 
 | `chairs` | Bajar al sótano, donde hay una silla pequeña | Aparecen sillas pequeñas tras la puerta azul |
 | `flowers` | Pisar la hierba de alrededor de la casa | Crecen flores tras la puerta azul |
 
-En el prado no aparece nada: The Hills es una casa y nada más. Lo que se contrae allí se nota tras la puerta azul.
+En el prado no aparece nada: The Hills es una casa y nada más. Lo que se contrae allí se notaba en el pasillo tras la puerta azul, que está guardado: mientras no haya una zona nueva, se extiende sin que se vea.
 
 Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
 ## Fases
 
-1. The Hills (el despertar, el prado y una sola casa), las siete herramientas, y el pasillo tras la puerta azul del sótano, con un aula en la que falta una silla (hecho).
-2. El instituto: vestíbulo, galería, patio con una colina, aula, comedor y salón de actos (hecho). Lo que haya tras su entrada principal, sin empezar.
+1. The Hills (el despertar, el prado y una sola casa), y las siete herramientas (hecho).
+2. Dos zonas nuevas, por encargo del autor (2026-12-25): la que hay bajo el sótano, tras la puerta azul, y un bosque con algo dentro. Sin empezar: falta que el autor decida qué son. Mientras, tras la puerta azul hay un tramo de pasillo que acaba en una pared.
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.
 5. The Inbetween, The Unwritten, The Goodnight y The Broadcast.
+
+El pasillo que se convertía en instituto, con su aula, y el instituto entero están hechos y guardados: son el prólogo, y el autor los quiere para un recuerdo corto más adelante. El juego no los pide ni los descarga ([ARQUITECTURA](ARQUITECTURA.md)).
 
 The Burrows, la primera versión del segundo mundo, se retiró a petición del autor; está en el historial, en `9bdf78d`.
 

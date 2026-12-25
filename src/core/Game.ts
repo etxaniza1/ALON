@@ -182,6 +182,7 @@ export class Game {
     this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile });
     this.world.register(this.hills);
     this.world.go('hills');
+    // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
     this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
@@ -190,8 +191,6 @@ export class Game {
     this.corridor.onWaiting = () => void this.school.prepare();
     this.way = new WayOn({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.corridor.light);
     this.way.missing = () => !this.given && this.gift !== null;
-    this.way.ready = () => this.corridor.ready;
-    this.way.onWaiting = () => void this.corridor.prepare();
     scene.add(this.way.group, this.way.thing.mesh);
 
     this.player = new PlayerController(p.physics, this.events);
@@ -273,7 +272,7 @@ export class Game {
     const mark = pip(0.075, '#1a2740', 0.62);
     mark.position.set(MIRROR.x + 0.42, MIRROR.y + 0.12, ROOMS.bathroom[2] + 0.004);
     this.hills.house.group.add(mark);
-    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.corridor.prepare().then(() => this.school.prepare())]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines()]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -635,9 +634,9 @@ export class Game {
     this.menu.hide();
     this.resetRun();
     this.hud.setFade(1, 0);
-    const further = c.zone === 'school' && (await this.corridor.prepare()) && (await this.school.prepare());
-    const below = further ? 'school' : c.zone === 'corridor' && (await this.corridor.prepare()) ? 'corridor' : 'hills';
-    this.restore(c, below);
+    // Only what has been built can be gone back to.
+    const { corridor, school } = this, further = c.zone === 'school' && corridor.ready && school.ready;
+    this.restore(c, further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
     this.enterPlay();
