@@ -31,7 +31,7 @@ export class SkyDome {
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uAir: this.air, uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uCovered: this.covered },
+      uniforms: { uAir: this.air, uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uCovered: this.covered, uNight: shared.uNight },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -41,7 +41,7 @@ export class SkyDome {
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
         uniform sampler2D uClouds, uFace;
-        uniform float uDrift, uHeldAt, uCovered;
+        uniform float uDrift, uHeldAt, uCovered, uNight;
         uniform vec4 uHeld;
         uniform vec3 uSun, uSunIs, uSunDirection, uHaze, uAir;
         vec2 clouds(vec2 uv) {
@@ -75,7 +75,10 @@ export class SkyDome {
           face.a *= uSunIs.y * step(0.0, dot(d, uSun)) * step(max(abs(on.x), abs(on.y)), 1.0);
           sky = mix(sky, mix(vec3(dot(pow(face.rgb, vec3(2.2)), vec3(0.3, 0.6, 0.1))), pow(face.rgb, vec3(2.2)), 0.72) * vec3(1.2, 1.24, 1.3), face.a);
           vec3 white = mix(uHaze * 1.12, mix(vec3(0.72, 0.75, 0.78), vec3(dot(sky, vec3(0.33))), 0.2) * uAir, smoothstep(0.0, 0.6, h));
-          gl_FragColor = vec4(mix(sky, white, uCovered * (1.0 - face.a)), 1.0);
+          sky = mix(sky, white, uCovered * (1.0 - face.a));
+          // Dark, and hardly darker where there are clouds.
+          sky = mix(sky, vec3(0.0011, 0.0013, 0.0019) * (1.0 - 0.45 * a) + vec3(0.0012, 0.0014, 0.002) * smoothstep(0.3, 0.0, d.y), uNight);
+          gl_FragColor = vec4(sky, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

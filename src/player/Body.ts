@@ -4,6 +4,7 @@ import type { Lips } from '../config/lips.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
 import { createBodyMaterial, type BodyLighting } from '../rendering/bodyMaterial.ts';
+import { measureHand, type HandInk } from '../rendering/handInk.ts';
 import { BODY_LAYER, HEAD_LAYER } from '../rendering/layers.ts';
 import { Arm, partArms, withOnly, type Grip, type Side } from './arm.ts';
 import type { PlayerController } from './PlayerController.ts';
@@ -38,21 +39,17 @@ const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
   return shade;
 };
 
-/** How far each point of the face is from the middle of the mark. Behind the face there is none. Returns the nearest one. */
-const measure = (m: SkinnedMesh, units: { value: number }): number => {
-  const { position } = m.geometry.attributes, p = new Vector3(), { at: [x, y], tall } = BODY.mark, out = new Float32Array(position!.count * 3);
-  let nearest = 0, least = Infinity, low = 0, high = 0;
+/** Where each point of the face was before anything moved, in metres, and how many units of the mesh that is. */
+const measure = (m: SkinnedMesh, units: { value: number }): void => {
+  const { position } = m.geometry.attributes, p = new Vector3(), out = new Float32Array(position!.count * 3);
+  let low = 0, high = 0;
   for (let i = 0; i < position!.count; i++) {
-    m.getVertexPosition(i, p);
-    out.set([(p.x - x) / tall, (p.y - y) / tall, p.z], i * 3);
+    out.set(m.getVertexPosition(i, p).toArray(), i * 3);
     if (position!.getY(i) < position!.getY(low)) low = i;
     if (position!.getY(i) > position!.getY(high)) high = i;
-    const d = Math.hypot(p.x - x, p.y - y);
-    if (p.z > 0 && d < least) { least = d; nearest = i; }
   }
-  units.value = (position!.getY(high) - position!.getY(low)) / ((out[high * 3 + 1]! - out[low * 3 + 1]!) * tall);
-  m.geometry.setAttribute('mark', new BufferAttribute(out, 3));
-  return nearest;
+  units.value = (position!.getY(high) - position!.getY(low)) / (out[high * 3 + 1]! - out[low * 3 + 1]!);
+  m.geometry.setAttribute('front', new BufferAttribute(out, 3));
 };
 
 /** How far down a lid is, from 0 to 1 of a blink: it falls faster than it rises. */
@@ -89,8 +86,8 @@ export interface LooseArm { arm: Arm; root: Group; skin: SkinnedMesh[] }
 export class Body {
   readonly group = new Group();
   readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
-  /** The mark under one eye: 0 without it, 1 with it. */
-  readonly mark = { value: 0 };
+  /** The spade over the first knuckle of their right hand and what is drawn on the back of it: 0 without, 1 with it. */
+  readonly ink: HandInk = { spade: { value: 0 }, tattoo: { value: 0 } };
   /** What their face shows, for mirrors: see `Face`. The eyes, how wide, how shut, and how small what is in the middle of them; `held` while somebody else decides when they blink. */
   readonly brows = { value: new Vector3() };
   readonly eyes = { wide: 0, shut: 0, small: 0, held: false };
@@ -101,7 +98,7 @@ export class Body {
   private eyeballs: SkinnedMesh | null = null;
   private readonly units = { value: 1 };
   private blink = 3;
-  private cheek: { mesh: SkinnedMesh; point: number } | null = null;
+  private cheek: SkinnedMesh | null = null;
   /** Which way the feet point. */
   yaw = 0;
   private readonly mixer: AnimationMixer;
@@ -140,8 +137,8 @@ export class Body {
     });
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
-      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? { mark: this.mark, brows: this.brows, units: this.units } : null);
-      if (face) this.cheek = { mesh: m, point: measure(m, this.units) }; else made.set(from, material);
+      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units: this.units } : null, face ? null : this.ink);
+      if (face) { this.cheek = m; measure(m, this.units); } else made.set(from, material);
       m.material = material;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -151,6 +148,7 @@ export class Body {
       m.layers.set(BODY_LAYER);
       const parts = partArms(m);
       if (!parts.R.length) continue;
+      measureHand(m);
       this.pieces.push({ from: m, L: withOnly(m.geometry, parts.L), R: withOnly(m.geometry, parts.R) });
       const arm = alike(m, withOnly(m.geometry, parts.R), material);
       arm.name = `${m.name}_R`;
@@ -177,13 +175,6 @@ export class Body {
       this.arms[n] = ready(c);
     }
     for (const n of [...Object.keys(BODY.back), 'Cabeza', ...Object.keys(this.bones).filter((b) => /_R$/.test(b) && ARM.test(b))]) this.before.set(this.bones[n]!, this.bones[n]!.quaternion.clone());
-  }
-
-  /** Where the mark is, or would be, at this moment. */
-  under(out: Vector3): Vector3 {
-    if (!this.cheek) return out.copy(this.group.position);
-    const { mesh, point } = this.cheek;
-    return mesh.getVertexPosition(point, out).applyMatrix4(mesh.matrixWorld);
   }
 
   /** A hand goes out towards something. */
@@ -226,7 +217,7 @@ export class Body {
     dart.x = damp(dart.x, dart.toX, 45, dt);
     dart.y = damp(dart.y, dart.toY, 45, dt);
     const says = clamp01((open + wide + round + bite + press) * 1.6), gape = mouth.gape * (1 - says);
-    shape(this.cheek?.mesh, { parpadeo: shut, abiertos: eyes.wide * (1 - shut), abre: open * 0.95 + gape * 0.55, ancha: wide * 0.8, redonda: Math.min(1, round * 0.85 + gape * 0.3), muerde: bite, junta: press, pena: mouth.down * (1 - 0.6 * says) });
+    shape(this.cheek, { parpadeo: shut, abiertos: eyes.wide * (1 - shut), abre: open * 0.95 + gape * 0.55, ancha: wide * 0.8, redonda: Math.min(1, round * 0.85 + gape * 0.3), muerde: bite, junta: press, pena: mouth.down * (1 - 0.6 * says) });
     shape(this.eyeballs, { pequeno: eyes.small, lado: dart.x, alto: dart.y });
   }
 

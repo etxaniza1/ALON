@@ -1,6 +1,6 @@
 import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D, type WebGLRenderTarget } from 'three';
 import { clamp } from '../core/math.ts';
-import { BODY_LAYER } from './layers.ts';
+import { BODY_LAYER, VOID_LAYER } from './layers.ts';
 
 /** Owns the WebGL context, the main camera and the resolution. */
 export class Renderer {
@@ -27,6 +27,14 @@ export class Renderer {
     this.camera.layers.enable(BODY_LAYER);
     window.addEventListener('resize', this.resize);
     this.resize();
+  }
+
+  /** Nothing is left to be seen but them and whoever is there with them. */
+  get empty(): boolean { return this.camera.layers.isEnabled(VOID_LAYER); }
+  set empty(on: boolean) {
+    if (on === this.empty) return;
+    this.camera.layers.set(on ? VOID_LAYER : 0);
+    this.camera.layers.enable(BODY_LAYER);
   }
 
   setMaxPixelRatio(v: number): void {

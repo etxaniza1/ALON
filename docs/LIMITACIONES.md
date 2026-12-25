@@ -12,6 +12,7 @@
 - **Manos.** Sujetan las siete herramientas, pero los dedos no se mueven al usarlas: no aprietan el botón ni dan cuerda. Al abrir una puerta con algo en la mano, el brazo no se estira.
 - **Pies en cuesta.** El cuerpo sigue la altura del suelo bajo el jugador, no la de cada pie: en una ladera, uno puede quedar algo hundido en la hierba.
 - **La voz.** Se ha comprobado con reconocimiento de voz y midiendo el volumen, pero nadie la ha escuchado dentro del juego. Las bocas siguen los sonidos de cada palabra, sacados de las grabaciones con un programa de reconocimiento y no revisados de oído. Tampoco se ha escuchado la voz del bufón.
+- **La noche.** Desde la escena del baño, fuera de la casa de The Hills se ve muy poco y no hay linterna. Las ventanas encendidas sirven de guía, pero no se ha probado con una persona ni en la pantalla de un móvil a pleno sol.
 - **Lo escrito.** Está siempre en inglés. En calidad baja la imagen de los televisores es pequeña y cuesta más leer en ella.
 - **Memoria entre partidas.** Influye en qué ocurre, en dónde están las herramientas y en la contaminación. Los recorridos se guardan, pero todavía no aparecen en el juego.
 - **Sombras.** En calidad baja las hay, pero solo cerca del jugador.

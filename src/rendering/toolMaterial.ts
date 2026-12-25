@@ -1,4 +1,5 @@
 import { Color, DoubleSide, Matrix4, ShaderMaterial, type Texture, type Vector3 } from 'three';
+import { HAND_INK, type HandInk } from './handInk.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** Small things, in the hand or lying about. `around` is the light of wherever they are. */
@@ -50,31 +51,33 @@ export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN
   });
 
 /** The player's hands and sleeves around what they hold, in the same light as that. */
-export const createHandMaterial = (map: Texture | null, around: Color, from: Vector3): ShaderMaterial =>
+export const createHandMaterial = (map: Texture | null, around: Color, from: Vector3, ink: HandInk): ShaderMaterial =>
   new ShaderMaterial({
     name: 'hand',
     side: DoubleSide,
-    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from } },
+    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from }, uSpade: ink.spade, uTattoo: ink.tattoo },
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
-      varying vec2 vUv; varying vec3 vN, vWorld;
+      attribute vec3 hand; varying vec2 vUv; varying vec3 vN, vWorld, vHand;
       void main() {
         #include <skinbase_vertex>
         #include <beginnormal_vertex>
         #include <skinnormal_vertex>
         #include <begin_vertex>
         #include <skinning_vertex>
-        vUv = uv; vN = mat3(modelMatrix) * objectNormal; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vUv = uv; vHand = hand; vN = mat3(modelMatrix) * objectNormal; vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; varying vec3 vN, vWorld; uniform sampler2D uMap; uniform vec3 uAround, uFrom;
+      varying vec2 vUv; varying vec3 vN, vWorld, vHand; uniform sampler2D uMap; uniform vec3 uAround, uFrom;
+      ${HAND_INK}
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
         // Darker where it turns away, so that one finger can be told from the next.
         float edge = smoothstep(0.0, 0.75, max(0.0, dot(n, normalize(cameraPosition - vWorld))));
-        gl_FragColor = vec4(texture2D(uMap, vUv).rgb * uAround * mix(0.42, 1.06, edge) * (0.5 + 0.16 * n.y + 0.72 * max(0.0, dot(n, normalize(uFrom)))), 1.0);
+        vec3 skin = texture2D(uMap, vUv).rgb; float ink = inkOn(vHand);
+        gl_FragColor = vec4(mix(skin, vec3(0.004, 0.003, 0.006), ink) * uAround * mix(0.42, 1.06, edge) * (0.5 + 0.16 * n.y + 0.72 * max(0.0, dot(n, normalize(uFrom)))), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

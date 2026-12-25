@@ -1,14 +1,14 @@
 import { Color, Euler, Group, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import type { StringId } from '../config/strings.ts';
-import { damp } from '../core/math.ts';
+import { damp, lerp } from '../core/math.ts';
 import type { InputState } from '../input/InputState.ts';
 import type { Interactable, InteractionSystem } from '../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { HEAD_LAYER } from '../rendering/layers.ts';
 import { createHandMaterial, createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Body, Holding, LooseArm } from '../player/Body.ts';
-import { BURDEN, GRIPS, HOLDS, IN_PLAY, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
+import { BARE, BURDEN, GRIPS, HOLDS, IN_PLAY, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
 import { Eraser, Torch } from './uses/handy.ts';
@@ -44,7 +44,10 @@ export class Toolbox {
   /** Something too big for a pocket, in both hands. */
   private burden: Mesh | null = null;
   /** Where a scene wants the thing in the hand instead, how much, and how far round it has been turned. */
-  readonly pose = { at: new Vector3(), turn: new Euler(), k: 0, spin: 0 };
+  readonly pose = { at: new Vector3(), turn: new Euler(), k: 0, spin: 0, /** How much nearer than it would be, where it is, and turned how much more. */ near: 0, round: 0 };
+  /** The right hand with nothing in it, held up to be looked at: how far up it is, 0 .. 1. */
+  bare = 0;
+  private readonly palm = new Quaternion();
   private readonly posed = new Quaternion();
   /** They want their hands for something else. */
   onDrop: () => void = () => {};
@@ -92,7 +95,7 @@ export class Toolbox {
   /** From now on there are hands to hold them. */
   handOver(body: Body): void {
     const made = new Map<Texture | null, ShaderMaterial>();
-    const material = (map: Texture | null): ShaderMaterial => { const m = made.get(map) ?? createHandMaterial(map, this.light, this.from); made.set(map, m); return m; };
+    const material = (map: Texture | null): ShaderMaterial => { const m = made.get(map) ?? createHandMaterial(map, this.light, this.from, body.ink); made.set(map, m); return m; };
     this.arms = { right: body.loose('R', material), left: body.loose('L', material) };
     const { renderer } = this.kit, roots = [this.arms.right.root, this.arms.left.root];
     renderer.near.add(...roots);
@@ -271,6 +274,8 @@ export class Toolbox {
     h.position.set(mixed(0, 'at') * narrow - (1 - narrow) * 0.045 + this.swayX + step * 0.35, mixed(1, 'at') + breathe + this.swayY - Math.abs(step) * 0.3 - (1 - this.out) * 0.3, mixed(2, 'at') - (1 - narrow) * 0.12);
     h.rotation.set(mixed(0, 'turn') + (1 - this.out) * 0.5, mixed(1, 'turn') - this.swayX * 1.5, mixed(2, 'turn') + step * 0.5);
     const { pose } = this;
+    h.position.multiplyScalar(1 - pose.near);
+    h.rotation.y += pose.round;
     if (pose.k > 0) { h.position.lerp(pose.at, pose.k); h.quaternion.slerp(this.posed.setFromEuler(pose.turn), pose.k); }
     if (inHand === 'mirror') {
       // To give, it is turned to face what is in front, and held out of the way of the eyes.
@@ -278,8 +283,25 @@ export class Toolbox {
       h.position.x += give * 0.09 * narrow; h.position.y -= give * 0.09; h.position.z -= give * 0.07;
       for (const p of tool.parts) p.rotation.y = pose.spin + give * Math.PI;
     }
-    this.grasp(inHand, narrow);
+    h.visible = this.bare <= 0;
+    if (this.bare > 0) this.look(narrow); else this.grasp(inHand, narrow);
   }
+
+  /** Their own hand, back towards them. */
+  private look(narrow: number): void {
+    if (!this.arms) return;
+    const { right, left } = this.arms, { at, turn, from, turned } = BARE, k = this.bare, { elbow } = SHOULDER;
+    this.probe.set(lerp(from[0], at[0], k) * narrow, lerp(from[1], at[1], k) + Math.sin(this.time * 1.3) * 0.002, lerp(from[2], at[2], k) - (1 - narrow) * 0.13);
+    this.palm.setFromEuler(new Euler(lerp(turned[0], turn[0], k), lerp(turned[1], turn[1], k) + Math.sin(this.time * 0.9) * 0.03, lerp(turned[2], turn[2], k)));
+    right.root.visible = true;
+    left.root.visible = false;
+    right.arm.hold(BARE.grip, this.probe, this.palm, new Vector3(SHOULDER.at[0] * narrow, SHOULDER.at[1] - 0.06, SHOULDER.at[2]), new Vector3(...elbow));
+    right.root.children[0]!.position.copy(right.arm.origin);
+    right.root.updateMatrixWorld(true);
+  }
+
+  /** Where the first knuckle of that hand is, seen from the eye. */
+  knuckle(out: Vector3): Vector3 { return this.arms ? this.arms.right.arm.knuckle(out) : out.set(0, -0.1, -0.3); }
 
   /** Drop each thing onto whatever is under it, the first time its world is there. */
   private lying(): void {

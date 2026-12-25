@@ -1,5 +1,7 @@
 import { Color, DirectionalLight, HemisphereLight, Scene, Vector3 } from 'three';
-import { SUN_DIRECTION } from './shared.ts';
+import { VOID_LAYER } from './layers.ts';
+import { lerp } from '../core/math.ts';
+import { NIGHT, SUN_DIRECTION } from './shared.ts';
 
 const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(0.9, 0.93, 1), sky: new Color(0.85, 0.9, 0.95), ground: new Color(0.35, 0.33, 0.3) };
 
@@ -11,6 +13,10 @@ export class SunLight {
   private readonly half = 46;
   private readonly right = new Vector3();
   private readonly up = new Vector3();
+  private night = 0;
+  /** By day. */
+  private strong = 4.6;
+  private broad = 2.1;
 
   constructor(scene: Scene, shadowSize: number) {
     this.setShadowSize(shadowSize);
@@ -23,6 +29,8 @@ export class SunLight {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.radius = 3;
     this.aim(SUN_DIRECTION);
+    // An eye that sees only some things is given the same lights, or they would all be compiled again for it.
+    for (const l of [this.sun, this.sky]) l.layers.enable(VOID_LAYER);
     scene.add(this.sun, this.sun.target, this.sky);
   }
 
@@ -43,8 +51,15 @@ export class SunLight {
     const c = from ? WOOD : PLAIN;
     this.aim(from ?? SUN_DIRECTION);
     this.sun.color.copy(c.sun); this.sky.color.copy(c.sky); this.sky.groundColor.copy(c.ground);
-    this.sun.intensity = (from ? 2.3 : 4.6) * strength;
-    this.sky.intensity = from ? (1.95 + 0.42 * strength) * air : 2.1;
+    this.strong = (from ? 2.3 : 4.6) * strength;
+    this.broad = from ? (1.95 + 0.42 * strength) * air : 2.1;
+    this.shine();
+  }
+  /** 1 with nothing in the sky. There is always just enough to tell the ground from it. */
+  darken(night: number): void { if (night !== this.night) { this.night = night; this.shine(); } }
+  private shine(): void {
+    this.sun.intensity = this.strong * (1 - this.night);
+    this.sky.intensity = this.broad * lerp(1, NIGHT.sky, this.night);
   }
 
   setShadowSize(size: number): void {

@@ -3,10 +3,11 @@ import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import type { QualityProfile } from '../../config/quality.ts';
 import type { EventBus } from '../../core/EventBus.ts';
+import { lerp } from '../../core/math.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { createTerrainMaterial } from '../../rendering/materials.ts';
-import { SOIL_SPAN, shared } from '../../rendering/shared.ts';
+import { NIGHT, SOIL_SPAN, shared } from '../../rendering/shared.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import { createGrassTexture } from '../../rendering/textures.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
@@ -151,7 +152,15 @@ export class HillsZone implements Zone {
     return this.s.physics.clear(e, p);
   }
 
-  lightAt(p: Vector3, out: Color): void { const k = this.enclosure(p); out.setRGB(1 - 0.42 * k, 0.99 - 0.5 * k, 0.94 - 0.6 * k); }
+  lightAt(p: Vector3, out: Color): void {
+    const k = this.enclosure(p), dark = shared.uNight.value;
+    out.setRGB(1 - 0.42 * k, 0.99 - 0.5 * k, 0.94 - 0.6 * k);
+    // At night, only what comes from the lamps.
+    if (dark > 0) out.multiplyScalar(lerp(1, lerp(NIGHT.sky, 0.72, k), dark));
+  }
+
+  /** The day goes from the windows, and everything out there with it. */
+  set night(dark: number) { this.house.light.daylight.setScalar(lerp(1, NIGHT.house, dark)); }
 
   surfaceAt(p: Vector3): Surface { return House.surface(p) ?? (this.field.height(p.x, p.z) > p.y + 1 ? 'stone' : 'grass'); }
   enclosure(p: Vector3): number { return House.enclosure(p); }

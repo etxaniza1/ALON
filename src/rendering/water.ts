@@ -18,7 +18,7 @@ export const createWaterMaterial = (clouds: Texture): WaterMaterial => {
       uniform vec4 uGhost;
       uniform vec3 uSunDirection;
       uniform vec2 uWindTravel;
-      uniform float uWindStrength;
+      uniform float uWindStrength, uNight;
       ${GLSL_NOISE} ${GLSL_AIR}
       float wave(vec2 p) { return vnoise(p * 1.7 - uWindTravel * 0.5) * 0.6 + vnoise(p * 4.3 + uWindTravel * 0.35) * 0.4; }
       float capsule(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r; }
@@ -33,6 +33,7 @@ export const createWaterMaterial = (clouds: Texture): WaterMaterial => {
         float a = textureLod(uClouds, vec2(fract(atan(r.x, r.z) / 6.2831853), 1.0 - clamp(t * t, 0.0, 0.998) * 0.5), 1.0).g;
         sky = mix(sky, vec3(1.0, 0.99, 0.96), a * 0.85);
         sky += vec3(1.0, 0.93, 0.78) * pow(max(0.0, dot(r, uSunDirection)), 400.0) * 3.0;
+        sky *= 1.0 - 0.99 * uNight;
         // The far bank, then whoever is on it.
         sky = mix(vec3(0.06, 0.17, 0.03), sky, smoothstep(0.03, 0.09, r.y));
         if (uGhost.w > 0.0) {
@@ -47,7 +48,7 @@ export const createWaterMaterial = (clouds: Texture): WaterMaterial => {
           if (along > 0.0 && d > 0.0) sky = mix(sky, vec3(0.018, 0.022, 0.035), (1.0 - smoothstep(-0.01, 0.05, body)) * uGhost.w);
         }
         float fres = 0.1 + 0.9 * pow(1.0 - max(0.0, dot(-view, n)), 3.0);
-        vec3 c = mix(vec3(0.02, 0.09, 0.075), sky, clamp(fres + 0.25, 0.0, 1.0));
+        vec3 c = mix(vec3(0.02, 0.09, 0.075) * (1.0 - 0.96 * uNight), sky, clamp(fres + 0.25, 0.0, 1.0));
         gl_FragColor = vec4(applyAir(c, distance(vWorld, cameraPosition)), 0.86 + 0.14 * fres);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
