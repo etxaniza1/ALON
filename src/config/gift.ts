@@ -28,10 +28,10 @@ export const GIFT = {
     ['card', 55.6], ['forgot', 58.7], ['other', 61], ['done', 71.6], ['give', 75.8], ['wake', 85],
   ] as readonly (readonly [LineId, number])[],
   /** Asked who he is, he bows: all of it, and from down there he looks up at them. */
-  bow: [22.3, 25.9], glance: 24.35,
+  bow: [22.3, 25.9], glance: 24.35, slow: 0.62,
   /** How he stands and moves his hands from each moment on, and what his face does. */
   acts: [
-    [0, 'still', 'knowing'], [6.5, 'peering', 'curious'], [7.45, 'peering', 'knowing'], [9, 'lunging', 'lunging'], [10.1, 'hushing', 'curious'], [16, 'listening', 'curious'], [18, 'upright', 'knowing'], [22.3, 'gathering', 'warm'], [23.05, 'bowing', 'warm'], [24.35, 'lookingup', 'playful'], [25.35, 'upright', 'knowing'],
+    [0, 'still', 'knowing'], [6.5, 'peering', 'curious'], [7.45, 'peering', 'knowing'], [9, 'lunging', 'lunging'], [10.1, 'hushing', 'curious'], [16, 'listening', 'curious'], [18, 'upright', 'knowing'], [22.3, 'gathering', 'warm'], [23.05, 'bowing', 'warm'], [24.35, 'lookingup', 'curious'], [25.35, 'upright', 'knowing'],
     [26.3, 'two', 'playful'], [28.6, 'nobody', 'intent'], [31.1, 'waiting', 'curious'],
     [35, 'shrugging', 'knowing'], [36.7, 'calling', 'intent'], [39.7, 'listening', 'curious'],
     [42.9, 'telling', 'intent'], [44.4, 'pointing', 'grave'], [46.5, 'waiting', 'curious'],

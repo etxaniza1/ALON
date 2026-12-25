@@ -120,7 +120,7 @@ export class Gift {
     this.s.rig.zoom = null;
     jester.appear(false);
     jester.show(false);
-    Object.assign(jester.acting, { eyes: 0, lips: [0, 0, 0, 0, 0], speaks: 0, shake: 0, reach: 0, blink: 0, sway: 0, wave: 0 });
+    Object.assign(jester.acting, { eyes: 0, lips: [0, 0, 0, 0, 0], speaks: 0, shake: 0, reach: 0, blink: 0, sway: 0, wave: 0, pace: 1 });
     jester.act('still', 'knowing');
     this.body.calm();
     jester.play('Reposo');
@@ -176,7 +176,7 @@ export class Gift {
       rig.pitch -= 0.1 * (smoothstep(G.flight[1] - 0.5, G.mark[0] + 0.6, t) - smoothstep(...G.lowered, t)) * real;
     }
     player.yaw = rig.yaw;
-    const { camera } = this.s.renderer, gaze = turned(G.gaze) - turned(G.blink), face = turned(G.face) - turned(G.unface), talk = (turned(G.talk) - turned(G.quiet)) * (still ? 1 : 1 - 0.45 * this.bowed(t));
+    const { camera } = this.s.renderer, gaze = turned(G.gaze) - turned(G.blink), face = turned(G.face) - turned(G.unface), talk = (turned(G.talk) - turned(G.quiet)) * (still ? 1 : 1 - 0.35 * this.bowed(t));
     if (gaze + face + talk <= 0) { if (rig.zoom !== null) rig.zoom = null; else this.fov = camera.fov; } else rig.zoom = lerp(this.fov, Math.max(1, Math.min(1.4, 0.62 / camera.aspect)) * (face > 0 ? G.facing : gaze > 0 && talk <= gaze ? lerp(G.narrow, G.puff, smoothstep(...G.blow, t) - smoothstep(...G.blown, t)) : lerp(...G.talking, smoothstep(...G.push, t))), Math.min(1, gaze + face + talk));
 
     // The first glimpse, and nobody there on turning round.
@@ -333,6 +333,8 @@ export class Gift {
     const [, pose, look] = latest(G.acts, t);
     jester.act(pose, look);
     acting.sway = 0.02 * Math.sin(t * 0.9);
+    // He takes his time over a bow.
+    acting.pace = t >= G.bow[0] && t < G.bow[1] ? G.slow : 1;
     // Nobody: his head says it too.
     acting.shake = G.shakes.reduce((sum, [from, to]) => sum + 0.13 * Math.sin((t - from) * 7.5) * smoothstep(from, from + 0.3, t) * (1 - smoothstep(to - 0.5, to, t)), 0);
     acting.blink = G.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), 0);

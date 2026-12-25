@@ -31,7 +31,7 @@ export const POSES = {
   /** The bow. First up, with one hand drawn high and wide; then down over one knee, that hand to his waist and the other out behind him; and from there he looks up. */
   gathering: pose({ lean: -0.16, nod: -0.16, twist: -0.12, tilt: -0.06, step: 0.35, r: { at: [0.5, 1.72, 0.3], palm: [-0.1, 0.35, 0.95], fingers: [0.55, 0.85, 0.05], curl: OPEN }, l: { at: [0.42, 1.12, 0.22], palm: [0, 0.6, 0.8], fingers: [0.9, -0.1, 0.4], curl: SOFT } }),
   bowing: pose({ lean: 0.62, nod: 0.5, twist: 0.1, sink: 1, step: 1, r: { at: [-0.02, 0.98, 0.5], palm: [0, 0.35, -0.9], fingers: [-0.95, -0.05, -0.1], curl: SOFT }, l: { at: [0.62, 1.12, -0.12], palm: [0.1, 0.9, 0.35], fingers: [0.92, 0.3, -0.2], curl: OPEN } }),
-  lookingup: pose({ lean: 0.55, nod: -0.55, tilt: 0.26, twist: 0.1, sink: 0.9, step: 1, r: { at: [-0.02, 1.0, 0.5], palm: [0, 0.35, -0.9], fingers: [-0.95, -0.05, -0.1], curl: SOFT }, l: { at: [0.64, 1.2, -0.06], palm: [0.1, 0.9, 0.35], fingers: [0.92, 0.35, -0.1], curl: OPEN } }),
+  lookingup: pose({ lean: 0.5, nod: -0.9, tilt: 0.22, twist: 0.1, sink: 0.9, step: 1, r: { at: [-0.02, 1.0, 0.5], palm: [0, 0.35, -0.9], fingers: [-0.95, -0.05, -0.1], curl: SOFT }, l: { at: [0.64, 1.2, -0.06], palm: [0.1, 0.9, 0.35], fingers: [0.92, 0.35, -0.1], curl: OPEN } }),
   /** Too near, and curious about them. */
   peering: pose({ lean: 0.2, side: 0.05, tilt: 0.34, nod: -0.05, shrug: 0.1 }),
   upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),

@@ -49,7 +49,7 @@ export class Jester {
   met = false;
   onMet: () => void = () => {};
   /** What he is asked for: who he looks at and how much, what his mouth does with each sound, how much he shakes his head, and his right hand held out with something in it. */
-  readonly acting = { look: new Vector3(), eyes: 0, lips: [0, 0, 0, 0, 0] as Lips, speaks: 0, shake: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), points: new Vector3(0, 1, 0), reach: 0, curl: 0, blink: 0, sway: 0, wave: 0 };
+  readonly acting = { look: new Vector3(), eyes: 0, lips: [0, 0, 0, 0, 0] as Lips, speaks: 0, shake: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), points: new Vector3(0, 1, 0), reach: 0, curl: 0, blink: 0, sway: 0, wave: 0, /** How quickly he does things: 1, as ever. */ pace: 1 };
   private wanted: PoseId = 'still';
   private expression: LookId = 'knowing';
   private aim = flat(POSES.still);
@@ -172,9 +172,9 @@ export class Jester {
 
   /** A body has weight: it starts late, goes a little too far, and comes back. */
   private move(dt: number): void {
-    const { pose, speed, aim } = this, steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps;
+    const { pose, speed, aim } = this, fast = BODY.fast * this.acting.pace, steps = Math.max(1, Math.ceil(dt / 0.02)), h = dt / steps;
     for (let n = 0; n < steps; n++) for (let i = 0; i < pose.length; i++) {
-      speed[i]! += ((aim[i]! - pose[i]!) * BODY.fast ** 2 - speed[i]! * 2 * BODY.damp * BODY.fast) * h;
+      speed[i]! += ((aim[i]! - pose[i]!) * fast ** 2 - speed[i]! * 2 * BODY.damp * fast) * h;
       pose[i]! += speed[i]! * h;
     }
   }
@@ -313,7 +313,7 @@ export class Jester {
   private gesture(side: Side, dt: number, card: number, to: (n: number) => Vector3): void {
     const arm = this.arms[side], { bones, wanted: h } = arm, { acting: a } = this;
     if (bones.length === 0) return;
-    arm.since += dt;
+    arm.since += dt * a.pace;
     const base = bones.map((b) => b.quaternion.clone()), rest = (): void => bones.forEach((b, i) => b.quaternion.copy(base[i]!));
     // Hello: the fingers go down and up, one after another.
     const curl = side === 'Left' && a.wave > 0 ? (h.curl.map((c, i) => (i > 0 && i < 5 ? (c ?? 0) + a.wave * 0.5 * Math.max(0, Math.sin(this.clock * 10 - i * 0.75)) : c)) as unknown as HandPose['curl']) : h.curl;
