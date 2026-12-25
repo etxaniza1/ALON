@@ -27,26 +27,26 @@ export class KeyboardMouse {
       input.pressAny();
       if (e.code === 'Space') input.pressJump();
       if (e.code === 'KeyE' || e.code === 'Enter') input.pressInteract();
-      if (e.code === 'KeyQ') { input.pressUse(); input.using = true; }
+      if (e.code === 'KeyQ') input.pressUse();
       const digit = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
       if (digit) input.pick(Number(digit[1]) - 1);
       if (e.code === 'KeyC') this.crouchToggle = !this.crouchToggle;
       this.apply();
     });
-    window.addEventListener('keyup', (e) => { this.held.delete(e.code); if (e.code === 'KeyQ') input.using = false; this.apply(); });
-    window.addEventListener('blur', () => { this.held.clear(); input.using = false; this.apply(); });
+    window.addEventListener('keyup', (e) => { this.held.delete(e.code); this.apply(); });
+    window.addEventListener('blur', () => { this.held.clear(); this.apply(); });
     // In a window the browser keeps Ctrl+W for itself and closes the page. Ask first if that is what is happening.
     window.addEventListener('beforeunload', (e) => { if (this.enabled && this.control) e.preventDefault(); });
     view.addEventListener('mousedown', (e) => {
       if (!this.enabled) return;
       input.pressAny();
       if (!this.locked) { this.dragging = true; this.capture(); }
-      else if (e.button === 0) { input.pressPrimary(); input.using = true; }
-      else if (e.button === 2) { input.pressUse(); input.using = true; }
+      else if (e.button === 0) input.pressPrimary();
+      else if (e.button === 2) input.pressUse();
     });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     view.addEventListener('wheel', (e) => { if (this.enabled && Math.abs(e.deltaY) > 3 && e.timeStamp - this.wheeled > 140) { this.wheeled = e.timeStamp; input.cycle(Math.sign(e.deltaY)); } }, { passive: true });
-    window.addEventListener('mouseup', (e) => { this.dragging = false; if (e.button !== 1) input.using = false; });
+    window.addEventListener('mouseup', () => { this.dragging = false; });
     window.addEventListener('mousemove', (e) => {
       if (!this.enabled || (!this.locked && !this.dragging)) return;
       // Some browsers report a single huge jump when the lock is taken.

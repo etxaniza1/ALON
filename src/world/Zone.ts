@@ -1,6 +1,5 @@
 import type { Color, PerspectiveCamera, Vector3 } from 'three';
 import type { Station } from '../interactions/Station.ts';
-import type { Returned } from './returns.ts';
 import type { Television } from './hills/Television.ts';
 
 export type Surface = 'grass' | 'wood' | 'carpet' | 'tile' | 'stone' | 'sand' | 'water';
@@ -33,8 +32,6 @@ export interface Zone {
   /** How much of the open air gets in where the player is, and how large the space sounds. */
   opening(p: Vector3): number;
   size(p: Vector3): number;
-  /** What there is here that a certain mirror can give back. */
-  returns(eye: Vector3): readonly Returned[];
   station(id: string): Station | null;
   /** Something hung up to be looked at. */
   picture(index: number): HTMLCanvasElement | null;

@@ -9,7 +9,6 @@ import type { Reflection } from '../rendering/Reflection.ts';
 import type { Renderer } from '../rendering/Renderer.ts';
 import type { Hud } from '../ui/Hud.ts';
 import type { HillsZone } from '../world/hills/HillsZone.ts';
-import type { Loose } from '../world/returns.ts';
 import type { World } from '../world/World.ts';
 
 /** What the things in the player's pockets can reach. */
@@ -25,8 +24,6 @@ export interface Kit {
   keep(picture: HTMLCanvasElement): void;
   /** Put an end to whatever is being arranged at the moment. */
   interrupt(): boolean;
-  /** Throw a copy of something from the hands. */
-  toss(what: Loose): void;
   /** What that is, if anything. */
   arranging(): string | null;
 }
@@ -38,8 +35,6 @@ export interface Tool {
   /** Everything it is made of, to be put in the hand. */
   readonly parts: readonly Mesh[];
   use(): void;
-  /** Whether what uses it is still held down. Not all of them care. */
-  hold?(on: boolean): void;
   update(dt: number): void;
   /** Back in the pocket, at once. */
   stow(): void;

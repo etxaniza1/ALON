@@ -40,9 +40,6 @@ export class PhysicsWorld {
     return this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), reach, true, RAPIER.QueryFilterFlags.ONLY_FIXED)?.timeOfImpact ?? null;
   }
 
-  /** The same in any direction, and `reach` when there is nothing. */
-  towards(from: Vector3, way: Vector3, reach: number): number { return this.world.castRay(new RAPIER.Ray(from, way), reach, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)?.timeOfImpact ?? reach; }
-
   /** Does nothing that stays where it is stand between an eye and something on a wall? `short`: how much of the way there does not count. */
   clear(a: Vector3, b: Vector3, short = 0.15): boolean {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);

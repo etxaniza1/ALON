@@ -30,7 +30,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - Aleatoriedad del juego: siempre con el `Rng` que se recibe.
 - Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
 - Cada mundo es una `Zone` con su propia carga. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
-- El protagonista tiene poderes, por encargo del autor (2026-12-25), y con ellos podrá defenderse. De momento hay uno, el del espejo cambiado ([docs/TERROR.md](docs/TERROR.md)). No se añaden otros, ni armas corrientes, sin preguntar. Las demás herramientas no hacen daño a nadie. Perder una nunca bloquea nada.
+- El protagonista tiene poderes, por encargo del autor (2026-12-25), y con ellos podrá defenderse. De momento hay uno, el del espejo cambiado: devuelve a quien lo lanza lo que le lancen, y no sirve contra golpes ([docs/TERROR.md](docs/TERROR.md)). No se añaden otros, ni armas corrientes, sin preguntar. Las demás herramientas no hacen daño a nadie. Perder una nunca bloquea nada.
 - Rutas de assets siempre relativas (`import.meta.env.BASE_URL`): el juego vive en `/ALON/`.
 
 ## Antes de dar algo por hecho

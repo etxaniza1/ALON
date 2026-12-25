@@ -54,7 +54,7 @@ import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
 import { HillsZone } from '../world/hills/HillsZone.ts';
 import { SITE } from '../world/hills/site.ts';
-import { Thrown } from '../world/Thrown.ts';
+import { Thrown, type Guard } from '../world/Thrown.ts';
 import { WayOn, type KeyState } from '../world/WayOn.ts';
 import { World } from '../world/World.ts';
 import type { ZoneId } from '../world/Zone.ts';
@@ -111,6 +111,7 @@ export class Game {
   gift: Gift | null = null;
   given = false;
   readonly thrown: Thrown;
+  private readonly guard: Guard;
   private readonly reflection = new Reflection();
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
@@ -241,9 +242,10 @@ export class Game {
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
       renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, physics: p.physics, entities: this.entities, observer: this.observer, contamination: this.contamination,
       world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
-      toss: (what) => this.thrown.toss(what, camera.position, this.rig.forward, this.world.current),
       arranging: () => this.director.current,
     });
+    const { mirror } = this.tools;
+    this.guard = { get up() { return mirror.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => mirror.rebound.meet() };
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
     this.tools.onDrop = () => this.corridor.room?.setDown();
     this.touch = new TouchControls(host, this.input, () => this.pause());
@@ -947,7 +949,7 @@ export class Game {
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.windowSun.update(dt, c);
-    this.thrown.update(dt, this.world.current, this.observer);
+    this.thrown.update(dt, this.world.current, this.observer, this.guard);
     this.jester?.update(dt, this.tools.held === 'mirror' ? this.tools.mirror : null, this.world.current);
     this.director.update(dt, c);
     this.entities.update(dt, this.observer);
