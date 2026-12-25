@@ -1,6 +1,7 @@
-import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
+import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector2, Vector3, Vector4, type Texture } from 'three';
+import { CONFIG } from '../config/gameConfig.ts';
 import { damp } from '../core/math.ts';
-import { shared } from './shared.ts';
+import { SUN_DIRECTION, shared } from './shared.ts';
 
 /** Drawn first, always centred on the camera. Clouds come from the offline panorama. */
 export class SkyDome {
@@ -9,17 +10,22 @@ export class SkyDome {
   /** Direction of the patch of sky that has stopped, and how firmly it holds. */
   private readonly held = { value: new Vector4(0, 1, 0, 0) };
   private readonly heldAt = { value: 0 };
+  /** Where the sun is drawn. The light goes on coming from where it always does. */
+  private readonly sun = { value: SUN_DIRECTION.clone() };
+  /** x: it hangs somewhere it should not be, and no cloud covers it. y: it has a face. */
+  private readonly sunIs = { value: new Vector2() };
   private pace = 1;
   private paceTarget = 1;
   private hold = 0;
 
-  constructor(clouds: Texture) {
+  constructor(clouds: Texture, face: Texture) {
     const material = new ShaderMaterial({
       name: 'sky',
+      defines: { RAYS: Math.sin(CONFIG.windowSun.rays * Math.PI / 180).toFixed(5) },
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSunDirection: shared.uSunDirection, uHaze: shared.uHaze },
+      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -28,10 +34,11 @@ export class SkyDome {
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
-        uniform sampler2D uClouds;
+        uniform sampler2D uClouds, uFace;
         uniform float uDrift, uHeldAt;
         uniform vec4 uHeld;
-        uniform vec3 uSunDirection, uHaze;
+        uniform vec3 uSun, uHaze;
+        uniform vec2 uSunIs;
         vec2 clouds(vec2 uv) {
           // Derivatives by hand: the seam behind the wrap would otherwise pick the smallest mip.
           vec2 dx = dFdx(uv), dy = dFdy(uv);
@@ -43,8 +50,8 @@ export class SkyDome {
           float h = max(d.y, 0.0);
           vec3 sky = mix(vec3(0.33, 0.62, 0.96), vec3(0.035, 0.17, 0.68), pow(smoothstep(0.0, 0.85, h), 0.62));
           sky = mix(uHaze * 1.12, sky, smoothstep(-0.02, 0.11, d.y));
-          float mu = max(0.0, dot(d, uSunDirection));
-          sky += vec3(1.0, 0.93, 0.78) * (pow(mu, 900.0) * 9.0 + pow(mu, 42.0) * 0.2 + pow(mu, 6.0) * 0.07);
+          float mu = max(0.0, dot(d, uSun));
+          sky += vec3(1.0, 0.93, 0.78) * (pow(mu, 900.0) * 9.0 * (1.0 - uSunIs.y) + pow(mu, 42.0) * 0.2 + pow(mu, 6.0) * 0.07);
           float el = asin(clamp(d.y, -1.0, 1.0));
           float t = (1.5707963 - el) / 1.5907963;
           float around = atan(d.x, d.z) / 6.2831853, down = clamp(t * t, 0.0, 0.998) * 0.5;
@@ -52,10 +59,15 @@ export class SkyDome {
           // One part of the sky may stay where it was while the rest goes on.
           both_ = mix(both_, stopped, uHeld.w * smoothstep(0.93, 0.965, dot(d, uHeld.xyz)));
           float a = both_.x, s = both_.y * 1.3;
-          a *= smoothstep(-0.015, 0.02, d.y);
+          a *= smoothstep(-0.015, 0.02, d.y) * (1.0 - uSunIs.x * smoothstep(0.955, 0.985, mu));
           vec3 cloud = mix(vec3(0.36, 0.52, 0.78), vec3(1.16, 1.13, 1.07), smoothstep(0.55, 1.22, s));
           cloud = mix(uHaze * 1.25, cloud, smoothstep(0.0, 0.16, d.y) * 0.65 + 0.35);
           sky = mix(sky, cloud, a);
+          vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uSun));
+          vec2 on = vec2(-dot(d, side), dot(d, cross(uSun, side))) / RAYS;
+          vec4 face = texture2D(uFace, clamp(on * 0.5 + 0.5, 0.0, 1.0));
+          face.a *= uSunIs.y * step(0.0, dot(d, uSun)) * step(max(abs(on.x), abs(on.y)), 1.0);
+          sky = mix(sky, mix(vec3(dot(pow(face.rgb, vec3(2.2)), vec3(0.3, 0.6, 0.1))), pow(face.rgb, vec3(2.2)), 0.72) * vec3(1.2, 1.24, 1.3), face.a);
           gl_FragColor = vec4(sky, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -74,6 +86,15 @@ export class SkyDome {
     this.held.value.set(direction.x, direction.y, direction.z, this.held.value.w);
     this.heldAt.value = this.drift.value;
   }
+
+  /** Draw the sun in this direction, or back in its place if null. */
+  hang(direction: Vector3 | null): void {
+    this.sun.value.copy(direction ?? SUN_DIRECTION);
+    this.sunIs.value.x = direction ? 1 : 0;
+  }
+  get sunAt(): Vector3 { return this.sun.value; }
+  set face(on: boolean) { this.sunIs.value.y = on ? 1 : 0; }
+  get face(): boolean { return this.sunIs.value.y > 0; }
 
   /** `wind` 0 freezes the sky as well. */
   update(dt: number, wind: number): void {

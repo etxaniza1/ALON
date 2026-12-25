@@ -43,6 +43,9 @@ const SHOTS: Record<string, string> = {
   h_fork: `${begin} alon.go(2.95, 3.02, 0, -0.95, 6.25); alon.game.input.crouch = true; alon.run(1)`,
   h_coat: `${begin} alon.go(-0.4, 3.1, -1.9, -0.2, 6.25)`,
   livingback: `${begin} alon.go(-4.6, 0.3, -2.5, -0.1, 6.25)`,
+  // The sun in the windows: turned to, and a moment later.
+  ...Object.fromEntries((Object.entries({ living: [-3.2, 1, 6.25], kitchen: [3, 1.6, 6.25], far: [0.3, 0.4, 6.25] }) as [string, number[]][]).flatMap(([k, [x, z, y]]) => [['', 1 / 60], ['after', 0.4]].map(([n, s]) =>
+    [`sun_${k}${n}`, `${begin} alon.go(${x}, ${z}, 0, 0, ${y}); alon.run(8); { const g = alon.game, d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y) * 0.6); } alon.run(${s}); alon.draw()`]))),
   sofa: `${begin} alon.game.events.emit('station:taken', { id: 'sofa' }); alon.run(1)`,
   kitchen: `${begin} alon.go(0.9, 1.6, -1.57, -0.12, 6.25)`,
   kitchenin: `${begin} alon.go(1.9, 3.5, -0.85, -0.2, 6.25)`,

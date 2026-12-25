@@ -527,6 +527,25 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('erasing takes it away', await run<number>(page, `return g.contamination.total`) === 0);
   },
 
+  /** The sun in the windows has a face until it is looked at. */
+  async sun(page) {
+    await start(page);
+    await run(page, `const V = g.player.position.constructor; window.S = { home: g.sky.sunAt.clone(), to: () => { const d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y)); }, off: (V) => g.sky.sunAt.distanceTo(S.home) }`);
+    const outside = await run<{ face: boolean; off: number }>(page, `alon.go(0, 30, 0); alon.run(1); S.to(); alon.run(0.5); return { face: g.sky.face, off: S.off() }`);
+    check('outdoors the sun is where it should be, without a face', !outside.face && outside.off < 1e-6, outside);
+    for (const [room, x, z] of [['living', -3.2, 1], ['living, from the kitchen side', 0.6, 0.5], ['kitchen', 3, 1.6]] as const) {
+      const r = await run<Record<string, unknown>>(page, `g.windowSun.reset(); alon.go(${x}, ${z}, 0, 0, 6.25); alon.run(0.5); const before = g.sky.face; S.to(); alon.run(1 / 60, 1 / 60); const first = g.sky.face, at = g.sky.sunAt.clone(); let lasts = 0; while (g.sky.face && lasts < 3) { alon.run(1 / 60, 1 / 60); lasts += 1 / 60; }
+        const looked = g.windowSun.looked; alon.run(4, 1 / 20); const stays = !g.sky.face && at.distanceTo(g.sky.sunAt) < 1e-6; g.rig.face(0, 0); alon.run(3, 1 / 20); const soon = g.sky.face; g.windowSun.unseen += 41; alon.run(2, 1 / 20); return { before, first, lasts, looked, stays, soon, again: g.sky.face };`);
+      check(`from the ${room}: a face, gone as soon as it is looked at, and back much later`, r.before === true && r.first === true && (r.lasts as number) < 0.2 && (r.looked as number) > 0.1 && r.stays === true && !r.soon && r.again === true, r);
+    }
+    const out = await run<{ caught: number; home: number }>(page, `g.windowSun.reset(); b.frontDoor.set(1); alon.go(0, 2.5, Math.PI, 0.1, 6.25); alon.run(0.5); let caught = 0; const last = g.sky.sunAt.clone(); g.input.moveY = 1;
+      for (let i = 0; i < 240; i++) { alon.run(1 / 60, 1 / 60); if (last.distanceTo(g.sky.sunAt) > 1e-6) { const V = last.constructor; const seen = [last, g.sky.sunAt].some((d) => g.observer.sees(new V().copy(g.observer.eye).addScaledVector(d, 60))); if (seen) caught++; } last.copy(g.sky.sunAt); }
+      g.input.moveY = 0; g.rig.face(0, 0); alon.run(1); return { caught, home: S.off() }`);
+    check('walking out, it is never caught moving, and it goes back to its place', out.caught === 0 && out.home < 1e-6, out);
+    const calm = await run<{ without: boolean; withIt: boolean }>(page, `const see = (on) => { g.settings.calmVisuals = on; g.applyComfort(); g.windowSun.reset(); alon.go(-3.2, 1, 0, 0, 6.25); alon.run(1); return g.sky.face; }; const without = see(true); return { without, withIt: see(false) }`);
+    check('without intense moments there is no face', !calm.without && calm.withIt, calm);
+  },
+
   async calm(page) {
     await start(page, true);
     const r = await run<{ first: number; all: string[] }>(page, `

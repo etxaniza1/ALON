@@ -43,7 +43,18 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 Fuera del director, una vez por partida, suena a lo lejos un timbre al que le falta la última nota. Y las lámparas se apagan detrás.
 
-Para añadir uno: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
+## El sol de las ventanas (`src/horror/WindowSun.ts`)
+
+Visto por una ventana desde dentro de la casa, el sol tiene cara. En cuanto se mira, es un sol. No lo decide el director: pasa siempre.
+
+- Mientras nadie lo ve, espera detrás de la ventana del frente o del este más cercana, más bajo de lo que le toca. La luz y las sombras no cambian. Nunca se mueve a la vista.
+- La cara dura 0,13 s desde que queda cerca del centro de la vista, y como mucho 0,55 s si solo está en un borde de la pantalla. El cambio es de un fotograma al siguiente.
+- Vuelve a tener cara tras 45 s sin verlo. Fuera de la casa está en su sitio y no la tiene nunca.
+- Con «Evitar momentos visuales intensos», sin cara.
+
+Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textures/sun.webp`.
+
+Para añadir uno al director: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
 ## Nadie
 
