@@ -110,9 +110,9 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna | Pasillo de la casa y escalera del sótano. Guardados: tres en el pasillo y dos en el instituto |
-| Con la cámara, los prismáticos o el espejo | Dormitorio de la casa; el baño (del revés, para el espejo) y la fachada (para los prismáticos, desde la colina) |
-| A simple vista | Sótano: una raya por cada partida empezada, una frase junto a la puerta azul y otra en la pared donde acaba el pasillo. Las demás, en lo guardado |
+| Con la linterna (ahora no está en el juego) | Lo guardado: tres sitios del pasillo y dos del instituto |
+| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. En el laboratorio, la pared del fondo de la última celda. En lo guardado: un marco vacío, el final del pasillo y el salón de actos |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Laboratorio: la primera celda y el final de la salida. Las demás, en lo guardado |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -125,6 +125,8 @@ Para añadir una: su texto en `strings.ts` y su línea en `MESSAGES`.
 No tiene cuerpo. Es una sombra que repite los movimientos del jugador con retraso.
 
 ## Herramientas (`src/tools/`)
+
+De momento solo se encuentra el espejo, por encargo del autor (2026-12-25): las demás no tenían todavía para qué servir. Siguen enteras en el código, con sus modelos y sus comprobaciones. Para devolver una al juego basta añadirla a `IN_PLAY` (`src/tools/catalogue.ts`); los sitios de la tabla son los que tendría. Sin la caja de música no se contrae `melody`, y sin el borrador no se borra nada de lo escrito.
 
 Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la primera partida; en las siguientes puede estar en otro.
 

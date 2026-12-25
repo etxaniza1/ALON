@@ -14,7 +14,7 @@ Videojuego de terror psicológico en primera persona, bajo un cielo perfecto. Se
 | Interactuar | E o clic | Botón que aparece |
 | Coger lo que hay por ahí | E o clic mirándolo | Botón que aparece |
 | Usar lo que se lleva en la mano | Q, clic derecho, o clic sin nada delante | Botón con su dibujo |
-| Cambiar de herramienta | Rueda o 1-7 (el mismo número la guarda) | Botón de cambio |
+| Sacar o guardar lo que se lleva | Rueda o 1 | Botón de cambio |
 | Pantalla completa | F, o en el menú | Automática |
 | Pausa | Esc | Botón de pausa |
 

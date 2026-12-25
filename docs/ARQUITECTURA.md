@@ -11,7 +11,7 @@
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
 | `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `corridor/` y `school/`, el pasillo y el instituto, guardados; `WayOn`, la puerta azul, su llave y el paso que hay detrás |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
-| `tools` | Las siete herramientas: dónde están, cuál se lleva en la mano y qué hace cada una |
+| `tools` | Las siete herramientas (solo el espejo está en el juego, ver `IN_PLAY`): dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
 | `audio` | Síntesis, grafo de Web Audio, ambiente y pasos |
 | `interactions` | Qué se puede usar y hacia dónde se está mirando; `Station`, sitios donde el jugador se acomoda (asientos, prismáticos) |
