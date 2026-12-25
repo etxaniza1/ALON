@@ -8,7 +8,6 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { HEAD_LAYER } from '../rendering/layers.ts';
 import { createHandMaterial, createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Body, Holding, LooseArm } from '../player/Body.ts';
-import { CORRIDOR_Y } from '../world/corridor/layout.ts';
 import { BURDEN, GRIPS, HOLDS, LYING, SHOULDER, TOOL_IDS, type Lying, type ToolId } from './catalogue.ts';
 import type { Kit, Tool } from './Tool.ts';
 import { Camera } from './uses/camera.ts';
@@ -289,7 +288,7 @@ export class Toolbox {
       const i = this.items[id], here = i.where.zone === zone && !i.owned;
       if (!here) { i.mesh.visible = false; if (i.where.zone !== zone) i.placed = false; continue; }
       if (!i.placed) {
-        const { x, z, from, yaw } = i.where, floor = zone === 'hills' ? this.s.ground(x, z) : CORRIDOR_Y;
+        const { x, z, from, yaw } = i.where, floor = zone === 'hills' ? this.s.ground(x, z) : this.kit.world.current.floorAt(x, z);
         const y = this.s.physics.below(x, floor + from, z, from + 0.5) ?? floor;
         i.mesh.position.set(x, Math.max(y, floor) + REST[id][0], z);
         i.mesh.rotation.set(REST[id][1], yaw, 0, 'YXZ');

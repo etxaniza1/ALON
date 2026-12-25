@@ -27,9 +27,9 @@ export const expose = (game: Game): void => {
         game.rig.face(game.player.yaw, pitch);
       },
       /** Anywhere behind the blue door, by where it is. */
-      at(zone: 'corridor' | 'school', x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
+      at(zone: 'lab' | 'corridor' | 'school', x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
         (game as unknown as { travel(to: string): void }).travel(zone);
-        game.player.teleport(x, CORRIDOR_Y + y, z);
+        game.player.teleport(x, (zone === 'lab' ? game.lab.floorAt(x, z) : CORRIDOR_Y) + y, z);
         game.player.yaw = yaw;
         game.rig.face(yaw, pitch);
       },

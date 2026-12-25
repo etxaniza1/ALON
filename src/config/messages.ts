@@ -8,13 +8,13 @@ import type { StringId } from './strings.ts';
  * there: whatever is met first is what it is written on. `y` is above the floor.
  */
 export interface MessageSpec {
-  zone: 'hills' | 'corridor' | 'school';
+  zone: 'hills' | 'lab' | 'corridor' | 'school';
   how: 'plain' | 'torch' | 'lens';
   /** What it says at first, and once it has been read and left alone. A number is that many strokes, crossed in fives. */
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'upper' | 'cellar' | 'corridor' | 'school';
+  floor: 'house' | 'upper' | 'cellar' | 'lab' | 'corridor' | 'school';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -35,8 +35,11 @@ export const MESSAGES = {
   front: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [0, 9], floor: 'house', yaw: N, y: 3.55, width: 3.4, ink: 'pencil' },
   /** By the blue door, for whoever has tried it. */
   under: { zone: 'hills', how: 'plain', says: 'msgUnder', from: [2, -2.35], floor: 'cellar', yaw: W, y: 1.35, width: 0.95, ink: 'chalk' },
-  /** Where the passage behind it stops. */
-  stop: { zone: 'hills', how: 'plain', says: 'msgStop', then: 'msgStopped', from: [-5.4, 3.9], floor: 'cellar', yaw: W, y: 1.42, width: 1, ink: 'pencil' },
+  // Under the cellar. In the first cell, and in the last, for whoever holds a mirror up in there.
+  eye: { zone: 'lab', how: 'plain', says: 'msgEye', from: [-20, -0.25], floor: 'lab', yaw: E, y: 1.42, width: 0.95, ink: 'pencil' },
+  back: { zone: 'lab', how: 'lens', says: 'msgBack', from: [-33.5, -1.6], floor: 'lab', yaw: N, y: 1.8, width: 2.2, ink: 'pencil', mirrored: true },
+  /** Where the way out stops, for now. */
+  stop: { zone: 'lab', how: 'plain', says: 'msgStop', then: 'msgStopped', from: [-39.6, 4], floor: 'lab', yaw: 0, y: 1.42, width: 1, ink: 'chalk' },
   // What came before: the hall that turns into a school, and the school. Put away.
   photo: { zone: 'corridor', how: 'lens', says: 'msgYou', from: [-12.5, 5.2], floor: 'corridor', yaw: N, y: 1.5, width: 1.1, ink: 'pencil' },
   quiet: { zone: 'corridor', how: 'torch', says: 'msgQuiet', then: 'msgTold', from: [-20.1, 5.2], floor: 'corridor', yaw: N, y: 1.5, width: 0.95, ink: 'pencil' },

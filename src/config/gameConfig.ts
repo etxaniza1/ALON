@@ -84,6 +84,20 @@ export const CONFIG = {
     most: 5,
     fades: { unseen: 4, after: 12 },
   },
+  /** The last cell under the cellar. Metres and seconds. */
+  trial: {
+    /** It shuts behind whoever has been in there for so long, further in than this (z). */
+    deep: -0.35,
+    within: 0.8,
+    shuts: 0.7,
+    /** When the machine throws the first, how often after that, how fast, and how far under the eyes it aims. */
+    first: 5,
+    every: 3.4,
+    speed: 7.5,
+    under: 0.22,
+    /** So many that nobody gives back do as much to the glass as one that is given back. */
+    astray: 3,
+  },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {
     /** How far from the glass its reflection still counts. */

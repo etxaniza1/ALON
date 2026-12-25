@@ -12,9 +12,10 @@ export const MANIFEST = {
     zen: 'models/zen.glb',
     /** Whoever is in the glass of the bathroom, seen in another glass. */
     jester: 'models/jester.glb',
-    /** The rest of what is behind the blue door: fetched as soon as the game stands, and kept. */
+    /** What is behind the blue door, under the cellar: fetched as soon as the game stands, and kept. */
+    lab: 'models/lab.glb',
+    // What came before: put away, and only fetched by the checks.
     corridor: 'models/corridor.glb',
-    /** What is behind the last doors of that. */
     school: 'models/school.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
     burrow: 'models/burrow.glb',

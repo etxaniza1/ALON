@@ -1,4 +1,4 @@
-import { BufferAttribute, Group, Mesh, PlaneGeometry, Vector3, type BufferGeometry, type Color } from 'three';
+import { Group, Mesh, Vector3, type BufferGeometry, type Color } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
 import type { StringId } from '../config/strings.ts';
@@ -9,7 +9,7 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createCorridorMaterial, type CorridorLighting } from '../rendering/corridorMaterial.ts';
 import { pip } from '../rendering/pip.ts';
 import { createToolMaterial } from '../rendering/toolMaterial.ts';
-import { CORRIDOR_Y, GATE, LEGS } from './corridor/layout.ts';
+import { GATE, LEGS } from './corridor/layout.ts';
 import { Door } from './hills/Door.ts';
 import { HOUSE, WAY_ON } from './hills/houseSite.ts';
 import { SITE } from './hills/site.ts';
@@ -28,39 +28,19 @@ export const KEY_SPOTS = [
   { x: 3.35, z: 0.84, floor: HOUSE.cellar, yaw: -0.9, place: 'cellar' },
 ] as const;
 
-/** Where the passage stops for now, seen from the blue door: just short of where it is cut off. */
-const STOP = { x: LEGS.lead.to[0] + 0.05, lamp: { x: LEGS.lead.from[0] - 2.4, y: LEGS.lead.h - 0.22 } } as const;
-
-/** A wall across the passage, papered like the rest, with the light the last lamp throws on it. */
-const wallAcross = (): PlaneGeometry => {
-  const { h, w, from: [, z] } = LEGS.lead, g = new PlaneGeometry(w * 2 + 0.02, h, 10, 18).rotateY(Math.PI / 2).translate(STOP.x, h / 2, z);
-  const p = g.attributes.position as BufferAttribute, light = new Float32Array(p.count * 4), look = new Float32Array(p.count * 4);
-  for (let i = 0; i < p.count; i++) {
-    // As it was baked into the walls beside it: what comes straight from the lamp, and what the rest gives back.
-    const dx = STOP.lamp.x - p.getX(i), d2 = dx * dx + (STOP.lamp.y - p.getY(i)) ** 2 + (z - p.getZ(i)) ** 2;
-    light[i * 4] = Math.sqrt((0.16 + (0.4 * dx) / d2 ** 1.5) / 4);
-    look[i * 4 + 2] = 1 / 255;
-  }
-  g.setAttribute('_tint', new BufferAttribute(new Float32Array(p.count * 4).fill(1), 4));
-  g.setAttribute('_misc', new BufferAttribute(look, 4));
-  g.setAttribute('_light', new BufferAttribute(light, 4));
-  return g;
-};
-
 /** 0 it is still where it was, 1 in the player's pocket, 2 it has opened the door. */
 export type KeyState = 0 | 1 | 2;
 
 /**
  * The blue door in the cellar, its key, and the bent passage behind it. The passage exists in both
  * worlds, the same to the last shadow. In its middle neither end can be seen, and that is where one
- * world is exchanged for the other: nothing fades, nothing loads, nobody is told. While there is no
- * other world built, one simply walks on, and round the last corner there is a wall.
+ * world is exchanged for the other: nothing fades, nothing loads, nobody is told.
  */
 export class WayOn {
   readonly group = new Group();
   readonly gate: Door;
-  /** The door only opens if there is somewhere for it to lead. For now that is a wall, and it is always there. */
-  ready: () => boolean = () => true;
+  /** Where it leads, and how deep the copy of the passage lies there. The door only opens once there is somewhere. */
+  beyond: () => { id: ZoneId; y: number } | null = () => null;
   /** The key has changed hands. */
   onKey: () => void = () => {};
   /** Somebody turned the key and there is nothing behind the door yet. */
@@ -86,8 +66,6 @@ export class WayOn {
       m.material = material;
       group.add(m);
     }
-    group.add(new Mesh(wallAcross(), material));
-    physics.addBox(origin.x + STOP.x - 0.1, origin.y + LEGS.lead.h / 2, origin.z + LEGS.lead.from[1], 0.1, LEGS.lead.h / 2, LEGS.lead.w + 0.1);
     group.updateMatrixWorld(true);
     this.gate = new Door(group.getObjectByName('gate') as Mesh, physics, audio, s.events, { id: 'gate', along: { x: 0, z: 1 }, swing: -1.52, width: GATE.half * 2, height: GATE.h, bus: 'indoor', leaf: 0.03 });
     // On the leaf, on the side of the cellar, no higher than a child would reach.
@@ -117,7 +95,7 @@ export class WayOn {
       label: (): StringId => (this.key === 1 && !this.missing() ? 'useKey' : 'attempt'),
       use: (): boolean => {
         if (this.key === 0 || this.missing()) { sound('locked'); return false; }
-        if (!this.ready()) { sound('locked'); this.onWaiting(); return false; }
+        if (!this.beyond()) { sound('locked'); this.onWaiting(); return false; }
         sound('unlock');
         this.set(2);
         return true;
@@ -159,12 +137,13 @@ export class WayOn {
 
   /** Past the middle of the bend, on the way out of the zone the player is in? */
   crossing(from: ZoneId, p: Vector3): Shift | null {
-    if (from !== 'hills' && from !== 'corridor') return null;
-    const { origin } = this, out = from === 'hills', { from: [bx, az], to: [, bz], w } = LEGS.bend, middle = (az + bz) / 2;
-    const x = p.x - (out ? origin.x : 0), y = p.y - (out ? origin.y : CORRIDOR_Y), z = p.z - (out ? origin.z : 0);
+    const { origin, beyond } = this, out = from === 'hills', to = beyond();
+    if (!to || (!out && from !== to.id)) return null;
+    const { from: [bx, az], to: [, bz], w } = LEGS.bend, middle = (az + bz) / 2;
+    const x = p.x - (out ? origin.x : 0), y = p.y - (out ? origin.y : to.y), z = p.z - (out ? origin.z : 0);
     if (Math.abs(x - bx) > w + 0.2 || Math.abs(y) > 1 || Math.abs(z - middle) > 1.4 || (out ? z < middle + 0.2 : z > middle - 0.2)) return null;
     const k = out ? -1 : 1;
-    return { to: out ? 'corridor' : 'hills', dx: k * origin.x, dy: k * (origin.y - CORRIDOR_Y), dz: k * origin.z };
+    return { to: out ? to.id : 'hills', dx: k * origin.x, dy: k * (origin.y - to.y), dz: k * origin.z };
   }
 
   /** Is a point of the hills behind the door, in the first of the passage? */

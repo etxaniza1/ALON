@@ -9,22 +9,23 @@ import { createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Zone } from './Zone.ts';
 
 /** What can be thrown, by the name of its model in `bag.glb`. */
-export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair';
+export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'steel_ball';
 type Box = { at: readonly [number, number, number]; half: readonly [number, number, number] };
 const T = CONFIG.rebound;
 
 /** What each is like to the touch: its middle above where it stands, the boxes it is made of about that, and its weight. */
 const CHAIR = { middle: 0.45, weight: 5, boxes: [{ at: [0, -0.22, 0], half: [0.2, 0.23, 0.2] }, { at: [0, 0.24, -0.19], half: [0.19, 0.24, 0.03] }] as readonly Box[], sound: 'clatter' as const, rate: 1 };
-const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[]; sound: 'clatter' | 'knock'; rate: number }> = {
+const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[]; sound: 'clatter' | 'knock' | 'clank'; rate: number }> = {
   back_chair: CHAIR, back_blue_chair: CHAIR, school_chair: { ...CHAIR, middle: 0.42, rate: 1.15 },
   back_ball: { middle: 0, weight: 0.6, boxes: [{ at: [0, 0, 0], half: [0.1, 0.1, 0.1] }], sound: 'knock', rate: 0.8 },
   back_clock: { middle: 0.21, weight: 3, boxes: [{ at: [0, 0, 0], half: [0.25, 0.2, 0.08] }], sound: 'clatter', rate: 1.3 },
+  steel_ball: { middle: 0, weight: 1.4, boxes: [{ at: [0, 0, 0], half: [0.045, 0.045, 0.045] }], sound: 'clank', rate: 1 },
 };
 
 interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; by: Thrower | null; /** Given back already. */ back: boolean; age: number; unseen: number; quiet: number; before: Vector3 }
 
 /** Whoever throws things: where the middle of them is, and what happens when one comes back to them. */
-export interface Thrower { readonly position: Vector3; struck(what: Loose): void }
+export interface Thrower { readonly position: Vector3; struck(what: Loose): void; /** Or when it has come down on something without having been given back. */ landed?(what: Loose, at: Vector3): void }
 /** The mirror, if it is up: where from and which way it is held, and what it does when something meets it. */
 export interface Guard { readonly up: boolean; readonly eye: Vector3; readonly forward: Vector3; meet(): void }
 
@@ -108,6 +109,7 @@ export class Thrown {
       if (one.back && one.by && group.position.distanceTo(one.by.position) < T.hit) { const { by } = one; one.by = null; by.struck(one.what); }
       one.quiet -= dt;
       if (hit > 0.9 && one.quiet <= 0) {
+        if (!one.back && one.by) { const { by } = one; one.by = null; one.back = true; by.landed?.(one.what, group.position); }
         one.quiet = 0.13;
         this.s.audio.play(like.sound, { bus: zone.enclosure(group.position) > 0.5 ? 'indoor' : 'outdoor', group: 'effects', position: group.position, volume: Math.min(1, hit / 6), rate: like.rate, near: 2, echo: 0.5 });
       }

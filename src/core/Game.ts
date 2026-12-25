@@ -47,6 +47,8 @@ import { Menu } from '../ui/Menu.ts';
 import { Speech } from '../voice/Speech.ts';
 import { CorridorZone } from '../world/corridor/CorridorZone.ts';
 import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
+import { LabZone } from '../world/lab/LabZone.ts';
+import { DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -88,6 +90,7 @@ export class Game {
   readonly ambience: Ambience;
   readonly physics: PhysicsWorld;
   readonly hills: HillsZone;
+  readonly lab: LabZone;
   readonly corridor: CorridorZone;
   readonly school: SchoolZone;
   readonly way: WayOn;
@@ -183,6 +186,9 @@ export class Game {
     this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile });
     this.world.register(this.hills);
     this.world.go('hills');
+    this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
+    this.world.register(this.lab);
+    this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
@@ -191,6 +197,9 @@ export class Game {
     this.corridor.beyond = () => this.school.ready;
     this.corridor.onWaiting = () => void this.school.prepare();
     this.way = new WayOn({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.corridor.light);
+    // The checks can fetch what came before, and then that is what is behind it.
+    this.way.beyond = () => (this.corridor.ready ? { id: 'corridor', y: CORRIDOR_Y } : this.lab.ready ? { id: 'lab', y: LAB_Y } : null);
+    this.way.onWaiting = () => void this.lab.prepare();
     this.way.missing = () => !this.given && this.gift !== null;
     scene.add(this.way.group, this.way.thing.mesh);
 
@@ -206,14 +215,14 @@ export class Game {
     this.messages = new Messages({
       physics: p.physics,
       root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
-      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
+      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
       const f = this.player.feet;
       this.save.recordEvent({ runId: this.runId, type: `message:${id}`, time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
     };
-    for (const zone of [this.corridor, this.school]) zone.onBuilt = async () => {
+    for (const zone of [this.lab, this.corridor, this.school]) zone.onBuilt = async () => {
       // Nothing is compiled in the middle of a step through a door.
       const { gl } = this.renderer, { root } = zone;
       if (gl.extensions.has('KHR_parallel_shader_compile')) await gl.compileAsync(root, camera, scene).catch(() => undefined);
@@ -274,7 +283,7 @@ export class Game {
     const mark = pip(0.075, '#1a2740', 0.62);
     mark.position.set(MIRROR.x + 0.42, MIRROR.y + 0.12, ROOMS.bathroom[2] + 0.004);
     this.hills.house.group.add(mark);
-    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines()]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.lab.prepare()]).then(() => undefined);
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -557,7 +566,7 @@ export class Game {
   /** Walked past the middle of the bend: the rest of it is in the other world. */
   private crossBend(): void {
     const s = this.way.crossing(this.world.current.id, this.player.feet);
-    if (!s || (s.to === 'corridor' && !this.corridor.ready)) return;
+    if (!s) return;
     this.travel(s.to);
     this.player.shift(s.dx, s.dz, s.dy);
     this.rig.shift();
@@ -595,6 +604,7 @@ export class Game {
     this.hud.putDown();
     this.rise(false);
     this.travel('hills');
+    this.lab.reset();
     this.corridor.reset();
     this.school.reset();
     this.way.reset(this.save.memory.runs > 0 ? this.rng : null);
@@ -638,7 +648,7 @@ export class Game {
     this.hud.setFade(1, 0);
     // Only what has been built can be gone back to.
     const { corridor, school } = this, further = c.zone === 'school' && corridor.ready && school.ready;
-    this.restore(c, further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
+    this.restore(c, c.zone === 'lab' && (await this.lab.prepare()) ? 'lab' : further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
     this.enterPlay();
@@ -664,6 +674,7 @@ export class Game {
     this.way.hide(c.changes.keySpot ?? 0);
     this.way.set((c.changes.key ?? 0) as KeyState);
     this.way.gate.set(c.changes.gate ?? 0);
+    this.lab.restore(c.changes);
     this.corridor.restore(c.changes);
     this.school.restore(c.changes);
     this.tools.restore(c.changes);
@@ -770,6 +781,7 @@ export class Game {
     this.tools.save(changes);
     this.messages.save(changes);
     this.speech.save(changes);
+    this.lab.save(changes);
     this.corridor.save(changes);
     this.school.save(changes);
     Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state, gift: this.given ? 1 : 0 });
@@ -932,8 +944,8 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
-      if (c.place === 'corridor:between') this.speech.say('place', VOICE.after.place);
+      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
       if (c.place === 'garden') this.contamination.touch('flowers');
@@ -945,6 +957,7 @@ export class Game {
     if (this.sinceSpread > 1) { this.sinceSpread = 0; this.spread(false); this.rehang(); }
     this.observer.refresh();
     this.beside();
+    if (c.zone === 'lab') this.lab.attend(dt, p.feet, this.renderer.camera.position);
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.windowSun.update(dt, c);

@@ -5,7 +5,7 @@ import type { Television } from './hills/Television.ts';
 export type Surface = 'grass' | 'wood' | 'carpet' | 'tile' | 'stone' | 'sand' | 'water';
 
 /** Every place there is, and the next one. Only the ones in the registry exist so far. */
-export type ZoneId = 'hills' | 'corridor' | 'school';
+export type ZoneId = 'hills' | 'lab' | 'corridor' | 'school';
 
 /** A physical way from one zone to another. `to` may not be built yet; then the way stays shut. */
 export interface Passage { id: string; to: ZoneId; position: Vector3 }
