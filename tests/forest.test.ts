@@ -1,25 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { buildClimb } from '../tools/models/climb.ts';
 import { DOWN } from '../src/world/lab/layout.ts';
-import { CLIMB, GROUND, LANDING, MOUTH, PIT, ROW, SPAN, floorHeight, inSight, inStairs, nearest, swell, tree, treesNear } from '../src/world/forest/layout.ts';
+import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
 
 describe('the wood', () => {
   it('is the same again after a whole wood', () => {
-    for (const [i, j] of [[0, 0], [7, -3], [-12, 15]] as const) {
-      const a = tree(i, j), b = tree(i + SPAN / ROW, j - SPAN / ROW);
+    for (const [i, j] of [[0, 9], [7, -3], [-12, 15], [30, 22]] as const) {
+      const a = tree(i, j), b = tree(i + CELLS, j - CELLS);
       expect(a === null).toBe(b === null);
-      if (a && b) { expect(b.x - a.x).toBeCloseTo(SPAN); expect(b.z - a.z).toBeCloseTo(-SPAN); expect(b.r).toBe(a.r); }
+      if (a && b) { expect(b.x - a.x).toBeCloseTo(SPAN); expect(b.z - a.z).toBeCloseTo(-SPAN); expect({ ...b, x: 0, z: 0 }).toEqual({ ...a, x: 0, z: 0 }); }
       expect(swell(MOUTH.x + 31 + SPAN, MOUTH.z + 40)).toBeCloseTo(swell(MOUTH.x + 31, MOUTH.z + 40));
     }
     expect(nearest(MOUTH.x + SPAN, MOUTH.x)).toBeCloseTo(MOUTH.x);
   });
-  it('keeps every tree out of the stairs, and room to walk between them', () => {
-    const all = treesNear(MOUTH.x, MOUTH.z, 70);
-    expect(all.length).toBeGreaterThan(500);
+  const all = treesNear(MOUTH.x, MOUTH.z, 125);
+  it('keeps every tree out of the stairs and of the places, and room to walk between them', () => {
+    expect(all.length).toBeGreaterThan(1200);
     for (const t of all) {
       expect(t.x > PIT.x0 - t.r - 0.3 && t.x < PIT.x1 + t.r + 0.3 && t.z > PIT.z0 - 0.5 && t.z < PIT.z1 + 1).toBe(false);
-      for (const u of treesNear(t.x, t.z, 3.9)) expect(u).toEqual(t);
+      for (const id of PLACE_IDS) expect(fromPlace(id, t.x, t.z)).toBeGreaterThanOrEqual(PLACES[id].r);
+      for (const u of treesNear(t.x, t.z, 5)) if (u.x !== t.x || u.z !== t.z) expect(Math.hypot(u.x - t.x, u.z - t.z) - u.r - t.r).toBeGreaterThan(0.75);
     }
+  });
+  it('is not the same thing over and over', () => {
+    const kinds = new Map<Kind, number>();
+    for (const t of all) kinds.set(t.kind, (kinds.get(t.kind) ?? 0) + 1);
+    for (const k of Object.keys(KINDS) as Kind[]) expect((kinds.get(k) ?? 0) / all.length).toBeGreaterThan(0.03);
+    expect(Math.max(...kinds.values()) / all.length).toBeLessThan(0.5);
+    const r = all.map((t) => t.r).sort((a, b) => a - b), tall = all.filter((t) => t.kind === 'pine').map((t) => t.tall).sort((a, b) => a - b);
+    expect(r[Math.floor(r.length * 0.97)]! / r[Math.floor(r.length * 0.1)]!).toBeGreaterThan(8);
+    expect(tall[tall.length - 1]! / tall[0]!).toBeGreaterThan(2);
+  });
+  it('can be walked over: no bank is too steep, and the places are level', () => {
+    let steep = 0;
+    for (let i = -CELLS; i < CELLS; i++) for (let j = -CELLS; j < CELLS; j++) { const x = MOUTH.x + (i / 2) * CELL, z = MOUTH.z + (j / 2) * CELL; steep = Math.max(steep, Math.hypot(swell(x + 1, z) - swell(x, z), swell(x, z + 1) - swell(x, z))); }
+    expect(steep).toBeLessThan(0.62);
+    for (const id of PLACE_IDS) if (id !== 'pond') expect(Math.abs(swell(placeX(id) + 5, placeZ(id)) - swell(placeX(id), placeZ(id)))).toBeLessThan(0.25);
   });
   it('has stairs that go from one floor to the other', () => {
     const z = 4, x = MOUTH.x;
@@ -45,9 +61,10 @@ describe('the wood', () => {
     for (let z = 4.013; z < CLIMB.top - 0.01; z += 0.05) if (!floor(MOUTH.x + 0.0131, z)) holes.push(`z ${z.toFixed(2)}`);
     expect(holes).toEqual([]);
   });
-  it('is seen along its rows and not through its trees', () => {
-    const t = treesNear(MOUTH.x, MOUTH.z + 30, 6)[0]!;
+  it('is not seen through its trees', () => {
+    const t = treesNear(MOUTH.x, MOUTH.z + 30, 9)[0]!;
     expect(inSight(t.x - 2, t.z, t.x + 2, t.z)).toBe(false);
-    expect(inSight(MOUTH.x, MOUTH.z + 2, MOUTH.x, MOUTH.z + 60)).toBe(true);
+    expect(inSight(placeX('elder') - 5, placeZ('elder'), placeX('elder') + 5, placeZ('elder'))).toBe(false);
+    expect(inSight(MOUTH.x, MOUTH.z + 1, MOUTH.x, MOUTH.z + 5)).toBe(true);
   });
 });

@@ -99,18 +99,21 @@ export const CONFIG = {
     astray: 3,
   },
   /** The wood. How many trees can be walked into at once, and from how far. */
-  forest: { posts: 90, solid: 26 },
+  forest: { posts: 170, solid: 26 },
   /** Who is in it. Metres and seconds. */
   stalker: {
-    /** It waits until they are this far from the stairs, and for so long. */
-    start: 7,
+    /** For so many seconds and so many metres on foot in the wood there is nobody. Then so long until it first looks. */
+    calm: { seconds: 170, metres: 190 },
     first: 5,
+    /** Meanwhile the light comes from so far off, and goes round so fast. */
+    remote: 85,
+    drift: 0.012,
     /** How far off it looks from, each time. After the last of them it comes. */
-    peek: [25, 19, 13] as const,
+    peek: [30, 22, 14] as const,
     /** For how long it has to be seen, how long it waits for that, and how long it is away afterwards. */
     look: 1.3,
     patience: 16,
-    again: [7, 13] as const,
+    again: [24, 45] as const,
     /** Where the tree is that it looks from behind, from its feet, and the part of the movement it holds. */
     tree: { x: 0.33, z: 0.62 },
     hold: [2.2, 3.1] as const,

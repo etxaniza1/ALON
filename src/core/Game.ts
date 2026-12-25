@@ -48,7 +48,7 @@ import { Speech } from '../voice/Speech.ts';
 import { CorridorZone } from '../world/corridor/CorridorZone.ts';
 import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
 import { ForestZone } from '../world/forest/ForestZone.ts';
-import { CLIMB, GROUND_Y, MOUTH } from '../world/forest/layout.ts';
+import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
 import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
@@ -194,8 +194,9 @@ export class Game {
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.lab);
     this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
-    this.forest = new ForestZone({ scene, assets: p.assets, audio: p.audio, physics: p.physics, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
+    this.forest = new ForestZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.forest);
+    this.forest.taken = () => this.station?.id ?? null;
     this.lab.onward = () => this.forest.prepare().then((there) => (this.lab.further = there));
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
@@ -616,7 +617,7 @@ export class Game {
     // The same on the stairs: from the landing one sees both ways.
     const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4, up = out && feet.x < CLIMB.first.x - 2;
     if (forest.ready) { put(forest.climb, id === 'forest' || out); put(forest.root, id === 'forest' || up); }
-    if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2));
+    if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2 && inStairs(feet.x, feet.z, 0.4)));
     this.sky.mesh.visible = id === 'hills' || id === 'forest' || up || school.root.parent !== null;
     this.sun.setActive(id === 'hills' || id === 'forest' || up);
     if (up && !forest.stalker?.over) this.sky.hang(NOWHERE);
@@ -636,9 +637,9 @@ export class Game {
 
   /** Past the landing, up or down. It is all one place here too. */
   private crossStairs(): void {
-    const { id } = this.world.current, { x, y } = this.player.feet, { x0, x1 } = CLIMB.landing, middle = (x0 + x1) / 2;
+    const { id } = this.world.current, { x, y, z } = this.player.feet, { x0, x1 } = CLIMB.landing, middle = (x0 + x1) / 2;
     if (id === 'lab' && x < middle && this.forest.ready) this.travel('forest');
-    else if (id === 'forest' && y < GROUND_Y - 1.5 && x > middle + 0.5) this.travel('lab');
+    else if (id === 'forest' && y < GROUND_Y - 1.5 && x > middle + 0.5 && inStairs(x, z, 0.4)) this.travel('lab');
     else return;
     this.world.update(0, this.player.feet);
     this.store();
