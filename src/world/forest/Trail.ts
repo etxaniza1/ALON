@@ -89,7 +89,7 @@ export class Trail {
     halo.position.copy(at);
     halo.position.y += 0.25;
     // No smaller than can be made out between the trunks.
-    halo.scale.setScalar(Math.max(T.halo, far * 0.15) * (0.6 + 0.4 * how));
+    halo.scale.setScalar(Math.max(T.halo, far * 0.2) * (0.6 + 0.4 * how));
     halo.material.opacity = how;
     ember.value.set(at.x, at.y + 0.3, at.z, 1.5 * how);
     if (how > 0.3 && far < 40) this.voice ??= this.audio.play('hum', { bus: 'outdoor', group: 'effects', position: at, volume: 0, rate: 0.55, loop: true, near: 3, echo: 0.2 });
