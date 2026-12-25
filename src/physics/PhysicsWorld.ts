@@ -40,10 +40,13 @@ export class PhysicsWorld {
     return this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: dx, y: 0, z: dz }), reach, true, RAPIER.QueryFilterFlags.ONLY_FIXED)?.timeOfImpact ?? null;
   }
 
-  /** Does nothing that stays where it is stand between an eye and something on a wall? */
-  clear(a: Vector3, b: Vector3): boolean {
+  /** The same in any direction, and `reach` when there is nothing. */
+  towards(from: Vector3, way: Vector3, reach: number): number { return this.world.castRay(new RAPIER.Ray(from, way), reach, true, RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC)?.timeOfImpact ?? reach; }
+
+  /** Does nothing that stays where it is stand between an eye and something on a wall? `short`: how much of the way there does not count. */
+  clear(a: Vector3, b: Vector3, short = 0.15): boolean {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz);
-    return l < 0.2 || !this.world.castRay(new RAPIER.Ray(a, { x: dx / l, y: dy / l, z: dz / l }), l - 0.15, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
+    return l < short + 0.05 || !this.world.castRay(new RAPIER.Ray(a, { x: dx / l, y: dy / l, z: dz / l }), l - short, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
   }
 
   addBox(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0): Collider {
@@ -56,6 +59,13 @@ export class PhysicsWorld {
   addHingedBox(pivot: Vector3, centre: [number, number, number], half: [number, number, number]): RigidBody {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pivot.x, pivot.y, pivot.z));
     this.world.createCollider(RAPIER.ColliderDesc.cuboid(...half).setTranslation(...centre), body);
+    return body;
+  }
+
+  /** Something loose, that flies, falls and comes to rest: some boxes about its middle, and a weight. */
+  addLoose(at: Vector3, turn: Quaternion, boxes: readonly { at: readonly [number, number, number]; half: readonly [number, number, number] }[], weight: number): RigidBody {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(turn).setCcdEnabled(true).setLinearDamping(0.15).setAngularDamping(0.6));
+    for (const b of boxes) this.world.createCollider(RAPIER.ColliderDesc.cuboid(...b.half).setTranslation(...b.at).setMass(weight / boxes.length).setRestitution(0.28).setFriction(0.7), body);
     return body;
   }
 
@@ -85,6 +95,9 @@ export class PhysicsWorld {
     c.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     c.setMinSlopeSlideAngle((56 * Math.PI) / 180);
     c.setSlideEnabled(true);
+    // What lies about loose is pushed out of the way.
+    c.setApplyImpulsesToDynamicBodies(true);
+    c.setCharacterMass(60);
     return c;
   }
 

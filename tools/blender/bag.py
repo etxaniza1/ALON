@@ -146,6 +146,32 @@ t.add(loft([row(y, w, d) for y, w, d in ((-.0780, .0300, .0062), (-.0830, .0215,
 for y in (-.0955, -.1810): t.add(loft([row(y - .0022, .0108, .0094), row(y - .0012, .0134, .0114), row(y + .0012, .0134, .0114), row(y + .0022, .0108, .0094)]), 'brass', sharp=60)
 t.add(lathe([(0, -.2060), (.0070, -.2045), (.0125, -.1995), (.0142, -.1935), (.0125, -.1875), (.0085, -.1830)], 28), 'pink_paint', sharp=70)
 
+# ---------------------------------------------------------------- the same mirror, once it is somebody else's gift: a spade, two horns with a bell each. Its handle is the other one's
+t = Thing('mirror_spade')
+def spade(k=1., z=0., n=96):
+    """The outline of a spade without its foot, from the notch below and round. The same as in src/tools/uses/spade.ts."""
+    o = []
+    for i in range(n):
+        a = -TAU / 4 + (i / n) * TAU; c, s = math.cos(a), math.sin(a); lo, hi = 0., 1.4
+        for _ in range(24):
+            r = (lo + hi) / 2; x, y = abs(r * c), r * s - .1
+            leaf = 1. if y < -.02 else max(x - .7 * (1 - min(1., (y + .02) / 1.02)) ** 1.25, y - 1)
+            lo, hi = (r, hi) if min(math.hypot(x - .36, y + .2) - .38, leaf) < 0 else (lo, r)
+        o.append((c * lo * k * .112, s * lo * k * .112 - .0145, z))
+    return o
+t.add(loft([spade(.80, -.0092), spade(.95, -.0078), spade(1.02, -.0040), spade(1.05, .0010), spade(1.03, .0058), spade(.97, .0084), spade(.91, .0080), spade(.895, .0060), spade(.89, .0015)], (True, True)), 'ink_shiny', sharp=70)
+t.add(tube(spade(.945, .0086), .0011, 8, cap='loop'), 'brass', sharp=80)
+t.add(tube(spade(.62, -.0093), .0011, 8, cap='loop'), 'brass', sharp=80)
+for s, c in ((1, 'safety_red'), (-1, 'ink_shiny')):
+    way = curve([(s * x, y, z) for x, y, z in ((.040, .040, -.002), (.066, .066, -.003), (.092, .086, -.003), (.116, .084, -.002), (.127, .062, 0), (.125, .044, .001))], 7); r = np.interp(np.linspace(0, 1, len(way)), (0, .25, .6, 1), (.0150, .0145, .0095, .0030))
+    t.add(tube(way, r, 18, .8, up=(0, 0, 1)), c, sharp=80)
+    for k in (12, 21): t.add(tube([way[k] + (r[k] * 1.03) * np.array([math.cos(a) * -s * .55, math.cos(a) * .83, math.sin(a) * .82]) for a in np.linspace(0, TAU, 25)[:-1]], .0010, 6, cap='loop'), 'brass', sharp=80)
+    at = (s * .1246, .0355, .0012); t.add(lathe([(0, -.0088), (.0050, -.0074), (.0086, -.0026), (.0090, 0), (.0086, .0026), (.0050, .0074), (.0022, .0088), (0, .0090)], 20, at), 'brass', sharp=80)
+    t.add(lathe([(.0091, -.0010), (.0098, -.0004), (.0098, .0004), (.0091, .0010)], 20, at), 'brass'); t.add(box(at[0] - .0050, at[0] + .0050, at[1] - .0056, at[1] - .0044, at[2] - .0088, at[2] + .0088), 'ink')
+t.add(loft([row(y, w, d) for y, w, d in ((-.0480, .0140, .0060), (-.0640, .0150, .0072), (-.0800, .0142, .0080), (-.0880, .0128, .0083), (-.0930, .0114, .0084), (-.0985, .0108, .0086), (-.1100, .0108, .0092), (-.1300, .0116, .0102), (-.1500, .0128, .0112), (-.1680, .0132, .0116), (-.1790, .0122, .0110), (-.1840, .0104, .0100))][::-1]), 'ink_shiny', sharp=60)
+for y in (-.0955, -.1810): t.add(loft([row(y - .0022, .0108, .0094), row(y - .0012, .0134, .0114), row(y + .0012, .0134, .0114), row(y + .0022, .0108, .0094)]), 'brass', sharp=60)
+t.add(lathe([(0, -.2100), (.0040, -.2075), (.0110, -.2010), (.0142, -.1935), (.0125, -.1875), (.0085, -.1830)], 28), 'safety_red', sharp=70)
+
 # ---------------------------------------------------------------- eraser: used at one corner only, by someone pressing hard
 t = Thing('eraser')
 def worn(P):
@@ -171,4 +197,10 @@ t.add(loft([[(x, y, z) for x, z in bit] for y in (-.0020, .0020)]), 'old_brass',
 t = Thing('print'); q = lambda k, z: front(rect(.046 - k, .056 - k, .0022, 4), z)
 t.add(loft([q(.0003, .0012), q(0, .0016), q(0, .0032), q(.0003, .0035)]), 'white_card', sharp=30)
 
-if __name__ == '__main__': save(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bag.bin.gz'), STUFFS, list(Thing.all.values()))
+if __name__ == '__main__':
+    mine = list(Thing.all.values())
+    # What a mirror can give back: some of what stands about, as something that can fly.
+    import kitchen, living, rooms, school_things
+    whole = lambda name, *of: [Thing(f'back_{name}').put(Thing.all[n]) for n in of][0]
+    mine += [whole('chair', 'chair'), whole('blue_chair', 'chair_blue'), whole('ball', 'ball'), whole('clock', 'clock')]
+    save(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bag.bin.gz'), STUFFS, mine)

@@ -1,47 +1,51 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Line3, Vector3 } from 'three';
 import { CONFIG } from '../../config/gameConfig.ts';
-import { smoothstep } from '../../core/math.ts';
-import type { CameraRig } from '../../player/CameraRig.ts';
-import { House } from '../../world/hills/House.ts';
-import { HOUSE, MIRROR, ROOMS } from '../../world/hills/houseSite.ts';
+import { MIRROR } from '../../world/hills/houseSite.ts';
 import { SITE } from '../../world/hills/site.ts';
 import type { Zone } from '../../world/Zone.ts';
+import type { Behind } from './behind.ts';
 
-const T = CONFIG.twice, UP = new Vector3(0, 1, 0);
+const T = CONFIG.twice, ACROSS = 5, UP = 5;
+/** How high the glass hangs above the floor it is over. */
+const HANGS = 1.45;
 
-/** Where the hand mirror looks back from when there is another glass behind: past their head, into it. */
+/** How much of the glass above the basin can be seen in the hand mirror. */
 export class Twice {
-  /** 0 when there is nothing of the kind, 1 with their back squarely to it. */
+  /** The share of it that is in there, and that the player's own head does not hide. */
   amount = 0;
-  readonly at = new Vector3();
-  readonly turn = new Quaternion();
-  readonly fov = T.fov;
-  /** What the middle of the glass shows from there, as far beyond the player as somebody would stand. On the floor. */
+  /** Is any of it in there, hidden or not? */
+  within = false;
+  /** Behind the player, where the glass shows it to the hand mirror. On the floor. */
   readonly spot = new Vector3();
-  private side: 1 | -1 = 1;
   private readonly glass = new Vector3(MIRROR.x, SITE.base + MIRROR.y, MIRROR.z);
   private readonly head = new Vector3();
-  private readonly to = new Vector3();
-  private readonly m = new Matrix4();
+  private readonly p = new Vector3();
+  private readonly seen = new Vector3();
+  private readonly near = new Vector3();
+  private readonly line = new Line3();
 
-  update(rig: CameraRig, zone: Zone): void {
+  update(from: Vector3, behind: Behind, zone: Zone): void {
     this.amount = 0;
-    const { glass, head, to, at } = this, from = rig.camera.position, d = from.z - glass.z;
-    if (zone.id !== 'hills' || House.room(from) !== 'bathroom') return;
-    const amount = smoothstep(0.78, 0.93, rig.forward.z) * smoothstep(T.near, T.near + 0.15, d) * (1 - smoothstep(T.far - 0.25, T.far, d))
-      * (1 - smoothstep(T.aside - 0.3, T.aside, Math.abs(from.x - glass.x))) * (1 - smoothstep(0.25, 0.4, Math.abs(from.y - 0.15 - glass.y)));
-    if (amount <= 0) return;
-    const ahead = Math.min(T.ahead, ROOMS.bathroom[3] - 0.2 - from.z), k = ahead / (ahead + d);
-    // The line from there to the glass goes by their head on one side or the other: the nearer one, without changing for nothing.
-    const x = (side: number): number => (from.x + side * T.past - glass.x * k) / (1 - k);
-    if (Math.abs(x(-this.side) - from.x) < Math.abs(x(this.side) - from.x) - 0.15) this.side = this.side === 1 ? -1 : 1;
-    at.set(x(this.side), from.y - 0.04, from.z + ahead);
-    if (!zone.clear(from, at)) return;
-    head.copy(from).setY(from.y - 0.05).sub(at).normalize();
-    to.copy(glass).sub(at).normalize().multiplyScalar(1.5).add(head).add(at);
-    this.turn.setFromRotationMatrix(this.m.lookAt(at, to, UP));
-    const depth = d + T.beyond;
-    this.spot.set(glass.x - ((at.x - glass.x) * depth) / (ahead + d) - this.side * 0.1, SITE.base + HOUSE.floor, glass.z + depth);
-    this.amount = amount;
+    this.within = false;
+    const { glass, head, p, seen, near, line } = this, eye = behind.eye.position, d = from.z - glass.z;
+    if (zone.id !== 'hills' || d < 0.2 || d > T.far || eye.z <= glass.z || Math.abs(from.y - glass.y) > 1 || !zone.clear(from, p.copy(glass).setZ(glass.z + 0.1))) return;
+    head.copy(from).setY(from.y + 0.02).z -= 0.08;
+    let count = 0;
+    seen.set(0, 0, 0);
+    for (let i = 0; i < ACROSS; i++) for (let j = 0; j < UP; j++) {
+      p.set(glass.x + MIRROR.half[0] * 0.9 * (i / (ACROSS - 1) * 2 - 1), glass.y + MIRROR.half[1] * 0.9 * (j / (UP - 1) * 2 - 1), glass.z);
+      if (!behind.shows(p)) continue;
+      this.within = true;
+      line.set(eye, p).closestPointToPoint(head, true, near);
+      if (near.distanceTo(head) < T.head) continue;
+      count++;
+      seen.add(p);
+    }
+    this.amount = count / (ACROSS * UP);
+    if (!count) return;
+    // From the eye to what is seen of the glass, and on from there the way it sends it back.
+    seen.divideScalar(count);
+    const depth = Math.max(0.35, d - T.behind), on = depth / (eye.z - glass.z);
+    this.spot.set(seen.x + (seen.x - eye.x) * on, glass.y - HANGS, glass.z + depth);
   }
 }

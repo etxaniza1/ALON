@@ -50,21 +50,44 @@ export const CONFIG = {
     /** Out of sight for this long, it has a face again. */
     again: 45,
   },
+  /** What the changed mirror can do: held down it takes in what it reflects, let go it gives it back. Seconds, metres and kilograms. */
+  giveBack: {
+    /** Let go before this, it is only raised or lowered. */
+    tap: 0.25,
+    /** To take something in, and how fast it slips out again if it is lost sight of. */
+    take: 0.85,
+    lose: 2.2,
+    /** How far from the middle of the glass a thing may be, 1 being the rim, and the sun, which nobody aims at easily. */
+    aim: 1.05,
+    sun: 1.7,
+    /** How far away things and lamps still count. */
+    near: 9,
+    lamp: 14,
+    /** The ray: how long it lasts, how long it takes to go, and how bright what it falls on is, by the sun and by a lamp. */
+    ray: { lasts: 1.1, goes: 0.9, sun: 7, lamp: 2, reach: 26 },
+    /** It is turned round to give, for this long. */
+    turned: 0.55,
+    /** Things: how fast they leave, how much of that is upwards, how fast they turn, and how many there can be. */
+    throw: { speed: 8.5, up: 1.7, spin: 5, most: 5 },
+    /** A copy does not last: out of sight for so long, once it has been there for so long. */
+    fades: { unseen: 4, after: 12 },
+  },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {
-    /** How far from the glass they may stand, with their back to it, and how far to one side. */
-    near: 0.45,
-    far: 2.15,
-    aside: 1.1,
-    /** Where the hand mirror looks back from: this far ahead, and past their head by this much. */
-    ahead: 0.9,
-    past: 0.38,
-    fov: 41,
-    /** He stands this far beyond them, seen from the glass, and is this tall, horns included. */
-    beyond: 0.55,
+    /** How far from the glass its reflection still counts. */
+    far: 3,
+    /** What hides it: this far around the player's own head. */
+    head: 0.13,
+    /** He stands this far behind the player, and is this tall, horns included. */
+    behind: 0.45,
     tall: 2.05,
+    /** How much of the glass has to be seen for him to be made out, and to be in plain view. */
+    some: 0.15,
+    plain: 0.4,
     /** How long he lasts once he is in plain view, and at the most from when he could first be made out. */
     looked: 0.6,
+    /** The first time, how long before it is certain that he has been seen. */
+    known: 0.45,
     glimpsed: 1.4,
     /** Out of sight for this long, he may be there again. */
     again: 90,
