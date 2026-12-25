@@ -10,14 +10,12 @@ import type { InteractionSystem } from '../../interactions/InteractionSystem.ts'
 import { seat, type Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { SchoolLighting, createCorridorMaterial } from '../../rendering/corridorMaterial.ts';
-import { SUN_DIRECTION } from '../../rendering/shared.ts';
 import { createPaneMaterial } from '../../rendering/paneMaterial.ts';
 import { END } from '../corridor/layout.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
-import type { Returned } from '../returns.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { ALONE, AREAS, COATS, LAMPS, MAIN, PUPILS, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
+import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
 
 export interface SchoolServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 
@@ -204,17 +202,6 @@ export class SchoolZone implements Zone {
   placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.05); return id && `school:${placeOf(id)}`; }
   floorAt(x: number, z: number): number { return SCHOOL_Y + (areaAt(x, z) === 'yard' ? hill(x, z) : 0); }
   clear(a: Vector3, b: Vector3): boolean { return inSight(a.x, a.z, b.x, b.z); }
-  private readonly loose: Returned[] = [
-    ...[...LAMPS, ...TUBES].map(({ x, y, z }): Returned => ({ what: 'lamp', at: new Vector3(x, SCHOOL_Y + y - 0.12, z) })),
-    ...SEATS.map(({ x, z }): Returned => ({ what: 'school_chair', at: new Vector3(x, SCHOOL_Y + 0.65, z) })), { what: 'school_chair', at: new Vector3(ALONE.x, SCHOOL_Y + STAGE.y + 0.65, ALONE.z) },
-    ...PUPILS.map(({ x, z }): Returned => ({ what: 'school_chair', at: new Vector3(x, SCHOOL_Y + 0.65, z + 0.5) })),
-  ];
-  private readonly far: Returned = { what: 'sun', at: new Vector3() };
-  returns(eye: Vector3): readonly Returned[] {
-    if (areaAt(eye.x, eye.z) !== 'yard') return this.loose;
-    this.far.at.copy(SUN_DIRECTION).multiplyScalar(500).add(eye);
-    return [this.far, ...this.loose];
-  }
   station(id: string): Station | null { return this.stations.get(id) ?? null; }
   picture(): HTMLCanvasElement | null { return null; }
   wrap(): null { return null; }

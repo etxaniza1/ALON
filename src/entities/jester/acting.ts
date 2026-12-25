@@ -1,13 +1,13 @@
 /** What one of his hands does, from between his feet: outwards to its own side, up, and ahead. Metres. */
 export interface HandPose {
-  /** How much of the arm is told where to go. The rest does what the movement it is in does. */
+  /** 1 if the arm is told where to go. If not, it does what the movement it is in does. */
   k: number;
   at: readonly [number, number, number];
   /** Which way the palm and the fingers point: outwards, up, ahead. */
   palm: readonly [number, number, number];
   fingers: readonly [number, number, number];
-  /** From the thumb to the little one: 0 straight, 1 closed. */
-  curl: readonly [number, number, number, number, number];
+  /** From the thumb to the little one: 0 straight, 1 closed. And how far apart they are. */
+  curl: readonly [number, number, number, number, number, number?];
 }
 /** Radians, on top of whatever he is doing: his back, and his head over that. */
 export interface Pose { lean: number; side: number; twist: number; nod: number; turn: number; tilt: number; shrug: number; r: HandPose; l: HandPose }
@@ -21,13 +21,16 @@ const pose = (p: Partial<Omit<Pose, 'r' | 'l'>> & { r?: Partial<HandPose>; l?: P
 });
 const look = (l: Partial<Look>): Look => ({ smile: 0.25, crooked: 0, brow: 0, lid: 0.2, droop: 0, squint: 0, wry: 0, narrow: 1, part: 0, ...l });
 
-const OPEN = [0, 0.05, 0.08, 0.12, 0.2] as const, SOFT = [0.1, 0.2, 0.3, 0.4, 0.5] as const, TWO = [0.9, 0, 0, 1, 1] as const;
+const OPEN = [0, 0.05, 0.08, 0.12, 0.2] as const, SOFT = [0.1, 0.2, 0.3, 0.4, 0.5] as const, TWO = [1, 0, 0, 1, 1, 0.16] as const;
 
 export const POSES = {
   still: pose({}),
   /** Too near, and curious about them. */
   peering: pose({ lean: 0.2, side: 0.05, tilt: 0.34, nod: -0.05, shrug: 0.1 }),
   upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),
+  /** As he gets up: all of him gathered in, his head down and his arms crossed over it. And then open. */
+  folded: pose({ lean: 0.42, nod: 0.5, shrug: 0.22, r: { at: [-0.1, 1.32, 0.36], palm: [-0.1, 0, -1], fingers: [-0.55, 0.8, 0], curl: SOFT }, l: { at: [-0.08, 1.28, 0.42], palm: [-0.1, 0, -1], fingers: [-0.55, 0.8, 0], curl: SOFT } }),
+  unfolded: pose({ lean: -0.14, nod: -0.14, tilt: 0.12, shrug: -0.04, r: { at: [0.56, 1.36, 0.3], palm: [0.05, 0.7, 0.7], fingers: [0.85, 0.35, 0.3], curl: OPEN }, l: { at: [0.58, 1.2, 0.26], palm: [0.05, 0.7, 0.7], fingers: [0.85, 0.35, 0.3], curl: OPEN } }),
   /** Two fingers: twice. */
   two: pose({ side: -0.05, twist: 0.1, tilt: 0.14, r: { at: [0.23, 1.55, 0.36], palm: [0.1, 0, 1], fingers: [0.1, 1, 0.1], curl: TWO } }),
   /** An open hand passed over everybody, palm down: nobody. */
@@ -35,18 +38,20 @@ export const POSES = {
   /** Waiting for them to say something. */
   listening: pose({ lean: 0.08, side: 0.08, tilt: 0.3, turn: 0.12, l: { at: [0.1, 1.27, 0.25], palm: [-0.5, 0.2, -0.85], fingers: [-0.8, 0.5, 0.2], curl: SOFT } }),
   /** A hand on his chest: he was. */
-  me: pose({ lean: -0.06, nod: 0.12, tilt: 0.1, shrug: 0.12, r: { at: [0.06, 1.36, 0.19], palm: [-0.15, 0, -1], fingers: [-0.85, 0.45, 0.1], curl: SOFT } }),
+  me: pose({ lean: -0.06, nod: 0.12, tilt: 0.1, shrug: 0.12, r: { at: [0.12, 1.33, 0.32], palm: [-0.15, 0, -1], fingers: [-0.85, 0.5, 0], curl: SOFT } }),
   /** Past them, to where they were looking. */
   yonder: pose({ lean: 0.1, twist: -0.22, turn: 0.22, tilt: -0.1, l: { at: [0.33, 1.4, 0.34], palm: [-0.3, 0.75, 0.6], fingers: [0.8, 0.25, 0.4], curl: SOFT } }),
   shrugging: pose({ shrug: 0.3, tilt: 0.2, nod: 0.05, r: { at: [0.4, 1.2, 0.3], palm: [0, 1, 0.3], fingers: [0.8, 0.1, 0.6], curl: OPEN }, l: { at: [0.4, 1.2, 0.3], palm: [0, 1, 0.3], fingers: [0.8, 0.1, 0.6], curl: OPEN } }),
   /** One hand over the other, with nothing in either. */
-  covering: pose({ lean: 0.06, nod: 0.14, tilt: -0.1, l: { at: [-0.1, 1.42, 0.56], palm: [0, 0, -1], fingers: [-0.7, 0.7, 0], curl: OPEN } }),
-  offering: pose({ lean: 0.08, side: -0.06, twist: 0.12, tilt: 0.18, l: { at: [0.26, 1.14, 0.3], palm: [0, 1, 0.2], fingers: [0.2, 0.1, 1], curl: SOFT } }),
-  waiting: pose({ lean: 0.03, side: 0.05, tilt: 0.26, twist: 0.06, l: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.2, 0.2], curl: SOFT } }),
-  /** A hand turned over: the other way up. */
-  round: pose({ lean: 0.12, nod: 0.06, tilt: -0.16, l: { at: [0.27, 1.3, 0.42], palm: [-0.1, 1, 0.25], fingers: [-0.1, -0.1, 1], curl: OPEN } }),
+  covering: pose({ lean: 0.06, nod: 0.14, tilt: -0.1, l: { at: [-0.02, 1.4, 0.52], palm: [0, 0, -1], fingers: [-0.88, 0.42, 0.1], curl: OPEN } }),
+  offering: pose({ lean: 0.08, side: -0.06, twist: 0.12, tilt: 0.18, l: { at: [0.42, 1.28, 0.3], palm: [-0.35, 0.75, 0.5], fingers: [0.75, 0.1, 0.55], curl: SOFT } }),
+  /** That hand has done its part, and only hangs there. */
+  holding: pose({ lean: 0.08, side: -0.06, twist: 0.12, tilt: 0.1 }),
+  waiting: pose({ lean: 0.03, side: 0.05, tilt: 0.26, twist: 0.06 }),
+  /** His head goes over with the card: the other way up. */
+  round: pose({ lean: 0.12, nod: 0.06, tilt: -0.24 }),
   /** Down to the card, to blow on it. */
-  blowing: pose({ lean: 0.22, side: -0.12, nod: 0, turn: -0.1, tilt: -0.1, l: { at: [0.26, 1.2, 0.2], palm: [-0.6, 0.6, 0.2], fingers: [-0.1, 0.3, 1], curl: SOFT } }),
+  blowing: pose({ lean: 0.22, side: -0.12, nod: 0, turn: -0.1, tilt: -0.1 }),
   proud: pose({ lean: -0.08, tilt: 0.14, twist: -0.06, r: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT }, l: { at: [0.06, 1.17, 0.27], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT } }),
   /** What they are shown, gathered in; and given back. */
   taking: pose({ lean: -0.04, nod: 0.1, shrug: 0.08, tilt: -0.12, r: { at: [0.14, 1.36, 0.27], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT }, l: { at: [0.14, 1.32, 0.29], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT } }),

@@ -1,14 +1,21 @@
-import { BufferAttribute, MeshBasicMaterial, Vector4, type MeshLambertMaterial, type SkinnedMesh } from 'three';
+import { BufferAttribute, MeshBasicMaterial, Vector4, type MeshLambertMaterial, type SkinnedMesh, type Vector2 } from 'three';
 
 /** His skin is almost black: what tells one shape of it from another is the light that runs along its edges. */
-export const polish = (m: MeshLambertMaterial): MeshLambertMaterial => {
+/** Where there is still ink on him: how high the floor is, and how far above it he is wet. */
+export interface Wet { value: Vector2 }
+export const polish = (m: MeshLambertMaterial, wet: Wet): MeshLambertMaterial => {
   const dress = m.onBeforeCompile;
   m.onBeforeCompile = (s, gl) => {
     dress(s, gl);
+    s.uniforms.uWet = wet;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uWet;');
     s.fragmentShader = s.fragmentShader.replace('outgoingLight = applyAir(', `
       vec3 toEye = normalize(cameraPosition - vWorld);
       float edge = pow(1.0 - max(0.0, dot(nWorld, toEye)), 3.0), gloss = pow(max(0.0, dot(nWorld, normalize(toEye + normalize(vec3(-0.35, 0.85, 0.4))))), 14.0);
       outgoingLight += roomLight * (0.1 * edge + 0.14 * gloss) * vec3(1.0, 0.96, 0.92) * uIndoors;
+      // It runs down off him in streaks.
+      float across = vWorld.x * 31.0 + vWorld.z * 23.0, streak = 0.09 * sin(across) + 0.07 * sin(across * 2.3 + 1.7) + 0.04 * sin(across * 5.1), inked = 1.0 - smoothstep(-0.02, 0.02, vWorld.y - uWet.x - uWet.y - streak);
+      outgoingLight = mix(outgoingLight, vec3(0.004, 0.003, 0.006) + roomLight * (0.12 * edge + 0.7 * pow(gloss, 3.5)), inked);
       outgoingLight = applyAir(`);
   };
   m.customProgramCacheKey = () => 'body-polished';
