@@ -1,4 +1,5 @@
 import type { AudioEngine, Voice } from '../audio/AudioEngine.ts';
+import { lipsAt, type Lips } from '../config/lips.ts';
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import type { StringId } from '../config/strings.ts';
 import type { Vector3 } from 'three';
@@ -34,13 +35,9 @@ export class Speech {
   /** A scene that begins again says all of it again. */
   again(ids: readonly LineId[]): void { for (const id of ids) this.said.delete(id); }
 
-  /** How far open the mouth is, 0 .. 1, of him or of the player, if that is who is speaking. */
-  get mouth(): number { return this.now && 'him' in LINES[this.now] ? this.loud() : 0; }
-  get own(): number { return this.now && !('him' in LINES[this.now]) ? this.loud() : 0; }
-  private loud(): number {
-    if (!this.now) return 0;
-    return this.audio.length(this.now) ? this.audio.loudness(this.now, this.since) : this.since < VOICE.silent ? 0.35 + 0.35 * Math.sin(this.since * 17) : 0;
-  }
+  /** What the mouth of whoever is speaking is doing: his, or the player's. The other one's is shut, and so are both between words. */
+  readonly his: Lips = [0, 0, 0, 0, 0];
+  readonly own: Lips = [0, 0, 0, 0, 0];
 
   /** Something that was read, in the language of the captions. */
   translate(id: StringId): void {
@@ -52,6 +49,9 @@ export class Speech {
   update(dt: number): void {
     this.busy -= dt;
     this.since += dt;
+    this.his.fill(0);
+    this.own.fill(0);
+    if (this.now) lipsAt(this.now, this.since, 'him' in LINES[this.now] ? this.his : this.own);
     if (this.busy <= VOICE.gap) this.audio.yield(1);
     if (this.shown > 0 && (this.shown -= dt) <= 0) this.caption(null, false);
     for (const w of this.waiting) w.wait -= dt;
@@ -74,6 +74,8 @@ export class Speech {
     this.waiting.length = 0;
     this.busy = this.shown = 0;
     this.now = null;
+    this.his.fill(0);
+    this.own.fill(0);
     this.caption(null, false);
   }
 

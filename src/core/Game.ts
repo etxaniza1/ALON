@@ -356,7 +356,7 @@ export class Game {
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
     body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
     body.update(dt, {
-      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0,
+      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0, lips: this.speech.own,
       holding: this.tools.inHand(),
       shown: this.mode !== 'title' && (!station || seat !== null) && (rig.zoom === null || this.mode === 'cinema'),
     });

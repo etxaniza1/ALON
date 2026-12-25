@@ -8,6 +8,7 @@ import type { Renderer } from '../../rendering/Renderer.ts';
 import type { Mirror } from '../../tools/uses/lenses.ts';
 import { MIRROR } from '../../world/hills/houseSite.ts';
 import type { Zone } from '../../world/Zone.ts';
+import type { Lips } from '../../config/lips.ts';
 import { LOOKS, POSES, type HandPose, type Look, type LookId, type Pose, type PoseId } from './acting.ts';
 import { createEyes, polish, type Lids } from './skin.ts';
 
@@ -40,8 +41,8 @@ export class Jester {
   /** Until they have met he always comes, and does not go at once: whoever is told takes it from there. */
   met = false;
   onMet: () => void = () => {};
-  /** What he is asked for: who he looks at and how much, how open his mouth is and how round, and his right hand held out with something in it. */
-  readonly acting = { look: new Vector3(), eyes: 0, mouth: 0, speaks: 0, round: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), reach: 0, curl: 0, blink: 0, sway: 0 };
+  /** What he is asked for: who he looks at and how much, what his mouth does with each sound, how much he shakes his head, and his right hand held out with something in it. */
+  readonly acting = { look: new Vector3(), eyes: 0, lips: [0, 0, 0, 0, 0] as Lips, speaks: 0, shake: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), reach: 0, curl: 0, blink: 0, sway: 0 };
   private wanted: PoseId = 'still';
   private expression: LookId = 'knowing';
   private aim = flat(POSES.still);
@@ -145,13 +146,13 @@ export class Jester {
   private emote(dt: number): void {
     const { face, acting: a, mouth, lids } = this, to: Look = LOOKS[this.expression];
     for (const k of Object.keys(face) as (keyof Look)[]) face[k] = damp(face[k], to[k], FACE, dt);
-    // Speech opens it no further than talking does; the shape changes from one sound to the next.
-    const part = Math.min(1, face.part + a.mouth * 0.4 * (1 - face.part)), set = (name: string, v: number): void => { const i = mouth[name]; if (i !== undefined) for (const m of this.mouths) m.morphTargetInfluences![i] = v; };
-    set('estrecha', face.narrow * (1 + 0.3 * a.speaks + 0.35 * a.round * a.mouth));
+    // Speech opens it no further than talking does. Between words it is shut.
+    const [open, wide, round, bite] = a.lips, part = Math.min(1, face.part + (open * 0.72 + wide * 0.14 + round * 0.15 + bite * 0.08) * (1 - face.part)), set = (name: string, v: number): void => { const i = mouth[name]; if (i !== undefined) for (const m of this.mouths) m.morphTargetInfluences![i] = v; };
+    set('estrecha', face.narrow * (1 + 0.25 * a.speaks + 0.4 * round - 0.2 * wide));
     set('cierra', face.narrow > 0 ? (1 - part) * Math.min(1, face.narrow) : 0);
-    set('sonrisa', face.smile * 1.25 * (1 - 0.85 * a.speaks));
+    set('sonrisa', face.smile * 1.25 * (1 - 0.85 * a.speaks) + 0.3 * wide);
     set('lado', face.crooked * (1 - 0.7 * a.speaks));
-    set('cejas', face.brow + 0.25 * a.mouth * a.round);
+    set('cejas', face.brow + 0.2 * open);
     if (!lids) return;
     for (const [eye, wry] of [[lids.right, -1], [lids.left, 1]] as const) {
       const top = 0.95 - 1.15 * (face.lid + face.wry * wry * 0.5) + 0.35 * Math.max(0, face.brow), under = 0.95 - 1.1 * face.squint;
@@ -162,7 +163,7 @@ export class Jester {
   private perform(): void {
     const { acting: a, bones, pose: p } = this, at = new Vector3(), to = new Vector3(), q = new Quaternion(), bone = (n: string): Bone | undefined => bones.get(n), yaw = this.group.rotation.y;
     const ahead = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), left = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), about = (axis: Vector3, by: number): Quaternion => new Quaternion().setFromAxisAngle(axis, by);
-    const [lean, side, twist, nod, turn, tilt, shrug] = p as [number, number, number, number, number, number, number];
+    const [lean, side, twist, nod, aim, tilt, shrug] = p as [number, number, number, number, number, number, number], turn = aim + a.shake;
     const back = about(left, lean / 3).multiply(about(ahead, (side + a.sway) / 3)).multiply(about(UP, twist / 3));
     for (const n of BACK) { const b = bone(n); if (b) this.turn(b, back); }
     for (const [n, s] of [['Left', 1], ['Right', -1]] as const) { const b = bone(`mixamorig${n}Shoulder`); if (b && shrug) this.turn(b, about(ahead, shrug * s)); }
@@ -177,7 +178,7 @@ export class Jester {
       this.turn(b, q);
     }
     const jaw = bone('Jaw');
-    if (jaw && a.mouth > 0) { jaw.quaternion.multiply(q.setFromAxisAngle(X, 0.2 * a.mouth)); jaw.updateMatrixWorld(true); }
+    if (jaw && a.lips[0] > 0) { jaw.quaternion.multiply(q.setFromAxisAngle(X, 0.22 * a.lips[0])); jaw.updateMatrixWorld(true); }
     for (const [i, name] of SIDES.entries()) {
       const h = p.slice(HEAD_OF + i * HAND, HEAD_OF + (i + 1) * HAND), out = i === 0 ? -1 : 1, card = i === 0 ? a.reach : 0;
       const turned = (n: number, v = new Vector3()): Vector3 => v.copy(ahead).multiplyScalar(h[n + 2]!).addScaledVector(UP, h[n + 1]!).addScaledVector(left, h[n]! * out);

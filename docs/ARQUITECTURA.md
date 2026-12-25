@@ -44,7 +44,7 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 
 ## La voz y los subtítulos
 
-`Speech` (`src/voice/`) dice cada frase de `config/voice.ts` una vez por partida y nunca dos a la vez. `Game` decide cuándo. Si un audio no llega, queda su subtítulo. Las frases marcadas con `him` no son del protagonista: suenan desde donde está quien las dice (`Speech.him`), y `Speech.mouth` le mueve la boca. Con otro idioma elegido, lo escrito en las paredes también se subtitula al leerlo; lo escrito sigue en inglés.
+`Speech` (`src/voice/`) dice cada frase de `config/voice.ts` una vez por partida y nunca dos a la vez. `Game` decide cuándo. Si un audio no llega, queda su subtítulo. Las bocas no siguen el volumen: `config/lips.ts` guarda, para cada grabación, qué forma hace la boca con cada sonido y cuándo, y entre palabras está cerrada. Si se cambia una grabación hay que rehacer su lista. La cara de Zen tiene malla propia en la boca y los párpados, con esas formas (`abre`, `ancha`, `redonda`, `muerde`, `junta`, `pena`, `parpadeo`, `abiertos`) y las del iris (`pequeno`, `lado`, `alto`); las mueve `Body.face`. Las frases marcadas con `him` no son del protagonista: suenan desde donde está quien las dice (`Speech.him`), y `Speech.mouth` le mueve la boca. Con otro idioma elegido, lo escrito en las paredes también se subtitula al leerlo; lo escrito sigue en inglés.
 
 ## El mundo
 

@@ -26,8 +26,16 @@ export const GIFT = {
   ] as readonly (readonly [number, PoseId, LookId])[],
   /** When he shuts his eyes for a moment. */
   blinks: [8.3, 11.9, 14.4, 19.9, 23.6, 24.9, 28.9, 31.3, 35.7, 38.6, 45.8, 51.3, 53.6, 56.4],
-  /** What the player's own face does in the mirrors: brows up, their inner ends, brows together, and lips parted; and the eyes wide. */
-  feels: [[0, 0.5, 0.4, 0, 0.25, 0.25], [2, 0.3, 0.7, 0.2, 0.05, 0.12], [6.4, 0, 0.5, 0.35, 0, 0.05], [7.5, 0.9, 0.9, 0, 0.42, 0.36], [10.5, 0.6, 0.8, 0, 0.3, 0.3], [45.8, 0.2, 0.9, 0.5, 0.12, 0.05], [48.2, 0.7, 1, 0.1, 0.3, 0.3], [56.4, 0.1, 0.5, 0.2, 0, 0.05]] as readonly (readonly [number, number, number, number, number, number])[],
+  /** He shakes his head: nobody. */
+  shake: [20.5, 22.4],
+  /** What the player's own face does in the mirrors: brows up, their inner ends, brows together, lips parted, their corners down; the eyes wide, and what is in the middle of them small. */
+  feels: [
+    [0, 0.5, 0.35, 0, 0.35, 0, 0.55, 0.5], [2, 0.2, 0.5, 0.35, 0, 0.35, 0.15, 0], [6.4, 0, 0.35, 0.45, 0, 0.3, 0, 0],
+    [7.45, 0.75, 0.45, 0, 0.75, 0, 1, 1], [8.6, 0.55, 0.6, 0.1, 0.4, 0.25, 0.75, 0.9], [10.5, 0.5, 0.6, 0.1, 0.3, 0.2, 0.6, 0.6],
+    [45.8, 0.1, 0.6, 0.55, 0.1, 0.4, 0.1, 0.2], [47.1, 0.6, 0.65, 0, 0.35, 0.15, 0.8, 0.7], [49.4, 0.25, 0.75, 0.35, 0.1, 0.5, 0.35, 0.3], [56.4, 0, 0.35, 0.25, 0, 0.2, 0.05, 0],
+  ] as readonly (readonly [number, number, number, number, number, number, number, number])[],
+  /** And when they blink: just before they see him, and once more, not believing it. */
+  winks: [3.1, 5.6, 7.28, 9.35, 46.85, 49.3, 50.9, 57],
   /** His hand comes up with nothing in it, and then there is a card. */
   hand: [29.7, 30.9], card: [30.7, 31.7], lean: [30.6, 32.4],
   /** While he talks they look at his face, nearer and nearer. */

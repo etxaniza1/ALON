@@ -1,12 +1,13 @@
 import { Color, Quaternion, Vector3, type Scene } from 'three';
 import type { Ambience } from '../audio/Ambience.ts';
 import type { AudioEngine } from '../audio/AudioEngine.ts';
+import { BODY } from '../config/body.ts';
 import { comfort } from '../config/comfort.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { GIFT as G } from '../config/gift.ts';
+import { blinking, type Body } from '../player/Body.ts';
 import { angleDelta, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
 import type { Jester } from '../entities/jester/Jester.ts';
-import type { Body } from '../player/Body.ts';
 import type { CameraRig } from '../player/CameraRig.ts';
 import type { PlayerController } from '../player/PlayerController.ts';
 import type { Renderer } from '../rendering/Renderer.ts';
@@ -24,6 +25,7 @@ const swing = (t: number): number => { const { fast, damp: d } = G.swing, w = fa
 const latest = <T extends readonly [number, ...unknown[]]>(of: readonly T[], t: number): T => of.reduce((a, b) => (b[0] <= t ? b : a));
 
 const UP = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
+const BLINK = BODY.blink.takes;
 type Sound = 'bell' | 'breath' | 'cloth' | 'splinter' | 'paper';
 
 /**
@@ -53,7 +55,6 @@ export class Gift {
   private readonly q = new Quaternion();
   private readonly face = new Quaternion();
   private readonly tint = new Color();
-  private open = 0;
   /** How much they see from top to bottom when they are not looking closely. */
   private fov = 60;
 
@@ -99,16 +100,15 @@ export class Gift {
     const { audio, ambience, speech, tools } = this.s, { jester } = this;
     if (!this.on) return;
     this.time = -1;
-    this.aside = this.open = 0;
+    this.aside = 0;
     this.card.reset();
     this.ink.mesh.visible = false;
     this.s.rig.zoom = null;
     jester.appear(false);
     jester.show(false);
-    Object.assign(jester.acting, { eyes: 0, mouth: 0, speaks: 0, round: 0, reach: 0, blink: 0, sway: 0 });
+    Object.assign(jester.acting, { eyes: 0, lips: [0, 0, 0, 0, 0], speaks: 0, shake: 0, reach: 0, blink: 0, sway: 0 });
     jester.act('still', 'knowing');
-    this.body.feel.value.set(0, 0, 0, 0);
-    this.body.eyes.wide = 0;
+    this.body.calm();
     jester.play('Reposo');
     tools.pose.k = tools.pose.spin = 0;
     tools.mirror.reveal(false);
@@ -199,11 +199,17 @@ export class Gift {
     pose.turn.set(lerp(close.turn[0], shown.turn[0], change), lerp(close.turn[1], shown.turn[1], change), lerp(close.turn[2], shown.turn[2], change));
   }
 
-  /** What there is to see of it in the player's own face. */
+  /** What there is to see of it in the player's own face. Every part of it goes there at its own pace: the eyes first. */
   private feel(t: number, dt: number): void {
-    const { body: { feel: { value: v }, eyes }, s: { speech } } = this, [, brow, inner, frown, open, wide] = latest(G.feels, t);
-    v.set(damp(v.x, brow, 9, dt), damp(v.y, inner, 9, dt), damp(v.z, frown, 9, dt), damp(v.w, Math.max(open * (1 - speech.own), speech.own * 0.85), 24, dt));
-    eyes.wide = damp(eyes.wide, wide, 9, dt);
+    const { body: { brows: { value: v }, eyes, mouth } } = this, [, brow, inner, frown, gape, down, wide, small] = latest(G.feels, t);
+    v.set(damp(v.x, brow, 11, dt), damp(v.y, inner, 9, dt), damp(v.z, frown, 8, dt));
+    mouth.gape = damp(mouth.gape, gape, 8, dt);
+    mouth.down = damp(mouth.down, down, 6, dt);
+    eyes.wide = damp(eyes.wide, wide, 16, dt);
+    eyes.small = damp(eyes.small, small, 10, dt);
+    // They do not blink whenever they like in front of him.
+    eyes.shut = G.winks.reduce((shut, when) => Math.max(shut, blinking((t - when) / BLINK)), 0);
+    eyes.held = true;
   }
 
   /** Him: in a reflection of a reflection, not there, and there. */
@@ -219,19 +225,18 @@ export class Gift {
     this.a.copy(him).setZ(him.z - G.room * bowed);
     jester.place(this.a, this.b.set(eye.x + 0.05, him.y, player.feet.z + 0.4), this.s.zone());
     this.mouth.copy(him).setY(him.y + 1.72);
-    this.open = damp(this.open, speech.mouth, 22, dt);
     acting.look.copy(eye).lerp(this.heldAt(), 0.75 * (smoothstep(...G.blow, t) - smoothstep(...G.blown, t)));
     acting.eyes = smoothstep(G.plain, G.plain + 0.2, t) * (1 - bowed);
     const [, pose, look] = latest(G.acts, t);
     jester.act(pose, look);
-    // Not one finger, but from side to side; and the other goes round.
-    acting.sway = 0.02 * Math.sin(t * 0.9) + (pose === 'nobody' ? 0.05 * Math.sin(t * 9) * smoothstep(20.7, 21, t) * (1 - smoothstep(22, 22.6, t)) : 0);
+    acting.sway = 0.02 * Math.sin(t * 0.9);
+    // Nobody: his head says it too.
+    acting.shake = 0.13 * Math.sin((t - G.shake[0]) * 7.5) * smoothstep(G.shake[0], G.shake[0] + 0.3, t) * (1 - smoothstep(G.shake[1] - 0.5, G.shake[1], t));
     acting.blink = G.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), 0);
-    // One sound is not like the next, and none of them jumps.
-    acting.round = 0.5 + 0.5 * Math.sin(t * 7.1 + 2 * Math.sin(t * 3.7));
-    acting.mouth = this.open;
+    acting.lips = speech.his;
     // He does not smile and speak at once.
-    acting.speaks = damp(acting.speaks, speech.mouth > 0 ? 1 : 0, speech.mouth > 0 ? 12 : 4, dt);
+    const talks = speech.his.some((v) => v > 0);
+    acting.speaks = damp(acting.speaks, talks ? 1 : 0, talks ? 14 : 4, dt);
     acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t));
     acting.curl = lerp(0.55, 0.12, smoothstep(G.over[0] - 0.3, G.over[0] + 0.2, t));
     this.a.copy(eye).sub(this.heldAt()).setY(0).normalize();
