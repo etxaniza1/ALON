@@ -18,6 +18,11 @@ import { Card, Ink } from './Card.ts';
 
 export interface GiftServices { scene: Scene; renderer: Renderer; audio: AudioEngine; ambience: Ambience; speech: Speech; rig: CameraRig; player: PlayerController; tools: Toolbox; zone(): Zone; done(): void }
 
+/** Something heavy that is swung round: it starts at once, goes a little past, and settles. */
+const swing = (t: number): number => { const { fast, damp: d } = G.swing, w = fast * Math.sqrt(1 - d * d); return t <= 0 ? 0 : 1 - Math.exp(-d * fast * t) * (Math.cos(w * t) + ((d * fast) / w) * Math.sin(w * t)); };
+/** The last of these that has already begun. */
+const latest = <T extends readonly [number, ...unknown[]]>(of: readonly T[], t: number): T => of.reduce((a, b) => (b[0] <= t ? b : a));
+
 const UP = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
 type Sound = 'bell' | 'breath' | 'cloth' | 'splinter' | 'paper';
 
@@ -100,7 +105,10 @@ export class Gift {
     this.s.rig.zoom = null;
     jester.appear(false);
     jester.show(false);
-    Object.assign(jester.acting, { eyes: 0, tilt: 0, mouth: 0, reach: 0 });
+    Object.assign(jester.acting, { eyes: 0, mouth: 0, round: 0, reach: 0, blink: 0, sway: 0 });
+    jester.act('still', 'knowing');
+    this.body.feel.value.set(0, 0, 0, 0);
+    this.body.eyes.wide = 0;
     jester.play('Reposo');
     tools.pose.k = tools.pose.spin = 0;
     tools.mirror.reveal(false);
@@ -119,7 +127,7 @@ export class Gift {
     for (const [id, when] of G.says) if (this.at(when, before)) speech.say(id);
 
     // Where they stand. The last turn is a start, and takes them a step back; then they come nearer to see.
-    const step = smoothstep(0.2, 1.4, t), away = smoothstep(G.round[0], G.round[1] + 0.3, t), near = smoothstep(...G.lean, t) - 0.75 * smoothstep(G.flight[1] - 0.7, G.flight[1], t);
+    const step = smoothstep(0.2, 1.4, t), away = smoothstep(...G.stepped, t), near = smoothstep(...G.lean, t) - 0.75 * smoothstep(G.flight[1] - 0.7, G.flight[1], t);
     const x = lerp(this.from.x, MIRROR.x, step), z = lerp(this.from.z, MIRROR.z + G.stand + away * (G.away - G.stand) - near * (G.away - G.near), step);
     player.shift(x - player.feet.x, z - player.feet.z);
     player.interpolate(1);
@@ -128,16 +136,19 @@ export class Gift {
 
     // Where they look. For whoever cannot bear being turned round, it is a cut.
     const turned = (when: readonly [number, number]): number => (still ? Number(t >= (when[0] + when[1]) / 2) : smoothstep(...when, t));
-    const round = turned(G.turn) + turned(G.back) + turned(G.round), first = still ? Number(t >= G.lower) : smoothstep(G.lower, G.turn[1], t);
+    const swung = (when: number): number => (still ? Number(t >= when + 0.2) : swing(t - when)), start = swung(G.turn);
+    // Looking for whoever was there, to one side and to the other.
+    const [s0, s1] = G.search, looking = still || t < s0 || t > s1 ? 0 : Math.sin(((t - s0) / (s1 - s0)) * Math.PI * 2) * Math.sin(((t - s0) / (s1 - s0)) * Math.PI) * 0.34;
+    const round = start + turned(G.back) + swung(G.round);
     const breath = still ? 0 : Math.sin(t * 1.4) * 0.004, looks = 1 - smoothstep(G.look, G.look + 0.8, t) + smoothstep(...G.lowered, t) - smoothstep(...G.up, t), real = away * looks;
-    rig.yaw = this.from.yaw + this.toBack * first + round * Math.PI;
-    rig.pitch = lerp(this.from.pitch, 0, first) + breath;
+    rig.yaw = this.from.yaw + this.toBack * start + round * Math.PI + looking;
+    rig.pitch = lerp(this.from.pitch, 0, start) + breath;
 
     him.set(MIRROR.x + G.beside, player.feet.y, MIRROR.z + G.stand - G.behind);
     if (real > 0) {
-      const { position: eye } = this.s.renderer.camera, showing = smoothstep(G.hand[0], G.hand[1], t) * 0.45 + smoothstep(...G.gaze, t) * 0.5 - smoothstep(...G.blink, t) * 0.95;
+      const { position: eye } = this.s.renderer.camera, puff = smoothstep(...G.blow, t) - smoothstep(...G.blown, t), showing = smoothstep(G.hand[0], G.hand[1], t) * 0.45 + smoothstep(...G.gaze, t) * 0.5 - smoothstep(...G.blink, t) * 0.95 - 0.42 * puff;
       // His face, and then what he holds up.
-      this.a.copy(him).setY(him.y + 1.72).lerp(this.b.copy(this.heldAt()).setY(this.b.y - 0.02), showing);
+      this.a.copy(him).setY(him.y + 1.72 - 0.32 * this.bowed(t)).lerp(this.b.copy(this.heldAt()).setY(this.b.y - 0.02), showing);
       const wide = Math.hypot(this.a.x - eye.x, this.a.z - eye.z), yaw = Math.atan2(eye.x - this.a.x, eye.z - this.a.z);
       rig.yaw += angleDelta(rig.yaw, yaw) * real * away ** 3;
       rig.pitch += Math.atan2(this.a.y - eye.y, wide) * real;
@@ -145,18 +156,21 @@ export class Gift {
       if (!still) rig.pitch += 0.07 * smoothstep(G.flight[1] - 0.55, G.flight[1] - 0.25, t) * (1 - smoothstep(G.flight[1] - 0.2, G.flight[1] + 0.5, t));
     }
     player.yaw = rig.yaw;
-    const { camera } = this.s.renderer, gaze = turned(G.gaze) - turned(G.blink), peer = turned(G.peer) - turned(G.ease), face = turned(G.face) - turned(G.unface);
-    if (gaze + peer + face <= 0) { if (rig.zoom !== null) rig.zoom = null; else this.fov = camera.fov; } else rig.zoom = lerp(this.fov, Math.max(1, Math.min(1.4, 0.62 / camera.aspect)) * (peer > 0 ? G.closely : face > 0 ? G.facing : G.narrow), gaze + peer + face);
+    const { camera } = this.s.renderer, gaze = turned(G.gaze) - turned(G.blink), peer = turned(G.peer) - turned(G.ease), face = turned(G.face) - turned(G.unface), talk = (turned(G.talk) - turned(G.hush)) * (still ? 1 : 1 - 0.9 * this.bowed(t));
+    if (gaze + peer + face + talk <= 0) { if (rig.zoom !== null) rig.zoom = null; else this.fov = camera.fov; } else rig.zoom = lerp(this.fov, Math.max(1, Math.min(1.4, 0.62 / camera.aspect)) * (peer > 0 ? G.closely : face > 0 ? G.facing : gaze > 0 && talk <= gaze ? lerp(G.narrow, G.puff, smoothstep(...G.blow, t) - smoothstep(...G.blown, t)) : lerp(...G.talking, smoothstep(...G.push, t))), Math.min(1, gaze + peer + face + talk));
 
     // The first glimpse, and nobody there on turning round.
     if (this.at(G.lower, before)) { jester.appear(false); mirror.lift(false); own('cloth', 0.3); }
-    if (this.at(G.turn[1] - 0.2, before)) own('breath', 0.35);
+    if (this.at(0.15, before)) own('breath', 0.45, 1.25);
+    if (this.at(G.turn + 0.1, before) || this.at(G.round + 0.1, before)) own('cloth', 0.45, 1.3);
+    if (this.at(G.turn + 1.1, before)) own('breath', 0.35);
     if (this.at(G.raise, before)) { mirror.lift(true); mirror.reveal(true); own('cloth', 0.25); }
     if (this.at(G.drop, before)) { mirror.lift(false); own('cloth', 0.35); }
     if (this.at(G.up[0], before)) own('cloth', 0.35);
     if (this.at(G.look, before)) { mirror.lift(true); mirror.reveal(false); own('cloth', 0.3); own('breath', 0.4, 1.1); }
-    this.aside = still ? 0 : G.head * (smoothstep(...G.aside, t) - smoothstep(G.drop, G.round[0], t));
+    this.aside = still ? 0 : G.head * (smoothstep(...G.aside, t) - smoothstep(G.drop, G.round + 0.15, t));
 
+    this.feel(t, dt);
     this.perform(t, before, dt);
     this.deal(t, before);
     this.hold(t);
@@ -164,25 +178,32 @@ export class Gift {
     if (this.at(G.mark[0] - 0.3, before)) own('bell', 0.18, 0.6);
 
     // It goes round and round, and one of the times it is another.
-    const [s0, s1] = G.spin;
-    tools.pose.spin = still ? 0 : smoothstep(s0, s1, t) * G.shown.turns * Math.PI;
-    if (this.at(s0, before)) own('splinter', 0.55);
-    if (this.at((s0 + s1) / 2, before)) tools.change(true);
+    const [from, to] = G.spin;
+    tools.pose.spin = still ? 0 : smoothstep(from, to, t) * G.shown.turns * Math.PI;
+    if (this.at(from, before)) own('splinter', 0.55);
+    if (this.at((from + to) / 2, before)) tools.change(true);
     // The hush lifts with it.
-    if (this.at(s1 - 0.4, before)) { audio.hush(1); this.s.ambience.setWind(1, 4); own('bell', 0.45, 1.15); }
+    if (this.at(to - 0.4, before)) { audio.hush(1); this.s.ambience.setWind(1, 4); own('bell', 0.45, 1.15); }
   }
 
   /** The mirror, when it is all there is to see: him in it, the mark, and itself. */
   private hold(t: number): void {
     const { tools: { pose }, renderer } = this.s, { a, b } = this, wide = renderer.camera.aspect;
-    const first = smoothstep(G.raise, G.raise + 1.3, t) * (1 - smoothstep(G.drop, G.drop + 0.5, t));
+    const first = smoothstep(G.raise, G.raise + 1.3, t) * (1 - smoothstep(G.drop, G.drop + 0.3, t));
     const last = smoothstep(G.look, G.look + 1, t), change = smoothstep(G.leave, G.leave + 0.6, t), aside = smoothstep(...G.lowered, t) - smoothstep(...G.up, t), { shown } = G, close = last > 0 ? G.cheek : G.close;
-    const down = smoothstep(G.drop + 0.2, G.round[1] - 0.2, t);
+    const down = smoothstep(G.drop + 0.1, G.drop + 0.7, t);
     pose.k = last > 0 ? 1 - smoothstep(G.end - 0.9, G.end, t) : Math.max(first, down);
     a.set(close.x, close.y, -Math.max(close.z, close.wide / wide));
     b.set(shown.at[0], shown.at[1], Math.min(shown.at[2], -0.24 / wide));
     pose.at.copy(a).lerp(b, change).lerp(b.set(...G.down), Math.max(down * (1 - last), aside));
     pose.turn.set(lerp(close.turn[0], shown.turn[0], change), lerp(close.turn[1], shown.turn[1], change), lerp(close.turn[2], shown.turn[2], change));
+  }
+
+  /** What there is to see of it in the player's own face. */
+  private feel(t: number, dt: number): void {
+    const { body: { feel: { value: v }, eyes }, s: { speech } } = this, [, brow, inner, frown, open, wide] = latest(G.feels, t);
+    v.set(damp(v.x, brow, 9, dt), damp(v.y, inner, 9, dt), damp(v.z, frown, 9, dt), damp(v.w, Math.max(open * (1 - speech.own), speech.own * 0.85), 24, dt));
+    eyes.wide = damp(eyes.wide, wide, 9, dt);
   }
 
   /** Him: in a reflection of a reflection, not there, and there. */
@@ -192,19 +213,22 @@ export class Gift {
     if (this.at(G.plain, before)) jester.show(true);
     if (this.at(G.bow[0], before)) { jester.play('Reverencia', 0.35); own('bell', 0.3, 0.92); }
     if (this.at(G.bow[1], before)) { jester.play('Reposo', 0.5); own('bell', 0.22, 1.02); }
-    if (this.at(G.laugh[0], before)) jester.play('Reir', 0.25);
-    if (this.at(G.laugh[1], before)) jester.play('Reposo', 0.5);
     if (this.at(G.leave, before)) { jester.appear(false); own('bell', 0.6, 1.08); }
     if (t < G.there || t >= G.leave) return;
-    const eye = renderer.camera.position, bowed = smoothstep(G.bow[0], G.bow[0] + 0.6, t) - smoothstep(G.bow[1] - 0.5, G.bow[1] + 0.3, t);
+    const eye = renderer.camera.position, bowed = this.bowed(t);
     this.a.copy(him).setZ(him.z - G.room * bowed);
     jester.place(this.a, this.b.set(eye.x + 0.05, him.y, player.feet.z + 0.4), this.s.zone());
     this.mouth.copy(him).setY(him.y + 1.72);
     this.open = damp(this.open, speech.mouth, 22, dt);
-    acting.look.copy(eye);
+    acting.look.copy(eye).lerp(this.heldAt(), 0.75 * (smoothstep(...G.blow, t) - smoothstep(...G.blown, t)));
     acting.eyes = smoothstep(G.plain, G.plain + 0.2, t) * (1 - bowed);
-    // His head goes over to one side while he waits for an answer, and to the other with the card.
-    acting.tilt = (0.2 * (smoothstep(12.6, 14, t) - smoothstep(14.6, 15.2, t)) + 0.24 * (smoothstep(22.4, 23.6, t) - smoothstep(25, 25.5, t)) - 0.2 * (smoothstep(32, 34, t) - smoothstep(37, 38, t))) + this.open * 0.05 * Math.sin(t * 2.3);
+    const [, pose, look] = latest(G.acts, t);
+    jester.act(pose, look);
+    // Not one finger, but from side to side; and the other goes round.
+    acting.sway = 0.02 * Math.sin(t * 0.9) + (pose === 'nobody' ? 0.05 * Math.sin(t * 9) * smoothstep(20.7, 21, t) * (1 - smoothstep(22, 22.6, t)) : 0);
+    acting.blink = G.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), 0);
+    // One sound is not like the next, and none of them jumps.
+    acting.round = 0.5 + 0.5 * Math.sin(t * 7.1 + 2 * Math.sin(t * 3.7));
     acting.mouth = this.open;
     acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t));
     acting.curl = lerp(0.55, 0.12, smoothstep(G.over[0] - 0.3, G.over[0] + 0.2, t));
@@ -213,6 +237,8 @@ export class Gift {
     acting.hand.copy(this.held).addScaledVector(UP, -0.215).addScaledVector(this.a, -0.068);
     jester.live(dt);
   }
+
+  private bowed(t: number): number { return smoothstep(G.bow[0], G.bow[0] + 0.6, t) - smoothstep(G.bow[1] - 0.5, G.bow[1] + 0.3, t); }
 
   /** Under one of their own eyes, which they cannot see. */
   private cheek(): Vector3 { const { camera } = this.s.renderer; return this.b.set(-0.035, -0.075, 0.02).applyQuaternion(camera.quaternion).add(camera.position); }

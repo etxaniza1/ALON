@@ -10,7 +10,7 @@
 - **Instituto.** La hierba del patio no se mueve con el viento, y el jugador no proyecta sombra en ella.
 - **Manos.** Sujetan las siete herramientas, pero los dedos no se mueven al usarlas: no aprietan el botón ni dan cuerda. Al abrir una puerta con algo en la mano, el brazo no se estira.
 - **Pies en cuesta.** El cuerpo sigue la altura del suelo bajo el jugador, no la de cada pie: en una ladera, uno puede quedar algo hundido en la hierba.
-- **La voz.** Se ha comprobado con reconocimiento de voz y midiendo el volumen, pero nadie la ha escuchado dentro del juego. En los espejos la boca del protagonista no se mueve al hablar. Tampoco se ha escuchado la voz del bufón.
+- **La voz.** Se ha comprobado con reconocimiento de voz y midiendo el volumen, pero nadie la ha escuchado dentro del juego. En los espejos, la boca del protagonista solo se mueve al hablar en la escena del baño, y se abre y se cierra según el volumen, sin formar cada letra. Tampoco se ha escuchado la voz del bufón.
 - **Lo escrito.** Está siempre en inglés. En calidad baja la imagen de los televisores es pequeña y cuesta más leer en ella.
 - **Segundo mundo sin conexión.** Se descarga durante el título. Si no llega, la llave no abre la puerta del sótano; se vuelve a intentar cada vez que se prueba.
 - **Memoria entre partidas.** Influye en qué ocurre, en dónde están las herramientas y en la contaminación. Los recorridos se guardan, pero todavía no aparecen en el juego.

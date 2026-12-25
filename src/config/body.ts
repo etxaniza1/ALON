@@ -2,6 +2,10 @@
 export const BODY = {
   /** Where the mark goes, under an eye, before anything has moved: metres, and from its middle to its tip. */
   mark: { at: [-0.041, 1.4835], tall: 0.0068 },
+  /** Before anything has moved, too: the mouth, half its width and its height in the middle, and the height of the brows. */
+  face: { mouth: [0.0165, 1.4562], brow: 1.5395 },
+  /** Between one blink and the next, at the least and at the most, and how long it takes. */
+  blink: { least: 2.2, most: 5.5, takes: 0.17 },
   /** The body stands this much behind the eyes, so that looking down shows a chest and not its inside. */
   behind: 0.08,
   /** And this much more with the chin on the chest, or one would look down one's own collar. */

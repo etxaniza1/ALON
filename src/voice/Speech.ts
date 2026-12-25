@@ -34,9 +34,11 @@ export class Speech {
   /** A scene that begins again says all of it again. */
   again(ids: readonly LineId[]): void { for (const id of ids) this.said.delete(id); }
 
-  /** How far open his mouth is, 0 .. 1, if he is the one who is speaking. */
-  get mouth(): number {
-    if (!this.now || !('him' in LINES[this.now])) return 0;
+  /** How far open the mouth is, 0 .. 1, of him or of the player, if that is who is speaking. */
+  get mouth(): number { return this.now && 'him' in LINES[this.now] ? this.loud() : 0; }
+  get own(): number { return this.now && !('him' in LINES[this.now]) ? this.loud() : 0; }
+  private loud(): number {
+    if (!this.now) return 0;
     return this.audio.length(this.now) ? this.audio.loudness(this.now, this.since) : this.since < VOICE.silent ? 0.35 + 0.35 * Math.sin(this.since * 17) : 0;
   }
 

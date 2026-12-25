@@ -1,21 +1,41 @@
+import type { LookId, PoseId } from '../entities/jester/acting.ts';
 import type { LineId } from './voice.ts';
 
 /** The scene in the bathroom. Seconds from its beginning, metres, and radians. */
 export const GIFT = {
-  /** He is still there, in the glass within the glass. Then the mirror goes down, and the player turns round: nobody. */
-  lower: 1.2, turn: [1.4, 3.2], back: [5.6, 7.3],
+  /** He is still there, in the glass within the glass. A start, and they swing round to the glass on the wall: nobody. They look for him, and turn back slowly. */
+  lower: 0.45, turn: 0.55, search: [1.7, 4.7], back: [5.2, 6.7],
   /** The mirror comes up, and he is right behind. What is in the glass stops doing what they do, and looks at him. */
-  raise: 7.1, there: 7.5, aside: [8.9, 9.7],
-  /** They do not look in the glass any more. They turn round, and step back: he is there. */
-  drop: 10.5, plain: 10.7, round: [10.9, 12.1],
+  raise: 6.5, there: 6.9, aside: [8.5, 9.1],
+  /** They do not look in the glass any more. They swing round again, and step back: he is there. */
+  drop: 10.35, plain: 10.45, round: 10.5, stepped: [10.5, 11.7],
+  /** How they swing round: how fast, and how much it goes past. */
+  swing: { fast: 7.2, damp: 0.74 },
   /** What is said, and when. */
-  says: [['nobody', 3.4], ['who', 12.3], ['twice', 18], ['there', 23.2], ['wrong', 25.1], ['card', 31.6], ['forgot', 34.7], ['other', 37], ['done', 47.6], ['give', 51.8]] as readonly (readonly [LineId, number])[],
-  /** Asked who he is, he bows. Later he laughs at them, a little. */
-  bow: [15, 17.8], laugh: [25, 26.4],
+  says: [['nobody', 2], ['who', 12.3], ['twice', 18], ['there', 23.2], ['wrong', 25.1], ['card', 31.6], ['forgot', 34.7], ['other', 37], ['done', 47.6], ['give', 51.8]] as readonly (readonly [LineId, number])[],
+  /** Asked who he is, he bows. */
+  bow: [15, 17.8],
+  /** How he stands and moves his hands from each moment on, and what his face does. */
+  acts: [
+    [0, 'still', 'knowing'], [6.9, 'peering', 'curious'], [9.3, 'peering', 'knowing'], [10.45, 'peering', 'curious'], [12.9, 'upright', 'calm'], [14.6, 'still', 'warm'], [17.6, 'upright', 'knowing'],
+    [18.1, 'two', 'playful'], [20.4, 'nobody', 'intent'], [22.7, 'listening', 'curious'],
+    [25, 'me', 'warm'], [27.1, 'yonder', 'knowing'], [29.3, 'still', 'calm'],
+    [30, 'covering', 'intent'], [31.1, 'offering', 'playful'], [34.4, 'waiting', 'curious'], [36.3, 'waiting', 'sorry'],
+    [37, 'round', 'knowing'], [39.6, 'offering', 'intent'], [41.6, 'blowing', 'blow'], [44.1, 'proud', 'warm'],
+    [50, 'proud', 'calm'], [51.6, 'taking', 'grave'], [53.9, 'giving', 'intent'], [55.6, 'giving', 'warm'], [56.3, 'farewell', 'knowing'],
+  ] as readonly (readonly [number, PoseId, LookId])[],
+  /** When he shuts his eyes for a moment. */
+  blinks: [8.3, 11.9, 14.4, 19.9, 23.6, 24.9, 28.9, 31.3, 35.7, 38.6, 45.8, 51.3, 53.6, 56.4],
+  /** What the player's own face does in the mirrors: brows up, their inner ends, brows together, and lips parted; and the eyes wide. */
+  feels: [[0, 0.5, 0.4, 0, 0.25, 0.25], [2, 0.3, 0.7, 0.2, 0.05, 0.12], [6.4, 0, 0.5, 0.35, 0, 0.05], [7.5, 0.9, 0.9, 0, 0.42, 0.36], [10.5, 0.6, 0.8, 0, 0.3, 0.3], [45.8, 0.2, 0.9, 0.5, 0.12, 0.05], [48.2, 0.7, 1, 0.1, 0.3, 0.3], [56.4, 0.1, 0.5, 0.2, 0, 0.05]] as readonly (readonly [number, number, number, number, number, number])[],
   /** His hand comes up with nothing in it, and then there is a card. */
   hand: [29.7, 30.9], card: [30.7, 31.7], lean: [30.6, 32.4],
+  /** While he talks they look at his face, nearer and nearer. */
+  talk: [12.6, 14.6], push: [18, 28.5], hush: [29.4, 30.6], talking: [44, 34],
   /** Their eyes narrow on it: from when, until when, and to how many degrees from top to bottom. */
   gaze: [31.6, 33.6], blink: [44.6, 45.3], narrow: 27,
+  /** He bends down to it to blow the ink off, and that they see. */
+  blow: [41.6, 42.4], blown: [43.5, 44.4], puff: 44,
   /** And on what they have under one eye, and then on him. */
   peer: [46.4, 48], ease: [50.4, 51.1], closely: 30, face: [51.8, 54.2], unface: [56.3, 57], facing: 34,
   /** He turns it the other way up. The red goes black, and the ink runs down into a foot. */

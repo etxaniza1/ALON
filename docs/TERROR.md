@@ -73,12 +73,13 @@ Para añadir uno al director: un fichero en `src/horror/events/` que implemente 
 
 La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
 
-1. Todo calla, el jugador se gira y no hay nadie.
+1. Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
 2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira.
-3. Baja el espejo, se gira, y esta vez está ahí de verdad. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
-4. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. La tinta deja el papel y va a la cara del jugador; la carta arde (`src/cinema/Card.ts`).
+3. Baja el espejo, se gira otra vez de golpe, y esta vez está ahí de verdad. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
+4. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. Él se inclina y la sopla: la tinta deja el papel y va a la cara del jugador; la carta arde (`src/cinema/Card.ts`).
 5. En el espejo se ve la tinta correr bajo el ojo y recogerse en una pica pequeña. Él dice la última frase, el espejo sube entre los dos, y ya no está. El espejo de mano es otro.
 
+- El bufón no se ríe ni enseña los dientes sin hablar. Cada frase tiene su postura y su cara (`acts` en `config/gift.ts`; cómo es cada una, en `entities/jester/acting.ts`). Lo que siente el protagonista se le ve en los espejos (`feels`).
 - Es obligatoria: sin ella la llave no abre la puerta azul, que solo se puede probar. Las dos pistas son una pica pequeña dibujada en esa puerta y otra junto al espejo del baño. Nadie dice qué significan.
 - Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido los giros y los acercamientos son cortes.
 - Se puede pausar. Solo se puede saltar si ya se ha visto en otra partida. Si se sale a mitad, se repite.

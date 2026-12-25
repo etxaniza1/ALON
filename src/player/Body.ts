@@ -1,4 +1,4 @@
-import { AnimationMixer, BufferAttribute, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { AnimationMixer, BufferAttribute, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, Vector4, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
@@ -38,15 +38,18 @@ const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
 };
 
 /** How far each point of the face is from the middle of the mark. Behind the face there is none. Returns the nearest one. */
-const measure = (m: SkinnedMesh): number => {
+const measure = (m: SkinnedMesh, units: { value: number }): number => {
   const { position } = m.geometry.attributes, p = new Vector3(), { at: [x, y], tall } = BODY.mark, out = new Float32Array(position!.count * 3);
-  let nearest = 0, least = Infinity;
+  let nearest = 0, least = Infinity, low = 0, high = 0;
   for (let i = 0; i < position!.count; i++) {
     m.getVertexPosition(i, p);
     out.set([(p.x - x) / tall, (p.y - y) / tall, p.z], i * 3);
+    if (position!.getY(i) < position!.getY(low)) low = i;
+    if (position!.getY(i) > position!.getY(high)) high = i;
     const d = Math.hypot(p.x - x, p.y - y);
     if (p.z > 0 && d < least) { least = d; nearest = i; }
   }
+  units.value = (position!.getY(high) - position!.getY(low)) / ((out[high * 3 + 1]! - out[low * 3 + 1]!) * tall);
   m.geometry.setAttribute('mark', new BufferAttribute(out, 3));
   return nearest;
 };
@@ -78,6 +81,11 @@ export class Body {
   readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
   /** The mark under one eye: 0 without it, 1 with it. */
   readonly mark = { value: 0 };
+  /** What their face shows, for mirrors: see `Face`. `wide` is the eyes. */
+  readonly feel = { value: new Vector4() };
+  private readonly units = { value: 1 };
+  readonly eyes = { wide: 0, shut: 0 };
+  private blink = 3;
   private cheek: { mesh: SkinnedMesh; point: number } | null = null;
   /** Which way the feet point. */
   yaw = 0;
@@ -117,8 +125,8 @@ export class Body {
     });
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
-      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? this.mark : null);
-      if (face) this.cheek = { mesh: m, point: measure(m) }; else made.set(from, material);
+      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? { mark: this.mark, feel: this.feel, units: this.units } : null);
+      if (face) this.cheek = { mesh: m, point: measure(m, this.units) }; else made.set(from, material);
       m.material = material;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -179,6 +187,7 @@ export class Body {
     this.mixer.update(0);
     for (const [b, q] of this.before) q.copy(b.quaternion);
     this.lookAhead(s);
+    this.lids(dt);
 
     const g = this.group, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), back = eyes + BODY.behind + BODY.stoop * smoothstep(0.85, 1.5, -s.pitch) * (1 - this.sit);
     if (s.waking !== null) g.position.set(s.player.position.x + sin * (BODY.behind + BODY.eyes.Reposo), s.floor, s.player.position.z + cos * (BODY.behind + BODY.eyes.Reposo));
@@ -190,6 +199,14 @@ export class Body {
     g.rotation.y = this.yaw + Math.PI;
     this.carry(s.holding);
     this.fresh = false;
+  }
+
+  /** Nobody keeps their eyes open for ever. */
+  private lids(dt: number): void {
+    const { least, most, takes } = BODY.blink, lids = this.cheek?.mesh.morphTargetInfluences;
+    if (!lids?.length) return;
+    if ((this.blink -= dt) < -takes) this.blink = least + (most - least) * (0.5 + 0.5 * Math.sin(this.time * 7.3));
+    lids[0] = Math.max(this.eyes.shut, this.blink < 0 ? Math.sin((Math.PI * -this.blink) / takes) : 0, 0) || -this.eyes.wide;
   }
 
   /** The right arm holds what they carry. Their own eyes are given another arm for that. */

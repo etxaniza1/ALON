@@ -1,0 +1,71 @@
+/** What one of his hands does, from between his feet: outwards to its own side, up, and ahead. Metres. */
+export interface HandPose {
+  /** How much of the arm is told where to go. The rest does what the movement it is in does. */
+  k: number;
+  at: readonly [number, number, number];
+  /** Which way the palm and the fingers point: outwards, up, ahead. */
+  palm: readonly [number, number, number];
+  fingers: readonly [number, number, number];
+  /** From the thumb to the little one: 0 straight, 1 closed. */
+  curl: readonly [number, number, number, number, number];
+}
+/** Radians, on top of whatever he is doing: his back, and his head over that. */
+export interface Pose { lean: number; side: number; twist: number; nod: number; turn: number; tilt: number; shrug: number; r: HandPose; l: HandPose }
+/** 0 .. 1 mostly. His mouth was made wide open and all teeth: `narrow` makes it a mouth like any other, and `part` is how far open it is left. */
+export interface Look { smile: number; crooked: number; brow: number; /** Of the upper lids, how low, and how much lower outside. Of the lower ones, how high. */ lid: number; droop: number; squint: number; /** One eye lower than the other. */ wry: number; narrow: number; part: number }
+
+const DOWN: HandPose = { k: 0, at: [0.34, 1.0, 0.1], palm: [-1, 0, 0], fingers: [0, -1, 0.2], curl: [0.2, 0.25, 0.3, 0.35, 0.4] };
+const pose = (p: Partial<Omit<Pose, 'r' | 'l'>> & { r?: Partial<HandPose>; l?: Partial<HandPose> }): Pose => ({
+  lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shrug: 0, ...p,
+  r: { ...DOWN, ...(p.r && { k: 1 }), ...p.r }, l: { ...DOWN, ...(p.l && { k: 1 }), ...p.l },
+});
+const look = (l: Partial<Look>): Look => ({ smile: 0.25, crooked: 0, brow: 0, lid: 0.2, droop: 0, squint: 0, wry: 0, narrow: 1, part: 0, ...l });
+
+const POINT = [0.6, 0, 0.95, 1, 1] as const, OPEN = [0, 0.05, 0.08, 0.12, 0.2] as const, SOFT = [0.1, 0.2, 0.3, 0.4, 0.5] as const, TWO = [0.9, 0, 0, 1, 1] as const;
+
+export const POSES = {
+  still: pose({}),
+  /** Too near, and curious about them. */
+  peering: pose({ lean: 0.2, side: 0.05, tilt: 0.34, nod: -0.05, shrug: 0.1 }),
+  upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),
+  /** Two fingers: twice. */
+  two: pose({ side: -0.05, twist: 0.1, tilt: 0.14, r: { at: [0.23, 1.55, 0.36], palm: [0.1, 0, 1], fingers: [0.1, 1, 0.1], curl: TWO } }),
+  /** And one, from side to side: nobody. */
+  nobody: pose({ lean: 0.14, twist: 0.06, nod: 0.08, tilt: -0.12, r: { at: [0.17, 1.53, 0.44], palm: [0, 0, 1], fingers: [0.1, 1, 0.15], curl: POINT } }),
+  /** Waiting for them to say something. */
+  listening: pose({ lean: 0.08, side: 0.08, tilt: 0.3, turn: 0.12, l: { at: [0.1, 1.27, 0.25], palm: [-0.5, 0.2, -0.85], fingers: [-0.8, 0.5, 0.2], curl: SOFT } }),
+  /** A hand on his chest: he was. */
+  me: pose({ lean: -0.06, nod: 0.12, tilt: 0.1, shrug: 0.12, r: { at: [0.06, 1.36, 0.19], palm: [-0.15, 0, -1], fingers: [-0.85, 0.45, 0.1], curl: SOFT } }),
+  /** Past them, to where they were looking. */
+  yonder: pose({ lean: 0.1, twist: -0.22, turn: 0.22, tilt: -0.1, l: { at: [0.33, 1.6, 0.3], palm: [-0.6, -0.8, 0], fingers: [0.75, 0.25, 0.6], curl: POINT } }),
+  shrugging: pose({ shrug: 0.3, tilt: 0.2, nod: 0.05, r: { at: [0.4, 1.2, 0.3], palm: [0, 1, 0.3], fingers: [0.8, 0.1, 0.6], curl: OPEN }, l: { at: [0.4, 1.2, 0.3], palm: [0, 1, 0.3], fingers: [0.8, 0.1, 0.6], curl: OPEN } }),
+  /** One hand over the other, with nothing in either. */
+  covering: pose({ lean: 0.06, nod: 0.14, tilt: -0.1, l: { at: [-0.1, 1.42, 0.56], palm: [0, 0, -1], fingers: [-0.7, 0.7, 0], curl: OPEN } }),
+  offering: pose({ lean: 0.08, side: -0.06, twist: 0.12, tilt: 0.18, l: { at: [0.26, 1.14, 0.3], palm: [0, 1, 0.2], fingers: [0.2, 0.1, 1], curl: SOFT } }),
+  waiting: pose({ lean: 0.03, side: 0.05, tilt: 0.26, twist: 0.06, l: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.2, 0.2], curl: SOFT } }),
+  /** A finger that goes round: the other way up. */
+  round: pose({ lean: 0.12, nod: 0.06, tilt: -0.16, l: { at: [0.05, 1.5, 0.5], palm: [-0.5, -0.3, 0.6], fingers: [-0.5, 0.55, 0.65], curl: POINT } }),
+  /** Down to the card, to blow on it. */
+  blowing: pose({ lean: 0.22, side: -0.12, nod: 0, turn: -0.1, tilt: -0.1, l: { at: [0.26, 1.2, 0.2], palm: [-0.6, 0.6, 0.2], fingers: [-0.1, 0.3, 1], curl: SOFT } }),
+  proud: pose({ lean: -0.08, tilt: 0.14, twist: -0.06, r: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT }, l: { at: [0.06, 1.17, 0.27], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT } }),
+  /** What they are shown, gathered in; and given back. */
+  taking: pose({ lean: -0.04, nod: 0.1, shrug: 0.08, tilt: -0.12, r: { at: [0.14, 1.36, 0.27], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT }, l: { at: [0.14, 1.32, 0.29], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT } }),
+  giving: pose({ lean: 0.16, nod: -0.02, tilt: 0.08, twist: 0.16, r: { at: [0.2, 1.47, 0.58], palm: [0, 0.1, 1], fingers: [0.15, 1, 0], curl: OPEN }, l: { at: [0.32, 1.12, 0.22], palm: [-0.2, 0.7, 0.5], fingers: [0.5, 0, 0.9], curl: SOFT } }),
+  farewell: pose({ lean: 0.26, nod: 0.3, tilt: 0.12, r: { at: [0.02, 1.32, 0.22], palm: [0, 0, -1], fingers: [-0.9, 0.35, 0.1], curl: SOFT } }),
+} as const satisfies Record<string, Pose>;
+export type PoseId = keyof typeof POSES;
+
+export const LOOKS = {
+  calm: look({ smile: 0.25, lid: 0.3 }),
+  curious: look({ smile: 0.1, brow: 0.9, lid: 0, wry: 0.35 }),
+  knowing: look({ smile: 0.5, crooked: 0.9, lid: 0.5, squint: 0.15, wry: 0.15 }),
+  playful: look({ smile: 0.9, crooked: 0.3, brow: 0.4, lid: 0.12, squint: 0.35 }),
+  /** The eyes smile more than the mouth. */
+  warm: look({ smile: 0.8, lid: 0.25, squint: 0.6, droop: 0.15 }),
+  sorry: look({ smile: -0.3, brow: 0.5, lid: 0.3, droop: 0.55 }),
+  grave: look({ smile: -0.25, brow: -0.5, lid: 0.45, droop: -0.1 }),
+  intent: look({ smile: 0, brow: -0.2, lid: 0.35, squint: 0.45 }),
+  /** Lips drawn together. */
+  blow: look({ smile: 0, narrow: 1.55, part: 0.2, brow: 0.6, lid: 0.35 }),
+} as const satisfies Record<string, Look>;
+export type LookId = keyof typeof LOOKS;
