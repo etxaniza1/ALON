@@ -49,7 +49,7 @@ export const PORT = { x: -0.95, y: 1.32, r: 0.13 } as const;
 /** Tubes under the ceiling of the hall, their height above its floor; the first has gone out. */
 export const TUBES: readonly { x: number; z: number; y: number }[] = [-20.9, -25.1, -29.3, -33.5].map((x) => ({ x, z: 4.2, y: 4.2 }));
 /** The lamps of the stairs, on their walls, and of the room with the window. */
-export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2, z: 4.65, y: 0.95 }, { x: -11.9, z: 5.75, y: -0.3 }, { x: -14.3, z: 4.2, y: DOWN + 1.86 }, { x: -16.7, z: 3.2, y: DOWN + 1.86 }];
+export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2, z: 4.65, y: 0.95 }, { x: -10.7, z: 5.75, y: 0.1 }, { x: -14.3, z: 4.2, y: DOWN + 1.86 }, { x: -16.7, z: 3.2, y: DOWN + 1.86 }];
 
 /** Behind the way out, for now: where the earth has come in. */
 export const FILL = -41.6;

@@ -98,7 +98,7 @@ export class LabZone implements Zone {
     };
     this.lamp = part('lamp_spades');
     this.trial = new Trial({
-      pane: part('pane'), slide: part('slide'), slideGlass: part('slide_glass'), gun: part('gun'), stand: part('gun_stand'), after: [part('after'), part('after_glass')], addGun: () => solid(assets.mesh('lab', 'collider_gun')),
+      pane: part('pane'), port: part('port'), slide: part('slide'), slideGlass: part('slide_glass'), gun: part('gun'), stand: part('gun_stand'), after: [part('after'), part('after_glass')], addGun: () => solid(assets.mesh('lab', 'collider_gun')),
     }, this.s);
     this.trial.onHit = () => this.onHit();
     this.trial.onOver = () => this.release();

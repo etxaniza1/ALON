@@ -145,12 +145,12 @@ export const buildLab = (): LabParts => {
   });
   for (let x = -19.4; x > -36; x -= 2) hall.add(made('duct'), x, h.z1 - 0.24, 0, ceiling(3.75), false).add(made('cables'), x, h.z1, N, Y + 3.05, false);
   for (const x of [-19.6, -21.6, -23.6, -25.6]) hall.add(made('rail'), x, h.z1, N, Y, false);
-  hall.add(made('gurney'), -27.3, 5.95, 0.12, Y).add(made('trolley'), -31.3, 6.3, N + 0.15, Y).add(made('drawers'), -29.2, h.z1 - 0.32, N, Y).add(T.speaker, h.x0, 5.9, E, Y + 3.2, false).add(T.clock, h.x1, 2.0, W, Y + 2.7, false).add(T.extinguisher, h.x1 - 0.1, 4.9, W, Y);
+  hall.add(made('gurney'), -27.3, 6.25, 0.06, Y).add(made('trolley'), -31.3, 6.3, N + 0.15, Y).add(made('drawers'), -29.2, h.z1 - 0.32, N, Y).add(T.speaker, h.x0, 5.9, E, Y + 3.2, false).add(T.clock, h.x1, 2.0, W, Y + 2.7, false).add(T.extinguisher, h.x1 - 0.1, 4.9, W, Y);
   hall.add(made('lining_out'), WAYS.out.x, WAYS.out.z, E, Y, 'exact').add(made('lamps'), h.x0, WAYS.out.z, E, Y + 2.72, false);
   for (const x of [-23, -31.4]) hall.add(made('drain'), x, 3.6, 0, Y, false);
   // What stood in front of the others. It did them no good.
   const machine = (x: number, z: number, yaw: number, lean: number): void => { hall.add(over(pitch(lift(merge(made('gun_stand'), made('gun')), PORT.y, -0.62), lean)), x, z, yaw, Y); };
-  machine(CELLS.diamonds.x - 1.2, 3.4, 0.5, 1.45); machine(CELLS.clubs.x - 0.4, 3.9, -0.7, 1.5); machine(CELLS.hearts.x - 0.8, 3.2, 0.2, 1.42);
+  machine(CELLS.diamonds.x - 1.2, 3.4, 0.5, 1.45); machine(CELLS.clubs.x - 0.4, 3.2, -0.7, 1.5); machine(CELLS.hearts.x - 0.8, 3.2, 0.2, 1.42);
 
   // --- the cells
   const broken: Mesh[] = [], glint: Mesh[] = [];
@@ -163,6 +163,8 @@ export const buildLab = (): LabParts => {
     const fixed = teeth(...FIXED, 11 + i * 97), out_ = splinters(x, h.z0, 330, 1000 * i + 5);
     broken.push(set(fixed.glass, x, z, 0, Y)); lot.add(fixed.edge, x, z, 0, Y, false); glint.push(out_);
     lot.add(dead(made('cell_light')), x, -1, 0, Y + CELL.h, false);
+    // Enough of the hall gets in to see by.
+    if (s !== 'hearts') shine(x, Y + 2.5, 0, 0.5, 1.5, 1);
   }
   const { diamonds, clubs, hearts, spades } = lots, back = CELL.z0;
   // Their doors: one has been pushed out of its rail, one is not there, one lies in the hall.
@@ -185,7 +187,6 @@ export const buildLab = (): LabParts => {
   const p = CELLS.spades.x;
   spades.add(made('bunk'), p - 0.45, back + 0.42, 0, Y).add(made('gown'), p - 0.2, back + 0.42, 0.06, Y + 0.485, false).add(made('cuffs'), p - 0.19, back + 0.40, 0.2, Y + 0.555, false).add(made('stool'), p + 1.35, back + 0.45, 0, Y).add(T.speaker, p + 0.6, back, S, Y + 2.4, false);
   for (const z of [-0.2, -2]) { spades.add(made('cell_light'), p, z, 0, Y + CELL.h, false); shine(p - 0.2, Y + CELL.h - 0.1, z, 0.25, 3.4, 2); shine(p + 0.2, Y + CELL.h - 0.1, z, 0.25, 3.4, 2); }
-  spades.add(made('port'), p + PORT.x, CELL.glass, 0, Y + PORT.y, false);
 
   // --- the way out, as far as it goes
   out.add(made('roots'), -39.6, 4, 0, Y + 2.5, false).add(made('wall_lamp'), -37.2, A.out.z1, N, Y + 1.95, false);
@@ -205,7 +206,8 @@ export const buildLab = (): LabParts => {
       { name: 'slide', mesh: set(made('slide'), slide[0], slide[2], 0, Y), pivot: slide, error: FAIR }, { name: 'slide_glass', mesh: set(pane(SLIDING), slide[0], slide[2], 0, Y), pivot: slide },
       { name: 'pane', mesh: set(pane(FIXED), p, CELL.glass, 0, Y) }, { name: 'broken', mesh: merge(...broken) },
       // What the last front will look like.
-      { name: 'after_glass', mesh: merge(set(whole.glass, p, CELL.glass, 0, Y), set(slid.glass, slide[0], slide[2], 0, Y)) }, { name: 'after', mesh: merge(set(whole.edge, p, CELL.glass, 0, Y), set(slid.edge, slide[0], slide[2], 0, Y), splinters(p, h.z0, 360, 7001)) },
+      { name: 'after_glass', mesh: merge(set(whole.glass, p, CELL.glass, 0, Y), set(slid.glass, slide[0], slide[2], 0, Y)) }, { name: 'after', mesh: merge(set(whole.edge, p, CELL.glass, 0, Y), set(slid.edge, slide[0], slide[2], 0, Y), splinters(p, h.z0, 360, 7001), set(pitch(made('port'), E), p - 0.35, h.z0 + 1.1, 0, Y + 0.031)) },
+      { name: 'port', mesh: set(made('port'), last.x, CELL.glass, 0, last.y) },
       { name: 'window_glass', mesh: brick(WINDOW.x - 0.004, WINDOW.x + 0.004, Y + WINDOW.y0 + 0.05, Y + WINDOW.y1 - 0.05, WINDOW.z - WINDOW.half + 0.05, WINDOW.z + WINDOW.half - 0.05, GLASS, 0, 0.6) },
       { name: 'gun', mesh: set(made('gun'), last.x, CELL.glass, 0, last.y), pivot: [last.x, last.y, CELL.glass], error: FAIR }, { name: 'gun_stand', mesh: set(made('gun_stand'), last.x, CELL.glass, 0, last.y), pivot: [last.x, Y, CELL.glass + 0.62], error: FAIR },
       ...SUITS.map((s, i): GlbNode => { const z = WAYS.out.z - (-0.45 + 0.3 * i); return { name: `lamp_${s}`, mesh: set(made(`lamp_${s}`), h.x0, z, E, Y + 2.72) }; }),

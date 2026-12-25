@@ -10,7 +10,7 @@ import { CELL, CELLS, DOWN, LAB_Y, PORT, cellAt } from './layout.ts';
 
 const T = CONFIG.trial, FLOOR = LAB_Y + DOWN, X = CELLS.spades.x;
 
-export interface TrialParts { pane: Mesh; slide: Mesh; slideGlass: Mesh; gun: Mesh; stand: Mesh; after: readonly Mesh[]; /** What the machine takes up on the floor. */ addGun(): Collider }
+export interface TrialParts { pane: Mesh; port: Mesh; slide: Mesh; slideGlass: Mesh; gun: Mesh; stand: Mesh; after: readonly Mesh[]; /** What the machine takes up on the floor. */ addGun(): Collider }
 export interface TrialServices { physics: PhysicsWorld; audio: AudioEngine; toss(what: Loose, from: Vector3, to: Vector3, speed: number, by: Thrower): void }
 
 /**
@@ -60,7 +60,7 @@ export class Trial implements Thrower {
   /** Everything where it belongs, as things stand. */
   private settle(): void {
     const { p, solid, s: { physics } } = this, whole = this.state !== 'over';
-    for (const m of [p.pane, p.slide, p.slideGlass]) m.visible = whole;
+    for (const m of [p.pane, p.port, p.slide, p.slideGlass]) m.visible = whole;
     for (const m of p.after) m.visible = !whole;
     const set = (key: keyof typeof solid, want: boolean, add: () => Collider): void => { const c = solid[key]; if (want && !c) solid[key] = add(); else if (!want && c) { physics.remove(c); solid[key] = null; } };
     set('pane', whole, () => physics.addBox(X - 0.535, FLOOR + 1.35, CELL.glass, 0.955, 1.35, 0.03));
