@@ -151,6 +151,8 @@ export const CONFIG = {
     plain: 0.4,
     /** How long he lasts once he is in plain view, and at the most from when he could first be made out. */
     looked: 0.6,
+    /** How far to one side he comes from, how long that takes, when his hand is up and when he blinks. He stoops, or his face would not be in the glass. */
+    lurk: { aside: 0.34, comes: 0.55, greets: 0.4, blinks: 1.35, stoops: 0.2, light: 1.7 },
     /** The first time, how long before it is certain that he has been seen. */
     known: 0.45,
     glimpsed: 1.4,

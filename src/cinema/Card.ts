@@ -1,7 +1,7 @@
 import { CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { clamp01, smoothstep, TAU } from '../core/math.ts';
 import { createRng, range } from '../core/rng.ts';
-import { SPADE } from '../rendering/bodyMaterial.ts';
+import { SPADE } from '../rendering/spade.ts';
 import { VOID_LAYER } from '../rendering/layers.ts';
 import { createInkMaterial, NOISE } from './ink.ts';
 
@@ -150,6 +150,8 @@ export class Ink {
   readonly mesh: InstancedMesh;
   private readonly drops: { at: Vector3; wait: number; size: number; turn: number; wide: number }[] = [];
   private readonly m = new Matrix4();
+  /** The card, as it is seen. */
+  private readonly sheet = new Matrix4();
   private readonly q = new Quaternion();
   private readonly p = new Vector3();
   private readonly next = new Vector3();
@@ -177,17 +179,18 @@ export class Ink {
     }
   }
 
-  /** `k` from 0, on the paper, to 1, all of it there. `card` as it stands. */
-  update(k: number, card: Group, to: Vector3): void {
+  /** `k` from 0, on the paper, to 1, all of it there. `card` as it stands, how it is seen from there on, and where to as seen so. */
+  update(k: number, card: Group, view: Matrix4, to: Vector3): void {
     const { mesh, m, q, p, next, way, size } = this;
     mesh.visible = k > 0 && k < 1;
     if (!mesh.visible) return;
-    this.over.copy(to).sub(card.position);
+    this.sheet.multiplyMatrices(view, card.matrixWorld);
+    this.over.copy(to).sub(this.from.setFromMatrixPosition(this.sheet));
     this.side.set(-this.over.z, 0, this.over.x).normalize();
     this.drops.forEach((d, i) => {
       const own = clamp01((k - d.wait * 0.45) / 0.55);
-      this.place(d, own, card, to, p);
-      this.place(d, Math.min(1, own + 0.02), card, to, next);
+      this.place(d, own, to, p);
+      this.place(d, Math.min(1, own + 0.02), to, next);
       way.copy(next).sub(p);
       const fast = Math.min(3.2, 1 + way.length() * 45), thin = d.size * smoothstep(0, 0.1, k + 0.02) * (own >= 1 ? 0 : 1) / Math.sqrt(fast);
       if (way.lengthSq() > 1e-10) q.setFromUnitVectors(FRONT, way.normalize());
@@ -197,14 +200,16 @@ export class Ink {
   }
 
   /** Off the paper, round one another in a ribbon, and in. */
-  private place(d: { at: Vector3; turn: number; wide: number }, k: number, card: Group, to: Vector3, out: Vector3): void {
+  private place(d: { at: Vector3; turn: number; wide: number }, k: number, to: Vector3, out: Vector3): void {
     // His card is upside down by now, and so is what is on it.
     const { from, side } = this, go = k * k * (3 - 2 * k), lift = smoothstep(0, 0.3, k), arc = Math.sin(Math.PI * go);
-    from.copy(d.at).setX(-d.at.x).setY(-d.at.y).setZ(0.004 + 0.02 * lift * d.wide).applyMatrix4(card.matrixWorld);
+    from.copy(d.at).setX(-d.at.x).setY(-d.at.y).setZ(0.004 + 0.02 * lift * d.wide).applyMatrix4(this.sheet);
     out.copy(from).lerp(to, go * go * 0.4 + go * 0.6);
     const turn = d.turn + k * 9, round = arc * 0.055 * d.wide;
     out.addScaledVector(side, Math.cos(turn) * round - arc * 0.05);
     out.y += Math.sin(turn) * round + arc * 0.07;
+    // And to their side of the hand, to come down on the back of it.
+    out.z += 0.045 * Math.sin(Math.PI * go ** 2.5);
   }
 }
 const FRONT = new Vector3(0, 0, 1);
