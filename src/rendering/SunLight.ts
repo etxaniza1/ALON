@@ -38,13 +38,13 @@ export class SunLight {
     this.right.set(0, 1, 0).cross(from).normalize();
     this.up.crossVectors(from, this.right);
   }
-  /** In the wood: from somebody, who may have more or less of it to give. Null for the light of day. */
-  carried(from: Vector3 | null, strength = 1): void {
+  /** In the wood: from somebody, who may have more or less of it to give; `air`, how much of it the sky gives back. Null for the light of day. */
+  carried(from: Vector3 | null, strength = 1, air = 1): void {
     const c = from ? WOOD : PLAIN;
     this.aim(from ?? SUN_DIRECTION);
     this.sun.color.copy(c.sun); this.sky.color.copy(c.sky); this.sky.groundColor.copy(c.ground);
     this.sun.intensity = (from ? 2.3 : 4.6) * strength;
-    this.sky.intensity = from ? 1.95 + 0.42 * strength : 2.1;
+    this.sky.intensity = from ? (1.95 + 0.42 * strength) * air : 2.1;
   }
 
   setShadowSize(size: number): void {

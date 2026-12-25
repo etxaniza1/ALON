@@ -44,6 +44,8 @@ export const MANIFEST = {
     bramble: 'textures/forest/bramble.webp',
     plants: 'textures/forest/plants.webp',
     fall: 'textures/forest/fall.webp',
+    /** Its face, once it has burnt out: the same painting, spot for spot. */
+    worn: 'textures/forest/worn.webp',
   },
 } as const;
 

@@ -206,15 +206,35 @@ export const createStairs = (): MeshLambertMaterial => wood('stairs', new MeshLa
 });
 
 /** Its own skin, and what little of its own light it has left: in its face, and in what has cracked. */
-export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial, glow: { value: number }, face: boolean): MeshLambertMaterial => {
-  const map = source.map!; map.anisotropy = 4;
-  return wood(`sun-${face}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) } }, (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow; uniform vec3 uGold;').replace('outgoingLight = woodAir(', /* glsl */ `
+/** What has become of it: how far it has burnt out, how much burns under the skin meanwhile, and its face at the end. */
+export interface Worn { worn: { value: number }; burn: { value: number }; map: Texture | null }
+const WHOLE: Worn = { worn: { value: 0 }, burn: { value: 0 }, map: null };
+export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial, glow: { value: number }, face: boolean, state = WHOLE): MeshLambertMaterial => {
+  const map = source.map!, last = face ? state.map : null; map.anisotropy = 4;
+  if (last) { last.colorSpace = SRGBColorSpace; last.anisotropy = 4; }
+  return wood(`sun-${face}-${last !== null}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) }, uWorn: state.worn, uBurn: state.burn, ...(last && { uLast: { value: last } }) }, (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+      float burning = 0.0, looks = 0.0;
+      { const vec3 L = vec3(0.3, 0.6, 0.1); float lum = dot(diffuseColor.rgb, L);
+      ${last ? /* glsl */ `
+        // Spot for spot the same painting: where the last one is dark and this is not, it has cracked, and that goes first.
+        vec2 at = vec2(vMapUv.x, 1.0 - vMapUv.y); vec3 end = texture2D(uLast, at).rgb; float dark = dot(end, L);
+        burning = smoothstep(0.075, 0.012, dark) * smoothstep(0.05, 0.2, lum) * smoothstep(0.1, 0.2, dot(texture2D(uLast, at, 4.0).rgb, L));
+        diffuseColor.rgb = mix(diffuseColor.rgb, end, clamp(uWorn * (1.0 + 0.9 * burning), 0.0, 1.0));
+        // All of the inside of the mouth is one spot in the dark of an eye, and that one does not look.
+        looks = smoothstep(0.0075, 0.0035, min(distance(vMapUv, vec2(0.359, 0.418)), distance(vMapUv, vec2(0.648, 0.389)))) * smoothstep(0.6, 1.0, uWorn) * step(1e-6, length(fwidth(vMapUv)));`
+    : /* glsl */ `
+        // The gold goes to char, and what is left between is what burns.
+        float gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6), deep = dot(texture2D(map, vMapUv, 5.0).rgb, L);
+        burning = gold * smoothstep(0.0, -0.09, lum - deep) * 0.8;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012) + vec3(0.36, 0.33, 0.31) * lum * smoothstep(0.02, 0.5, lum), clamp(uWorn * 1.6, 0.0, 0.94));`} }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uWorn, uBurn, uTime; uniform vec3 uGold; ${last ? 'uniform sampler2D uLast;' : ''}`).replace('outgoingLight = woodAir(', /* glsl */ `
       { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6);
         // What it gives it gives forwards: the light behind it is only how it reaches everything else.
         vec3 n = inverseTransformDirection(normal, viewMatrix), toEye = normalize(cameraPosition - vWorld);
-        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.94, 0.84) * uGlow * (0.25 + 1.05 * max(0.0, dot(n, normalize(toEye + vec3(-0.35, 0.55, 0.1)))));
-        outgoingLight += diffuseColor.rgb * uGold * uGlow * ${face ? '0.5 * gold' : '1.6 * gold * smoothstep(0.0, 0.12, lum)'}; }
+        outgoingLight += diffuseColor.rgb * mix(vec3(1.0, 0.94, 0.84), vec3(0.95, 1.0, 1.04), uWorn) * uGlow * (0.25 + 1.05 * max(0.0, dot(n, normalize(toEye + vec3(-0.35, 0.55, 0.1)))));
+        outgoingLight += diffuseColor.rgb * uGold * uGlow * (1.0 - uWorn) * ${face ? '0.5 * gold' : '1.6 * gold * smoothstep(0.0, 0.12, lum)'};
+        outgoingLight += vec3(1.5, 0.34, 0.04) * burning * uBurn * (0.75 + 0.25 * sin(uTime * 2.1 + vWorld.y * 3.0)) + looks * 1.6; }
       outgoingLight = woodAir(`);
   });
 };

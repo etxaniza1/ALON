@@ -104,6 +104,19 @@ export const CONFIG = {
   trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6 },
   /** Who is in it. Metres and seconds. */
   stalker: {
+    /**
+     * What there is of it, one after the other, and how many of its own it has to get back in each. `worn`: how
+     * far its face has burnt out, `burn` how much still burns under it, `glow` what it gives, `day` how much of the
+     * light is left and `air` what colour that leaves the sky, `tall` how much longer it is, `rate` how much quicker.
+     */
+    each: 2,
+    phases: [
+      { worn: 0, burn: 0, glow: 0.55, day: 1, air: [1, 1, 1], tall: 1, rate: 1, speed: 10, wait: [1.5, 2.6], runs: false, twice: 0 },
+      { worn: 0.62, burn: 1, glow: 0.5, day: 0.62, air: [0.72, 0.5, 0.31], tall: 1.05, rate: 1.12, speed: 12.5, wait: [0.8, 1.7], runs: true, twice: 0 },
+      { worn: 1, burn: 0, glow: 0.5, day: 0.3, air: [0.17, 0.18, 0.21], tall: 1.16, rate: 1.3, speed: 14.5, wait: [0.3, 0.9], runs: true, twice: 0.6 },
+    ],
+    /** How far it raises its head to them while it is down. The last of them moves so many times a second and no more, and is this much quicker while nobody looks. */
+    lift: -1.1, still: 9, unseen: 1.7,
     /** How near one gets before it hears them. */
     wakes: 9.5,
     /** Once it is up, how long it is away for when it has lost them, and from how far off it comes back. */
@@ -117,9 +130,8 @@ export const CONFIG = {
     wide: 0.55,
     /** It stops this far off to be heard. */
     roar: 13,
-    wait: [0.9, 2] as const,
     /** From how near and how far it throws, when it lets go, how fast, and how far under the eyes it aims. */
-    throw: { near: 5, far: 22, at: 1.62, speed: 12, under: 0.25 },
+    throw: { near: 5, far: 22, at: 1.62, under: 0.25 },
     /** How long it runs after them, how near it has to get, when the hand comes down and how far it reaches. */
     charge: 4.5,
     reach: 2.3,
@@ -127,7 +139,7 @@ export const CONFIG = {
     /** From the middle of a ray to its tip. */
     ray: 0.42,
     /** How many of its own it can take. */
-    hits: 3,
+    hits: 6,
     /** What each does to them: at 1 they go down. So much of it heals every second. */
     hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
   },

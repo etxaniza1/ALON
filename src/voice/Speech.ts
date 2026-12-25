@@ -1,6 +1,6 @@
 import type { AudioEngine, Voice } from '../audio/AudioEngine.ts';
 import { lipsAt, type Lips } from '../config/lips.ts';
-import { LINES, VOICE, type LineId } from '../config/voice.ts';
+import { LINES, VOICE, type Line, type LineId } from '../config/voice.ts';
 import type { StringId } from '../config/strings.ts';
 import type { Vector3 } from 'three';
 
@@ -32,6 +32,14 @@ export class Speech {
     this.waiting.push({ id, wait });
   }
 
+  /** Whoever was going to say these has gone: what was not said yet still can be. */
+  keep(ids: readonly LineId[]): void {
+    for (let i = this.waiting.length - 1; i >= 0; i--) if (ids.includes(this.waiting[i]!.id)) this.said.delete(this.waiting.splice(i, 1)[0]!.id);
+  }
+  /** What is being said, and whether there is nothing left to say. */
+  get saying(): LineId | null { return this.busy > VOICE.gap ? this.now : null; }
+  get quiet(): boolean { return this.busy <= 0 && !this.waiting.length; }
+
   /** A scene that begins again says all of it again. */
   again(ids: readonly LineId[]): void { for (const id of ids) this.said.delete(id); }
 
@@ -56,8 +64,8 @@ export class Speech {
     if (this.shown > 0 && (this.shown -= dt) <= 0) this.caption(null, false);
     for (const w of this.waiting) w.wait -= dt;
     if (this.busy > 0 || !this.waiting.length || this.waiting[0]!.wait > 0) return;
-    const { id } = this.waiting.shift()!, seconds = this.audio.length(id) || VOICE.silent, him = 'him' in LINES[id];
-    this.voice = this.audio.play(id, { bus: 'player', group: 'voice', volume: VOICE.volume * (him ? VOICE.him : 1), echo: him ? 0.55 : 0.3, ...(him && this.him.at ? { position: this.him.at, near: 1.4 } : {}) });
+    const { id } = this.waiting.shift()!, seconds = this.audio.length(id) || VOICE.silent, line: Line = LINES[id], him = line.him === true, from = him && !line.inside ? this.him.at : null;
+    this.voice = this.audio.play(id, { bus: 'player', group: 'voice', volume: VOICE.volume * (him ? VOICE.him : 1), echo: line.inside ? 0 : him ? 0.55 : 0.3, ...(from ? { position: from, near: line.near ?? 1.4 } : {}) });
     this.now = id;
     this.since = 0;
     this.audio.yield(VOICE.wind);

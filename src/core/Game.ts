@@ -194,7 +194,7 @@ export class Game {
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.lab);
     this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
-    this.forest = new ForestZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
+    this.forest = new ForestZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by), voice: () => this.speech });
     this.world.register(this.forest);
     this.forest.taken = () => this.station?.id ?? null;
     this.lab.onward = () => this.forest.prepare().then((there) => (this.lab.further = there));
@@ -633,7 +633,8 @@ export class Game {
     if (stalker.over) carried.copy(SUN_DIRECTION); else carried.set(Math.sin(yaw) * Math.cos(LOW), Math.sin(LOW), Math.cos(yaw) * Math.cos(LOW));
     if (shared.uSunDirection.value !== carried) this.sky.white = true;
     shared.uSunDirection.value = carried;
-    this.sun.carried(carried, strength);
+    this.sky.stain(stalker.air);
+    this.sun.carried(carried, strength, 0.3 + 0.7 * stalker.air.g);
   }
 
   /** Past the landing, up or down. It is all one place here too. */
