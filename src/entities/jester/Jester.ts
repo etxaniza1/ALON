@@ -41,7 +41,7 @@ export class Jester {
   met = false;
   onMet: () => void = () => {};
   /** What he is asked for: who he looks at and how much, how open his mouth is and how round, and his right hand held out with something in it. */
-  readonly acting = { look: new Vector3(), eyes: 0, mouth: 0, round: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), reach: 0, curl: 0, blink: 0, sway: 0 };
+  readonly acting = { look: new Vector3(), eyes: 0, mouth: 0, speaks: 0, round: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), reach: 0, curl: 0, blink: 0, sway: 0 };
   private wanted: PoseId = 'still';
   private expression: LookId = 'knowing';
   private aim = flat(POSES.still);
@@ -64,7 +64,7 @@ export class Jester {
       if (!(o instanceof SkinnedMesh)) return;
       const from = o.material as MeshStandardMaterial;
       // What is inside his mouth is in the shade of it.
-      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.5); o.material = polish(createBodyMaterial(from, this.light)); }
+      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light)); }
       else { const eyes = createEyes(o); o.material = eyes.material; this.lids = eyes.lids; }
       if (o.morphTargetDictionary && o.morphTargetInfluences?.length) { this.mouths.push(o); this.mouth = o.morphTargetDictionary; }
       o.frustumCulled = false;
@@ -146,11 +146,11 @@ export class Jester {
     const { face, acting: a, mouth, lids } = this, to: Look = LOOKS[this.expression];
     for (const k of Object.keys(face) as (keyof Look)[]) face[k] = damp(face[k], to[k], FACE, dt);
     // Speech opens it no further than talking does; the shape changes from one sound to the next.
-    const part = Math.min(1, face.part + a.mouth * 0.42 * (1 - face.part)), set = (name: string, v: number): void => { const i = mouth[name]; if (i !== undefined) for (const m of this.mouths) m.morphTargetInfluences![i] = v; };
-    set('estrecha', face.narrow * (1 + 0.38 * a.round * a.mouth));
+    const part = Math.min(1, face.part + a.mouth * 0.4 * (1 - face.part)), set = (name: string, v: number): void => { const i = mouth[name]; if (i !== undefined) for (const m of this.mouths) m.morphTargetInfluences![i] = v; };
+    set('estrecha', face.narrow * (1 + 0.3 * a.speaks + 0.35 * a.round * a.mouth));
     set('cierra', face.narrow > 0 ? (1 - part) * Math.min(1, face.narrow) : 0);
-    set('sonrisa', face.smile * 1.25 * (1 - 0.6 * a.mouth));
-    set('lado', face.crooked * (1 - 0.5 * a.mouth));
+    set('sonrisa', face.smile * 1.25 * (1 - 0.85 * a.speaks));
+    set('lado', face.crooked * (1 - 0.7 * a.speaks));
     set('cejas', face.brow + 0.25 * a.mouth * a.round);
     if (!lids) return;
     for (const [eye, wry] of [[lids.right, -1], [lids.left, 1]] as const) {
@@ -233,7 +233,7 @@ export class Jester {
       const b = bones.get(`mixamorig${side}Hand${f}${n}`);
       // The thumb folds across the palm from however it was.
       if (f === 'Thumb') { b?.quaternion.multiply(new Quaternion().setFromAxisAngle(ACROSS, -out * curl[i]! * k * (n === 1 ? 0.5 : 0.8))); continue; }
-      if (b) b.quaternion.slerp(new Quaternion().setFromAxisAngle(X, 0.05 + curl[i]! * (n === 1 ? 1.1 : 1.5)), k);
+      if (b) b.quaternion.slerp(new Quaternion().setFromAxisAngle(X, 0.05 + curl[i]! * [1.15, 1.45, 0.8][n - 1]!), k);
     }
     hand.updateMatrixWorld(true);
   }

@@ -105,7 +105,7 @@ export class Gift {
     this.s.rig.zoom = null;
     jester.appear(false);
     jester.show(false);
-    Object.assign(jester.acting, { eyes: 0, mouth: 0, round: 0, reach: 0, blink: 0, sway: 0 });
+    Object.assign(jester.acting, { eyes: 0, mouth: 0, speaks: 0, round: 0, reach: 0, blink: 0, sway: 0 });
     jester.act('still', 'knowing');
     this.body.feel.value.set(0, 0, 0, 0);
     this.body.eyes.wide = 0;
@@ -230,6 +230,8 @@ export class Gift {
     // One sound is not like the next, and none of them jumps.
     acting.round = 0.5 + 0.5 * Math.sin(t * 7.1 + 2 * Math.sin(t * 3.7));
     acting.mouth = this.open;
+    // He does not smile and speak at once.
+    acting.speaks = damp(acting.speaks, speech.mouth > 0 ? 1 : 0, speech.mouth > 0 ? 12 : 4, dt);
     acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t));
     acting.curl = lerp(0.55, 0.12, smoothstep(G.over[0] - 0.3, G.over[0] + 0.2, t));
     this.a.copy(eye).sub(this.heldAt()).setY(0).normalize();
