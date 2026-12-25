@@ -130,7 +130,7 @@ const hazel = (): Habit => {
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * 6.283 + rng(), lean = range(rng, 0.12, 0.6), q = bent(rng, [Math.cos(a) * 0.22, -0.15, Math.sin(a) * 0.22], [Math.cos(a) * lean, 1, Math.sin(a) * lean], range(rng, 3.2, 5), 0.05, 0.012, 6, 0.24, -0.05);
     h.limbs.push({ ...q, level: 1 });
-    for (let j = 2; j < 7; j++) h.tips.push({ at: q.line[j]!, way: q.end }, { at: add(q.line[j]!, [rng() - 0.5, rng() * 0.3, rng() - 0.5], 1.1), way: q.end });
+    for (let j = 2; j < 7; j++) h.tips.push({ at: q.line[j]!, way: q.end });
   }
   return h;
 };
