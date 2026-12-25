@@ -16,6 +16,7 @@ import type { Speech } from '../voice/Speech.ts';
 import { MIRROR } from '../world/hills/houseSite.ts';
 import type { Zone } from '../world/Zone.ts';
 import { Card, Ink } from './Card.ts';
+import { Pour } from './Pour.ts';
 
 export interface GiftServices { scene: Scene; renderer: Renderer; audio: AudioEngine; ambience: Ambience; speech: Speech; rig: CameraRig; player: PlayerController; tools: Toolbox; zone(): Zone; done(): void }
 
@@ -26,7 +27,7 @@ const latest = <T extends readonly [number, ...unknown[]]>(of: readonly T[], t: 
 
 const UP = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
 const BLINK = BODY.blink.takes;
-type Sound = 'bell' | 'breath' | 'cloth' | 'splinter' | 'paper';
+type Sound = 'bell' | 'breath' | 'cloth' | 'splinter' | 'paper' | 'step_water' | 'intake';
 
 /**
  * The first time he is seen, back to one glass and with the other in the hand. It takes over for a
@@ -40,6 +41,7 @@ export class Gift {
   aside = 0;
   readonly card = new Card();
   readonly ink = new Ink(this.card.light);
+  readonly pour = new Pour();
   private readonly s: GiftServices;
   private readonly jester: Jester;
   private readonly body: Body;
@@ -62,9 +64,10 @@ export class Gift {
     this.s = s;
     this.jester = jester;
     this.body = body;
-    s.scene.add(this.card.group, this.ink.mesh);
+    s.scene.add(this.card.group, this.ink.mesh, this.pour.group);
     s.renderer.warm(this.card.group);
     s.renderer.warm(this.ink.mesh);
+    s.renderer.warm(this.pour.group);
   }
 
   get on(): boolean { return this.time >= 0; }
@@ -103,6 +106,8 @@ export class Gift {
     this.aside = 0;
     this.card.reset();
     this.ink.mesh.visible = false;
+    this.pour.stop();
+    jester.wet.value.y = -9;
     this.s.rig.zoom = null;
     jester.appear(false);
     jester.show(false);
@@ -148,7 +153,7 @@ export class Gift {
     if (real > 0) {
       const { position: eye } = this.s.renderer.camera, puff = smoothstep(...G.blow, t) - smoothstep(...G.blown, t), showing = smoothstep(G.hand[0], G.hand[1], t) * 0.45 + smoothstep(...G.gaze, t) * 0.5 - smoothstep(...G.blink, t) * 0.95 - 0.42 * puff;
       // His face, and then what he holds up.
-      this.a.copy(him).setY(him.y + 1.72 - 0.32 * this.bowed(t)).lerp(this.b.copy(this.heldAt()).setY(this.b.y - 0.02), showing);
+      this.a.copy(him).setY(this.height(t)).lerp(this.b.copy(this.heldAt()).setY(this.b.y - 0.02), showing);
       const wide = Math.hypot(this.a.x - eye.x, this.a.z - eye.z), yaw = Math.atan2(eye.x - this.a.x, eye.z - this.a.z);
       rig.yaw += angleDelta(rig.yaw, yaw) * real * away ** 3;
       rig.pitch += Math.atan2(this.a.y - eye.y, wide) * real;
@@ -216,34 +221,56 @@ export class Gift {
   private perform(t: number, before: number, dt: number): void {
     const { jester, him, own } = this, { acting } = jester, { player, speech, renderer } = this.s;
     if (this.at(G.there, before)) { jester.play('Reposo'); jester.show(false); jester.appear(true); own('bell', 0.5); }
-    if (this.at(G.plain, before)) jester.show(true);
+    // Nobody, once more; but there is something on the glass.
+    if (this.at(G.plain, before)) { jester.appear(false); jester.show(true); this.pour.begin(him); }
+    this.pour.update(t, this.lit(him));
+    if (this.at(G.pour[0], before)) own('breath', 0.3, 0.6);
+    for (const [i, when] of [0.35, 0.55, 0.8, 1.05, 1.3].entries()) if (this.at(G.pour[0] + when, before)) own('step_water', 0.3 + 0.05 * i, 0.85 - 0.06 * i);
+    if (this.at(G.rise[0], before)) { jester.appear(true); own('intake', 0.45, 0.6); }
+    for (const [i, when] of [0.5, 0.85, 1.15, 1.4].entries()) if (this.at(G.rise[0] + when, before)) own('bell', 0.18 + 0.06 * i, 0.8 + 0.08 * i);
+    if (this.at(G.flung, before)) { own('bell', 0.6, 1.05); own('cloth', 0.5, 1.2); own('step_water', 0.35, 1.2); }
     if (this.at(G.bow[0], before)) { jester.play('Reverencia', 0.35); own('bell', 0.3, 0.92); }
     if (this.at(G.bow[1], before)) { jester.play('Reposo', 0.5); own('bell', 0.22, 1.02); }
     if (this.at(G.leave, before)) { jester.appear(false); own('bell', 0.6, 1.08); }
-    if (t < G.there || t >= G.leave) return;
+    if (t < G.there || t >= G.leave || (t >= G.plain && t < G.rise[0])) return;
     const eye = renderer.camera.position, bowed = this.bowed(t);
     this.a.copy(him).setZ(him.z - G.room * bowed);
-    jester.place(this.a, this.b.set(eye.x + 0.05, him.y, player.feet.z + 0.4), this.s.zone());
+    // Up out of the floor, faster at first, and round.
+    const up = t < G.plain ? 1 : this.risen(t);
+    this.a.y -= G.deep * (1 - up);
+    jester.place(this.a, this.b.set(eye.x + 0.05, him.y, player.feet.z + 0.4), this.s.zone(), G.whirl * (1 - up));
+    jester.wet.value.set(him.y, t < G.plain ? -9 : lerp(2.4, -0.3, smoothstep(...G.dries, t)));
     this.mouth.copy(him).setY(him.y + 1.72);
     acting.look.copy(eye).lerp(this.heldAt(), 0.75 * (smoothstep(...G.blow, t) - smoothstep(...G.blown, t)));
-    acting.eyes = smoothstep(G.plain, G.plain + 0.2, t) * (1 - bowed);
+    acting.eyes = smoothstep(G.flung, G.eyes[1], t) * (1 - bowed);
     const [, pose, look] = latest(G.acts, t);
     jester.act(pose, look);
     acting.sway = 0.02 * Math.sin(t * 0.9);
     // Nobody: his head says it too.
     acting.shake = 0.13 * Math.sin((t - G.shake[0]) * 7.5) * smoothstep(G.shake[0], G.shake[0] + 0.3, t) * (1 - smoothstep(G.shake[1] - 0.5, G.shake[1], t));
-    acting.blink = G.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), 0);
+    acting.blink = G.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), t < G.plain ? 0 : 1 - smoothstep(...G.eyes, t));
     acting.lips = speech.his;
     // He does not smile and speak at once.
     const talks = speech.his.some((v) => v > 0);
     acting.speaks = damp(acting.speaks, talks ? 1 : 0, talks ? 14 : 4, dt);
     acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t));
-    acting.curl = lerp(0.55, 0.12, smoothstep(G.over[0] - 0.3, G.over[0] + 0.2, t));
+    acting.curl = lerp(0.1, 0.04, smoothstep(G.over[0] - 0.3, G.over[0] + 0.2, t));
     this.a.copy(eye).sub(this.heldAt()).setY(0).normalize();
     acting.palm.copy(this.a);
-    acting.hand.copy(this.held).addScaledVector(UP, -0.215).addScaledVector(this.a, -0.068);
+    // It lies along his fingers, with his thumb over a corner of it.
+    acting.points.copy(UP).multiplyScalar(0.96).addScaledVector(this.a, 0.22).normalize();
+    acting.hand.copy(this.held).addScaledVector(acting.points, -0.18).addScaledVector(this.a, -0.075);
     jester.live(dt);
   }
+
+  private risen(t: number): number { const [from, to] = G.rise; return 1 - (1 - clamp01((t - from) / (to - from))) ** 2.4; }
+  /** Where to look for him: on the glass, down after what falls from it, and up again with him. */
+  private height(t: number): number {
+    const { him } = this, face = 1.72 - 0.32 * this.bowed(t), down = smoothstep(G.pour[0] + 0.1, G.pool[1] - 0.3, t);
+    return him.y + lerp(lerp(1.45, 0.25, down), face, smoothstep(G.rise[0] + 0.05, G.rise[1] - 0.1, t));
+  }
+  private readonly room = new Color();
+  private lit(at: Vector3): Color { this.s.zone().lightAt(this.a.copy(at).setY(at.y + 1.2), this.room); return this.room; }
 
   private bowed(t: number): number { return smoothstep(G.bow[0], G.bow[0] + 0.6, t) - smoothstep(G.bow[1] - 0.5, G.bow[1] + 0.3, t); }
 
