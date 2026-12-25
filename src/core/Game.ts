@@ -1,4 +1,4 @@
-import { Color, Vector3 } from 'three';
+import { Color, Vector3, type Group } from 'three';
 import { AssetLoader, fetchFile } from '../assets/AssetLoader.ts';
 import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
@@ -34,7 +34,7 @@ import { pip } from '../rendering/pip.ts';
 import { Reflection } from '../rendering/Reflection.ts';
 import { Renderer } from '../rendering/Renderer.ts';
 import { setMeadow } from '../rendering/meadow.ts';
-import { shared } from '../rendering/shared.ts';
+import { SUN_DIRECTION, shared } from '../rendering/shared.ts';
 import { SkyDome } from '../rendering/SkyDome.ts';
 import { SunLight } from '../rendering/SunLight.ts';
 import { SaveSystem } from '../save/SaveSystem.ts';
@@ -47,8 +47,10 @@ import { Menu } from '../ui/Menu.ts';
 import { Speech } from '../voice/Speech.ts';
 import { CorridorZone } from '../world/corridor/CorridorZone.ts';
 import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
+import { ForestZone } from '../world/forest/ForestZone.ts';
+import { CLIMB, GROUND_Y, MOUTH } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
-import { DOWN, LAB_Y } from '../world/lab/layout.ts';
+import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -70,6 +72,8 @@ export type Mode = 'title' | 'opening' | 'play' | 'reading' | 'cinema' | 'paused
 const STEP = 1 / 60;
 /** Seconds in another world after which the hills are taken off the graphics card. */
 const AWAY = 25;
+/** How high the light in the wood comes from, in radians, and where the sun is while it is not in the sky. */
+const LOW = 0.36, NOWHERE = new Vector3(0, -1, 0);
 
 /** Builds every system once, runs the frame loop, and moves between title, play and pause. */
 export class Game {
@@ -91,6 +95,7 @@ export class Game {
   readonly physics: PhysicsWorld;
   readonly hills: HillsZone;
   readonly lab: LabZone;
+  readonly forest: ForestZone;
   readonly corridor: CorridorZone;
   readonly school: SchoolZone;
   readonly way: WayOn;
@@ -189,6 +194,9 @@ export class Game {
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.lab);
     this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
+    this.forest = new ForestZone({ scene, assets: p.assets, audio: p.audio, physics: p.physics, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
+    this.world.register(this.forest);
+    this.lab.onward = () => this.forest.prepare().then((there) => (this.lab.further = there));
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
@@ -222,7 +230,8 @@ export class Game {
       const f = this.player.feet;
       this.save.recordEvent({ runId: this.runId, type: `message:${id}`, time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
     };
-    for (const zone of [this.lab, this.corridor, this.school]) zone.onBuilt = async () => {
+    for (const zone of [this.lab, this.forest, this.corridor, this.school]) zone.onBuilt = async () => {
+      if (zone === this.forest) this.people();
       // Nothing is compiled in the middle of a step through a door.
       const { gl } = this.renderer, { root } = zone;
       if (gl.extensions.has('KHR_parallel_shader_compile')) await gl.compileAsync(root, camera, scene).catch(() => undefined);
@@ -291,6 +300,55 @@ export class Game {
     this.last = performance.now();
     this.renderer.gl.setAnimationLoop((now) => this.loop(now));
   }
+
+  /** Who is in the wood can hurt, and can go. */
+  private people(): void {
+    const { stalker } = this.forest;
+    if (!stalker) return;
+    stalker.onHurt = (how, from) => this.hurt(how, from);
+    // Then there is a sun again, where there ought to be one.
+    stalker.onGone = () => { this.sky.hang(null); this.store(); };
+    this.renderer.warm(stalker.group);
+  }
+
+  /** How much it hurts still, and how long ago they went down, if they have. */
+  private pain = 0;
+  private wince = 0;
+  private down: number | null = null;
+  private hurt(how: number, from: Vector3): void {
+    if (this.down !== null || this.mode !== 'play') return;
+    const { velocity, feet } = this.player, dx = feet.x - from.x, dz = feet.z - from.z, l = Math.hypot(dx, dz) || 1;
+    this.pain += how;
+    this.wince = 1;
+    this.rig.land(8);
+    velocity.x += (dx / l) * 9 * how; velocity.z += (dz / l) * 9 * how;
+    this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.8, rate: 0.5 });
+    if (this.pain >= 1) { this.down = 0; this.audio.play('land', { bus: 'player', volume: 0.9 }); }
+  }
+  /** They shut their eyes, and open them where they came out. Nothing they did is undone. */
+  private recover(dt: number): void {
+    this.pain = Math.max(0, this.pain - CONFIG.stalker.hurt.heals * dt);
+    if (this.down === null) {
+      if (this.wince <= 0) return;
+      this.wince = Math.max(0, this.wince - dt / 0.45);
+      this.hud.setEyelids(1 - 0.6 * this.wince);
+      return;
+    }
+    const before = this.down;
+    this.down += dt;
+    this.input.reset();
+    if (before < 0.6 && this.down >= 0.6) {
+      this.thrown.clear();
+      this.forest.stalker?.hide();
+      this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6);
+      this.player.yaw = Math.PI;
+      this.rig.face(Math.PI, 0.05);
+      this.world.update(0, this.player.feet);
+    }
+    this.hud.setEyelids(this.down < 0.6 ? 1 - this.down / 0.6 : Math.min(1, Math.max(0, (this.down - 2) / 1.6)));
+    if (this.down > 3.6) { this.down = null; this.pain = this.wince = 0; this.hud.setEyelids(1); this.store(); }
+  }
+  private unhurt(): void { this.pain = this.wince = 0; this.down = null; this.hud.setEyelids(1); }
 
   /** Without it the game goes on all the same: nothing but looking down would tell. */
   private async embody(assets: AssetLoader): Promise<void> {
@@ -364,7 +422,7 @@ export class Game {
     const waking = this.opening?.time ?? null, floor = waking === null ? rig.floor(player) : player.position.y - 0.05;
     this.world.current.lightAt(this.bodyAt.set(eye.x, floor + 0.9, eye.z), this.bodyLight);
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
-    body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
+    body.light.indoors.value = damp(body.light.indoors.value, this.outdoors ? this.world.enclosure : 1, 8, dt);
     body.update(dt, {
       player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0, lips: this.speech.own,
       holding: this.tools.inHand(),
@@ -455,6 +513,9 @@ export class Game {
     void (on ? enterFullscreen(this.fingers) : leaveFullscreen());
   }
 
+  /** Is there a sky over this world? */
+  private get outdoors(): boolean { const { id } = this.world.current; return id === 'hills' || id === 'forest'; }
+
   private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading' || this.mode === 'cinema'; }
 
   // -------------------------------------------------------------- moving between modes
@@ -526,11 +587,12 @@ export class Game {
     this.thrown.clear();
     this.rise(false);
     this.world.go(to);
-    const under = to !== 'hills';
-    this.ambience.under = under;
+    if (to === 'lab') void this.forest.prepare();
+    this.ambience.under = !this.outdoors;
+    this.unhurt();
     this.beside();
-    this.sun.setActive(!under);
-    this.way.group.visible = !under;
+    this.sky.hang(to === 'forest' && !this.forest.stalker?.over ? NOWHERE : null);
+    this.way.group.visible = to === 'hills';
     this.awayFor = 0;
     this.sinceThreshold = 0;
     this.photoWanted = null;
@@ -546,11 +608,39 @@ export class Game {
   /** Two worlds meet at the last doors with nothing in between: each is drawn from the other while it can be seen. */
   private beside(): void {
     const { corridor, school, world: { current: { id } }, renderer: { scene }, player: { feet } } = this;
-    const show = (zone: CorridorZone | SchoolZone, on: boolean): void => { if (on && !zone.root.parent) scene.add(zone.root); else if (!on && zone.root.parent) zone.root.removeFromParent(); };
+    const put = (root: Group, on: boolean): void => { if (on && !root.parent) scene.add(root); else if (!on && root.parent) root.removeFromParent(); }, show = (zone: CorridorZone | SchoolZone, on: boolean): void => put(zone.root, on);
     const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
     show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && room !== 'class' && room !== 'hall'));
-    this.sky.mesh.visible = id === 'hills' || school.root.parent !== null;
+    // The same on the stairs: from the landing one sees both ways.
+    const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4, up = out && feet.x < CLIMB.first.x - 2;
+    if (forest.ready) { put(forest.climb, id === 'forest' || out); put(forest.root, id === 'forest' || up); }
+    if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2));
+    this.sky.mesh.visible = id === 'hills' || id === 'forest' || up || school.root.parent !== null;
+    this.sun.setActive(id === 'hills' || id === 'forest' || up);
+    if (up && !forest.stalker?.over) this.sky.hang(NOWHERE);
+    this.carry(id === 'forest' || up);
+  }
+
+  private readonly carried = new Vector3();
+  /** In the wood the light comes from somebody. Anywhere else, from where it always does. */
+  private carry(on: boolean): void {
+    const { stalker } = this.forest;
+    if (!on || !stalker) { if (shared.uSunDirection.value !== SUN_DIRECTION) { shared.uSunDirection.value = SUN_DIRECTION; this.sun.carried(null); } return; }
+    const { yaw, strength } = stalker.light, { carried } = this;
+    if (stalker.over) carried.copy(SUN_DIRECTION); else carried.set(Math.sin(yaw) * Math.cos(LOW), Math.sin(LOW), Math.cos(yaw) * Math.cos(LOW));
+    shared.uSunDirection.value = carried;
+    this.sun.carried(carried, strength);
+  }
+
+  /** Past the landing, up or down. It is all one place here too. */
+  private crossStairs(): void {
+    const { id } = this.world.current, { x, y } = this.player.feet, { x0, x1 } = CLIMB.landing, middle = (x0 + x1) / 2;
+    if (id === 'lab' && x < middle && this.forest.ready) this.travel('forest');
+    else if (id === 'forest' && y < GROUND_Y - 1.5 && x > middle + 0.5) this.travel('lab');
+    else return;
+    this.world.update(0, this.player.feet);
+    this.store();
   }
 
   /** Through the last doors, one way or the other. It is all one place, and nothing moves. */
@@ -605,6 +695,7 @@ export class Game {
     this.rise(false);
     this.travel('hills');
     this.lab.reset();
+    this.forest.reset();
     this.corridor.reset();
     this.school.reset();
     this.way.reset(this.save.memory.runs > 0 ? this.rng : null);
@@ -648,7 +739,8 @@ export class Game {
     this.hud.setFade(1, 0);
     // Only what has been built can be gone back to.
     const { corridor, school } = this, further = c.zone === 'school' && corridor.ready && school.ready;
-    this.restore(c, c.zone === 'lab' && (await this.lab.prepare()) ? 'lab' : further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
+    const lab = (c.zone === 'lab' || c.zone === 'forest') && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || c.changes['lab:over'] === 1) && (await this.lab.onward());
+    this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
     this.enterPlay();
@@ -675,6 +767,8 @@ export class Game {
     this.way.set((c.changes.key ?? 0) as KeyState);
     this.way.gate.set(c.changes.gate ?? 0);
     this.lab.restore(c.changes);
+    this.forest.restore(c.changes);
+    this.sky.hang(below === 'forest' && !this.forest.stalker?.over ? NOWHERE : null);
     this.corridor.restore(c.changes);
     this.school.restore(c.changes);
     this.tools.restore(c.changes);
@@ -746,6 +840,7 @@ export class Game {
     this.gift?.stop();
     this.speech.hush();
     this.tools.rest();
+    this.unhurt();
     this.renderer.near.visible = false;
     this.travel('hills');
     this.director.stop(this.context);
@@ -782,6 +877,7 @@ export class Game {
     this.messages.save(changes);
     this.speech.save(changes);
     this.lab.save(changes);
+    this.forest.save(changes);
     this.corridor.save(changes);
     this.school.save(changes);
     Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state, gift: this.given ? 1 : 0 });
@@ -914,6 +1010,7 @@ export class Game {
     }
     this.crossBend();
     this.crossLast();
+    this.crossStairs();
     this.player.interpolate(this.accumulator / STEP);
   }
 
@@ -944,7 +1041,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
@@ -958,6 +1055,8 @@ export class Game {
     this.observer.refresh();
     this.beside();
     if (c.zone === 'lab') this.lab.attend(dt, p.feet, this.renderer.camera.position);
+    if (c.zone === 'forest') this.forest.attend(dt, p.feet, this.observer);
+    this.recover(dt);
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.windowSun.update(dt, c);
@@ -991,7 +1090,7 @@ export class Game {
     shared.uPlayer.value.copy(ground);
     this.sun.follow(ground);
     zone.updateView(eye);
-    for (const next of [this.corridor, this.school]) if (next !== zone && next.root.parent) next.updateView(eye);
+    for (const next of [this.lab, this.corridor, this.school]) if (next !== zone && next.root.parent) next.updateView(eye);
     this.audio.setListener(eye, this.rig.forward, this.up.set(0, 1, 0));
     this.audio.setEnclosure(this.world.enclosure, zone.opening(eye), zone.size(eye));
     this.renderer.render();

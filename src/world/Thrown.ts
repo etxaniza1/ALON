@@ -9,7 +9,7 @@ import { createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Zone } from './Zone.ts';
 
 /** What can be thrown, by the name of its model in `bag.glb`. */
-export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'steel_ball';
+export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'steel_ball' | 'sun_ray';
 type Box = { at: readonly [number, number, number]; half: readonly [number, number, number] };
 const T = CONFIG.rebound;
 
@@ -20,6 +20,7 @@ const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[
   back_ball: { middle: 0, weight: 0.6, boxes: [{ at: [0, 0, 0], half: [0.1, 0.1, 0.1] }], sound: 'knock', rate: 0.8 },
   back_clock: { middle: 0.21, weight: 3, boxes: [{ at: [0, 0, 0], half: [0.25, 0.2, 0.08] }], sound: 'clatter', rate: 1.3 },
   steel_ball: { middle: 0, weight: 1.4, boxes: [{ at: [0, 0, 0], half: [0.045, 0.045, 0.045] }], sound: 'clank', rate: 1 },
+  sun_ray: { middle: 0, weight: 1.2, boxes: [{ at: [0, 0, 0], half: [0.09, 0.09, 0.09] }], sound: 'knock', rate: 1.5 },
 };
 
 interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; by: Thrower | null; /** Given back already. */ back: boolean; age: number; unseen: number; quiet: number; before: Vector3 }
@@ -35,16 +36,21 @@ export interface Guard { readonly up: boolean; readonly eye: Vector3; readonly f
  */
 export class Thrown {
   readonly all: One[] = [];
+  /** What does not come in `bag.glb`. */
+  private readonly own = new Map<Loose, Mesh>();
   private readonly s: { scene: Scene; assets: AssetLoader; physics: PhysicsWorld; audio: AudioEngine };
   private readonly p = new Vector3();
   private readonly way = new Vector3();
 
   constructor(s: Thrown['s']) { this.s = s; }
 
+  /** Something of somebody's own that can be thrown. */
+  bring(what: Loose, mesh: Mesh): void { this.own.set(what, mesh); }
+
   /** From one point so that it falls on another, at about so many metres a second. */
   toss(what: Loose, from: Vector3, to: Vector3, speed: number, zone: Zone, by: Thrower | null): void {
-    const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mesh: Mesh = assets.mesh('bag', what).clone();
-    mesh.material = createToolMaterial(light);
+    const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mine = this.own.get(what), mesh: Mesh = (mine ?? assets.mesh('bag', what)).clone();
+    if (!mine) mesh.material = createToolMaterial(light);
     mesh.castShadow = true;
     mesh.position.y = -like.middle;
     group.add(mesh);
@@ -93,7 +99,7 @@ export class Thrown {
   private drop(one: One): void {
     this.s.physics.removeBody(one.body);
     one.group.removeFromParent();
-    one.group.traverse((o) => ((o as Mesh).material as { dispose(): void } | undefined)?.dispose());
+    if (!this.own.has(one.what)) one.group.traverse((o) => ((o as Mesh).material as { dispose(): void } | undefined)?.dispose());
     this.all.splice(this.all.indexOf(one), 1);
   }
 

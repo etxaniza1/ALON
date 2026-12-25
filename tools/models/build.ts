@@ -5,6 +5,7 @@ import { HOUSE } from '../../src/world/hills/houseSite.ts';
 import { buildBag } from './bag.ts';
 import { RAYS, bakeLight } from './bake.ts';
 import { buildBurrow } from './burrow.ts';
+import { buildClimb } from './climb.ts';
 import { buildCorridor } from './corridor.ts';
 import { thin, writeGlb, type GlbNode } from './glb.ts';
 import { HOUSE_LAMPS, HOUSE_TV, buildHouse, buildMeadow } from './house.ts';
@@ -65,6 +66,6 @@ if (!only || only === 'lab') {
   const { statics, moving, solids, lights } = buildLab(), slim = (n: GlbNode): GlbNode => (n.error ? thin(n) : n), still = statics.map(slim), every = [...still, ...moving.map(slim)];
   const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72 });
   every.forEach((n, i) => { n.light = light[i]; });
-  writeGlb(`${OUT}/lab.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
+  writeGlb(`${OUT}/lab.glb`, [...every, ...buildClimb(), ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
 }
 if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }, { name: 'steel_ball', mesh: steelBall }], 32768);

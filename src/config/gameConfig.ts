@@ -98,6 +98,42 @@ export const CONFIG = {
     /** So many that nobody gives back do as much to the glass as one that is given back. */
     astray: 3,
   },
+  /** The wood. How many trees can be walked into at once, and from how far. */
+  forest: { posts: 90, solid: 26 },
+  /** Who is in it. Metres and seconds. */
+  stalker: {
+    /** It waits until they are this far from the stairs, and for so long. */
+    start: 7,
+    first: 5,
+    /** How far off it looks from, each time. After the last of them it comes. */
+    peek: [25, 19, 13] as const,
+    /** For how long it has to be seen, how long it waits for that, and how long it is away afterwards. */
+    look: 1.3,
+    patience: 16,
+    again: [7, 13] as const,
+    /** Where the tree is that it looks from behind, from its feet, and the part of the movement it holds. */
+    tree: { x: 0.33, z: 0.62 },
+    hold: [2.2, 3.1] as const,
+    /** How fast the light goes round, in radians a second. */
+    swing: 0.9,
+    /** Half as wide as it is between the trees. */
+    wide: 0.55,
+    /** It stops this far off to be heard. */
+    roar: 13,
+    wait: [0.9, 2] as const,
+    /** From how near and how far it throws, when it lets go, how fast, and how far under the eyes it aims. */
+    throw: { near: 5, far: 22, at: 1.62, speed: 12, under: 0.25 },
+    /** How long it runs after them, how near it has to get, when the hand comes down and how far it reaches. */
+    charge: 4.5,
+    reach: 2.3,
+    swipe: { at: 0.74, reach: 2.9 },
+    /** From the middle of a ray to its tip. */
+    ray: 0.42,
+    /** How many of its own it can take. */
+    hits: 3,
+    /** What each does to them: at 1 they go down. So much of it heals every second. */
+    hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
+  },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {
     /** How far from the glass its reflection still counts. */

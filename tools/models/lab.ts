@@ -1,4 +1,4 @@
-import { AREAS, CELL, CELLS, DOWN, FILL, LAMPS, PORT, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area, type Suit } from '../../src/world/lab/layout.ts';
+import { AREAS, CELL, CELLS, DOWN, LAMPS, PORT, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area, type Suit } from '../../src/world/lab/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
@@ -12,8 +12,8 @@ const made = crafted('lab.bin.gz');
 /** What the machine throws. */
 export const steelBall = made('ball_steel');
 
-// Patterns of its own: 7 its walls, tiled as high as one can reach, 8 its floor, 10 what is only concrete, 11 earth. See `kind` in src/rendering/corridorMaterial.ts
-const WALL: Look = { color: '#ffffff', pattern: 7 }, FLOOR: Look = { color: '#ffffff', pattern: 8 }, RAW: Look = { color: '#9b9a92', pattern: 10 }, EARTH: Look = { color: '#4a3a2b', pattern: 11 };
+// Patterns of its own: 7 its walls, tiled as high as one can reach, 8 its floor, 10 what is only concrete. See `kind` in src/rendering/corridorMaterial.ts
+const WALL: Look = { color: '#ffffff', pattern: 7 }, FLOOR: Look = { color: '#ffffff', pattern: 8 }, RAW: Look = { color: '#9b9a92', pattern: 10 };
 const STEEL: Look = { color: '#8d9896', pattern: 18, gloss: 0.6 }, GREEN: Look = { color: '#a9cbbd', gloss: 1 }, GLASS: Look = { color: '#ffffff', pattern: 15 };
 /** How far a surface may be moved to save triangles, in metres. */
 const FAIR = 0.001;
@@ -39,7 +39,7 @@ const shells = (step: number): Record<Shell, Mesh> => {
     stairs: merge(room(AREAS.stairs, FLOOR, RAW, { x1: null, x0: [through(w.watch)] }, step, RAW), flight()),
     watch: merge(room(AREAS.watch, FLOOR, WALL, { x1: [through(w.watch)], x0: [through(w.hall), look] }, step, RAW), sill()),
     hall: room(AREAS.hall, FLOOR, WALL, { z0: fronts, x1: [through(w.hall), look], x0: [through(w.out)] }, step, RAW),
-    out: room(AREAS.out, RAW, RAW, { x1: [through(w.out)] }, step, RAW),
+    out: room(AREAS.out, RAW, RAW, { x1: [through(w.out)], x0: null }, step, RAW),
     diamonds: cell('diamonds'), clubs: cell('clubs'), hearts: cell('hearts'), spades: cell('spades'),
   };
 };
@@ -98,17 +98,6 @@ const pane = ([x0, x1, y0, y1]: readonly [number, number, number, number]): Mesh
 const dead = (m: Mesh): Mesh => ({ ...m, misc: m.misc.map((v, i) => (i % 4 === 0 ? 0 : i % 4 === 3 && m.misc[i - 3]! > 0 ? 0.8 : v)), color: m.color.map((v, i) => (m.misc[Math.floor(i / 3) * 4]! > 0 ? v * 0.42 : v)) });
 /** Turned over on its side, resting on the floor again. */
 const over = (m: Mesh): Mesh => { let low = Infinity; for (let i = 1; i < m.position.length; i += 3) low = Math.min(low, m.position[i]!); return lift(m, -low); };
-
-/** Earth that has come in: from the floor at `x1` up to the ceiling at `x0`. */
-const fill = (): Mesh => {
-  const { x0, z0, z1, y, top } = AREAS.out, x1 = FILL, m = emptyMesh(), nx = 22, nz = 14, h = (u: number, v: number): number => { const bump = 0.16 * Math.sin(u * 13 + v * 5) + 0.12 * Math.sin(v * 17 - u * 9) + 0.1 * random(Math.round(u * nx) * 31 + Math.round(v * nz) * 7); return Math.min(top - y, Math.max(-0.02, (1 - u) ** 0.75 * (top - y) * 1.12 + bump * (1 - Math.abs(2 * u - 1) ** 3) - 0.02)); };
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const u = i / nx, v = j / nz, e = 0.03, L = x1 - x0, Z = z1 - z0, dx = (h(u + e, v) - h(u - e, v)) / (2 * e * L), dz = (h(u, v + e) - h(u, v - e)) / (2 * e * Z), l = Math.hypot(dx, 1, dz);
-    m.position.push(x0 + u * L, y + h(u, v), z0 + v * Z); m.normal.push(-dx / l, 1 / l, -dz / l); m.color.push(...linear(EARTH.color)); m.misc.push(0, 0, 11 / 255, 0);
-    if (i < nx && j < nz) { const a = j * (nx + 1) + i; m.index.push(a, a + nx + 1, a + nx + 2, a, a + nx + 2, a + 1); }
-  }
-  return m;
-};
 
 // ---------------------------------------------------------------- where it all goes
 
@@ -175,7 +164,7 @@ export const buildLab = (): LabParts => {
   diamonds.add(made('crystals_a'), d - 0.75, -2.1, 0.4, Y).add(made('crystals_b'), d - 1.5, -0.9, 1.9, Y).add(made('crystals_b'), d + 0.7, back + 0.35, 2.4, Y).add(onWall(made('crystals_a')), d - 0.2, back, 0, Y + 1.7, false).add(onWall(made('crystals_b')), d + 1.0, back, 0, Y + 2.2, false).add(onWall(made('crystals_b')), d - CELL.half, -1.7, E, Y + 1.35, false).add(under(made('crystals_a')), d - 0.6, -1.9, 0.7, Y + CELL.h, false).add(made('crystals_c'), d + 0.35, -0.4, 0.2, Y, false);
   diamonds.add(over(roll(made('bunk_bare'), 1.9)), d + 1.05, -1.7, 1.15, Y);
   ([[-0.1, 1.9, 'c'], [-1.6, 3.0, 'd'], [-3.6, 3.7, 'c'], [-5.4, 3.3, 'd'], [-7.9, 4.3, 'd'], [-10.2, 4.0, 'c'], [-12.4, 4.5, 'd'], [-14.4, 4.2, 'd'], [-14.9, 4.75, 'c']] as const).forEach(([x, z, k], i) => hall.add(made(`crystals_${k}`), d + x, z, i * 2.3, Y, false));
-  out.add(made('crystals_c'), -37.6, 3.5, 1, Y, false).add(made('crystals_d'), -39.2, 4.4, 2, Y, false).add(onWall(made('crystals_c')), -39.8, A.out.z0, 0, Y + 1.1, false).add(made('crystals_b'), FILL - 0.15, 3.6, 2, Y + 0.35, false);
+  out.add(made('crystals_c'), -37.6, 3.5, 1, Y, false).add(made('crystals_d'), -39.2, 4.4, 2, Y, false).add(onWall(made('crystals_c')), -39.8, A.out.z0, 0, Y + 1.1, false).add(made('crystals_b'), -41.8, 3.45, 2, Y, false);
   // The second: from under the floor.
   const c = CELLS.clubs.x;
   clubs.add(made('vines'), c, back, 0, Y, false).add(made('heave'), c - 0.7, back + 0.55, 0, Y).add(over(pitch(made('bunk_bare'), -0.5)), c + 0.8, -2.2, -0.35, Y);
@@ -191,11 +180,10 @@ export const buildLab = (): LabParts => {
   // --- the way out, as far as it goes
   out.add(made('roots'), -39.6, 4, 0, Y + 2.5, false).add(made('wall_lamp'), -37.2, A.out.z1, N, Y + 1.95, false);
   shine(-37.2, Y + 1.95, A.out.z1 - 0.1, 0.09, 2.6, 0);
-  const earth = fill();
 
   const names = Object.keys(lots) as Shell[], coarse = shells(50);
   const third = (x: number): string => (x > -24.4 ? 'a' : x > -30.2 ? 'b' : 'c');
-  const statics: GlbNode[] = [...names.map((n) => ({ name: `shell_${n}`, mesh: seen[n] })), { name: 'earth', mesh: earth }, ...names.flatMap((n) => lots[n].split((x) => `set_${n === 'hall' ? `hall_${third(x)}` : n}`, FAIR)), { name: 'splinters', mesh: merge(...glint) }];
+  const statics: GlbNode[] = [...names.map((n) => ({ name: `shell_${n}`, mesh: seen[n] })), ...names.flatMap((n) => lots[n].split((x) => `set_${n === 'hall' ? `hall_${third(x)}` : n}`, FAIR)), { name: 'splinters', mesh: merge(...glint) }];
   const last = { x: p + PORT.x, y: Y + PORT.y }, whole = teeth(...FIXED, 613), slid = teeth(...SLIDING, 811), leaf = (n: string, way: { x: number; z: number; half: number }): GlbNode => ({ name: n, mesh: set(made(n), way.x, way.z, E, Y), pivot: [way.x, Y, way.z - (way.half - 0.012)], error: FAIR });
   const slide: [number, number, number] = [p + 0.45, Y, CELL.glass + 0.075];
   const heavy = (n: string, s: 1 | -1): GlbNode => { const z = WAYS.out.z + s * WAYS.out.half; return { name: n, mesh: set(made(n), WAYS.out.x, z, E, Y), pivot: [WAYS.out.x, Y, z], error: FAIR }; };
@@ -214,7 +202,7 @@ export const buildLab = (): LabParts => {
       { name: 'sheet', mesh: set(made('sheet_table'), -14.35, w.z0 + 0.55, 0.12, Y + 0.771) },
     ],
     solids: [
-      { name: 'shell', mesh: merge(...names.map((n) => coarse[n]), earth) }, { name: 'set', mesh: merge(...names.flatMap((n) => lots[n].solid), boxed(brick(WINDOW.x - 0.03, WINDOW.x + 0.03, Y + WINDOW.y0, Y + WINDOW.y1, WINDOW.z - WINDOW.half, WINDOW.z + WINDOW.half, GLASS, 0))) },
+      { name: 'shell', mesh: merge(...names.map((n) => coarse[n])) }, { name: 'set', mesh: merge(...names.flatMap((n) => lots[n].solid), boxed(brick(WINDOW.x - 0.03, WINDOW.x + 0.03, Y + WINDOW.y0, Y + WINDOW.y1, WINDOW.z - WINDOW.half, WINDOW.z + WINDOW.half, GLASS, 0))) },
       { name: 'gun', mesh: brick(last.x - 0.3, last.x + 0.3, Y, Y + 1.6, CELL.glass + 0.12, CELL.glass + 1.05, RAW, 0) },
     ],
   };

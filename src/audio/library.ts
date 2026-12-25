@@ -298,6 +298,18 @@ const RECIPES = {
     const chest = shape(filter(pinkNoise(n, rng), rate, 'low', 85), rate, (t) => draw(t, 3, 6.2));
     return tidy(normalise(mixInto(air, chest, 0, 0.8, rate), 0.6), rate, 0.1);
   }),
+  /** From a chest as big as a room, through a mouth that does not close: it begins as air, breaks, and goes down. */
+  howl: (rate, rng) => takes(2, () => {
+    const seconds = range(rng, 2.3, 2.7), base = range(rng, 74, 84), out = silence(seconds, rate), phase = [0, 0, 0, 0], off = [1, 1.013, 1.498, 2.04];
+    for (let i = 0; i < out.length; i++) {
+      const t = i / rate, k = t / seconds, f = base * (1 + 0.75 * smoothstep(0, 0.22, k) - 0.8 * smoothstep(0.35, 1, k)) * (1 + 0.03 * Math.sin(TAU * 23 * t) * smoothstep(0.1, 0.4, k));
+      let v = 0;
+      for (let q = 0; q < 4; q++) { phase[q]! += (f * off[q]!) / rate; v += (2 * (phase[q]! % 1) - 1) * [1, 0.8, 0.5, 0.35][q]!; }
+      out[i] = Math.tanh(v * 1.4) * smoothstep(0.02, 0.2, k) * (1 - smoothstep(0.6, 1, k)) * (0.75 + 0.25 * Math.sin(TAU * 31 * t));
+    }
+    const throat = body(out, rate, [{ f: 340, q: 3, gain: 1 }, { f: 820, q: 5, gain: 0.7 }, { f: 1650, q: 6, gain: 0.35 }, { f: 120, q: 2, gain: 0.9 }]);
+    return tidy(normalise(mixInto(throat, shape(filter(pinkNoise(out.length, rng), rate, 'band', (t) => 500 + 900 * Math.exp(-t), 0.7), rate, (t) => smoothstep(0, 0.25, t) * (1 - smoothstep(1.4, seconds, t))), 0, 0.7, rate), 0.85), rate, 0.2);
+  }),
   /** A mouth getting ready for a word, and there being none. */
   word: (rate, rng) => takes(3, () => {
     const seconds = range(rng, 1.5, 2.1), base = range(rng, 88, 104), out = silence(seconds, rate);

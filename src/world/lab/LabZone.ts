@@ -39,6 +39,9 @@ export class LabZone implements Zone {
   onBuilt: () => Promise<void> = () => Promise.resolve();
   trial: Trial | null = null;
   doors: { watch: Door; hall: Door; left: Door; right: Door } | null = null;
+  /** What is up the stairs is there, or cannot be. The way out opens onto nothing else. */
+  further = false;
+  onward: () => Promise<boolean> = () => Promise.resolve(false);
   /** One of the things thrown has hit the player. */
   onHit: () => void = () => {};
   private readonly s: LabServices;
@@ -77,6 +80,8 @@ export class LabZone implements Zone {
     this.root.position.copy(at);
     const solid = (m: Mesh): Collider => { const g = m.geometry as BufferGeometry; return physics.addMesh(Float32Array.from(g.attributes.position!.array), Uint32Array.from(g.index!.array), at); };
     for (const model of ['gate', 'lab'] as const) for (const name of assets.names(model)) {
+      // The stairs belong to both worlds, and neither builds them alone.
+      if (name.endsWith('climb')) continue;
       const source = assets.mesh(model, name);
       if (name.startsWith('collider_')) { if (name !== 'collider_gun') solid(source); continue; }
       const m = source.clone(), clear = /^(broken|after_glass|window_glass)$/.test(name);
@@ -115,7 +120,7 @@ export class LabZone implements Zone {
     if (!this.doors) return;
     const lock = {
       label: (): StringId => 'attempt',
-      use: (): boolean => { this.s.audio.play('locked', { bus: 'indoor', group: 'effects', position: { x: WAYS.out.x, y: FLOOR + 1.2, z: WAYS.out.z }, volume: 1, near: 2.4, echo: 0.7, rate: 0.6 }); this.s.events.emit('door:tried', { id: 'lab:out' }); return false; },
+      use: (): boolean => { this.s.audio.play('locked', { bus: 'indoor', group: 'effects', position: { x: WAYS.out.x, y: FLOOR + 1.2, z: WAYS.out.z }, volume: 1, near: 2.4, echo: 0.7, rate: 0.6 }); this.s.events.emit('door:tried', { id: 'lab:out' }); if (this.trial?.state === 'over') this.release(); return false; },
     };
     for (const d of [this.doors.left, this.doors.right]) { d.set(0); d.lock = lock; }
     if (this.lamp) this.lamp.visible = false;
@@ -124,6 +129,10 @@ export class LabZone implements Zone {
   private release(): void {
     if (!this.doors) return;
     if (this.lamp) this.lamp.visible = true;
+    void this.onward().then((there) => { if (there && this.trial?.state === 'over' && this.doors?.right.lock) this.unbar(); });
+  }
+  private unbar(): void {
+    if (!this.doors) return;
     this.s.audio.play('unlock', { bus: 'indoor', group: 'effects', position: { x: WAYS.out.x, y: FLOOR + 1, z: WAYS.out.z }, volume: 1, near: 9, echo: 0.8, rate: 0.6, delay: 1.4 });
     for (const d of [this.doors.left, this.doors.right]) d.lock = null;
     this.doors.right.move(true, false);
@@ -142,6 +151,7 @@ export class LabZone implements Zone {
     if (from['lab:over'] !== 1) return;
     this.trial.finish();
     if (this.lamp) this.lamp.visible = true;
+    if (!this.further) { this.release(); return; }
     for (const d of [this.doors.left, this.doors.right]) d.lock = null;
     this.doors.left.set(from['lab:left'] ?? 0);
     this.doors.right.set(from['lab:right'] ?? 1);

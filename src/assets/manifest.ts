@@ -14,6 +14,8 @@ export const MANIFEST = {
     jester: 'models/jester.glb',
     /** What is behind the blue door, under the cellar: fetched as soon as the game stands, and kept. */
     lab: 'models/lab.glb',
+    /** Who is in the wood up the stairs. */
+    sunBody: 'models/sun.glb',
     // What came before: put away, and only fetched by the checks.
     corridor: 'models/corridor.glb',
     school: 'models/school.glb',
@@ -31,8 +33,16 @@ export const MANIFEST = {
     meadow: 'textures/meadow.webp',
     lawn: 'textures/lawn.webp',
   },
+  /** Fetched with what they are for. */
+  laterTextures: {
+    bark: 'textures/forest/bark.webp',
+    branch: 'textures/forest/branch.webp',
+    frond: 'textures/forest/frond.webp',
+    litter: 'textures/forest/litter.webp',
+  },
 } as const;
 
 export type ModelKey = keyof typeof MANIFEST.models | LaterKey;
 export type LaterKey = keyof typeof MANIFEST.later;
-export type TextureKey = keyof typeof MANIFEST.textures;
+export type TextureKey = keyof typeof MANIFEST.textures | LaterTexture;
+export type LaterTexture = keyof typeof MANIFEST.laterTextures;
