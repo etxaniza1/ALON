@@ -1,5 +1,5 @@
 import { CONFIG } from '../config/gameConfig.ts';
-import { TOOL_ICONS } from '../ui/toolIcons.ts';
+import { SPADE_ICON, TOOL_ICONS } from '../ui/toolIcons.ts';
 import type { ToolId } from '../tools/catalogue.ts';
 import type { InputState } from './InputState.ts';
 
@@ -60,7 +60,10 @@ export class TouchControls {
     });
     button('pause', icon('pause'), 'Pause', onPause);
     this.act = button('act', '', 'Interact', () => input.pressInteract());
-    this.tool = button('tool', '', 'Use', () => input.pressUse());
+    this.tool = button('tool', '', 'Use', () => { input.pressUse(); input.using = true; });
+    // Held down it goes on, wherever the thumb slides to.
+    this.tool.addEventListener('pointerdown', (e) => this.tool.setPointerCapture(e.pointerId));
+    for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) this.tool.addEventListener(up, () => { input.using = false; });
     this.bag = button('swap', icon('swap'), 'Change', () => input.cycle(1));
     this.setAction(null);
 
@@ -139,10 +142,10 @@ export class TouchControls {
   }
 
   /** What the hand holds, and whether there is anything to change it for. */
-  setTool(held: ToolId | null, any: boolean): void {
+  setTool(held: ToolId | null, any: boolean, changed = false): void {
     this.bag.classList.toggle('on', any);
     this.tool.classList.toggle('on', held !== null);
-    this.tool.innerHTML = held ? TOOL_ICONS[held] : '';
+    this.tool.innerHTML = held ? changed && held === 'mirror' ? SPADE_ICON : TOOL_ICONS[held] : '';
   }
 
   setVisible(v: boolean): void {

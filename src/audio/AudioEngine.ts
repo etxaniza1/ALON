@@ -59,6 +59,7 @@ export class AudioEngine {
   private readonly levels: Record<Group, number> = { ambience: 1, effects: 1, steps: 1, voice: 1 };
   private readonly mixes = new Map<string, { group: Group; node: GainNode }>();
   private yielding = 1;
+  private still = 1;
   private volume = 0.8;
   private enclosure = 0;
 
@@ -148,6 +149,9 @@ export class AudioEngine {
     for (const m of this.mixes.values()) if (m.group === 'ambience') m.node.gain.setTargetAtTime(this.level('ambience'), this.context.currentTime, 0.25);
   }
 
+  /** Everything around the player down to this much, at once; what is theirs is still heard. */
+  hush(to: number): void { this.still = to; }
+
   /** The way into a bus or an echo for one group: one knob each, made when first needed. */
   private mix(group: Group, name: string, to: AudioNode): GainNode {
     const key = `${group}>${name}`;
@@ -185,13 +189,13 @@ export class AudioEngine {
     const t = this.context.currentTime, through = clamp01(opening);
     const out = 1 - enclosure * (1 - through * 0.45);
     this.outdoorFilter.frequency.setTargetAtTime(lerp(230 + 1500 * through, 20000, out ** 3), t, 0.12);
-    this.buses.outdoor.gain.setTargetAtTime(lerp(0.3 + 0.35 * through, 1, 1 - enclosure), t, 0.12);
+    this.buses.outdoor.gain.setTargetAtTime(this.still * lerp(0.3 + 0.35 * through, 1, 1 - enclosure), t, 0.12);
     const into = clamp01(enclosure + through * 0.35);
     this.indoorFilter.frequency.setTargetAtTime(lerp(350, 20000, into ** 3), t, 0.12);
-    this.buses.indoor.gain.setTargetAtTime(lerp(0.12, 1, into), t, 0.12);
+    this.buses.indoor.gain.setTargetAtTime(this.still * lerp(0.12, 1, into), t, 0.12);
     this.hallSend.gain.setTargetAtTime(size, t, 0.3);
-    this.roomSend.gain.setTargetAtTime(enclosure, t, 0.15);
-    this.airSend.gain.setTargetAtTime(1 - enclosure * 0.85, t, 0.15);
+    this.roomSend.gain.setTargetAtTime(enclosure * lerp(0.35, 1, this.still), t, 0.15);
+    this.airSend.gain.setTargetAtTime((1 - enclosure * 0.85) * this.still, t, 0.15);
   }
 
   play(id: SoundId | LineId, o: PlayOptions = {}): Voice {

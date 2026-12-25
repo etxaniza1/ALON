@@ -1,4 +1,4 @@
-import { Color, Group, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
+import { Color, Euler, Group, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import type { StringId } from '../config/strings.ts';
 import { damp } from '../core/math.ts';
@@ -44,6 +44,9 @@ export class Toolbox {
   private readonly s: ToolboxServices;
   /** Something too big for a pocket, in both hands. */
   private burden: Mesh | null = null;
+  /** Where a scene wants the thing in the hand instead, how much, and how far round it has been turned. */
+  readonly pose = { at: new Vector3(), turn: new Euler(), k: 0, spin: 0 };
+  private readonly posed = new Quaternion();
   /** They want their hands for something else. */
   onDrop: () => void = () => {};
   private raise = 0;
@@ -210,11 +213,21 @@ export class Toolbox {
     this.out = 0;
   }
 
+  /** The mirror becomes the other one, or the one it was. */
+  change(to: boolean): void {
+    if (this.mirror.changed === to) return;
+    this.mirror.change(to);
+    this.doubles.get('mirror')?.removeFromParent();
+    this.doubles.delete('mirror');
+    this.onChange();
+  }
+
   /** Put everything down for now: a pause, a seat, the end. */
   rest(): void { if (this.held) this.tools[this.held].stow(); }
   use(): boolean { if (!this.held || this.out < 0.5) return false; this.tools[this.held].use(); return true; }
 
   control(input: InputState): void {
+    if (this.held) this.tools[this.held].hold?.(input.using);
     const mine = this.owned, slot = input.takeSlot(), turn = input.takeCycle();
     // By number: the same thing always has the same place, and its number again puts it away.
     if (slot !== null && mine[slot]) this.hold(this.held === mine[slot] ? null : mine[slot]!);
@@ -259,6 +272,14 @@ export class Toolbox {
     // On an upright phone there is little room at the side: further in, and further away.
     h.position.set(mixed(0, 'at') * narrow - (1 - narrow) * 0.045 + this.swayX + step * 0.35, mixed(1, 'at') + breathe + this.swayY - Math.abs(step) * 0.3 - (1 - this.out) * 0.3, mixed(2, 'at') - (1 - narrow) * 0.12);
     h.rotation.set(mixed(0, 'turn') + (1 - this.out) * 0.5, mixed(1, 'turn') - this.swayX * 1.5, mixed(2, 'turn') + step * 0.5);
+    const { pose } = this;
+    if (pose.k > 0) { h.position.lerp(pose.at, pose.k); h.quaternion.slerp(this.posed.setFromEuler(pose.turn), pose.k); }
+    if (inHand === 'mirror') {
+      // To give, it is turned to face what is in front, and held out of the way of the eyes.
+      const give = this.mirror.back.thrust;
+      h.position.x += give * 0.09 * narrow; h.position.y -= give * 0.09; h.position.z -= give * 0.07;
+      for (const p of tool.parts) p.rotation.y = pose.spin + give * Math.PI;
+    }
     this.grasp(inHand, narrow);
   }
 
