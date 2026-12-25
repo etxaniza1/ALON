@@ -8,10 +8,10 @@ import type { InteractionSystem } from '../../interactions/InteractionSystem.ts'
 import { Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { LAB_Y } from '../lab/layout.ts';
-import { CARD, Shape, bent, box, cards, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
+import { Shape, bent, box, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
 import { GROUND, PLACES, PLACE_IDS, SOLID, WATER, nearest, placeX, placeZ, swell, type PlaceId } from './layout.ts';
 
-export interface PlaceSkins { bark: Material; crown: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh }
+export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh }
 export interface PlaceServices { audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 interface Solid { c: Collider; x: number; y: number; z: number }
 const WOOD: V3 = [0.2, 0.155, 0.11];
@@ -48,8 +48,7 @@ export class Places {
     };
 
     const old = elder();
-    add('elder', old.trunk, skins.bark, true);
-    add('elder', old.crown!, skins.crown, false, false);
+    add('elder', old, skins.bark, true);
     skins.chair.position.set(0.98, 0.02, 0); skins.chair.rotation.y = Math.PI / 2; skins.chair.scale.setScalar(0.72); skins.chair.castShadow = skins.chair.receiveShadow = true;
     this.groups.elder.add(skins.chair);
 
@@ -126,12 +125,12 @@ export class Places {
 
   /** An oak with one long bough, and what somebody hung from it. */
   private hang(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
-    const old = grow('oak', 1, 0), s = new Shape(), leaves = new Shape(), rng = createRng(77);
-    add('swing', old.trunk, skins.bark); add('swing', old.crown!, skins.crown, false, false);
+    const old = grow('oak', 1, 0), s = new Shape(), rng = createRng(77);
+    add('swing', old.trunk, skins.bark);
     const line: V3[] = [[0.1, 3.5, 0], [1.2, 3.75, 0.04], [2.4, 3.85, -0.03], [3.6, 3.86, 0], [4.8, 4, 0.12], [6, 4.4, 0.05]];
     tube(s, line, [0.27, 0.23, 0.2, 0.17, 0.12, 0.05], 10);
-    for (let k = 0; k < 5; k++) { const q = bent(rng, line[3 + (k % 3)]!, [0.6, 0.6, k % 2 ? 1 : -1], 1.4, 0.05, 0.015, 3, 0.6, 0.05); tube(s, q.line, q.r, 5); for (const at of q.line.slice(1)) for (let i = 0; i < 3; i++) cards(leaves, rng, [at[0] + (rng() - 0.5) * 0.8, at[1] + (rng() - 0.5) * 0.6, at[2] + (rng() - 0.5) * 0.8], q.end, 1.2, CARD.oak, [4.6, 4, 0], 2.4, 1.6); }
-    add('swing', s.done(), skins.bark); add('swing', leaves.done(), skins.crown, false, false);
+    for (let k = 0; k < 5; k++) { const q = bent(rng, line[3 + (k % 3)]!, [0.6, 0.6, k % 2 ? 1 : -1], 1.4, 0.05, 0.015, 3, 0.6, 0.05); tube(s, q.line, q.r, 5); }
+    add('swing', s.done(), skins.bark);
     const seat = new Shape();
     for (const z of [-0.27, 0.27]) { const from = seat.count; tube(seat, [[0, 0.1, z], [0, -1.6, z], [0, -3.3, z]], [0.014, 0.014, 0.014], 5); seat.paint(from, 0.3, 0.24, 0.15); }
     box(seat, [0, -3.32, 0], [0.11, 0.018, 0.33], WOOD, 0.2);

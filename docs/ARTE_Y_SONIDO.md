@@ -26,9 +26,9 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las diez animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
 
-Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, y hojas en las puntas.
+Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica.
 
-El bosque está **seco**, por elección del autor (2026-12-25): hojas de cuero, paja, tierra agrietada, una charca a medio secar y un cielo blanco de calor, a plena luz. Las texturas siguen siendo las verdes; cómo se seca cada una está en `DRY` y en el argumento `dry` de cada material (`src/rendering/forestMaterial.ts`).
+Por elección del autor (2026-12-25) el bosque está **sin hojas** y sin flores, a plena luz, bajo un cielo todo blanco: solo pinos y abetos conservan las agujas. Los colores están apagados (argumento `grey` de cada material en `src/rendering/forestMaterial.ts`), y lo único con color es quien hay en él. Probó antes uno verde y otro seco, y no le encajaron.
 
 ## Paisaje
 

@@ -135,7 +135,6 @@ export class Stalker implements Thrower {
   reset(): void { this.peeks = this.hits = this.signs = 0; this.calm.time = this.calm.way = 1; this.light.strength = 1; this.light.yaw = 0; this.act = 'away'; this.until = S.first; this.t = 0; this.at.set(MOUTH.x + 4, GROUND_Y, MOUTH.z + 60); this.hide(); }
   /** Nobody is there to see any of it. */
   hide(): void { this.group.visible = false; if (this.act !== 'gone') this.go('away', this.act === 'fall' ? 0 : S.again[0]); }
-  get peeking(): boolean { return this.act === 'peek' || this.act === 'leave'; }
   /** It is over: whether there is anybody left in the wood. */
   get over(): boolean { return this.act === 'gone'; }
 

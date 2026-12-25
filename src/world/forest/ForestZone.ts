@@ -7,15 +7,15 @@ import { CONFIG } from '../../config/gameConfig.ts';
 import { QUALITY, type QualityProfile } from '../../config/quality.ts';
 import type { Observer } from '../../entities/Entity.ts';
 import { Stalker, type StalkerServices } from '../../entities/sun/Stalker.ts';
-import { damp, smoothstep } from '../../core/math.ts';
+import { smoothstep } from '../../core/math.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
-import { createBark, createLeaves, createLitter, createSolid, createStairs, createWater, put, scorch, seen } from '../../rendering/forestMaterial.ts';
+import { createBark, createLeaves, createLitter, createSolid, createStairs, createWater, put, seen } from '../../rendering/forestMaterial.ts';
 import { createToolMaterial } from '../../rendering/toolMaterial.ts';
 import type { Station } from '../../interactions/Station.ts';
 import type { Television } from '../hills/Television.ts';
 import { LAB_Y } from '../lab/layout.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { bramble, fern, foxglove, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
+import { bramble, fern, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
 import { Places, type PlaceServices } from './places.ts';
 import { CELL, CLIMB, GROUND, GROUND_Y, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
 
@@ -25,7 +25,7 @@ const F = CONFIG.forest;
 const LOOKS = ['bark', 'branch', 'frond', 'litter', 'oakbark', 'birchbark', 'leaves', 'plants', 'fall'] as const;
 /** Smooth chance, the same again with the wood: 0 to 1. */
 const vary = (x: number, z: number, of: number): number => { const a = (Math.PI * 2) / SPAN, u = x * a + of, v = z * a - of; return 0.5 + 0.17 * Math.sin(9 * u + 4 * v + 1) + 0.17 * Math.sin(11 * v - 6 * u + 2) + 0.14 * Math.sin(17 * u + 13 * v) + 0.12 * Math.sin(5 * v + 19 * u + 4); };
-type Under = Record<'grass' | 'fern' | 'foxglove' | 'reed' | 'bramble' | 'brown' | 'red' | 'stoneA' | 'stoneB' | 'stump' | 'stumpTop' | 'log' | 'logTop', Many>;
+type Under = Record<'grass' | 'fern' | 'reed' | 'bramble' | 'brown' | 'red' | 'stoneA' | 'stoneB' | 'stump' | 'stumpTop' | 'log' | 'logTop', Many>;
 /** One kind of thing, many times over, each with a tone of its own. */
 class Many {
   readonly mesh: InstancedMesh;
@@ -101,7 +101,7 @@ export class ForestZone implements Zone {
   private *build(): Generator<void> {
     const { assets, physics } = this.s, tex = (k: LaterTexture): Texture => assets.texture(k), most = QUALITY.high.forest;
     const trunks = { pine: createBark(tex('bark')), oak: createBark(tex('oakbark'), 'oak'), birch: createBark(tex('birchbark'), 'birch'), dead: createBark(tex('bark'), 'dead') }, bark: Record<Kind, Material> = { ...trunks, fir: trunks.pine, hazel: trunks.oak };
-    const crown = createLeaves(tex('leaves'), 'crown'), needles = createLeaves(tex('branch'), 'needles'), plant = createLeaves(tex('plants'), 'plant'), solid = createSolid();
+    const leaves = createLeaves(tex('leaves'), 'bramble'), needles = createLeaves(tex('branch'), 'needles'), plant = createLeaves(tex('plants'), 'plant'), solid = createSolid();
     this.root.position.y = this.climb.position.y = LAB_Y;
     const stairs = assets.mesh('lab', 'climb').clone();
     stairs.material = createStairs();
@@ -124,10 +124,10 @@ export class ForestZone implements Zone {
     for (const kind of Object.keys(KINDS) as Kind[]) {
       this.trees[kind] = [];
       for (let form = 0; form < KINDS[kind].forms.length; form++) {
-        const near: { trunk: Many; crown: Many | null }[] = [], leaves = kind === 'pine' || kind === 'fir' ? needles : crown;
+        const near: { trunk: Many; crown: Many | null }[] = [];
         for (const detail of [0, 1, 2] as const) {
           // Room for as many as there ever are of one shape. From far away nothing of it falls on anything.
-          const g = grow(kind, form, detail), many = [120, 320, 900][detail]!, t = new Many(g.trunk, bark[kind], many, detail < 2), l = g.crown && new Many(g.crown, leaves, many, false);
+          const g = grow(kind, form, detail), many = [120, 320, 900][detail]!, t = new Many(g.trunk, bark[kind], many, detail < 2), l = g.crown && new Many(g.crown, needles, many, false);
           this.root.add(t.mesh);
           if (l) this.root.add(l.mesh);
           near.push({ trunk: t, crown: l });
@@ -139,7 +139,7 @@ export class ForestZone implements Zone {
 
     const small = Math.ceil((Math.PI * (most.ferns + CELL) ** 2) / CELL ** 2), low = (g: BufferGeometry, m: Material, each: number, shadow = false): Many => { const k = new Many(g, m, Math.ceil(small * each), shadow); this.root.add(k.mesh); return k; }, st = stump(), lo = log();
     this.under = {
-      grass: low(grass(), plant, 12), fern: low(fern(), createLeaves(tex('frond'), 'fern'), 6), foxglove: low(foxglove(), plant, 2), reed: low(reeds(), plant, 3), bramble: low(bramble(), crown, 2),
+      grass: low(grass(), plant, 12), fern: low(fern(), createLeaves(tex('frond'), 'fern'), 6), reed: low(reeds(), plant, 3), bramble: low(bramble(), leaves, 2),
       brown: low(mushrooms(false), solid, 2), red: low(mushrooms(true), solid, 1), stoneA: low(stone(1), solid, 3, true), stoneB: low(stone(8), solid, 3, true),
       stump: low(st.bark, bark.oak, 1, true), stumpTop: low(st.top, solid, 1), log: low(lo.bark, bark.oak, 1, true), logTop: low(lo.top, solid, 1),
     };
@@ -148,7 +148,7 @@ export class ForestZone implements Zone {
     yield;
     const chair = assets.mesh('bag', 'back_chair').clone();
     chair.material = createToolMaterial(this.shade);
-    this.places = new Places(this.s, { bark: bark.oak, crown, solid, water: createWater(), chair });
+    this.places = new Places(this.s, { bark: bark.oak, solid, water: createWater(), chair });
     this.root.add(this.places.root);
     yield;
 
@@ -221,7 +221,7 @@ export class ForestZone implements Zone {
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) {
       const mx = MOUTH.x + (i + 0.5) * CELL, mz = MOUTH.z + (j + 0.5) * CELL, d = Math.hypot(mx - cx, mz - cz);
       if (d > big) continue;
-      const { oak, birch, damp: wet } = woodAt(mx, mz), r = (q: number): number => dice(i, j, 20 + q), pond = fromPlace('pond', mx, mz), special = PLACE_IDS.some((id) => id !== 'pond' && fromPlace(id, mx, mz) < PLACES[id].r - 2);
+      const { oak, birch, damp } = woodAt(mx, mz), r = (q: number): number => dice(i, j, 20 + q), pond = fromPlace('pond', mx, mz), special = PLACE_IDS.some((id) => id !== 'pond' && fromPlace(id, mx, mz) < PLACES[id].r - 2);
       const X = (q: number): number => MOUTH.x + (i + r(q)) * CELL, Z = (q: number): number => MOUTH.z + (j + r(q + 0.5)) * CELL;
       // Stones come together, and so does whatever has fallen.
       if (pond > 11 && !special) {
@@ -240,10 +240,8 @@ export class ForestZone implements Zone {
         if (!free(x, z, 0.12)) continue;
         const thick = special ? 0.45 : 1, green = 0.2 + 0.45 * birch + 0.3 * oak * other + (pond < 20 ? 0.3 : 0);
         if (what < green * thick) set('grass', x, z, size * (0.7 + 0.5 * birch), yaw, tone, 0, 0.7 + 0.7 * tone);
-        else if (what < (green + 0.42 * smoothstep(0.42, 0.62, patch) * (0.35 + wet)) * thick) set('fern', x, z, 0.45 + 0.95 * r(90 + k), yaw, tone, 0.02);
-        else if (what > 1 - 0.5 * smoothstep(0.55, 0.7, other) * (oak + birch) * thick) set('grass', x, z, size * 0.6, yaw, tone);
+        else if (what < (green + 0.42 * smoothstep(0.42, 0.62, patch) * (0.35 + damp)) * thick) set('fern', x, z, 0.45 + 0.95 * r(90 + k), yaw, tone, 0.02);
         else if (what > 0.955 && patch < 0.42 && !special) set('bramble', x, z, 0.8 + 0.7 * r(90 + k), yaw, tone);
-        else if (k < 2 && what > 0.985 - 0.22 * smoothstep(0.6, 0.72, vary(mx, mz, 4))) set('foxglove', x, z, 0.75 + 0.5 * r(90 + k), yaw, tone);
         else if (k > 13 && what > 0.88) set(pine + birch > 0.5 ? 'red' : 'brown', x, z, 0.8 + 0.7 * r(90 + k), yaw, tone);
       }
     }
@@ -261,18 +259,7 @@ export class ForestZone implements Zone {
   enter(): void { this.s.scene.add(this.root, this.climb); this.cell = ''; }
   exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); }
 
-  /** Where it is burning, how far round, and how much. */
-  readonly heat = scorch.value;
-  attend(dt: number, player: Vector3, observer: Observer): void {
-    const { stalker } = this;
-    if (!stalker) return;
-    stalker.update(dt, player, observer);
-    // Round him it all goes to charcoal; where he has been, not for long.
-    const { value } = scorch, { x, z } = stalker.group.position, here = stalker.group.visible;
-    if (here) { if (Math.hypot(x - value.x, z - value.y) > 6) value.w = 0; value.x = x; value.y = z; }
-    value.z = F.scorch;
-    value.w = damp(value.w, !here ? 0 : stalker.peeking ? 0.45 : 1, here ? 1.6 : 0.5, dt);
-  }
+  attend(dt: number, player: Vector3, observer: Observer): void { this.stalker?.update(dt, player, observer); }
   update(dt: number, player: Vector3): void {
     this.places?.update(dt, player, this.taken());
     const cell = `${cellX(player.x)},${cellZ(player.z)}`;
@@ -311,7 +298,6 @@ export class ForestZone implements Zone {
     const dx = nearest(p.x, MOUTH.x) - p.x, dz = nearest(p.z, MOUTH.z) - p.z;
     if (Math.abs(dx) < 1 && Math.abs(dz) < 1) return null;
     this.stalker?.shift(dx, dz);
-    scorch.value.x += dx; scorch.value.y += dz;
     put.value.x += dx;
     put.value.y += dz;
     return { dx, dz };

@@ -99,7 +99,7 @@ export const CONFIG = {
     astray: 3,
   },
   /** The wood. How many trees can be walked into at once, and from how far. */
-  forest: { posts: 170, solid: 26, scorch: 10 },
+  forest: { posts: 170, solid: 26 },
   /** Who is in it. Metres and seconds. */
   stalker: {
     /** For so many seconds and so many metres on foot in the wood there is nobody. Then so long until it first looks. */

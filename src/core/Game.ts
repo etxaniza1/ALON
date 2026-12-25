@@ -628,10 +628,10 @@ export class Game {
   /** In the wood the light comes from somebody. Anywhere else, from where it always does. */
   private carry(on: boolean): void {
     const { stalker } = this.forest;
-    if (!on || !stalker) { if (shared.uSunDirection.value !== SUN_DIRECTION) { shared.uSunDirection.value = SUN_DIRECTION; this.sun.carried(null); this.sky.dry = false; } return; }
+    if (!on || !stalker) { if (shared.uSunDirection.value !== SUN_DIRECTION) { shared.uSunDirection.value = SUN_DIRECTION; this.sun.carried(null); this.sky.white = false; } return; }
     const { yaw, strength } = stalker.light, { carried } = this;
     if (stalker.over) carried.copy(SUN_DIRECTION); else carried.set(Math.sin(yaw) * Math.cos(LOW), Math.sin(LOW), Math.cos(yaw) * Math.cos(LOW));
-    if (shared.uSunDirection.value !== carried) this.sky.dry = true;
+    if (shared.uSunDirection.value !== carried) this.sky.white = true;
     shared.uSunDirection.value = carried;
     this.sun.carried(carried, strength);
   }

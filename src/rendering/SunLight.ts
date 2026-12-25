@@ -1,7 +1,7 @@
 import { Color, DirectionalLight, HemisphereLight, Scene, Vector3 } from 'three';
 import { SUN_DIRECTION } from './shared.ts';
 
-const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(1, 0.86, 0.62), sky: new Color(0.93, 0.87, 0.76), ground: new Color(0.48, 0.38, 0.24) };
+const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(0.9, 0.93, 1), sky: new Color(0.85, 0.9, 0.95), ground: new Color(0.35, 0.33, 0.3) };
 
 /** Sun and sky light, with one shadow map that travels with the player. */
 export class SunLight {
@@ -43,8 +43,8 @@ export class SunLight {
     const c = from ? WOOD : PLAIN;
     this.aim(from ?? SUN_DIRECTION);
     this.sun.color.copy(c.sun); this.sky.color.copy(c.sky); this.sky.groundColor.copy(c.ground);
-    this.sun.intensity = 4.6 * strength;
-    this.sky.intensity = from ? 1.55 + 0.35 * strength : 2.1;
+    this.sun.intensity = (from ? 2.3 : 4.6) * strength;
+    this.sky.intensity = from ? 1.95 + 0.42 * strength : 2.1;
   }
 
   setShadowSize(size: number): void {

@@ -78,7 +78,7 @@ const hill = (x: number, z: number): number => {
   return 1.4 * Math.sin(2 * u + 3 * v + 0.6) + 0.9 * Math.sin(5 * v - 3 * u + 2.1) + 0.42 * Math.sin(7 * u + 4 * v) + 0.2 * Math.sin(11 * v - 9 * u + 1) + 0.13 * Math.sin(13 * u + 10 * v + 2);
 };
 /** How far under its banks the water stands, and how far the ground goes down in the middle. */
-export const WATER = { under: 0.7, deep: 1.1, r: 9.5 } as const;
+export const WATER = { under: 0.35, deep: 1.1, r: 9.5 } as const;
 let heights: Float32Array | null = null;
 const level = (i: number, j: number): number => {
   if (!heights) {
