@@ -22,6 +22,8 @@ const BODY = { fast: 7.5, damp: 0.72 }, FACE = 11, HORN = { fast: 13, damp: 0.28
 /** How long an arm takes from one gesture to the next, and how much later its fingers are. Seconds. */
 const ARM = { takes: 0.72, late: 0.14 };
 /** How far a wrist bends, and how far a hand and its forearm turn between them. */
+/** Where an elbow goes unless told: low and out. */
+const LOW: HandPose['elbow'] = [0.55, -1, 0];
 const WRIST = { bend: 1.35, turn: 1.75 };
 /** How high his face is. */
 const HEAD = 1.72;
@@ -277,15 +279,14 @@ export class Jester {
    * elbows bend forwards: his palm is the X of the bone, to one side or the other, and what an elbow or a finger
    * bends about follows from that. A wrist does not turn on itself: the forearm takes half of it.
    */
-  private solve(side: Side, at: Vector3, palm: Vector3, fingers: Vector3, curl: HandPose['curl']): void {
+  private solve(side: Side, at: Vector3, palm: Vector3, fingers: Vector3, curl: HandPose['curl'], aside = LOW): void {
     const { bones } = this, upper = bones.get(`mixamorig${side}Arm`), lower = bones.get(`mixamorig${side}ForeArm`), hand = bones.get(`mixamorig${side}Hand`), out = side === 'Right' ? -1 : 1;
     if (!upper || !lower || !hand) return;
     const s = upper.getWorldPosition(new Vector3()), one = s.distanceTo(lower.getWorldPosition(new Vector3())), two = lower.getWorldPosition(new Vector3()).distanceTo(hand.getWorldPosition(new Vector3()));
     const way = at.clone().sub(s), d = Math.min(way.length(), (one + two) * 0.985);
     way.normalize();
     const along = (one * one - two * two + d * d) / (2 * d), off = Math.sqrt(Math.max(0, one * one - along * along));
-    // The elbow low and out.
-    const pole = new Vector3(out * 0.55, -1, 0).applyQuaternion(this.group.quaternion);
+    const pole = new Vector3(out * aside[0], aside[1], aside[2]).applyQuaternion(this.group.quaternion);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
     const elbow = s.clone().addScaledVector(way, along).addScaledVector(pole, off), end = s.clone().addScaledVector(way, d);
     const hinge = way.clone().cross(pole).normalize(), first = elbow.clone().sub(s).normalize(), second = end.sub(elbow).normalize();
@@ -317,7 +318,7 @@ export class Jester {
     const base = bones.map((b) => b.quaternion.clone()), rest = (): void => bones.forEach((b, i) => b.quaternion.copy(base[i]!));
     // Hello: the fingers go down and up, one after another.
     const curl = side === 'Left' && a.wave > 0 ? (h.curl.map((c, i) => (i > 0 && i < 5 ? (c ?? 0) + a.wave * 0.5 * Math.max(0, Math.sin(this.clock * 10 - i * 0.75)) : c)) as unknown as HandPose['curl']) : h.curl;
-    if (h.k > 0) this.solve(side, to(0).add(this.group.position), to(1).normalize(), to(2).normalize(), curl);
+    if (h.k > 0) this.solve(side, to(0).add(this.group.position), to(1).normalize(), to(2).normalize(), curl, h.elbow);
     const body = smoothstep(0, ARM.takes, arm.since), hand = smoothstep(ARM.late, ARM.takes + ARM.late, arm.since);
     bones.forEach((b, i) => { arm.now[i]!.copy(arm.from[i]!).slerp(b.quaternion, i < 3 ? body : hand); });
     if (card > 0) {

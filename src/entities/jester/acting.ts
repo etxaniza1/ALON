@@ -6,6 +6,8 @@ export interface HandPose {
   /** Which way the palm and the fingers point: outwards, up, ahead. */
   palm: readonly [number, number, number];
   fingers: readonly [number, number, number];
+  /** To which side the elbow goes. */
+  elbow: readonly [number, number, number];
   /** From the thumb to the little one: 0 straight, 1 closed. And how far apart they are. */
   curl: readonly [number, number, number, number, number, number?];
 }
@@ -14,13 +16,15 @@ export interface Pose { lean: number; side: number; twist: number; nod: number; 
 /** 0 .. 1 mostly. His mouth was made wide open and all teeth: `narrow` makes it a mouth like any other, and `part` is how far open it is left. */
 export interface Look { smile: number; crooked: number; brow: number; /** Of the upper lids, how low, and how much lower outside. Of the lower ones, how high. */ lid: number; droop: number; squint: number; /** One eye lower than the other. */ wry: number; narrow: number; part: number }
 
-const DOWN: HandPose = { k: 0, at: [0.34, 1.0, 0.1], palm: [-1, 0, 0], fingers: [0, -1, 0.2], curl: [0.2, 0.25, 0.3, 0.35, 0.4] };
+const DOWN: HandPose = { k: 0, at: [0.34, 1.0, 0.1], palm: [-1, 0, 0], fingers: [0, -1, 0.2], elbow: [0.55, -1, 0], curl: [0.2, 0.25, 0.3, 0.35, 0.4] };
 const pose = (p: Partial<Omit<Pose, 'r' | 'l'>> & { r?: Partial<HandPose>; l?: Partial<HandPose> }): Pose => ({
   lean: 0, side: 0, twist: 0, nod: 0, turn: 0, tilt: 0, shrug: 0, sink: 0, step: 0, ...p,
   r: { ...DOWN, ...(p.r && { k: 1 }), ...p.r }, l: { ...DOWN, ...(p.l && { k: 1 }), ...p.l },
 });
 const look = (l: Partial<Look>): Look => ({ smile: 0.25, crooked: 0, brow: 0, lid: 0.2, droop: 0, squint: 0, wry: 0, narrow: 1, part: 0, ...l });
 
+/** For a hand that lies on his own chest or waist: the elbow well out, and the forearm across. */
+const ACROSS = [1, -0.35, -0.1] as const;
 const OPEN = [0, 0.05, 0.08, 0.12, 0.2] as const, SOFT = [0.1, 0.2, 0.3, 0.4, 0.5] as const, TWO = [1, 0, 0, 1, 1, 0.16] as const, ONE = [0.8, 0, 1, 1, 1] as const, CLAW = [0.1, 0.28, 0.3, 0.3, 0.28, 0.2] as const;
 
 export const POSES = {
@@ -30,8 +34,8 @@ export const POSES = {
   greeting: pose({ lean: 0.16, side: 0.1, tilt: -0.24, shrug: 0.1, l: { at: [0.17, 1.58, 0.4], palm: [-0.15, 0, 1], fingers: [0.12, 1, 0.05], curl: [0.05, 0.05, 0.05, 0.05, 0.05, 0.12] } }),
   /** The bow. First up, with one hand drawn high and wide; then down over one knee, that hand to his waist and the other out behind him; and from there he looks up. */
   gathering: pose({ lean: -0.16, nod: -0.16, twist: -0.12, tilt: -0.06, step: 0.35, r: { at: [0.5, 1.72, 0.3], palm: [-0.1, 0.35, 0.95], fingers: [0.55, 0.85, 0.05], curl: OPEN }, l: { at: [0.42, 1.12, 0.22], palm: [0, 0.6, 0.8], fingers: [0.9, -0.1, 0.4], curl: SOFT } }),
-  bowing: pose({ lean: 0.62, nod: 0.5, twist: 0.1, sink: 1, step: 1, r: { at: [-0.02, 0.98, 0.5], palm: [0, 0.35, -0.9], fingers: [-0.95, -0.05, -0.1], curl: SOFT }, l: { at: [0.62, 1.12, -0.12], palm: [0.1, 0.9, 0.35], fingers: [0.92, 0.3, -0.2], curl: OPEN } }),
-  lookingup: pose({ lean: 0.5, nod: -0.9, tilt: 0.22, twist: 0.1, sink: 0.9, step: 1, r: { at: [-0.02, 1.0, 0.5], palm: [0, 0.35, -0.9], fingers: [-0.95, -0.05, -0.1], curl: SOFT }, l: { at: [0.64, 1.2, -0.06], palm: [0.1, 0.9, 0.35], fingers: [0.92, 0.35, -0.1], curl: OPEN } }),
+  bowing: pose({ lean: 0.62, nod: 0.5, twist: 0.1, sink: 1, step: 1, r: { at: [0.03, 1.0, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.3, -0.08], palm: [0.1, 0.9, 0.35], fingers: [0.95, 0.2, -0.3], curl: OPEN } }),
+  lookingup: pose({ lean: 0.5, nod: -0.9, tilt: 0.22, twist: 0.1, sink: 0.9, step: 1, r: { at: [0.03, 1.04, 0.28], palm: [0, 0.35, -0.9], fingers: [-0.97, -0.15, 0.12], curl: SOFT, elbow: [1, -0.1, -0.1] }, l: { at: [0.62, 1.37, -0.05], palm: [0.1, 0.9, 0.35], fingers: [0.95, 0.25, -0.25], curl: OPEN } }),
   /** Too near, and curious about them. */
   peering: pose({ lean: 0.2, side: 0.05, tilt: 0.34, nod: -0.05, shrug: 0.1 }),
   upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),
@@ -44,9 +48,9 @@ export const POSES = {
   /** An open hand passed over everybody, palm down: nobody. */
   nobody: pose({ lean: 0.12, twist: -0.14, nod: 0.1, tilt: -0.1, r: { at: [0.31, 1.33, 0.42], palm: [0, -1, 0.2], fingers: [0.45, 0.05, 0.9], curl: OPEN } }),
   /** Waiting for them to say something. */
-  listening: pose({ lean: 0.08, side: 0.08, tilt: 0.3, turn: 0.12, l: { at: [0.1, 1.27, 0.25], palm: [-0.5, 0.2, -0.85], fingers: [-0.8, 0.5, 0.2], curl: SOFT } }),
+  listening: pose({ lean: 0.08, side: 0.08, tilt: 0.3, turn: 0.12, l: { at: [0.1, 1.27, 0.25], palm: [-0.5, 0.2, -0.85], fingers: [-0.95, 0.12, 0.15], curl: SOFT, elbow: ACROSS } }),
   /** A hand on his chest: he was. */
-  me: pose({ lean: -0.06, nod: 0.12, tilt: 0.1, shrug: 0.12, r: { at: [0.12, 1.33, 0.32], palm: [-0.15, 0, -1], fingers: [-0.85, 0.5, 0], curl: SOFT } }),
+  me: pose({ lean: -0.06, nod: 0.12, tilt: 0.1, shrug: 0.12, r: { at: [0.12, 1.33, 0.32], palm: [-0.15, 0, -1], fingers: [-0.95, 0.18, 0.08], curl: SOFT, elbow: ACROSS } }),
   /** A hand by his mouth, as one calls somebody who is far away. */
   calling: pose({ lean: 0.06, twist: 0.12, tilt: -0.12, nod: -0.06, l: { at: [0.2, 1.5, 0.27], palm: [-0.75, 0, 0.6], fingers: [-0.1, 1, 0.12], curl: SOFT } }),
   /** And the same hand, to tell them something that nobody else should hear. */
@@ -66,9 +70,9 @@ export const POSES = {
   round: pose({ lean: 0.12, nod: 0.06, tilt: -0.24 }),
   /** Down to the card, to blow on it. */
   blowing: pose({ lean: 0.22, side: -0.12, nod: 0, turn: -0.1, tilt: -0.1 }),
-  proud: pose({ lean: -0.08, tilt: 0.14, twist: -0.06, r: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT }, l: { at: [0.06, 1.17, 0.27], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT } }),
+  proud: pose({ lean: -0.08, tilt: 0.14, twist: -0.06, r: { at: [0.1, 1.2, 0.24], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT, elbow: ACROSS }, l: { at: [0.06, 1.17, 0.27], palm: [0, 0.4, -0.9], fingers: [-0.9, 0.1, 0.2], curl: SOFT, elbow: ACROSS } }),
   /** What they are shown, gathered in; and given back. */
-  taking: pose({ lean: -0.04, nod: 0.1, shrug: 0.08, tilt: -0.12, r: { at: [0.14, 1.36, 0.27], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT }, l: { at: [0.14, 1.32, 0.29], palm: [-0.4, 0.3, -0.9], fingers: [-0.5, 0.8, 0.2], curl: SOFT } }),
+  taking: pose({ lean: -0.04, nod: 0.1, shrug: 0.08, tilt: -0.12, r: { at: [0.14, 1.36, 0.27], palm: [-0.4, 0.3, -0.9], fingers: [-0.85, 0.45, 0.15], curl: SOFT, elbow: ACROSS }, l: { at: [0.14, 1.32, 0.29], palm: [-0.4, 0.3, -0.9], fingers: [-0.85, 0.45, 0.15], curl: SOFT, elbow: ACROSS } }),
   giving: pose({ lean: 0.16, nod: -0.02, tilt: 0.08, twist: 0.16, r: { at: [0.2, 1.47, 0.58], palm: [0, 0.1, 1], fingers: [0.15, 1, 0], curl: OPEN }, l: { at: [0.32, 1.12, 0.22], palm: [-0.2, 0.7, 0.5], fingers: [0.5, 0, 0.9], curl: SOFT } }),
   /** An open hand that comes down over their eyes. */
   closing: pose({ lean: 0.12, nod: 0.05, tilt: 0.1, r: { at: [-0.02, 1.53, 0.62], palm: [0, -0.15, 1], fingers: [-0.1, 1, 0.15], curl: OPEN } }),
