@@ -24,10 +24,10 @@ export interface StalkerServices {
 }
 const S = CONFIG.stalker;
 /** What is said, in the order of it: when it gets up, when it goes down and comes back worse, twice, and at the end. */
-const SAYS = [['sunWhat', 'sunDrew', 'sunGoing', 'sunCatch'], ['sunThree', 'sunThem', 'sunTold'], ['sunWindows', 'sunHe', 'sunPresent'], ['sunQuiet', 'sunAnswer']] as const satisfies readonly (readonly LineId[])[];
+const SAYS = [['sunWhat', 'sunDrew', 'sunGoing', 'sunCatch'], ['sunThree', 'sunThem', 'sunTold'], ['sunWindow', 'sunMyself'], ['sunQuiet', 'sunOnly']] as const satisfies readonly (readonly LineId[])[];
 /** And in between, each time it gets one back. */
-const STUNG: Readonly<Record<number, readonly LineId[]>> = { 1: ['sunBack'], 3: ['sunName', 'sunWho', 'sunAgain'], 5: ['sunGrow'] };
-const ALL: readonly LineId[] = [...SAYS.flat(), ...Object.values(STUNG).flat(), 'sunOh', 'sunOne'];
+const STUNG: Readonly<Record<number, readonly LineId[]>> = { 1: ['sunBack'], 3: ['sunName', 'sunWho', 'sunAgain'], 5: ['sunSmile'] };
+const ALL: readonly LineId[] = [...SAYS.flat(), ...Object.values(STUNG).flat(), 'sunOh'];
 type Clip = 'Sentado' | 'Levantarse' | 'Reposo' | 'Andar' | 'Correr' | 'Buscar' | 'Rugir' | 'Lanzar' | 'Zarpazo' | 'Encajar' | 'Caer';
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['Sentado', 'Reposo', 'Andar', 'Correr']);
 /** Metres a second that the feet of each go at. */
@@ -293,7 +293,6 @@ export class Stalker implements Thrower {
     this.play('Rugir');
     this.sound('howl', 1, [1, 0.82, 0.58][this.phase]!, 12);
     this.tell(SAYS[this.phase]!);
-    if (this.phase === 2) this.tell(['sunOne']);
   }
 
   // -------------------------------------------------------------- what is done to it
@@ -352,7 +351,7 @@ export class Stalker implements Thrower {
     if (!wrong) this.tiltTo = 0;
     this.tilt = damp(this.tilt, this.tiltTo, 16, dt);
     // The last thing it says down there it says to their face.
-    this.lift = damp(this.lift, this.act === 'turn' && this.done && (voice.saying === 'sunTold' || voice.saying === 'sunPresent') ? S.lift : 0, 5, dt);
+    this.lift = damp(this.lift, this.act === 'turn' && this.done && (voice.saying === 'sunTold' || voice.saying === 'sunMyself') ? S.lift : 0, 5, dt);
     this.ajar = damp(this.ajar, mine * 0.5, 22, dt);
     neck.quaternion.multiply(extra.setFromEuler(turned.set(this.lift, 0, this.tilt)));
     jaw.quaternion.multiply(extra.setFromEuler(turned.set(this.ajar, 0, 0)));
@@ -362,7 +361,7 @@ export class Stalker implements Thrower {
 
   private shine(dt: number): void {
     const { light, skin, air } = this, p = this.is, voice = this.s.voice(), down = this.act === 'fall' || this.act === 'gone', kind = down && voice.saying !== null, [r, g, b] = this.act === 'gone' ? S.phases[0].air : p.air;
-    light.strength = damp(light.strength, this.act === 'gone' ? 1 : down ? 0.12 : voice.saying === 'sunPresent' ? 0.06 : this.up ? p.day : this.lead.day, down ? 0.7 : 0.9, dt);
+    light.strength = damp(light.strength, this.act === 'gone' ? 1 : down ? 0.12 : voice.saying === 'sunMyself' ? 0.06 : this.up ? p.day : this.lead.day, down ? 0.7 : 0.9, dt);
     this.glow.value = damp(this.glow.value, this.act === 'fall' ? (kind ? 0.4 : 0.05) : this.act === 'sit' ? 0.16 : this.act === 'throw' || this.act === 'roar' ? p.glow * 2 : p.glow, 3, dt);
     // It changes while it is down, no faster than it can be watched. And at the end there is something of the first left.
     skin.worn.value = damp(skin.worn.value, this.act === 'fall' ? 0.12 : this.worst(p.worn), 0.42, dt);

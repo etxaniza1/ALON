@@ -64,8 +64,8 @@ export class Speech {
     if (this.shown > 0 && (this.shown -= dt) <= 0) this.caption(null, false);
     for (const w of this.waiting) w.wait -= dt;
     if (this.busy > 0 || !this.waiting.length || this.waiting[0]!.wait > 0) return;
-    const { id } = this.waiting.shift()!, seconds = this.audio.length(id) || VOICE.silent, line: Line = LINES[id], him = line.him === true, from = him && !line.inside ? this.him.at : null;
-    this.voice = this.audio.play(id, { bus: 'player', group: 'voice', volume: VOICE.volume * (him ? VOICE.him : 1), echo: line.inside ? 0 : him ? 0.55 : 0.3, ...(from ? { position: from, near: line.near ?? 1.4 } : {}) });
+    const { id } = this.waiting.shift()!, seconds = this.audio.length(id) || VOICE.silent, line: Line = LINES[id], him = line.him === true, from = him ? this.him.at : null;
+    this.voice = this.audio.play(id, { bus: 'player', group: 'voice', volume: VOICE.volume * (him ? VOICE.him : 1), echo: him ? 0.55 : 0.3, ...(from ? { position: from, near: line.near ?? 1.4 } : {}) });
     this.now = id;
     this.since = 0;
     this.audio.yield(VOICE.wind);

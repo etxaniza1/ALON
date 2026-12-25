@@ -118,12 +118,12 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 | Segunda | La cara se agrieta y el cuerpo se le hace carbón, con brasas debajo | Ruge, corre a cuatro patas y pega con la mano, además de lanzar | Cielo de incendio |
 | Tercera | Quemada del todo: ceniza, dos huecos negros con un punto blanco, demasiados dientes. Más alto | Lo mismo, más deprisa y a veces dos rayos seguidos. No se le ve moverse, solo haberse movido (`still`), corre más si nadie lo mira (`unseen`), y a ratos lleva la cabeza mal puesta | Casi ninguna |
 
-- Entre una y otra **se deja caer**, encogido, y dice lo que no iba a decir. Mientras, no se le puede hacer nada, y se le puede mirar de cerca: la última frase la dice levantando la cara. En la segunda caída alguien contesta «Present.» por su boca con otra voz, que no viene de ningún sitio.
+- Entre una y otra **se deja caer**, encogido, y dice lo que no iba a decir. Mientras, no se le puede hacer nada, y se le puede mirar de cerca: la última frase la dice levantando la cara.
 - El espejo devuelve los rayos, puesto en alto y de frente. Contra la mano no sirve: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
 - Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
 - Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
 - «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón.
-- Sus frases (`sun*` en `config/voice.ts`) cuentan que hubo tres antes, que alguien leyó un nombre en voz alta, que otro mira a través de él y que el uno de la carta no es quien lee. No dicen quién, ni por qué. No se añaden otras sin preguntar.
+- Sus frases (`sun*` en `config/voice.ts`) cuentan lo suyo: que alguien lo dibujó y no pasó de la sonrisa, que se terminó él solo, que se asomaba a la ventana y nadie lo saludó, y que solo iba a ser el sol. Además, que hubo tres antes y que alguien leyó un nombre en voz alta. **No tiene nada que ver con nadie más de ALON**, por decisión del autor (2026-12-26): no habla de ningún otro ni por ningún otro. No se añaden otras sin preguntar.
 
 - Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
 - Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.

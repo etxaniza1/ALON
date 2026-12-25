@@ -4,9 +4,9 @@ import type { StringId } from './strings.ts';
  * What the player's own character says aloud, always in English, and its caption. Only questions and
  * what anybody would see: nothing here knows more than the player does. The lines with `him` are said
  * by somebody else: the one in the bathroom, or the one in the wood, which says what it has seen and never
- * who. `near`: from how far off it is heard as if it were beside them. `inside`: it comes from nowhere.
+ * who. `near`: from how far off it is heard as if it were beside them.
  */
-export interface Line { file: string; caption: StringId; him?: true; near?: number; inside?: true }
+export interface Line { file: string; caption: StringId; him?: true; near?: number }
 export const LINES = {
   where: { file: 'voice/where.mp3', caption: 'sayWhere' },
   remember: { file: 'voice/remember.mp3', caption: 'sayRemember' },
@@ -33,16 +33,14 @@ export const LINES = {
   sunTold: { file: 'voice/sun_told.mp3', caption: 'saySunTold', him: true, near: 8 },
   sunName: { file: 'voice/sun_name.mp3', caption: 'saySunName', him: true, near: 8 },
   sunAgain: { file: 'voice/sun_again.mp3', caption: 'saySunAgain', him: true, near: 8 },
-  sunWindows: { file: 'voice/sun_windows.mp3', caption: 'saySunWindows', him: true, near: 8 },
-  sunOne: { file: 'voice/sun_one.mp3', caption: 'saySunOne', him: true, near: 8 },
-  sunGrow: { file: 'voice/sun_grow.mp3', caption: 'saySunGrow', him: true, near: 8 },
+  sunWindow: { file: 'voice/sun_window.mp3', caption: 'saySunWindow', him: true, near: 8 },
+  sunMyself: { file: 'voice/sun_myself.mp3', caption: 'saySunMyself', him: true, near: 8 },
+  sunSmile: { file: 'voice/sun_smile.mp3', caption: 'saySunSmile', him: true, near: 8 },
   sunQuiet: { file: 'voice/sun_quiet.mp3', caption: 'saySunQuiet', him: true, near: 8 },
-  sunAnswer: { file: 'voice/sun_answer.mp3', caption: 'saySunAnswer', him: true, near: 8 },
+  sunOnly: { file: 'voice/sun_only.mp3', caption: 'saySunOnly', him: true, near: 8 },
   sunWhat: { file: 'voice/sun_what.mp3', caption: 'saySunWhat' },
   sunThem: { file: 'voice/sun_them.mp3', caption: 'saySunThem' },
   sunWho: { file: 'voice/sun_who.mp3', caption: 'saySunWho' },
-  sunHe: { file: 'voice/sun_he.mp3', caption: 'saySunHe' },
-  sunPresent: { file: 'voice/sun_present.mp3', caption: 'saySunPresent', him: true, inside: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
 
