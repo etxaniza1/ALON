@@ -33,6 +33,8 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 ## Acontecimientos tras la puerta azul
 
+Del pasillo y el instituto, que están guardados: hoy no ocurre ninguno en el juego.
+
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
 | `tried_handle` | Alguien prueba, desde dentro, una puerta por la que se acaba de pasar | Andar unos segundos por el pasillo | 2 |
@@ -92,11 +94,37 @@ El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve 
 - Tiene que venir por el aire, hacia el jugador y por delante (`Thrown.meets`). Por la espalda no lo para.
 - Vuelve más deprisa de lo que vino, y del revés, como todo lo que sale de un espejo.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
-- Todavía no hay nadie en el juego que lance nada, así que de momento el jugador no puede usarlo.
+- Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
+
+## El laboratorio (`src/world/lab/`)
+
+Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde dentro. La última está limpia y abierta. Nadie dice qué pasó.
+
+- Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas con el espejo rompen el cristal.
+- No hay que saber hacerlo: sin espejo, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
+- Entonces se abre la salida del fondo. Los números están en `CONFIG.trial`.
+
+## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
+
+Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe siempre por dónde anda. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
+
+0. **No está.** Hasta que se llevan unos tres minutos y 190 m andados (`CONFIG.stalker.calm`) no hay nadie. La luz viene de lejos y gira despacio; algunos pinos tienen una mano quemada en la corteza, y tres veces se oye algo.
+1. **Se asoma** tres veces por detrás de un árbol, cada vez más cerca. Nunca se le ve llegar, y se va cuando se le ha mirado un rato.
+2. **Viene**, se para y ruge.
+3. **Se arranca un rayo y lo lanza.** Con el espejo en alto y de frente, vuelve a él. Tres lo derriban.
+4. **Corre a cuatro patas y pega con la mano.** El espejo no sirve contra eso: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra.
+
+- Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
+- Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.
+- Los números están en `CONFIG.stalker`.
+
+### Lo que se encuentra en el bosque
+
+Un roble enorme y hueco con una silla pequeña dentro, una charca, una piedra alta rodeada de doce (su sombra dice dónde está la luz), un árbol caído con sus raíces, un columpio que se está moviendo cuando se llega, tocones en corro alrededor de otro, peñascos y un puesto de caza al que le faltan peldaños. Nada de esto se explica. En el columpio y en un tocón se puede uno sentar.
 
 ## Nadie
 
-No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie, salvo en el doble reflejo del baño. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
+En The Hills no hay nadie, y no se ve moverse a nadie, salvo en el doble reflejo del baño. En el laboratorio tampoco. En el bosque sí. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
 
 - **Sin escribir**: sonidos y sombras sin nadie detrás.
 - **Olvidado**: los lugares y los objetos.
@@ -108,9 +136,9 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 
 | Cómo se lee | Dónde |
 |---|---|
-| Con la linterna (ahora no está en el juego) | Tres sitios tras la puerta azul y dos del instituto |
-| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. Tras la puerta azul: un marco vacío, el final del pasillo y el salón de actos |
-| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. La pizarra del aula, bajo una ventana de la galería y junto a la entrada principal. Al final del pasillo: solo tras haber estado allí y haberse ido |
+| Con la linterna (ahora no está en el juego) | Lo guardado: tres sitios del pasillo y dos del instituto |
+| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. En el laboratorio, la pared del fondo de la última celda. En lo guardado: un marco vacío, el final del pasillo y el salón de actos |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Laboratorio: la primera celda y el final de la salida. Las demás, en lo guardado |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
@@ -136,9 +164,11 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio (arriba) | Suena 15 s, y su melodía se extiende |
 | Espejo | Casa, baño (arriba) | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
-| Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
+| Borrador | Un banco del pasillo guardado: hoy no se puede encontrar | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto
+
+Guardado: hoy no se puede entrar.
 
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
 

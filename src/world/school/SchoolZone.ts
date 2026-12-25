@@ -76,7 +76,7 @@ export class SchoolZone implements Zone {
   }
 
   private build(): void {
-    const { assets, events, interactions } = this.s, at = new Vector3(0, SCHOOL_Y, 0), material = createCorridorMaterial(this.light, at, true);
+    const { assets, events, interactions } = this.s, at = new Vector3(0, SCHOOL_Y, 0), material = createCorridorMaterial(this.light, at, 'school');
     this.root.position.copy(at);
     for (const name of assets.names('school')) {
       const source = assets.mesh('school', name);

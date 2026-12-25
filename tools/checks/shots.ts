@@ -5,6 +5,8 @@ import { wall } from '../../src/world/corridor/layout.ts';
 import { open } from './browser.ts';
 
 const begin = `alon.game.begin(); alon.run(21); `;
+/** Looking at a place in the wood, by where it is from the way out, from so many metres nearer to it. */
+const spot = (x: number, z: number, off: number, pitch = 0): [string, number, number, number, number] => { const l = Math.hypot(x, z), k = 1 - off / l; return ['forest', -48.99 + x * k, 9.48 + z * k, Math.atan2(-x, -z), pitch]; };
 const inside = (s: number, turn = 0, pitch = 0, aside = 0, more = ''): string => `${begin} await alon.beyond(); alon.in(${s}, ${turn}, ${pitch}, ${aside}); alon.game.director.quietUntil = 1e9; ${more} alon.run(1.2)`;
 /** A thing on the wall of the corridor, or anywhere, from as near as one gets: in front of it, `d` away, and `low` for on one's heels. */
 const facing = (zone: 'corridor' | 'school', x: number, z: number, yaw: number, d: number, pitch: number, low = false, more = ''): string =>
@@ -77,12 +79,18 @@ const SHOTS: Record<string, string> = {
   cellar: `${begin} alon.go(4.8, -3.2, 2.4, -0.12, 3.55)`,
   cellarwest: `${begin} alon.go(4.3, -0.4, 1.75, -0.08, 3.55)`,
   cellareast: `${begin} alon.go(0.9, -0.6, -1.35, -0.12, 3.55)`,
-  gate: `${begin} await alon.beyond(); alon.go(2.2, -1.3, 1.57, -0.05, 3.55); alon.game.way.gate.set(1); alon.run(0.5)`,
+  gate: `${begin} alon.go(2.2, -1.3, 1.57, -0.05, 3.55); alon.game.way.gate.set(1); alon.run(0.5)`,
   locked: `${begin} alon.go(1.9, -1.5, 1.4, -0.05, 3.55); alon.run(0.5)`,
   key: `${begin} alon.go(-3.4, -2.2, 0.6, -0.75, 9.15); alon.game.input.crouch = true; alon.run(1)`,
   key1: `${begin} alon.game.way.hide(1); alon.go(2.8, -2.5, 0, -0.9, 9.15); alon.game.input.crouch = true; alon.run(1)`,
   key2: `${begin} alon.game.way.hide(2); alon.go(3.2, -0.4, 3.14, -0.8, 3.55); alon.game.input.crouch = true; alon.run(1)`,
-  gatein: `${begin} await alon.beyond(); alon.game.way.gate.set(1); alon.go(-2.6, -1.3, -1.57, 0, 3.55); alon.run(0.5)`,
+...Object.fromEntries((Object.entries({
+    // Under the cellar: x, z, which way, up or down, and what has happened first.
+    stairs: [-7.3, 5.2, 1.57, -0.25], stairs_up: [-11.7, 5.2, -1.57, 0.35], watch: [-12.8, 5.2, 1.35, -0.08], watch_back: [-17.6, 6.6, -0.75, -0.1], window: [-16.7, 3.2, 1.57, -0.12], desk: [-14.4, 2.75, 0, -0.45], hall: [-18.8, 5.9, 1.2, 0], hall_out: [-29, 4, 1.57, 0.03], hall_back: [-35, 4.6, -1.35, 0.02],
+    diamonds: [-20.3, 3.6, 0.1, 0], diamonds_in: [-20, 0.6, 0.5, -0.05], clubs: [-24.8, 3.6, 0.1, -0.05], clubs_in: [-24.2, 0.5, 0.3, -0.1], hearts: [-28.7, 3.6, 0.15, -0.05], hearts_in: [-28.4, 0.6, 0.5, -0.15], spades: [-32.3, 3.8, 0.35, 0], spades_in: [-32.6, 0.4, 0.35, -0.2], port: [-33.3, -1.8, 3.35, -0.05], eye: [-20.2, -0.25, -1.57, 0], out: [-34.4, 4, 1.57, 0.05, 'T.finish(); alon.game.lab.release(); alon.run(2);'], out_in: [-37.4, 4, 1.57, 0], stop: [-39.6, 3.6, 3.14, 0],
+    trial: [-33.3, -1.8, 3.35, -0.05, 'alon.run(6.05);'], trial_back: [-33.3, -1.6, 3.35, -0.05, "alon.game.give(true); alon.game.tools.take('mirror'); alon.run(1); alon.game.tools.use(); alon.run(3);"], trial_two: [-33.3, -1.8, 3.35, -0.05, 'alon.run(1); T.struck(); T.struck(); alon.run(1.5);'], trial_over: [-33.3, -1.8, 3.35, -0.05, 'alon.run(1); T.struck(); T.struck(); T.struck(); alon.run(5);'], trial_after: [-31.6, 4.6, 0.5, -0.12, 'T.finish(); alon.run(2);'],
+  }) as [string, [number, number, number, number, string?]][]).map(([k, [x, z, yaw, pitch, more = '']]) => [`lab_${k}`, `${begin} alon.at('lab', ${x}, ${z}, ${yaw}, ${pitch}); const T = alon.game.lab.trial; alon.game.lab.doors.watch.set(${/^(watch|stairs)/.test(k) ? 1 : 0}); alon.run(0.3); ${more} alon.run(0.1)`])),
+  gatein: `${begin} alon.game.way.gate.set(1); alon.go(-2.6, -1.3, -1.57, 0, 3.55); alon.run(0.5)`,
   in_sill: inside(1.2), in_bend: inside(5), in_lead: inside(9.5), in_hall: inside(13), in_hall2: inside(24), in_hallback: inside(28, Math.PI), in_between: inside(31.8), in_between2: inside(41), in_betweenback: inside(47, Math.PI),
   in_school: inside(51), in_window: inside(60.5, 1.2, 0, 0.3), in_window2: inside(68, 0.8, 0, 0.6), in_school2: inside(66), in_end: inside(79), in_endnear: inside(80.6, 0, 0, 0.3), in_schoolback: inside(70, Math.PI), in_dark: inside(35, 0, 0, 0, 'alon.in(76, Math.PI); alon.run(4);'), in_passing: inside(74, 0, 0, 0, 'alon.game.corridor.light.passing.value.set(0.4, 1);'),
   // The room: from its door, from the back, its missing chair, with it in their hands, and sitting at the desk.
@@ -102,6 +110,16 @@ const SHOTS: Record<string, string> = {
   sc_west: `${begin} await alon.beyond(); alon.at('school', -54.6, 46.6, 3.14, 0); alon.run(0.4)`,
   sc_yard: `${begin} await alon.beyond(); alon.at('school', -45, 47.2, 3.14, 0); alon.run(0.4)`,
   sc_door: `${begin} await alon.beyond(); alon.at('school', -45, 64.8, 0, 0); alon.run(0.4)`,
+  // The stairs up, and the wood: `G` seconds in it, with whoever is there where he is put.
+  ...Object.fromEntries((Object.entries({
+    tunnel: ['lab', -41.5, 4, Math.PI / 2, 0.12], flight: ['lab', -46.6, 4, Math.PI / 2 + 0.25, 0.3], landing: ['forest', -49, 4.1, Math.PI, 0.45], out: ['forest', -48.99, 9.9, Math.PI, 0.02],
+    elder: spot(38, 44, 13), elder_in: spot(38, 44, 5.4, 0.05), pond: spot(-50, 32, 12, -0.12), dial: spot(58, -36, 9, -0.05), fallen_tree: spot(-20, 80, 10, -0.05), swing: spot(-72, -46, 8, 0.05), stumps: spot(6, -64, 5.5, -0.25), boulders: spot(96, 16, 9.5, 0), hide: spot(-100, 6, 8, 0.12),
+    oaks: ['forest', -24, -12, 0.6, 0.05], birches: ['forest', -24, 74, 2.4, 0.05], pines: ['forest', -75, 60, 1, 0.05], burnt: ['forest', -48.99, 12, 0, 0.1, "const b = L.find((t) => t.burnt); alon.at('forest', b.x + Math.cos(b.yaw) * 2.4, b.z - Math.sin(b.yaw) * 2.4, 0); f.rig.face(Math.atan2(Math.cos(b.yaw), -Math.sin(b.yaw)), 0.3); alon.run(0.3);"], back: ['forest', -48.2, 16, 0.05, -0.12], aisle: ['forest', -48.99, 24, 2.4, 0.04], face: ['forest', -48.99, 20, Math.PI, 0.32, "S.at.set(-48.7, S.at.y, 23.6); S.yaw = Math.PI; S.go('stand', 9); S.play('Reposo'); alon.run(1);"], up: ['forest', -48.99, 24, 2.4, 0.9], floor: ['forest', -44, 32, 1.2, -0.7], bark: ['forest', -46.9, 21.2, -0.9, 0], down: ['forest', -48.99, 9.4, 0, -0.55],
+    peek: ['forest', -48.99, 20, Math.PI, 0.03, "S.peeks = 1; S.at.set(-48.99, S.at.y, 37); S.behind({ x: -46.4, z: 37, r: 0.22 }); S.go('peek', 99); S.play('Asomarse', 0); alon.run(2.6);"],
+    come: ['forest', -48.99, 20, Math.PI, 0.08, "S.at.set(-48.6, S.at.y, 31); S.peeks = 3; S.go('come'); alon.run(1.2);"], roar: ['forest', -48.99, 20, Math.PI, 0.18, "S.at.set(-48.7, S.at.y, 27); S.yaw = Math.PI; S.go('roar', 3.2); S.play('Rugir'); alon.run(1.5);"],
+    throw: ['forest', -48.99, 20, Math.PI, 0.1, "S.at.set(-48.7, S.at.y, 29); S.yaw = Math.PI; S.go('throw', 2.8); S.play('Lanzar'); alon.run(1.55);"], flying: ['forest', -48.99, 20, Math.PI, 0.05, "S.at.set(-48.7, S.at.y, 29); S.yaw = Math.PI; S.go('throw', 2.8); S.play('Lanzar'); alon.run(2.0);"], swipe: ['forest', -48.99, 20, Math.PI, 0.35, "S.at.set(-48.8, S.at.y, 22.6); S.yaw = Math.PI; S.go('swipe', 1.9); S.play('Zarpazo'); alon.run(0.6);"],
+    fallen: ['forest', -48.99, 20, Math.PI, -0.15, "S.at.set(-48.7, S.at.y, 27); S.yaw = Math.PI; S.hits = 2; S.go('stand', 9); S.struck(); alon.run(5.5);"], after: ['forest', -48.99, 20, 3.85, 0.3, "S.go('gone'); S.onGone();"],
+  }) as [string, [string, number, number, number, number, string?]][]).map(([k, [zone, x, z, yaw, pitch, more = '']]) => [`wood_${k}`, `${begin} await alon.game.lab.prepare(); await alon.game.lab.onward(); alon.at('lab', -38, 4, 0); alon.at('${zone}', ${x}, ${z}, ${yaw}, ${pitch}); { const f = alon.game, S = f.forest.stalker, L = f.forest.near(120); f.speech.hush(); S.reset(); S.until = 1e9; ${zone === 'lab' && x < -43 ? `alon.game.player.teleport(${x}, alon.game.forest.floorAt(${x}, ${z}) + 0.05, ${z});` : ''} alon.run(0.6); ${more} } alon.run(0.05)`])),
   sc_hill: `${begin} await alon.beyond(); alon.at('school', -43.2, 60.6, 0.65, -0.05, 1.4); alon.run(0.4)`,
   sc_north: `${begin} await alon.beyond(); alon.at('school', -36, 64.6, 1.57, 0); alon.run(0.4)`,
   sc_class: `${begin} await alon.beyond(); alon.at('school', -56.9, 48.4, 2.3, -0.1); alon.run(0.4)`,

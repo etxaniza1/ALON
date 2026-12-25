@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { buildClimb } from '../tools/models/climb.ts';
+import { DOWN } from '../src/world/lab/layout.ts';
+import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
+
+describe('the wood', () => {
+  it('is the same again after a whole wood', () => {
+    for (const [i, j] of [[0, 9], [7, -3], [-12, 15], [30, 22]] as const) {
+      const a = tree(i, j), b = tree(i + CELLS, j - CELLS);
+      expect(a === null).toBe(b === null);
+      if (a && b) { expect(b.x - a.x).toBeCloseTo(SPAN); expect(b.z - a.z).toBeCloseTo(-SPAN); expect({ ...b, x: 0, z: 0 }).toEqual({ ...a, x: 0, z: 0 }); }
+      expect(swell(MOUTH.x + 31 + SPAN, MOUTH.z + 40)).toBeCloseTo(swell(MOUTH.x + 31, MOUTH.z + 40));
+    }
+    expect(nearest(MOUTH.x + SPAN, MOUTH.x)).toBeCloseTo(MOUTH.x);
+  });
+  const all = treesNear(MOUTH.x, MOUTH.z, 125);
+  it('keeps every tree out of the stairs and of the places, and room to walk between them', () => {
+    expect(all.length).toBeGreaterThan(1200);
+    for (const t of all) {
+      expect(t.x > PIT.x0 - t.r - 0.3 && t.x < PIT.x1 + t.r + 0.3 && t.z > PIT.z0 - 0.5 && t.z < PIT.z1 + 1).toBe(false);
+      for (const id of PLACE_IDS) expect(fromPlace(id, t.x, t.z)).toBeGreaterThanOrEqual(PLACES[id].r);
+      for (const u of treesNear(t.x, t.z, 5)) if (u.x !== t.x || u.z !== t.z) expect(Math.hypot(u.x - t.x, u.z - t.z) - u.r - t.r).toBeGreaterThan(0.75);
+    }
+  });
+  it('is not the same thing over and over', () => {
+    const kinds = new Map<Kind, number>();
+    for (const t of all) kinds.set(t.kind, (kinds.get(t.kind) ?? 0) + 1);
+    for (const k of Object.keys(KINDS) as Kind[]) expect((kinds.get(k) ?? 0) / all.length).toBeGreaterThan(0.03);
+    expect(Math.max(...kinds.values()) / all.length).toBeLessThan(0.5);
+    const r = all.map((t) => t.r).sort((a, b) => a - b), tall = all.filter((t) => t.kind === 'pine').map((t) => t.tall).sort((a, b) => a - b);
+    expect(r[Math.floor(r.length * 0.97)]! / r[Math.floor(r.length * 0.1)]!).toBeGreaterThan(8);
+    expect(tall[tall.length - 1]! / tall[0]!).toBeGreaterThan(2);
+  });
+  it('can be walked over: no bank is too steep, and the places are level', () => {
+    let steep = 0;
+    for (let i = -CELLS; i < CELLS; i++) for (let j = -CELLS; j < CELLS; j++) { const x = MOUTH.x + (i / 2) * CELL, z = MOUTH.z + (j / 2) * CELL; steep = Math.max(steep, Math.hypot(swell(x + 1, z) - swell(x, z), swell(x, z + 1) - swell(x, z))); }
+    expect(steep).toBeLessThan(0.62);
+    for (const id of PLACE_IDS) if (id !== 'pond') expect(Math.abs(swell(placeX(id) + 5, placeZ(id)) - swell(placeX(id), placeZ(id)))).toBeLessThan(0.25);
+  });
+  it('has stairs that go from one floor to the other', () => {
+    const z = 4, x = MOUTH.x;
+    expect(floorHeight(-43.2, z)).toBeCloseTo(DOWN);
+    expect(floorHeight(x, z)).toBeCloseTo(LANDING);
+    expect(floorHeight(x, CLIMB.top - 0.01)).toBeCloseTo(GROUND, 1);
+    expect(floorHeight(x, CLIMB.top + 0.5)).toBeCloseTo(GROUND);
+    expect(inStairs(x, 7)).toBe(true);
+    expect(inStairs(x, CLIMB.top + 1)).toBe(false);
+    for (let k = 0; k < 40; k++) expect(Math.abs(floorHeight(x, 4 + k * 0.15) - floorHeight(x, 4 + (k + 1) * 0.15))).toBeLessThan(0.12);
+  });
+  it('has stairs without a hole in them', () => {
+    const { position: p, index } = buildClimb()[0]!.mesh, up: number[][] = [];
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [index[i]! * 3, index[i + 1]! * 3, index[i + 2]! * 3] as const;
+      if (Math.abs(p[a + 1]! - p[b + 1]!) + Math.abs(p[b + 1]! - p[c + 1]!) < 1e-6) up.push([p[a]!, p[a + 2]!, p[b]!, p[b + 2]!, p[c]!, p[c + 2]!, p[a + 1]!]);
+    }
+    const floor = (x: number, z: number): boolean => up.some(([ax, az, bx, bz, cx, cz, y]) => {
+      const s = (x0: number, z0: number, x1: number, z1: number): number => Math.sign((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0)), k = [s(ax!, az!, bx!, bz!), s(bx!, bz!, cx!, cz!), s(cx!, cz!, ax!, az!)];
+      return Math.abs(k[0]! + k[1]! + k[2]!) >= 2 && Math.abs(y! - floorHeight(x, z)) < 0.2;
+    }), holes: string[] = [];
+    for (let x = -43.31; x > MOUTH.x; x -= 0.05) if (!floor(x, 4.013)) holes.push(`x ${x.toFixed(2)}`);
+    for (let z = 4.013; z < CLIMB.top - 0.01; z += 0.05) if (!floor(MOUTH.x + 0.0131, z)) holes.push(`z ${z.toFixed(2)}`);
+    expect(holes).toEqual([]);
+  });
+  it('is not seen through its trees', () => {
+    const t = treesNear(MOUTH.x, MOUTH.z + 30, 9)[0]!;
+    expect(inSight(t.x - 2, t.z, t.x + 2, t.z)).toBe(false);
+    expect(inSight(placeX('elder') - 5, placeZ('elder'), placeX('elder') + 5, placeZ('elder'))).toBe(false);
+    expect(inSight(MOUTH.x, MOUTH.z + 1, MOUTH.x, MOUTH.z + 5)).toBe(true);
+  });
+});

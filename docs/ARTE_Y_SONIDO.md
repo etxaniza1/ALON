@@ -22,6 +22,12 @@ La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes qu
 
 La que queda (`public/models/creatures/`), que hoy no está puesta en ningún sitio, se generó con Tripo a partir de descripciones propias, con la cuenta del autor. No se usa Tripo sin que el autor lo pida.
 
+## Quien hay en el bosque
+
+Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las diez animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
+
+Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, y hojas en las puntas.
+
 ## Paisaje
 
 Lo que se ve por las ventanas del pasillo y del instituto (la colina con la casa, las colinas del fondo, la hierba de debajo) son imágenes propias hechas en Blender con `tools/blender/meadow.py`. `src/rendering/meadow.ts` pone cada una a su distancia, así que se separan entre sí al andar, y encima va el mismo cielo que en The Hills. Las medidas están en `src/config/meadow.ts`: si cambian, hay que cambiarlas también en el programa de Blender y volver a hacer las imágenes.

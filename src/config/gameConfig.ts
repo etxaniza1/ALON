@@ -84,6 +84,59 @@ export const CONFIG = {
     most: 5,
     fades: { unseen: 4, after: 12 },
   },
+  /** The last cell under the cellar. Metres and seconds. */
+  trial: {
+    /** It shuts behind whoever has been in there for so long, further in than this (z). */
+    deep: -0.35,
+    within: 0.8,
+    shuts: 0.7,
+    /** When the machine throws the first, how often after that, how fast, and how far under the eyes it aims. */
+    first: 5,
+    every: 3.4,
+    speed: 7.5,
+    under: 0.22,
+    /** So many that nobody gives back do as much to the glass as one that is given back. */
+    astray: 3,
+  },
+  /** The wood. How many trees can be walked into at once, and from how far. */
+  forest: { posts: 170, solid: 26 },
+  /** Who is in it. Metres and seconds. */
+  stalker: {
+    /** For so many seconds and so many metres on foot in the wood there is nobody. Then so long until it first looks. */
+    calm: { seconds: 170, metres: 190 },
+    first: 5,
+    /** Meanwhile the light comes from so far off, and goes round so fast. */
+    remote: 85,
+    drift: 0.012,
+    /** How far off it looks from, each time. After the last of them it comes. */
+    peek: [30, 22, 14] as const,
+    /** For how long it has to be seen, how long it waits for that, and how long it is away afterwards. */
+    look: 1.3,
+    patience: 16,
+    again: [24, 45] as const,
+    /** Where the tree is that it looks from behind, from its feet, and the part of the movement it holds. */
+    tree: { x: 0.33, z: 0.62 },
+    hold: [2.2, 3.1] as const,
+    /** How fast the light goes round, in radians a second. */
+    swing: 0.9,
+    /** Half as wide as it is between the trees. */
+    wide: 0.55,
+    /** It stops this far off to be heard. */
+    roar: 13,
+    wait: [0.9, 2] as const,
+    /** From how near and how far it throws, when it lets go, how fast, and how far under the eyes it aims. */
+    throw: { near: 5, far: 22, at: 1.62, speed: 12, under: 0.25 },
+    /** How long it runs after them, how near it has to get, when the hand comes down and how far it reaches. */
+    charge: 4.5,
+    reach: 2.3,
+    swipe: { at: 0.74, reach: 2.9 },
+    /** From the middle of a ray to its tip. */
+    ray: 0.42,
+    /** How many of its own it can take. */
+    hits: 3,
+    /** What each does to them: at 1 they go down. So much of it heals every second. */
+    hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
+  },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {
     /** How far from the glass its reflection still counts. */

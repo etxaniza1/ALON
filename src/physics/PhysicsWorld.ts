@@ -29,6 +29,9 @@ export class PhysicsWorld {
   /** Something upright that walks about and is not walked through. */
   move(c: Collider, x: number, y: number, z: number): void { c.setTranslation({ x, y, z }); }
 
+  /** The same one, thicker or taller. */
+  reshape(c: Collider, halfHeight: number, radius: number): void { c.setHalfHeight(halfHeight); c.setRadius(radius); }
+
   /** Height of the first solid thing under a point, or null. */
   below(x: number, y: number, z: number, reach: number): number | null {
     const hit = this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), reach, true);

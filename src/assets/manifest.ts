@@ -12,9 +12,12 @@ export const MANIFEST = {
     zen: 'models/zen.glb',
     /** Whoever is in the glass of the bathroom, seen in another glass. */
     jester: 'models/jester.glb',
-    /** The rest of what is behind the blue door: fetched as soon as the game stands, and kept. */
+    /** What is behind the blue door, under the cellar: fetched as soon as the game stands, and kept. */
+    lab: 'models/lab.glb',
+    /** Who is in the wood up the stairs. */
+    sunBody: 'models/sun.glb',
+    // What came before: put away, and only fetched by the checks.
     corridor: 'models/corridor.glb',
-    /** What is behind the last doors of that. */
     school: 'models/school.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
     burrow: 'models/burrow.glb',
@@ -30,8 +33,21 @@ export const MANIFEST = {
     meadow: 'textures/meadow.webp',
     lawn: 'textures/lawn.webp',
   },
+  /** Fetched with what they are for. */
+  laterTextures: {
+    bark: 'textures/forest/bark.webp',
+    branch: 'textures/forest/branch.webp',
+    frond: 'textures/forest/frond.webp',
+    litter: 'textures/forest/litter.webp',
+    oakbark: 'textures/forest/oakbark.webp',
+    birchbark: 'textures/forest/birchbark.webp',
+    leaves: 'textures/forest/leaves.webp',
+    plants: 'textures/forest/plants.webp',
+    fall: 'textures/forest/fall.webp',
+  },
 } as const;
 
 export type ModelKey = keyof typeof MANIFEST.models | LaterKey;
 export type LaterKey = keyof typeof MANIFEST.later;
-export type TextureKey = keyof typeof MANIFEST.textures;
+export type TextureKey = keyof typeof MANIFEST.textures | LaterTexture;
+export type LaterTexture = keyof typeof MANIFEST.laterTextures;

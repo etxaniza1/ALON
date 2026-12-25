@@ -1,7 +1,7 @@
 import { Group, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { MANIFEST, type LaterKey, type ModelKey, type TextureKey } from './manifest.ts';
+import { MANIFEST, type LaterKey, type LaterTexture, type ModelKey, type TextureKey } from './manifest.ts';
 
 /** The fingerprint changes with the files, so that a cached model never meets newer code. */
 declare const __ASSETS__: string;
@@ -48,6 +48,13 @@ export class AssetLoader {
     const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(MANIFEST.later[key]));
     scene.animations = animations;
     this.models.set(key, scene);
+  }
+
+  async fetchTexture(key: LaterTexture): Promise<void> {
+    if (this.textures.has(key)) return;
+    const t = await new TextureLoader().loadAsync(url(MANIFEST.laterTextures[key]));
+    t.minFilter = LinearMipmapLinearFilter;
+    this.textures.set(key, t);
   }
 
   /** Forget it again, in the page and on the graphics card. Nothing may be using it any more. */

@@ -9,6 +9,8 @@ import type { Kit, Tool } from '../Tool.ts';
 /** What can be picked up in one place always belongs to another. */
 const STATIONS: Record<ZoneId, readonly [SoundId, number, number][]> = {
   hills: [['chime', 0.3, 0.9], ['melody', 0.16, 0.8], ['room', 0.3, 1.3]],
+  lab: [['room', 0.35, 0.8], ['melody', 0.1, 0.6], ['breath', 0.2, 0.7]],
+  forest: [['tv', 0.12, 0.8], ['room', 0.3, 1], ['chime', 0.2, 0.7]],
   corridor: [['wind', 0.3, 1], ['far_call', 0.4, 0.8], ['melody', 0.12, 0.7]],
   school: [['room', 0.3, 0.9], ['applause', 0.12, 0.9], ['chime', 0.25, 0.7]],
 };
