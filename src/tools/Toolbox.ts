@@ -29,6 +29,7 @@ export class Toolbox {
   /** Something changed hands. */
   onChange: () => void = () => {};
   readonly tools: Record<ToolId, Tool>;
+  readonly mirror: Mirror;
   private readonly items: Record<ToolId, Item>;
   private readonly hand = new Group();
   private readonly light = new Color(1, 1, 1);
@@ -66,7 +67,8 @@ export class Toolbox {
     };
     this.kit = Object.create(kit, { light: { value: this.light }, hand: { value: this.hand }, model: { value: model } }) as Kit;
     const k = this.kit;
-    this.tools = { torch: new Torch(k), binoculars: new Binoculars(k), camera: new Camera(k), radio: new Radio(k), music: new MusicBox(k), mirror: new Mirror(k), eraser: new Eraser(k) };
+    this.mirror = new Mirror(k);
+    this.tools = { torch: new Torch(k), binoculars: new Binoculars(k), camera: new Camera(k), radio: new Radio(k), music: new MusicBox(k), mirror: this.mirror, eraser: new Eraser(k) };
     kit.renderer.near.add(this.hand);
     this.items = Object.fromEntries(TOOL_IDS.map((id) => [id, this.item(id)])) as Record<ToolId, Item>;
   }

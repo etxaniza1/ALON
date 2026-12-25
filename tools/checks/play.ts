@@ -546,6 +546,35 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('without intense moments there is no face', !calm.without && calm.withIt, calm);
   },
 
+  /** Who is in the glass of the bathroom, seen in the other one. */
+  async twice(page) {
+    await start(page);
+    // Nothing is drawn while time is stepped, only when a picture is to be compared.
+    await run(page, `const j = g.jester, renderTo = g.renderer.renderTo.bind(g.renderer); g.renderer.renderTo = () => {}; window.J = { renderTo, up: () => { if (!g.tools.mirror.busy) g.tools.use(); }, down: () => { if (g.tools.mirror.busy) g.tools.use(); },
+      seen: (s) => { let first = -1, last = -1, eyes = false; for (let t = 0; t < s; t += 1 / 60) { alon.run(1 / 60); if (j.here) { if (first < 0) first = t; last = t; } j.group.traverse((o) => { if (o.isMesh && o.layers.test(g.renderer.camera.layers)) eyes = true; }); } return { came: first >= 0, first, lasts: first < 0 ? 0 : last - first, double: g.tools.mirror.double, bare: eyes }; } };
+      g.tools.take('mirror'); alon.run(0.5);`);
+    const other = await run<Record<string, { came: boolean }>>(page, `const at = (x, z, yaw) => { alon.go(x, z, yaw, 0, 6.25); alon.run(0.3); J.up(); const r = J.seen(1.5); J.down(); alon.run(1.5); return r; };
+      return { facing: at(2.9, -2.85, 0), sideways: at(2.9, -2.85, Math.PI / 2), corner: at(4.6, -1.2, Math.PI), living: at(-3, 1, Math.PI), hall: at(0, -2.6, Math.PI) }`);
+    check('he is nowhere else: not facing the glass, not from another room', Object.values(other).every((r) => !r.came), other);
+    const lowered = await run<{ came: boolean }>(page, `alon.go(2.9, -2.85, Math.PI, 0, 6.25); return J.seen(1.5)`);
+    check('nor with the mirror lowered', !lowered.came, lowered);
+    for (const [name, x, z] of [['near', 2.9, -2.85], ['to one side', 2.3, -2.4], ['to the other', 3.5, -2.4], ['further away', 2.9, -1.9]] as const) {
+      const r = await run<{ came: boolean; first: number; lasts: number; double: number; bare: boolean }>(page, `g.jester.reset(); alon.go(${x}, ${z}, Math.PI, 0, 6.25); alon.run(0.5); J.up(); const r = J.seen(3); J.down(); alon.run(1.5); return r;`);
+      check(`back to the glass, ${name}: there, and gone as soon as he is seen`, r.came && r.first < 0.1 && r.lasts > 0.5 && r.lasts < 1.3 && r.double > 0.9 && !r.bare, r);
+    }
+    const turned = await run<{ came: boolean; lasts: number }>(page, `g.jester.reset(); alon.go(2.9, -2.6, Math.PI / 2, 0, 6.25); alon.run(0.5); J.up(); alon.run(1); for (let i = 0; i < 30; i++) { g.rig.look(0, 0, g.settings); g.rig.face(Math.PI / 2 + (Math.PI / 2) * (i + 1) / 30, 0); alon.run(1 / 60); } return J.seen(3)`);
+    check('turning round with the mirror already up, he is there too', turned.came && turned.lasts < 1.5, turned);
+    const again = await run<{ soon: boolean; later: boolean; calm: boolean }>(page, `const look = () => { J.down(); alon.run(1.5); J.up(); const r = J.seen(1.5).came; return r; }; const soon = look(); g.jester.unseen += 90; const later = look();
+      g.settings.calmVisuals = true; g.applyComfort(); g.jester.reset(); const calm = look(); g.settings.calmVisuals = false; g.applyComfort(); J.down(); return { soon, later, calm }`);
+    check('he is not there again at once, but much later he is; never without intense moments', !again.soon && again.later && !again.calm, again);
+    // What is drawn: with him and without him, the same picture but for the inside of the glass.
+    const drawn = await run<{ inGlass: number; withoutGlass: number }>(page, `const m = g.tools.mirror, gl = g.renderer.gl, n = 448, read = () => { m.frame = 0; m.update(0); const b = new Uint16Array(n * n * 4); gl.readRenderTargetPixels(m.target, 0, 0, n, n, b); return b; };
+      const differ = (a, b) => { let k = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 600) k++; return k; };
+      alon.go(2.9, -2.6, Math.PI, 0, 6.25); g.jester.reset(); J.up(); alon.run(0.5); g.renderer.renderTo = J.renderTo; g.jester.group.visible = true; const he = read(); g.jester.group.visible = false; const nobody = read();
+      const lend = g.reflection.lend; g.reflection.lend = (from, r, z, look) => look(); g.jester.group.visible = true; const a = read(); g.jester.group.visible = false; const c = read(); g.reflection.lend = lend; g.jester.reset(); J.down(); return { inGlass: differ(he, nobody), withoutGlass: differ(a, c) }`);
+    check('only the glass within the glass shows him', drawn.inGlass > 1500 && drawn.withoutGlass === 0, drawn);
+  },
+
   async calm(page) {
     await start(page, true);
     const r = await run<{ first: number; all: string[] }>(page, `

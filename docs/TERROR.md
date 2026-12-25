@@ -54,11 +54,22 @@ Visto por una ventana desde dentro de la casa, el sol tiene cara. En cuanto se m
 
 Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textures/sun.webp`.
 
+## El doble reflejo del baño (`src/entities/jester/`, `src/tools/uses/twice.ts`)
+
+De espaldas al espejo del baño y con el de mano en alto, en el de mano se ve el del baño, y dentro hay alguien al lado del jugador. A simple vista no está, ni en uno solo de los dos espejos. No es una amenaza: mira, y se va.
+
+- Ya está ahí en el primer momento en que se puede ver ese reflejo: nunca se le ve llegar.
+- Desaparece de un fotograma al siguiente, 0,6 s después de quedar bien a la vista, y como mucho a los 1,4 s. Puede volver tras 90 s sin mirar.
+- Con «Evitar momentos visuales intensos» no aparece.
+- El espejo de mano se coloca solo para que se vean a la vez el protagonista y el cristal (`Twice`). Solo ese reflejo recibe `TWICE_LAYER`.
+
+Los números están en `CONFIG.twice`. `npm run shots -- twice twiceafter` lo enseña y `check:play --only=twice` lo comprueba.
+
 Para añadir uno al director: un fichero en `src/horror/events/` que implemente `HorrorEvent`, y su línea en `index.ts`.
 
 ## Nadie
 
-No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
+No hay nadie en ninguno de los dos mundos, y no se ve moverse a nadie, salvo en el doble reflejo del baño. Lo que hay son los tres estados de [UNIVERSO](UNIVERSO.md):
 
 - **Sin escribir**: sonidos y sombras sin nadie detrás.
 - **Olvidado**: los lugares y los objetos.
@@ -95,7 +106,7 @@ No hay armas. Cada una está siempre en el mismo sitio en la primera partida; en
 | Cámara | Casa, dormitorio | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio | Suena 15 s, y su melodía se extiende |
-| Espejo | Casa, baño | Muestra lo que hay detrás, y lo que se ha escrito para él |
+| Espejo | Casa, baño | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más |
 | Borrador | Un banco del pasillo | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto

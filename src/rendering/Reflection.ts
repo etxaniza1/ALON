@@ -1,9 +1,9 @@
-import { HalfFloatType, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, WebGLRenderTarget } from 'three';
+import { HalfFloatType, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, WebGLRenderTarget, type Vector3 } from 'three';
 import { MIRROR } from '../world/hills/houseSite.ts';
 import { SITE } from '../world/hills/site.ts';
 import type { CameraRig } from '../player/CameraRig.ts';
 import type { Zone } from '../world/Zone.ts';
-import { BODY_LAYER, HEAD_LAYER } from './layers.ts';
+import { BODY_LAYER, HEAD_LAYER, TWICE_LAYER } from './layers.ts';
 import type { Renderer } from './Renderer.ts';
 
 /** From how near the glass above the basin starts to show something. */
@@ -17,6 +17,8 @@ export class Reflection {
   readonly glass: Mesh;
   private readonly eye = new PerspectiveCamera(50, 1, 0.05, 400);
   private readonly target = new WebGLRenderTarget(288, 368, { type: HalfFloatType, samples: 4 });
+  /** What it shows to the hand mirror, made when that is first held up to it. */
+  private other: WebGLRenderTarget | null = null;
   private readonly material: ShaderMaterial;
   private frame = 0;
 
@@ -44,13 +46,36 @@ export class Reflection {
 
   /** `rig` is null when there is nobody to look into it. */
   update(rig: CameraRig | null, renderer: Renderer, zone: Zone): void {
-    const from = rig?.camera.position, [w, h] = MIRROR.half, y = SITE.base + MIRROR.y;
+    const from = rig?.camera.position, y = SITE.base + MIRROR.y;
     const off = from ? from.z - MIRROR.z : 0;
     const on = from !== undefined && off > 0.06 && off < NEAR && Math.abs(from.x - MIRROR.x) < NEAR && Math.abs(from.y - y) < 1.8;
     this.glass.visible = on;
     // Not while looking away from it.
     if (!on || rig!.forward.z > 0.55 || this.frame++ % 2) return;
-    const e = this.eye;
+    this.paint(from, this.target, renderer, zone);
+    this.glass.visible = true;
+  }
+
+  /**
+   * Run `look` with the glass showing what it shows from another glass, held at `from`. Not everything
+   * that is in there can be seen any other way.
+   */
+  lend(from: Vector3, renderer: Renderer, zone: Zone, look: () => void): void {
+    const { glass, eye, material } = this, { visible } = glass, map = material.uniforms.uMap!;
+    this.other ??= this.target.clone();
+    eye.layers.enable(TWICE_LAYER);
+    this.paint(from, this.other, renderer, zone);
+    eye.layers.disable(TWICE_LAYER);
+    map.value = this.other.texture;
+    glass.visible = true;
+    look();
+    map.value = this.target.texture;
+    glass.visible = visible;
+  }
+
+  /** The room from the other side of the glass, which is left out of it. */
+  private paint(from: Vector3, target: WebGLRenderTarget, renderer: Renderer, zone: Zone): void {
+    const [w, h] = MIRROR.half, y = SITE.base + MIRROR.y, off = from.z - MIRROR.z, e = this.eye;
     e.position.set(from.x, from.y, MIRROR.z - off);
     e.updateMatrixWorld();
     // Turned round, its right is the room's -X.
@@ -58,7 +83,6 @@ export class Reflection {
     e.projectionMatrixInverse.copy(e.projectionMatrix).invert();
     zone.updateView(e.position, e);
     this.glass.visible = false;
-    renderer.renderTo(this.target, e);
-    this.glass.visible = true;
+    renderer.renderTo(target, e);
   }
 }

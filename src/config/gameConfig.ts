@@ -50,5 +50,24 @@ export const CONFIG = {
     /** Out of sight for this long, it has a face again. */
     again: 45,
   },
+  /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
+  twice: {
+    /** How far from the glass they may stand, with their back to it, and how far to one side. */
+    near: 0.45,
+    far: 2.15,
+    aside: 1.1,
+    /** Where the hand mirror looks back from: this far ahead, and past their head by this much. */
+    ahead: 0.9,
+    past: 0.38,
+    fov: 41,
+    /** He stands this far beyond them, seen from the glass, and is this tall, horns included. */
+    beyond: 0.55,
+    tall: 2.05,
+    /** How long he lasts once he is in plain view, and at the most from when he could first be made out. */
+    looked: 0.6,
+    glimpsed: 1.4,
+    /** Out of sight for this long, he may be there again. */
+    again: 90,
+  },
   save: { trailInterval: 2, trailLimit: 1800, keepRuns: 6, keepPhotos: 24, autosave: 15 },
 } as const;
