@@ -262,11 +262,13 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
 
   /** Left there, and come back to. */
   async keep(page) {
+    // Kept for certain, and nothing still on its way that leaving would cut short.
+    const settled = async (): Promise<void> => { await page.waitForFunction('alon.game.jester', undefined, { timeout: 60_000 }); await page.evaluate('alon.game.save.saveCheckpoint(alon.game.save.resumable)'); };
     await start(page);
     await page.waitForFunction('alon.game.runId > 0');
     await page.evaluate('alon.beyond()');
     await run(page, `g.way.thing.use(); g.way.gate.lock.use(); g.way.gate.set(-1); alon.in(60); g.tools.take('mirror'); alon.run(0.5); g.store()`);
-    await page.waitForTimeout(500);
+    await settled();
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
@@ -274,7 +276,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('continues in there with the door as it was left', r.zone === 'corridor' && r.place === 'corridor:school' && Math.abs((r.y as number) + 200) < 0.1 && r.held === 'mirror' && r.key === 2 && r.gate === -1 && r.lock === null, r);
     await page.evaluate('alon.beyond()');
     await run(page, `g.corridor.room.over = true; g.corridor.room.onOver(); alon.at('school', -28, 57.5, 1); g.school.clapped = true; g.school.turn(true); g.school.coats[2].visible = false; alon.run(0.5); g.store()`);
-    await page.waitForTimeout(500);
+    await settled();
     await page.reload();
     await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
     await page.evaluate('(async () => { alon.game.manual = true; await alon.game.resume(); alon.run(0.5); })()');
@@ -614,13 +616,15 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.keyboard.press('e');
     const kept = await run<Record<string, unknown>>(page, `alon.run(3); const skipped = g.mode !== 'cinema'; g.pause(); const paused = g.mode, t = g.gift.time; alon.run(1); const still = g.gift.time === t; g.unpause(); return { skipped, paused, still, back: g.mode, gift: g.save.resumable?.changes?.gift }`);
     check('the first time it cannot be skipped, and it can be paused', !kept.skipped && kept.paused === 'paused' && kept.still === true && kept.back === 'cinema' && !kept.gift, kept);
-    const all = await run<Record<string, number | boolean | string>>(page, `const j = g.jester, seen = { turned: false, there: 0, alone: true, aside: 0, card: 0, plain: true }; let t = 0; while (g.mode === 'cinema' && t < 40) { alon.run(1 / 30); t += 1 / 30;
-        if (Math.cos(g.rig.yaw) > 0.98) { seen.turned = true; if (j.here) seen.alone = false; } if (j.here) seen.there += 1 / 30; seen.aside = Math.max(seen.aside, Math.abs(g.gift.aside)); if (g.gift.card.group.visible) seen.card += 1 / 30;
-        j.group.traverse((o) => { if (o.isMesh && o.layers.test(g.renderer.camera.layers)) seen.plain = false; }); }
-      return { ...seen, t, mode: g.mode, mark: g.body.mark.value, changed: g.tools.mirror.changed, given: g.given, z: f.z, here: j.here, wind: g.audio.still }`);
-    check('Zen turns round and there is nobody; then he is there, and only in the mirror', all.turned === true && all.alone === true && (all.there as number) > 10 && all.plain === true && all.here === false, all);
-    check('the reflection does something of its own, and the card comes', (all.aside as number) > 0.4 && (all.card as number) > 3, [all.aside, all.card]);
-    check('it leaves the mark and the other mirror, and the player is let go', all.mode === 'play' && all.mark === 1 && all.changed === true && all.given === true && all.wind === 1, all);
+    const all = await run<Record<string, number | boolean | string>>(page, `const j = g.jester, seen = { turned: false, there: 0, alone: true, aside: 0, card: 0, plain: false, early: false, speaks: 0, drops: 0, last: 0 }; let t = 0; const said = []; while (g.mode === 'cinema' && t < 75) { alon.run(1 / 30); t += 1 / 30; const at = g.gift.time;
+        if (at > 0 && at < 5.6 && Math.cos(g.rig.yaw) > 0.98) { seen.turned = true; if (j.here) seen.alone = false; } if (j.here) seen.there += 1 / 30;
+        if (g.speech.now && said.at(-1) !== g.speech.now && at > 0) said.push(g.speech.now); if (j.acting.mouth > 0.2) seen.speaks += 1 / 30; if (at > 0) seen.last = at; seen.aside = Math.max(seen.aside, Math.abs(g.gift.aside)); if (g.gift.card.group.visible) seen.card += 1 / 30; if (g.gift.ink.mesh.visible) seen.drops += 1 / 30;
+        j.group.traverse((o) => { if (o.isMesh && j.here && o.layers.test(g.renderer.camera.layers)) { if (at < 10.5) seen.early = true; const s = j.group.position.clone().setY(f.y + 1.6).project(g.renderer.camera); if (at > 12.2 && Math.abs(s.x) < 0.6 && s.z < 1) seen.plain = true; } }); }
+      return { ...seen, said: said.join(' '), captions: !g.speech.him.at, zoom: g.rig.zoom, t, mode: g.mode, mark: g.body.mark.value, changed: g.tools.mirror.changed, given: g.given, z: f.z, here: j.here, wind: g.audio.still }`);
+    check('Zen turns round and there is nobody; he is in the mirror; and then he is really there', all.turned === true && all.alone === true && all.early === false && all.plain === true && (all.there as number) > 40 && all.here === false, all);
+    check('they talk, both of them, in order, and his mouth moves', all.said === 'nobody who twice there wrong card forgot other done give' && (all.speaks as number) > 5, [all.said, all.speaks]);
+    check('the reflection does something of its own, and the card comes', (all.aside as number) > 0.4 && (all.card as number) > 10 && (all.drops as number) > 2, [all.aside, all.card, all.drops]);
+    check('it leaves the mark and the other mirror, and the player is let go', all.mode === 'play' && all.mark === 1 && all.changed === true && all.given === true && all.wind === 1 && all.zoom === null, all);
     const again = await run<Record<string, unknown>>(page, `g.tools.mirror.lift(false); alon.run(2); return { mode: meet(), free: (() => { const z = f.z; g.input.moveY = 1; alon.run(0.6); g.input.moveY = 0; return Math.abs(f.z - z) > 0.3; })() }`);
     check('it happens once, and one can walk away', again.mode === 'play' && again.free === true, again);
     const open = await run<Record<string, unknown>>(page, `g.tools.hold(null); alon.go(2.2, -1.3, Math.PI / 2, 0, 3.55); alon.run(0.4); const label = g.interactions.focus?.label(); g.interactions.use(); alon.run(2); return { label, open: g.way.gate.isOpen }`);

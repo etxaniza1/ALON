@@ -58,7 +58,7 @@ Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textu
 
 ## El doble reflejo del baño (`src/entities/jester/`, `src/tools/uses/twice.ts`)
 
-De espaldas al espejo del baño y con el de mano en alto, en el de mano se ve el del baño, y dentro hay alguien detrás del jugador. A simple vista no está, ni en uno solo de los dos espejos. No es una amenaza: mira, y se va.
+De espaldas al espejo del baño y con el de mano en alto, en el de mano se ve el del baño, y dentro hay alguien detrás del jugador. A simple vista no está, ni en uno solo de los dos espejos, salvo una vez: en la escena de más abajo. No es una amenaza: mira, y se va.
 
 - Ya está ahí en el primer momento en que se puede ver ese reflejo: nunca se le ve llegar.
 - Desaparece de un fotograma al siguiente, 0,6 s después de quedar bien a la vista, y como mucho 1,4 s después de empezar a verse. Puede volver tras 90 s sin mirar.
@@ -71,10 +71,16 @@ Para añadir uno al director: un fichero en `src/horror/events/` que implemente 
 
 ## La escena del baño
 
-La primera vez que se le ve, el juego toma el mando 25 segundos (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`): todo calla, el jugador se gira y no hay nadie, levanta otra vez el espejo de mano y está justo detrás, el reflejo deja de imitarle, llega una carta que por un lado es un corazón y por el otro una pica, y la pica se le queda bajo el ojo. Después el espejo de mano es otro.
+La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
+
+1. Todo calla, el jugador se gira y no hay nadie.
+2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira.
+3. Baja el espejo, se gira, y esta vez está ahí de verdad. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
+4. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. La tinta deja el papel y va a la cara del jugador; la carta arde (`src/cinema/Card.ts`).
+5. En el espejo se ve la tinta correr bajo el ojo y recogerse en una pica pequeña. Él dice la última frase, el espejo sube entre los dos, y ya no está. El espejo de mano es otro.
 
 - Es obligatoria: sin ella la llave no abre la puerta azul, que solo se puede probar. Las dos pistas son una pica pequeña dibujada en esa puerta y otra junto al espejo del baño. Nadie dice qué significan.
-- Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido no hay giros.
+- Por eso ocurre aunque estén evitados los momentos intensos. Con el movimiento de cámara reducido los giros y los acercamientos son cortes.
 - Se puede pausar. Solo se puede saltar si ya se ha visto en otra partida. Si se sale a mitad, se repite.
 - Después él sigue apareciendo de vez en cuando en el doble reflejo, y se va en cuanto se le ve.
 

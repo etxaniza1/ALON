@@ -130,6 +130,23 @@ export class AudioEngine {
   /** In seconds; 0 while it is not here. */
   length(id: LineId): number { return this.buffers.get(id)?.[0]?.duration ?? 0; }
 
+  private readonly envelopes = new Map<LineId, Float32Array>();
+  /** How loud a recording is this far into it, 0 .. 1. */
+  loudness(id: LineId, seconds: number): number {
+    let e = this.envelopes.get(id);
+    if (!e) {
+      const b = this.buffers.get(id)?.[0];
+      if (!b) return 0;
+      const data = b.getChannelData(0), step = Math.floor(b.sampleRate / 30);
+      e = Float32Array.from({ length: Math.ceil(data.length / step) }, (_, i) => { let sum = 0, n = 0; for (let k = i * step; k < Math.min(data.length, (i + 1) * step); k += 4, n++) sum += data[k]! ** 2; return Math.sqrt(sum / Math.max(1, n)); });
+      const top = e.reduce((a, v) => Math.max(a, v), 1e-4) * 0.75;
+      e = e.map((v) => Math.min(1, v / top));
+      this.envelopes.set(id, e);
+    }
+    const at = seconds * 30, i = Math.floor(at);
+    return lerp(e[i] ?? 0, e[i + 1] ?? 0, at - i);
+  }
+
   setVolume(v: number): void {
     this.volume = v;
     this.fadeMaster(1, 0.1);

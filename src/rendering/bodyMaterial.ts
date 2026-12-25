@@ -9,7 +9,7 @@ export interface BodyLighting {
 }
 
 /** Below 0 inside a spade, one unit from its middle to its tip. */
-const SPADE = /* glsl */ `
+export const SPADE = /* glsl */ `
   float spade(vec2 p) {
     p.x = abs(p.x);
     // A heart upside down, on a foot.
@@ -55,7 +55,18 @@ export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLigh
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `varying vec3 vMark; uniform float uMark;\n${SPADE}\n#include <common>`)
         .replace('#include <map_fragment>', `#include <map_fragment>
-          { float d = spade(vMark.xy), w = clamp(fwidth(vMark.y) * 1.5, 0.02, 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004, 0.003, 0.006), uMark * step(0.0, vMark.z) * step(max(abs(vMark.x), abs(vMark.y)), 1.3) * (1.0 - smoothstep(-w, w, d))); }`);
+          if (uMark > 0.0 && vMark.z > 0.0 && max(abs(vMark.x), abs(vMark.y)) < 5.0) {
+            float d = spade(vMark.xy), w = clamp(fwidth(vMark.y) * 1.5, 0.02, 0.4);
+            // While it comes: a drop, threads that run out of it under the skin, and all of it drawn back into the shape.
+            float far = length(vMark.xy), turn = atan(vMark.y, vMark.x), rest = 1.0 - uMark, out_ = 4.6 * sin(3.1416 * sqrt(uMark));
+            float bend = turn * 2.5 + 0.7 * sin(far * 2.1 + turn * 2.0) + 0.3 * sin(far * 5.3 - turn);
+            float thread = abs(sin(bend)) * far - 0.17 * clamp(1.0 - far / max(out_, 0.01), 0.0, 1.0);
+            thread = max(thread, far - out_) + step(uMark, 0.0) + step(1.0, uMark);
+            float drop = far - 1.25 * smoothstep(0.0, 0.3, uMark) - 0.07 * sin(turn * 3.0 + uMark * 9.0) - 0.05 * sin(turn * 7.0 - uMark * 6.0) - 0.16 * max(0.0, -sin(turn)) * uMark;
+            d = mix(min(drop, d + rest * 2.0), d, smoothstep(0.45, 0.95, uMark));
+            float ink = max(1.0 - smoothstep(-w, w, d), 0.85 * (1.0 - smoothstep(-w * 0.6, w * 1.4, thread)) * smoothstep(0.0, 0.08, rest));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004, 0.003, 0.006), ink * smoothstep(0.0, 0.04, uMark));
+          }`);
     };
   }
   m.customProgramCacheKey = () => (mark ? 'body-mark' : 'body');
