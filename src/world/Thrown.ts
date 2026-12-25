@@ -6,11 +6,12 @@ import { CONFIG } from '../config/gameConfig.ts';
 import type { Observer } from '../entities/Entity.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createToolMaterial } from '../rendering/toolMaterial.ts';
-import type { Loose } from './returns.ts';
 import type { Zone } from './Zone.ts';
 
+/** What can be thrown, by the name of its model in `bag.glb`. */
+export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair';
 type Box = { at: readonly [number, number, number]; half: readonly [number, number, number] };
-const T = CONFIG.giveBack;
+const T = CONFIG.rebound;
 
 /** What each is like to the touch: its middle above where it stands, the boxes it is made of about that, and its weight. */
 const CHAIR = { middle: 0.45, weight: 5, boxes: [{ at: [0, -0.22, 0], half: [0.2, 0.23, 0.2] }, { at: [0, 0.24, -0.19], half: [0.19, 0.24, 0.03] }] as readonly Box[], sound: 'clatter' as const, rate: 1 };
@@ -20,40 +21,72 @@ const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[
   back_clock: { middle: 0.21, weight: 3, boxes: [{ at: [0, 0, 0], half: [0.25, 0.2, 0.08] }], sound: 'clatter', rate: 1.3 },
 };
 
-interface One { group: Group; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; age: number; unseen: number; quiet: number; before: Vector3 }
+interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; by: Thrower | null; /** Given back already. */ back: boolean; age: number; unseen: number; quiet: number; before: Vector3 }
+
+/** Whoever throws things: where the middle of them is, and what happens when one comes back to them. */
+export interface Thrower { readonly position: Vector3; struck(what: Loose): void }
+/** The mirror, if it is up: where from and which way it is held, and what it does when something meets it. */
+export interface Guard { readonly up: boolean; readonly eye: Vector3; readonly forward: Vector3; meet(): void }
 
 /**
- * What the mirror has given back. It is the reflection that leaves it, so every copy is the wrong way
- * round, and none of them stays for long once nobody is looking.
+ * Things in the air, thrown by somebody. With the mirror up in front of them they go back, the wrong way
+ * round as anything out of a mirror, to whoever threw them. Blows are not thrown, and it is no use against them.
  */
 export class Thrown {
   readonly all: One[] = [];
   private readonly s: { scene: Scene; assets: AssetLoader; physics: PhysicsWorld; audio: AudioEngine };
   private readonly p = new Vector3();
+  private readonly way = new Vector3();
 
   constructor(s: Thrown['s']) { this.s = s; }
 
-  toss(what: Loose, from: Vector3, forward: Vector3, zone: Zone): void {
+  /** From one point so that it falls on another, at about so many metres a second. */
+  toss(what: Loose, from: Vector3, to: Vector3, speed: number, zone: Zone, by: Thrower | null): void {
     const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mesh: Mesh = assets.mesh('bag', what).clone();
     mesh.material = createToolMaterial(light);
     mesh.castShadow = true;
-    mesh.scale.x = -1;
     mesh.position.y = -like.middle;
     group.add(mesh);
-    const level = Math.hypot(forward.x, forward.z) || 1, wall = physics.ahead(from.x, from.y - 0.1, from.z, forward.x / level, forward.z / level, 1.4) ?? 1.4;
-    // Out of the glass in front of them, and not into the wall behind that.
-    this.p.copy(from).addScaledVector(forward, Math.max(0.15, Math.min(0.75, wall - 0.35)));
-    this.p.y -= 0.12;
-    group.position.copy(this.p);
-    group.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(forward.x, forward.z));
-    const body = physics.addLoose(this.p, group.quaternion, like.boxes, like.weight), { speed, up, spin } = T.throw;
-    body.setLinvel({ x: forward.x * speed, y: forward.y * speed + up, z: forward.z * speed }, true);
-    // Over and over, as anything thrown with one hand.
-    body.setAngvel({ x: (forward.z / level) * spin, y: spin * 0.3, z: (-forward.x / level) * spin }, true);
-    zone.lightAt(this.p, light);
+    group.position.copy(from);
+    group.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(to.x - from.x, to.z - from.z));
+    zone.lightAt(from, light);
     scene.add(group);
-    this.all.push({ group, body, light, like, age: 0, unseen: 0, quiet: 0.1, before: new Vector3().copy(body.linvel() as Vector3) });
-    if (this.all.length > T.throw.most) this.drop(this.all[0]!);
+    const one: One = { what, group, mesh, body: physics.addLoose(from, group.quaternion, like.boxes, like.weight), light, like, by, back: false, age: 0, unseen: 0, quiet: 0.1, before: new Vector3() };
+    this.send(one, to, speed);
+    this.all.push(one);
+    if (this.all.length > T.most) this.drop(this.all[0]!);
+  }
+
+  /** Over and over, and as much upwards as it is going to fall on the way. */
+  private send(one: One, to: Vector3, speed: number): void {
+    const { way } = this, { body, before } = one;
+    way.copy(to).sub(body.translation() as Vector3);
+    const takes = Math.max(0.05, way.length() / speed), level = Math.hypot(way.x, way.z) || 1;
+    before.copy(way).multiplyScalar((1 + 0.075 * takes) / takes);
+    before.y += (9.81 / 2) * takes;
+    body.setLinvel(before, true);
+    body.setAngvel({ x: (way.z / level) * 5, y: 1.5, z: (-way.x / level) * 5 }, true);
+  }
+
+  /** Coming at them, near enough, and from where the glass is. */
+  private meets(one: One, guard: Guard): boolean {
+    if (!guard.up || one.back) return false;
+    const v = one.body.linvel(), speed = Math.hypot(v.x, v.y, v.z), { way } = this;
+    way.copy(one.group.position).sub(guard.eye);
+    way.y += 0.25;
+    const far = way.length();
+    if (speed < T.fast || far > T.near || way.x * v.x + way.z * v.z >= 0) return false;
+    return way.x * guard.forward.x + way.z * guard.forward.z > Math.cos((T.side * Math.PI) / 180) * Math.hypot(way.x, way.z) * Math.hypot(guard.forward.x, guard.forward.z);
+  }
+
+  private giveBack(one: One, guard: Guard): void {
+    const v = one.body.linvel(), speed = Math.max(T.least, Math.hypot(v.x, v.y, v.z) * T.harder);
+    one.back = true;
+    one.age = 0;
+    one.mesh.scale.x = -1;
+    // Nobody threw it: it only goes back where it came from.
+    this.send(one, one.by?.position ?? this.p.copy(one.group.position).addScaledVector(v as Vector3, -0.6), speed);
+    guard.meet();
   }
 
   private drop(one: One): void {
@@ -65,12 +98,14 @@ export class Thrown {
 
   clear(): void { while (this.all.length) this.drop(this.all[0]!); }
 
-  update(dt: number, zone: Zone, observer: Observer): void {
+  update(dt: number, zone: Zone, observer: Observer, guard: Guard): void {
     for (const one of [...this.all]) {
       const { body, group, before, like } = one, at = body.translation(), v = body.linvel(), hit = Math.hypot(v.x - before.x, v.y - before.y, v.z - before.z) - 9.81 * dt;
       group.position.copy(at as Vector3);
       group.quaternion.copy(body.rotation() as Quaternion);
       one.age += dt;
+      if (this.meets(one, guard)) { this.giveBack(one, guard); continue; }
+      if (one.back && one.by && group.position.distanceTo(one.by.position) < T.hit) { const { by } = one; one.by = null; by.struck(one.what); }
       one.quiet -= dt;
       if (hit > 0.9 && one.quiet <= 0) {
         one.quiet = 0.13;

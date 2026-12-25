@@ -1,7 +1,7 @@
-import { AnimationMixer, type AnimationAction, type Bone, LoopOnce, LoopRepeat, Color, Group, Matrix4, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial } from 'three';
+import { AnimationMixer, type AnimationAction, type Bone, LoopOnce, LoopRepeat, Color, Euler, Group, Matrix4, Quaternion, SkinnedMesh, Vector2, Vector3, type MeshStandardMaterial } from 'three';
 import { comfort } from '../../config/comfort.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
-import { damp, lerp } from '../../core/math.ts';
+import { damp, lerp, smoothstep } from '../../core/math.ts';
 import { createBodyMaterial, type BodyLighting } from '../../rendering/bodyMaterial.ts';
 import { TWICE_LAYER } from '../../rendering/layers.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
@@ -10,17 +10,21 @@ import { MIRROR } from '../../world/hills/houseSite.ts';
 import type { Zone } from '../../world/Zone.ts';
 import type { Lips } from '../../config/lips.ts';
 import { LOOKS, POSES, type HandPose, type Look, type LookId, type Pose, type PoseId } from './acting.ts';
-import { createEyes, polish, type Lids } from './skin.ts';
+import { createEyes, polish, type Lids, type Wet } from './skin.ts';
 
-const T = CONFIG.twice, X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), ACROSS = new Vector3(0, 0, 1);
+const T = CONFIG.twice, X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 const SIDES = ['Right', 'Left'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const, BACK = ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2'] as const;
 const HORNS = ['CuernoAbajoL', 'CuernoAbajoR', 'CuernoArribaL', 'CuernoArribaR'].flatMap((h) => [1, 2, 3, 4, 5, 6].map((n) => `${h}${n}`));
 const ACTING = new Set<string>(['Jaw', 'mixamorigNeck', 'mixamorigHead', ...BACK, ...HORNS, ...SIDES.flatMap((s) => [...['Shoulder', 'Arm', 'ForeArm', 'Hand'].map((b) => `mixamorig${s}${b}`), ...FINGERS.flatMap((f) => [1, 2, 3].map((n) => `mixamorig${s}Hand${f}${n}`))])]);
 /** How his body and his face go from one thing to the next: how fast, and how much they swing past it. The horns, slower. */
 const BODY = { fast: 7.5, damp: 0.72 }, FACE = 11, HORN = { fast: 13, damp: 0.28, share: 0.2 };
-const flatHand = (h: HandPose): number[] => [h.k, ...h.at, ...h.palm, ...h.fingers, ...h.curl];
-const flat = (p: Pose): number[] => [p.lean, p.side, p.twist, p.nod, p.turn, p.tilt, p.shrug, ...flatHand(p.r), ...flatHand(p.l)];
-const HEAD_OF = 7, HAND = 15;
+/** How long an arm takes from one gesture to the next, and how much later its fingers are. Seconds. */
+const ARM = { takes: 0.72, late: 0.14 };
+/** How far a wrist bends, and how far a hand and its forearm turn between them. */
+const WRIST = { bend: 1.35, turn: 1.75 };
+type Side = (typeof SIDES)[number];
+interface Arm { /** Shoulder to wrist, and then the fingers. */ bones: Bone[]; wanted: HandPose; from: Quaternion[]; now: Quaternion[]; since: number }
+const flat = (p: Pose): number[] => [p.lean, p.side, p.twist, p.nod, p.turn, p.tilt, p.shrug];
 
 /**
  * He stands behind the player, and only the glass of the bathroom seen in the hand mirror shows him.
@@ -29,6 +33,8 @@ const HEAD_OF = 7, HAND = 15;
 export class Jester {
   readonly group = new Group();
   private readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 1 } };
+  /** The ink that he has come out of: from which floor, and up to how high above it he is still covered. */
+  readonly wet: Wet = { value: new Vector2(0, -9) };
   private readonly mixer: AnimationMixer;
   private readonly at = new Vector3();
   /** How much of the double reflection there was a moment ago. */
@@ -42,12 +48,13 @@ export class Jester {
   met = false;
   onMet: () => void = () => {};
   /** What he is asked for: who he looks at and how much, what his mouth does with each sound, how much he shakes his head, and his right hand held out with something in it. */
-  readonly acting = { look: new Vector3(), eyes: 0, lips: [0, 0, 0, 0, 0] as Lips, speaks: 0, shake: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), reach: 0, curl: 0, blink: 0, sway: 0 };
+  readonly acting = { look: new Vector3(), eyes: 0, lips: [0, 0, 0, 0, 0] as Lips, speaks: 0, shake: 0, hand: new Vector3(), palm: new Vector3(0, 0, 1), points: new Vector3(0, 1, 0), reach: 0, curl: 0, blink: 0, sway: 0 };
   private wanted: PoseId = 'still';
   private expression: LookId = 'knowing';
   private aim = flat(POSES.still);
   private readonly pose = flat(POSES.still);
   private readonly speed = new Float32Array(this.pose.length);
+  private readonly arms: Record<Side, Arm> = { Right: { bones: [], wanted: POSES.still.r, from: [], now: [], since: 9 }, Left: { bones: [], wanted: POSES.still.l, from: [], now: [], since: 9 } };
   private readonly face: Look = { ...LOOKS.knowing };
   private lids: Lids | null = null;
   private readonly mouths: SkinnedMesh[] = [];
@@ -65,12 +72,16 @@ export class Jester {
       if (!(o instanceof SkinnedMesh)) return;
       const from = o.material as MeshStandardMaterial;
       // What is inside his mouth is in the shade of it.
-      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light)); }
+      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light), this.wet); }
       else { const eyes = createEyes(o); o.material = eyes.material; this.lids = eyes.lids; }
       if (o.morphTargetDictionary && o.morphTargetInfluences?.length) { this.mouths.push(o); this.mouth = o.morphTargetDictionary; }
       o.frustumCulled = false;
     });
     model.traverse((o) => { if (ACTING.has(o.name)) { this.bones.set(o.name, o as Bone); this.own.set(o as Bone, o.quaternion.clone()); } });
+    for (const side of SIDES) {
+      const arm = this.arms[side], names = ['Arm', 'ForeArm', 'Hand', ...FINGERS.flatMap((f) => [1, 2, 3].map((n) => `Hand${f}${n}`))];
+      for (const n of names) { const b = this.bones.get(`mixamorig${side}${n}`); if (b) { arm.bones.push(b); arm.from.push(b.quaternion.clone()); arm.now.push(b.quaternion.clone()); } }
+    }
     model.scale.setScalar(T.tall);
     this.group.add(model);
     this.group.visible = false;
@@ -98,11 +109,11 @@ export class Jester {
   }
 
   /** In a scene: there or not, where, and looking at what. */
-  place(at: Vector3, towards: Vector3, zone: Zone): void {
+  place(at: Vector3, towards: Vector3, zone: Zone, turned = 0): void {
     this.group.position.copy(at);
-    this.group.rotation.y = Math.atan2(towards.x - at.x, towards.z - at.z);
+    this.group.rotation.y = Math.atan2(towards.x - at.x, towards.z - at.z) + turned;
     this.group.updateMatrixWorld(true);
-    zone.lightAt(this.at.copy(at).setY(at.y + 1.2), this.light.around.value);
+    zone.lightAt(this.at.copy(at).setY(Math.max(at.y, towards.y) + 1.2), this.light.around.value);
   }
   appear(there: boolean): void { this.group.visible = there; this.fresh = true; if (!there) this.looked = this.glimpsed = this.unseen = 0; }
   live(dt: number): void {
@@ -113,19 +124,30 @@ export class Jester {
     if (this.fresh) this.settle();
     this.move(dt);
     this.emote(dt);
-    this.perform();
+    this.perform(dt);
     this.jingle(dt);
   }
 
   /** Into another posture, and with another face. All at once if he was not there to be seen changing. */
   act(pose: PoseId, look: LookId): void {
-    if (pose !== this.wanted) { this.wanted = pose; this.aim = flat(POSES[pose]); }
+    if (pose !== this.wanted) {
+      this.wanted = pose;
+      this.aim = flat(POSES[pose]);
+      for (const side of SIDES) {
+        const arm = this.arms[side], next = POSES[pose][side === 'Right' ? 'r' : 'l'];
+        if (next.k === 0 && arm.wanted.k === 0) continue;
+        arm.wanted = next;
+        arm.since = 0;
+        arm.from.forEach((q, i) => q.copy(arm.now[i]!));
+      }
+    }
     this.expression = look;
   }
   private settle(): void {
     this.fresh = false;
     this.aim.forEach((v, i) => { this.pose[i] = v; });
     this.speed.fill(0);
+    for (const side of SIDES) this.arms[side].since = 9;
     Object.assign(this.face, LOOKS[this.expression]);
     this.trailing.set(0, 0, 0);
     this.bones.get('mixamorigHead')?.getWorldQuaternion(this.trail);
@@ -160,7 +182,7 @@ export class Jester {
     }
   }
 
-  private perform(): void {
+  private perform(dt: number): void {
     const { acting: a, bones, pose: p } = this, at = new Vector3(), to = new Vector3(), q = new Quaternion(), bone = (n: string): Bone | undefined => bones.get(n), yaw = this.group.rotation.y;
     const ahead = new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), left = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), about = (axis: Vector3, by: number): Quaternion => new Quaternion().setFromAxisAngle(axis, by);
     const [lean, side, twist, nod, aim, tilt, shrug] = p as [number, number, number, number, number, number, number], turn = aim + a.shake;
@@ -179,12 +201,9 @@ export class Jester {
     }
     const jaw = bone('Jaw');
     if (jaw && a.lips[0] > 0) { jaw.quaternion.multiply(q.setFromAxisAngle(X, 0.22 * a.lips[0])); jaw.updateMatrixWorld(true); }
-    for (const [i, name] of SIDES.entries()) {
-      const h = p.slice(HEAD_OF + i * HAND, HEAD_OF + (i + 1) * HAND), out = i === 0 ? -1 : 1, card = i === 0 ? a.reach : 0;
-      const turned = (n: number, v = new Vector3()): Vector3 => v.copy(ahead).multiplyScalar(h[n + 2]!).addScaledVector(UP, h[n + 1]!).addScaledVector(left, h[n]! * out);
-      const goal = turned(1).add(this.group.position).lerp(a.hand, card), palm = turned(4).normalize().lerp(a.palm, card).normalize(), fingers = turned(7).normalize().lerp(UP, card).normalize();
-      const k = Math.max(0, Math.min(1, lerp(h[0]!, 1, card)));
-      if (k > 0.001) this.hold(name, goal, palm, fingers, k, FINGERS.map((f, n) => lerp(h[10 + n]!, f === 'Thumb' ? 0.1 : a.curl + (f === 'Ring' || f === 'Pinky' ? 0.2 : 0), card)));
+    for (const side of SIDES) {
+      const h = this.arms[side].wanted, out = side === 'Right' ? -1 : 1;
+      this.gesture(side, dt, side === 'Right' ? a.reach : 0, (n) => { const v = [h.at, h.palm, h.fingers][n]!; return ahead.clone().multiplyScalar(v[2]).addScaledVector(UP, v[1]).addScaledVector(left, v[0] * out); });
     }
   }
 
@@ -212,31 +231,58 @@ export class Jester {
     b.updateMatrixWorld(true);
   }
 
-  /** A wrist to where it is wanted, `k` of the way, and the elbow low and out. */
-  private hold(side: 'Right' | 'Left', at: Vector3, palm: Vector3, fingers: Vector3, k: number, curl: readonly number[]): void {
+  /**
+   * An arm to where its hand is wanted, all the way. In the model the arms hang, the palms face the legs and the
+   * elbows bend forwards: his palm is the X of the bone, to one side or the other, and what an elbow or a finger
+   * bends about follows from that. A wrist does not turn on itself: the forearm takes half of it.
+   */
+  private solve(side: Side, at: Vector3, palm: Vector3, fingers: Vector3, curl: HandPose['curl']): void {
     const { bones } = this, upper = bones.get(`mixamorig${side}Arm`), lower = bones.get(`mixamorig${side}ForeArm`), hand = bones.get(`mixamorig${side}Hand`), out = side === 'Right' ? -1 : 1, yaw = this.group.rotation.y;
     if (!upper || !lower || !hand) return;
-    const s = upper.getWorldPosition(new Vector3()), e = lower.getWorldPosition(new Vector3()), w = hand.getWorldPosition(new Vector3()), one = s.distanceTo(e), two = e.distanceTo(w);
-    const goal = w.clone().lerp(at, k), way = goal.clone().sub(s), d = Math.min(way.length(), (one + two) * 0.985);
+    const s = upper.getWorldPosition(new Vector3()), one = s.distanceTo(lower.getWorldPosition(new Vector3())), two = lower.getWorldPosition(new Vector3()).distanceTo(hand.getWorldPosition(new Vector3()));
+    const way = at.clone().sub(s), d = Math.min(way.length(), (one + two) * 0.985);
     way.normalize();
     const along = (one * one - two * two + d * d) / (2 * d), off = Math.sqrt(Math.max(0, one * one - along * along));
-    const pole = new Vector3(out * Math.cos(yaw) * 0.55, -1, -out * Math.sin(yaw) * 0.55).lerp(e.clone().sub(s).normalize(), 1 - k);
+    // The elbow low and out.
+    const pole = new Vector3(out * Math.cos(yaw) * 0.55, -1, -out * Math.sin(yaw) * 0.55);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
     const elbow = s.clone().addScaledVector(way, along).addScaledVector(pole, off), end = s.clone().addScaledVector(way, d);
-    this.turn(upper, new Quaternion().setFromUnitVectors(e.clone().sub(s).normalize(), elbow.clone().sub(s).normalize()));
-    lower.getWorldPosition(e); hand.getWorldPosition(w);
-    this.turn(lower, new Quaternion().setFromUnitVectors(w.sub(e).normalize(), end.sub(e).normalize()));
+    const hinge = way.clone().cross(pole).normalize(), first = elbow.clone().sub(s).normalize(), second = end.sub(elbow).normalize();
+    const like = (x: Vector3, y: Vector3): Quaternion => new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)));
+    const arm = like(hinge, first), fore = like(hinge, second);
     // The hand along its fingers; its palm as near as that lets it to where it is told.
-    const y = fingers, z = palm.clone().addScaledVector(y, -palm.dot(y)).normalize(), wanted = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(z), y, z));
-    const parent = hand.parent!.getWorldQuaternion(new Quaternion());
-    hand.quaternion.slerp(parent.invert().multiply(wanted), k);
+    const wanted = like(palm.clone().addScaledVector(fingers, -palm.dot(fingers)).normalize().multiplyScalar(-out), fingers).premultiply(fore.clone().invert());
+    if (wanted.w < 0) wanted.set(-wanted.x, -wanted.y, -wanted.z, -wanted.w);
+    const about = 2 * Math.atan2(wanted.y, wanted.w), turn = Math.max(-WRIST.turn, Math.min(WRIST.turn, about > Math.PI ? about - 2 * Math.PI : about < -Math.PI ? about + 2 * Math.PI : about));
+    const bent = wanted.multiply(new Quaternion().setFromAxisAngle(UP, -about)), far = 2 * Math.acos(Math.min(1, Math.abs(bent.w)));
+    if (far > WRIST.bend) bent.slerp(new Quaternion(), 1 - WRIST.bend / far);
+    upper.quaternion.copy(upper.parent!.getWorldQuaternion(new Quaternion()).invert().multiply(arm));
+    lower.quaternion.copy(arm.invert().multiply(fore)).multiply(new Quaternion().setFromAxisAngle(UP, turn / 2));
+    hand.quaternion.setFromAxisAngle(UP, -turn / 2).multiply(bent).multiply(new Quaternion().setFromAxisAngle(UP, turn));
     for (const [i, f] of FINGERS.entries()) for (const n of [1, 2, 3]) {
-      const b = bones.get(`mixamorig${side}Hand${f}${n}`);
+      const b = bones.get(`mixamorig${side}Hand${f}${n}`), c = curl[i]!;
+      if (!b) continue;
       // The thumb folds across the palm from however it was.
-      if (f === 'Thumb') { b?.quaternion.multiply(new Quaternion().setFromAxisAngle(ACROSS, -out * curl[i]! * k * (n === 1 ? 0.5 : 0.8))); continue; }
-      if (b) b.quaternion.slerp(new Quaternion().setFromAxisAngle(X, 0.05 + curl[i]! * [1.15, 1.45, 0.8][n - 1]!), k);
+      if (f === 'Thumb') b.quaternion.multiply(new Quaternion().setFromEuler(new Euler(c * [0.95, 0.3, 0][n - 1]!, 0, out * c * [0.2, 0.55, 0.8][n - 1]!)));
+      else b.quaternion.setFromEuler(new Euler(n === 1 ? (i - 2.5) * (curl[5] ?? 0.05) : 0, 0, out * (0.05 + c * [1.5, 1.7, 0.95][n - 1]!)));
     }
-    hand.updateMatrixWorld(true);
+  }
+
+  /** Each arm goes from the joints it had to those it should have, and so in an arc: the hand opens or closes on the way. */
+  private gesture(side: Side, dt: number, card: number, to: (n: number) => Vector3): void {
+    const arm = this.arms[side], { bones, wanted: h } = arm, { acting: a } = this;
+    if (bones.length === 0) return;
+    arm.since += dt;
+    const base = bones.map((b) => b.quaternion.clone()), rest = (): void => bones.forEach((b, i) => b.quaternion.copy(base[i]!));
+    if (h.k > 0) this.solve(side, to(0).add(this.group.position), to(1).normalize(), to(2).normalize(), h.curl);
+    const body = smoothstep(0, ARM.takes, arm.since), hand = smoothstep(ARM.late, ARM.takes + ARM.late, arm.since);
+    bones.forEach((b, i) => { arm.now[i]!.copy(arm.from[i]!).slerp(b.quaternion, i < 3 ? body : hand); });
+    if (card > 0) {
+      rest();
+      this.solve(side, a.hand, a.palm, a.points, [0.3, a.curl, a.curl, a.curl + 0.05, a.curl + 0.1]);
+      bones.forEach((b, i) => b.quaternion.copy(arm.now[i]!.clone().slerp(b.quaternion, card)));
+    } else bones.forEach((b, i) => b.quaternion.copy(arm.now[i]!));
+    bones[0]!.updateMatrixWorld(true);
   }
 
   get here(): boolean { return this.group.visible; }

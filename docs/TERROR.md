@@ -75,7 +75,7 @@ La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.
 
 1. Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
 2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira.
-3. Baja el espejo, se gira otra vez de golpe, y esta vez está ahí de verdad. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
+3. Baja el espejo y se gira otra vez de golpe. No hay nadie, pero en el cristal hay una pica de tinta, que se corre, cae al suelo y hace un charco (`src/cinema/Pour.ts`). Él sube del charco girando, encogido y cubierto de tinta; abre los brazos, la tinta le escurre, y lo último son los ojos. Hablan; las frases están en `config/voice.ts` y ninguna explica nada.
 4. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, la tinta corre hasta hacerle un pie, y es una pica. Él se inclina y la sopla: la tinta deja el papel y va a la cara del jugador; la carta arde (`src/cinema/Card.ts`).
 5. En el espejo se ve la tinta correr bajo el ojo y recogerse en una pica pequeña. Él dice la última frase, el espejo sube entre los dos, y ya no está. El espejo de mano es otro.
 
@@ -87,12 +87,12 @@ La primera vez que se le ve, el juego toma el mando un minuto (`src/cinema/Gift.
 
 ### Lo que hace el espejo cambiado
 
-Un toque lo sube y lo baja. Manteniendo el botón (clic o Q; en móvil, el de la herramienta) absorbe lo que refleja, y al soltar lo dispara hacia delante. Números en `CONFIG.giveBack`.
+El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve contra quien lo lanzó. Nada más: ni absorbe ni dispara, y contra un golpe directo no sirve (encargo del autor, 2026-12-25). Números en `CONFIG.rebound`.
 
-- El sol y las lámparas salen como un rayo, que ilumina lo mismo que la linterna y por tanto también enseña lo que solo se lee con ella.
-- Las cosas (sillas, el reloj, la pelota) salen como una copia del revés, que vuela, choca y se queda donde cae. La de verdad no se mueve. Hay cinco a la vez como mucho, y desaparecen cuando nadie las mira.
-- Lo que cada zona puede dar está en `Zone.returns()`.
-- Devolver el ataque de una criatura está decidido, pero no está hecho: no hay ninguna que ataque.
+- Tiene que venir por el aire, hacia el jugador y por delante (`Thrown.meets`). Por la espalda no lo para.
+- Vuelve más deprisa de lo que vino, y del revés, como todo lo que sale de un espejo.
+- Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
+- Todavía no hay nadie en el juego que lance nada, así que de momento el jugador no puede usarlo.
 
 ## Nadie
 

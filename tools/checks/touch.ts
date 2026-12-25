@@ -67,18 +67,9 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: the other one changes it`, await run('alon.run(1); return g.tools.held !== "torch" && !g.tools.tools.torch.busy'));
   await run(`g.give(true); g.tools.hold('mirror'); g.input.crouch = false; alon.go(20, 100, 0.7, -0.8); alon.run(1.5); alon.draw()`);
   await shot('spade');
-  const press = (await s.page.locator('.touch-button.tool').boundingBox())!, thumb: [number, number, number] = [3, press.x + press.width / 2, press.y + press.height / 2];
-  await touch('touchStart', [thumb]);
-  await run('alon.run(2); alon.draw()');
-  // It goes on being held if the thumb slides off it.
-  await touch('touchMove', [[3, thumb[1] - 70, thumb[2] - 60]]);
-  await run('alon.run(0.2)');
-  const full = await run('const b = g.tools.mirror.back; return b.full && b.target.what === "sun"');
-  await shot('full');
-  await touch('touchEnd', []);
-  await run('alon.run(0.3); alon.draw()');
-  await shot('ray');
-  check(`${label}: held down the mirror takes the sun in, and let go gives it back`, full === true && (await run('return g.tools.mirror.back.ray.on && !g.input.using')), full);
+  await s.page.locator('.touch-button.tool').tap();
+  check(`${label}: the same button raises the mirror`, await run('alon.run(0.8); alon.draw(); return g.tools.mirror.guards'));
+  await shot('raised');
   await s.page.locator('.touch-button.pause').tap();
   await run('alon.draw()');
   check(`${label}: pause`, await s.page.getByRole('button', { name: 'Settings' }).isVisible());

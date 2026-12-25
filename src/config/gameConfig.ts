@@ -67,26 +67,21 @@ export const CONFIG = {
     /** Once it has been seen, it stays away for something in this range. */
     again: [40, 90] as const,
   },
-  /** What the changed mirror can do: held down it takes in what it reflects, let go it gives it back. Seconds, metres and kilograms. */
-  giveBack: {
-    /** Let go before this, it is only raised or lowered. */
-    tap: 0.25,
-    /** To take something in, and how fast it slips out again if it is lost sight of. */
-    take: 0.85,
-    lose: 2.2,
-    /** How far from the middle of the glass a thing may be, 1 being the rim, and the sun, which nobody aims at easily. */
-    aim: 1.05,
-    sun: 1.7,
-    /** How far away things and lamps still count. */
-    near: 9,
-    lamp: 14,
-    /** The ray: how long it lasts, how long it takes to go, and how bright what it falls on is, by the sun and by a lamp. */
-    ray: { lasts: 1.1, goes: 0.9, sun: 7, lamp: 2, reach: 26 },
-    /** It is turned round to give, for this long. */
-    turned: 0.55,
-    /** Things: how fast they leave, how much of that is upwards, how fast they turn, and how many there can be. */
-    throw: { speed: 8.5, up: 1.7, spin: 5, most: 5 },
-    /** A copy does not last: out of sight for so long, once it has been there for so long. */
+  /** What the changed mirror does while it is up: whatever is thrown at the player goes back to whoever threw it. Metres, seconds and degrees. */
+  rebound: {
+    /** How near the thing gets, how far to one side of where they look it may come from, and how fast it has to be. */
+    near: 1.15,
+    side: 62,
+    fast: 2.5,
+    /** It leaves this many times as fast as it came, and never slower than so much. */
+    harder: 1.2,
+    least: 9,
+    /** How near to the middle of whoever threw it is a hit. */
+    hit: 0.6,
+    /** The mirror is pushed out for this long. */
+    pushed: 0.22,
+    /** How many things thrown there can be. Out of sight for so long, once there for so long, they are gone. */
+    most: 5,
     fades: { unseen: 4, after: 12 },
   },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */

@@ -227,7 +227,6 @@ export class Toolbox {
   use(): boolean { if (!this.held || this.out < 0.5) return false; this.tools[this.held].use(); return true; }
 
   control(input: InputState): void {
-    if (this.held) this.tools[this.held].hold?.(input.using);
     const mine = this.owned, slot = input.takeSlot(), turn = input.takeCycle();
     // By number: the same thing always has the same place, and its number again puts it away.
     if (slot !== null && mine[slot]) this.hold(this.held === mine[slot] ? null : mine[slot]!);
@@ -276,7 +275,7 @@ export class Toolbox {
     if (pose.k > 0) { h.position.lerp(pose.at, pose.k); h.quaternion.slerp(this.posed.setFromEuler(pose.turn), pose.k); }
     if (inHand === 'mirror') {
       // To give, it is turned to face what is in front, and held out of the way of the eyes.
-      const give = this.mirror.back.thrust;
+      const give = this.mirror.rebound.thrust;
       h.position.x += give * 0.09 * narrow; h.position.y -= give * 0.09; h.position.z -= give * 0.07;
       for (const p of tool.parts) p.rotation.y = pose.spin + give * Math.PI;
     }
