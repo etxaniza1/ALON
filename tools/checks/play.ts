@@ -130,19 +130,20 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('in the hills each lies on a wall, all of it', up.bad.length === 0 && up.all.length === 7, up);
     // Stand in front of it, as whoever wrote it did.
     await run(page, `window.face = (id, d = 2.4, back = false) => { const m = g.messages.all.find((k) => k.id === id), { yaw } = m.spec, x = m.middle.x - Math.sin(yaw) * d, z = m.middle.z - Math.cos(yaw) * d; const to = yaw + Math.PI + (back ? Math.PI : 0); alon.go(x, z, to, 0, m.middle.y - m.spec.y + 0.05); alon.run(0.4); return m; }`);
-    const t = await run<Record<string, unknown>>(page, `const T = g.tools; T.take('torch'); const m = face('hall', 0.95); alon.run(1); const dark = m.stage; T.hold('torch'); alon.run(0.8); T.use(); alon.run(1); const lit = m.stage, was = m.mesh.uuid; alon.run(80, 1 / 10); const near = m.mesh.uuid === was;
-      T.stow?.(); alon.go(60, 60, 0, 0); alon.run(3); const after = m.stage, other = m.mesh && m.mesh.uuid !== was; return { dark, lit, near, after, other }`);
-    check('one shows by torchlight only, and says something else once it has been left', t.dark === 0 && t.lit === 1 && t.near === true && t.after === 2 && t.other === true, t);
-    const l = await run<Record<string, unknown>>(page, `const T = g.tools; for (const id of ['mirror', 'binoculars', 'eraser']) T.take(id); T.hold(null); alon.run(0.5); const m = face('bathroom', 1.9); alon.run(1); const bare = m.stage; face('bathroom', 1.9, true); T.hold('mirror'); alon.run(0.8); T.use(); alon.run(1); const glass = m.stage;
-      const k = g.messages.all.find((q) => q.id === 'front'); T.hold('binoculars'); alon.go(k.middle.x, k.middle.z + 40, 0, 0); alon.run(0.8); const e = g.renderer.camera.position, d = 40; g.rig.face(0, Math.atan2(k.middle.y - e.y, d)); alon.run(0.3); const plain = k.stage; T.use(); alon.run(1); return { bare, glass, plain, far: k.stage }`);
-    check('others need the mirror, or the binoculars', l.bare === 0 && l.glass === 1 && l.plain === 0 && l.far === 1, l);
-    const e = await run<Record<string, unknown>>(page, `const T = g.tools; T.hold(null); alon.run(0.5); const m = face('cellar', 1.2); T.hold('eraser'); alon.run(0.8); const seen = m.stage, c = T.tools.eraser.charge; T.use(); alon.run(2.5); const gone = [m.stage, m.mesh === null, T.tools.eraser.charge]; alon.go(60, 60, 0, 0); alon.run(60, 1 / 10); return { seen, c, gone, answered: m.stage, there: m.mesh !== null }`);
+    const all = await run<Record<string, number[]>>(page, `const T = g.tools, out = {}; T.take('mirror'); T.hold(null); alon.run(0.5);
+      for (const [id, d] of [['hall', 0.5], ['stairs', 0.8], ['bedroom', 1.6], ['bathroom', 1.9], ['front', 9]]) { const m = face(id, d); alon.run(0.6); const bare = m.stage; face(id, d, true); T.hold('mirror'); alon.run(0.8); const down = m.stage; T.use(); alon.run(1); out[id] = [bare, down, m.stage, m.spec.mirrored ? 1 : 0]; T.hold(null); alon.run(0.5); } return out`);
+    check('those of the house are read in the mirror, back to them, and no other way', Object.keys(all).length === 5 && Object.values(all).every((v) => JSON.stringify(v) === '[0,0,1,1]'), all);
+    const t = await run<Record<string, unknown>>(page, `const m = g.messages.all.find((k) => k.id === 'hall'), was = m.mesh.uuid; face('hall', 0.5, true); alon.run(80, 1 / 10); const near = m.mesh.uuid === was; alon.go(60, 60, 0, 0); alon.run(3); return { near, after: m.stage, other: m.mesh && m.mesh.uuid !== was }`);
+    check('one says something else once it has been left', t.near === true && t.after === 2 && t.other === true, t);
+    const e = await run<Record<string, unknown>>(page, `const T = g.tools; T.take('eraser'); T.hold(null); alon.run(0.5); const m = face('cellar', 1.2); T.hold('eraser'); alon.run(0.8); const seen = m.stage, c = T.tools.eraser.charge; T.use(); alon.run(2.5); const gone = [m.stage, m.mesh === null, T.tools.eraser.charge]; alon.go(60, 60, 0, 0); alon.run(60, 1 / 10); return { seen, c, gone, answered: m.stage, there: m.mesh !== null }`);
     check('one that is rubbed out is answered', e.seen === 1 && JSON.stringify(e.gone) === JSON.stringify([3, true, (e.c as number) - 1]) && e.answered === 4 && e.there === true, e);
     const s = await run<Record<string, unknown>>(page, `const c = {}, d = {}; g.messages.save(c); g.messages.reset({ 'message:hall': 1 }); const next = g.messages.all.map((m) => m.stage).join(''); g.messages.restore(c); g.messages.save(d); return { next, same: JSON.stringify(c) === JSON.stringify(d), n: Object.keys(c).length }`);
-    check('they are kept, and an earlier game is remembered', s.next === '2' + '0'.repeat(18) && s.same === true && s.n === 4, s);
+    check('they are kept, and an earlier game is remembered', s.next === '2' + '0'.repeat(18) && s.same === true && s.n === 6, s);
     await page.evaluate('alon.beyond()');
     const d = await run<{ bad: string[]; all: string[] }>(page, `alon.in(14); alon.run(4); ${shape}`);
     check('and so do those behind the blue door', d.bad.length === 0 && d.all.length === 6, d);
+    const lit = await run<number[]>(page, `const T = g.tools; T.take('torch'); T.hold('torch'); const m = g.messages.all.find((q) => q.id === 'corner'), { yaw } = m.spec; alon.in(14); g.player.teleport(m.middle.x - Math.sin(yaw) * 1.2, f.y, m.middle.z - Math.cos(yaw) * 1.2); g.rig.face(yaw + Math.PI, 0); alon.run(1); const dark = m.stage; T.use(); alon.run(1); return [dark, m.stage]`);
+    check('those for the torch need its light', JSON.stringify(lit) === '[0,1]', lit);
     const a = await run<Record<string, unknown>>(page, `const m = g.messages.all.find((k) => k.id === 'last'), none = m.mesh === null; alon.in(60); alon.run(1); alon.in(14); alon.run(2); return { none, then: m.mesh !== null }`);
     check('one is only there after one has been somewhere else', a.none === true && a.then === true, a);
   },
@@ -229,13 +230,13 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     for (const [k, v] of Object.entries(r)) check(k, v === true, v);
   },
 
-  /** The seven things. */
+  /** The seven things: the one there is, and the others, which only wait to have a use. */
   async tools(page) {
     await start(page);
     await page.evaluate('alon.beyond()');
     const p = await run<Record<string, unknown>[]>(page, `
       const T = g.tools, out = [];
-      for (const id of ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser']) {
+      for (const id of ['mirror']) {
         const w = T.where(id), i = T.items[id], down = w.zone === 'corridor'; let ok = false, best = null;
         for (let k = 0; k < 12 && !ok; k++) {
           const a = k * 0.524, r = 0.95, x = w.x + Math.sin(a) * r, z = w.z + Math.cos(a) * r;
@@ -245,8 +246,11 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
         }
         out.push({ id, ok, best, y: +(i.position.y - (down ? -200 : g.hills.field.height(w.x, w.z))).toFixed(2) });
       } return out`);
-    check('each lies somewhere it can be reached, and can be taken', p.every((x) => x.ok), p.filter((x) => !x.ok).length ? p : p.map((x) => `${x.id} ${x.y}`).join(', '));
-    await run(page, `alon.in(14); alon.run(0.5)`);
+    const none = await run<Record<string, unknown>>(page, `const T = g.tools, others = Object.values(T.items).filter((i) => i.id !== 'mirror'), out = {}; for (const w of [[0, 1.8, 6.25], [-2, -2, 9.15]]) { alon.go(w[0], w[1], 0, 0, w[2]); alon.run(0.3); out[w[2]] = others.filter((i) => i.mesh.visible || i.label() !== null).map((i) => i.id); }
+      const c = {}; T.save(c); T.restore({ ...c, 'tool:mirror': 1, 'tool:torch': 1, 'tool:radio': 3, held: 0 }); out.old = [T.owned.join(), T.held]; alon.run(0.5); return out`);
+    check('the others are nowhere, nor in a game kept from when they were', JSON.stringify(none) === '{"6.25":[],"9.15":[],"old":["mirror",null]}', none);
+    check('the mirror lies somewhere it can be reached, and can be taken', p.every((x) => x.ok), p.filter((x) => !x.ok).length ? p : p.map((x) => `${x.id} ${x.y}`).join(', '));
+    await run(page, `for (const id of ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser']) g.tools.take(id); alon.in(14); alon.run(0.5)`);
     const seen: string[] = [];
     for (const k of ['1', '2', '3', '4', '5', '6', '7']) { await page.keyboard.press(k); seen.push(await run<string>(page, 'alon.run(0.8); return g.tools.held')); }
     check('the number keys take out each one', new Set(seen).size === 7, seen);

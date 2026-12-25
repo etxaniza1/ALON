@@ -8,7 +8,7 @@ const es = {
   erase: 'Borrar todo el progreso', eraseSure: 'Esto borra tu partida y todo lo que este lugar recuerda de las anteriores. No se puede deshacer.',
   eraseYes: 'Borrar', eraseNo: 'Conservar', on: 'Sí', off: 'No', loading: 'Cargando', headphones: 'Mejor con auriculares',
   thumbs: 'Pulgar izquierdo: moverse, hasta el borde para correr · pulgar derecho: mirar',
-  keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · clic o Q usar lo que llevas · rueda o 1–7 cambiar · F pantalla completa · Esc pausa',
+  keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · clic o Q usar lo que llevas · rueda o 1 sacarlo y guardarlo · F pantalla completa · Esc pausa',
   crouchKeys: 'Ctrl o C',
   read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse', attempt: 'Probar', useKey: 'Usar la llave',
   // Found written here and there, always in English: these are the captions. They explain nothing.
@@ -29,7 +29,7 @@ const en: Record<StringId, string> = {
   erase: 'Erase all progress', eraseSure: 'This erases your game and everything this place remembers from earlier ones. It cannot be undone.',
   eraseYes: 'Erase', eraseNo: 'Keep', on: 'On', off: 'Off', loading: 'Loading', headphones: 'Best with headphones',
   thumbs: 'Left thumb: move, to the rim to run · right thumb: look',
-  keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · click or Q use what you carry · wheel or 1–7 switch · F full screen · Esc pause',
+  keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · click or Q use what you carry · wheel or 1 take it out or put it away · F full screen · Esc pause',
   crouchKeys: 'Ctrl or C',
   read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up', attempt: 'Try', useKey: 'Use the key',
   // Found written here and there. They explain nothing.

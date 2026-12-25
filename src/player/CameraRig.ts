@@ -83,9 +83,12 @@ export class CameraRig {
     this.step += Math.atan2(Math.sin(off), Math.cos(off)) * Math.min(1, dt * 6);
     const amp = this.bob * (1 + run * 0.7);
 
-    // Knees: a damped spring that takes the landing.
-    this.dipSpeed += (-this.dip * 130 - this.dipSpeed * 16) * dt;
-    this.dip += this.dipSpeed * dt;
+    // Knees: a damped spring that takes the landing. In short steps, or on a very slow device it would swing further each time.
+    for (let left = dt; left > 1e-6; left -= 1 / 30) {
+      const h = Math.min(left, 1 / 30);
+      this.dipSpeed += (-this.dip * 130 - this.dipSpeed * 16) * h;
+      this.dip += this.dipSpeed * h;
+    }
 
     const sideways = player.velocity.x * Math.cos(this.smoothYaw) - player.velocity.z * Math.sin(this.smoothYaw);
     this.roll = damp(this.roll, -sideways * 0.0035 * carried, 6, dt);

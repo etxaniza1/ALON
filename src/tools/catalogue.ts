@@ -5,6 +5,8 @@ import type { ZoneId } from '../world/Zone.ts';
 
 export const TOOL_IDS = ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
+/** Those that are in the game now. The others are whole, but lie nowhere until there is a use for them. */
+export const IN_PLAY: readonly ToolId[] = ['mirror'];
 
 /** Where a thing lies: a point from which it is dropped onto whatever is underneath. */
 export interface Lying { zone: ZoneId; x: number; z: number; /** Above the ground of the hills, or the floor of the corridor. */ from: number; yaw: number }
