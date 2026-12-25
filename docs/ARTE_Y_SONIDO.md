@@ -32,6 +32,7 @@ Las nubes son un panorama propio calculado una vez (`tools/sky`). El azul lo pin
 
 `src/audio/library.ts` sintetiza todo al arrancar, con varias tomas por sonido. La única grabación es la voz.
 
+- La cara del sol (`public/textures/sun.webp`) es una imagen generada con ElevenLabs (`gpt-image-2.5-sunburst`) a partir de una descripción escrita, recortada sobre transparente. Sirven para ella las mismas condiciones que para la voz.
 - La voz del protagonista (`public/voice/`) está generada con ElevenLabs: modelo `eleven_v4`, voz «Lip» (`DGqQmo441r9TwJq0migX`), siempre la misma. Se hizo con el plan gratuito, que obliga a poner «elevenlabs.io» en el título (está en la pantalla de inicio) y no permite uso comercial. Para vender el juego hay que volver a generarla con un plan de pago.
 
 - Cuatro buses: exterior, interior, cuerpo del jugador y directo.

@@ -35,4 +35,4 @@ Los objetos se modelan antes en Blender: `pip install bpy numpy && python tools/
 - [Arte y sonido](docs/ARTE_Y_SONIDO.md)
 - [Limitaciones conocidas](docs/LIMITACIONES.md)
 
-Tipografía Andika, de SIL International, con licencia OFL. Voz generada con [elevenlabs.io](https://elevenlabs.io). Todo lo demás es original.
+Tipografía Andika, de SIL International, con licencia OFL. Voz e imagen del sol de las ventanas generadas con [elevenlabs.io](https://elevenlabs.io). Todo lo demás es original.

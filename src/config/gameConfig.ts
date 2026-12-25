@@ -31,5 +31,24 @@ export const CONFIG = {
     /** Chance per second that a permitted event is allowed to begin, once the quiet is over. */
     pressure: 0.06,
   },
+  /** The sun through the windows of the house. Angles in degrees. */
+  windowSun: {
+    /** From the middle of its face to the rim, and to the tips of the rays. */
+    disc: 4,
+    rays: 5.95,
+    /** Where it hangs: never lower or higher than this. */
+    low: 5.3,
+    high: 28,
+    /** Beside the bar in the middle of the window, as a share of half its width; and how far its frame comes down. */
+    aside: 0.45,
+    frame: 0.06,
+    /** How long the face lasts once it is looked at, and at the most while it is only somewhere on the screen. */
+    looked: 0.13,
+    glimpsed: 0.55,
+    /** Looked at: this near the middle of the view. */
+    gaze: 20,
+    /** Out of sight for this long, it has a face again. */
+    again: 45,
+  },
   save: { trailInterval: 2, trailLimit: 1800, keepRuns: 6, keepPhotos: 24, autosave: 15 },
 } as const;

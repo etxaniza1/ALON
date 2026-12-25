@@ -13,6 +13,7 @@ import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { Second } from '../entities/second/Second.ts';
 import { Director } from '../horror/Director.ts';
+import { WindowSun } from '../horror/WindowSun.ts';
 import { EVENTS } from '../horror/events/index.ts';
 import type { HorrorContext } from '../horror/types.ts';
 import { InputState } from '../input/InputState.ts';
@@ -104,6 +105,7 @@ export class Game {
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
   private readonly sky: SkyDome;
+  private readonly windowSun: WindowSun;
   private readonly sun: SunLight;
   private readonly hud: Hud;
   private readonly keys: KeyboardMouse;
@@ -161,8 +163,9 @@ export class Game {
     this.renderer = new Renderer(host, true);
     this.renderer.setMaxPixelRatio(profile.maxPixelRatio);
     const { scene, camera } = this.renderer;
-    this.sky = new SkyDome(p.assets.texture('clouds'));
+    this.sky = new SkyDome(p.assets.texture('clouds'), p.assets.texture('sun'));
     scene.add(this.sky.mesh);
+    this.windowSun = new WindowSun(this.sky);
     setMeadow(p.assets.texture('meadow'), p.assets.texture('lawn'), p.assets.texture('clouds'), touch ? 2 : 8);
     this.sun = new SunLight(scene, profile.shadowSize);
 
@@ -539,6 +542,7 @@ export class Game {
     this.lastEntity = -1e4;
     this.wallStale = true;
     this.sky.keep(null);
+    this.windowSun.reset();
     this.hills.letter.write('first');
     this.director.stop(this.context);
     this.director.reset();
@@ -667,6 +671,7 @@ export class Game {
     this.ambience.setWind(1, 1);
     for (const tv of this.hills.screens) tv.set(false, false);
     this.sky.keep(null);
+    this.windowSun.reset();
     this.rise(false);
     this.hud.setEyelids(1);
     this.opening = null;
@@ -861,6 +866,7 @@ export class Game {
     this.beside();
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
+    this.windowSun.update(dt, c);
     this.director.update(dt, c);
     this.entities.update(dt, this.observer);
     this.trail.update(dt, p.feet.x, p.feet.y, p.feet.z, this.rig.yaw);
