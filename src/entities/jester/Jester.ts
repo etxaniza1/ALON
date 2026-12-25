@@ -78,13 +78,13 @@ export class Jester {
       return;
     }
     this.mixer.update(dt);
-    if (double > 0.35) this.glimpsed += dt; else if (this.glimpsed === 0) this.stand(mirror!, zone);
-    if (double > 0.85) this.looked += dt;
+    if (double > T.some) this.glimpsed += dt; else if (this.glimpsed === 0) this.stand(mirror!, zone);
+    if (double > T.plain) this.looked += dt;
     if (this.looked >= T.looked || this.glimpsed >= T.glimpsed) this.leave();
   }
 
   private stand(mirror: Mirror, zone: Zone): void {
-    const { spot, at } = mirror.twice, { group } = this;
+    const { twice: { spot }, behind: { eye: { position: at } } } = mirror, { group } = this;
     group.position.copy(spot);
     // Facing whoever looks: out of the glass, back at the other one.
     group.rotation.y = Math.atan2(at.x - spot.x, 2 * MIRROR.z - at.z - spot.z);

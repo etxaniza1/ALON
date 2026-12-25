@@ -1,4 +1,4 @@
-import { AnimationMixer, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { AnimationMixer, BufferAttribute, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
@@ -37,6 +37,16 @@ const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
   return shade;
 };
 
+/** How far each point of the face is from the middle of the mark. Behind the face there is none. */
+const measure = (m: SkinnedMesh): void => {
+  const { position } = m.geometry.attributes, p = new Vector3(), { at: [x, y], tall } = BODY.mark, out = new Float32Array(position!.count * 3);
+  for (let i = 0; i < position!.count; i++) {
+    m.getVertexPosition(i, p);
+    out.set([(p.x - x) / tall, (p.y - y) / tall, p.z], i * 3);
+  }
+  m.geometry.setAttribute('mark', new BufferAttribute(out, 3));
+};
+
 export interface BodyState {
   player: PlayerController;
   /** Smoothed ground under the feet. */
@@ -60,6 +70,8 @@ export interface LooseArm { arm: Arm; root: Group; skin: SkinnedMesh[] }
 export class Body {
   readonly group = new Group();
   readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
+  /** The mark under one eye: 0 without it, 1 with it. */
+  readonly mark = { value: 0 };
   /** Which way the feet point. */
   yaw = 0;
   private readonly mixer: AnimationMixer;
@@ -98,8 +110,8 @@ export class Body {
     });
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
-      const from = m.material as MeshStandardMaterial, material = made.get(from) ?? createBodyMaterial(from, this.light);
-      made.set(from, material);
+      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? this.mark : null);
+      if (face) measure(m); else made.set(from, material);
       m.material = material;
       m.receiveShadow = true;
       m.frustumCulled = false;

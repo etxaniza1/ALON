@@ -1,4 +1,4 @@
-import { Color, DoubleSide, ShaderMaterial, type Texture, type Vector3 } from 'three';
+import { Color, DoubleSide, Matrix4, ShaderMaterial, type Texture, type Vector3 } from 'three';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
 /** Small things, in the hand or lying about. `around` is the light of wherever they are. */
@@ -84,8 +84,9 @@ export const createHandMaterial = (map: Texture | null, around: Color, from: Vec
 export const createPictureMaterial = (map: Texture | null, kind: 'print' | 'glass', around: Color): ShaderMaterial =>
   new ShaderMaterial({
     name: kind,
-    uniforms: { uMap: { value: map }, uShown: { value: 0 }, uAround: { value: around } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { uMap: { value: map }, uShown: { value: 0 }, uAround: { value: around }, uPicture: { value: new Matrix4() } },
+    // Where each point of the glass is in the picture seen from behind it.
+    vertexShader: 'varying vec2 vUv; varying vec4 vIn; uniform mat4 uPicture; void main() { vUv = uv; vIn = uPicture * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: kind === 'print'
       ? /* glsl */ `
         varying vec2 vUv; uniform sampler2D uMap; uniform float uShown; uniform vec3 uAround;
@@ -97,10 +98,10 @@ export const createPictureMaterial = (map: Texture | null, kind: 'print' | 'glas
           #include <colorspace_fragment>
         }`
       : /* glsl */ `
-        varying vec2 vUv; uniform sampler2D uMap; uniform float uShown; uniform vec3 uAround;
+        varying vec2 vUv; varying vec4 vIn; uniform sampler2D uMap; uniform float uShown; uniform vec3 uAround;
         void main() {
-          vec2 q = vUv - 0.5; vec3 c = texture2D(uMap, vec2(0.5 - q.x, 0.5 + q.y)).rgb;
-          float edge = smoothstep(0.5, 0.43, length(q));
+          vec3 c = texture2D(uMap, vIn.xy / vIn.w * 0.5 + 0.5).rgb;
+          float edge = smoothstep(0.5, 0.43, length(vUv - 0.5));
           gl_FragColor = vec4(mix(uAround * vec3(0.3, 0.34, 0.36) * (0.8 + 0.5 * vUv.y), c * vec3(0.93, 0.97, 0.95), uShown) * mix(0.6, 1.0, edge), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

@@ -56,12 +56,12 @@ Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textu
 
 ## El doble reflejo del baño (`src/entities/jester/`, `src/tools/uses/twice.ts`)
 
-De espaldas al espejo del baño y con el de mano en alto, en el de mano se ve el del baño, y dentro hay alguien al lado del jugador. A simple vista no está, ni en uno solo de los dos espejos. No es una amenaza: mira, y se va.
+De espaldas al espejo del baño y con el de mano en alto, en el de mano se ve el del baño, y dentro hay alguien detrás del jugador. A simple vista no está, ni en uno solo de los dos espejos. No es una amenaza: mira, y se va.
 
 - Ya está ahí en el primer momento en que se puede ver ese reflejo: nunca se le ve llegar.
-- Desaparece de un fotograma al siguiente, 0,6 s después de quedar bien a la vista, y como mucho a los 1,4 s. Puede volver tras 90 s sin mirar.
+- Desaparece de un fotograma al siguiente, 0,6 s después de quedar bien a la vista, y como mucho 1,4 s después de empezar a verse. Puede volver tras 90 s sin mirar.
 - Con «Evitar momentos visuales intensos» no aparece.
-- El espejo de mano se coloca solo para que se vean a la vez el protagonista y el cristal (`Twice`). Solo ese reflejo recibe `TWICE_LAYER`.
+- Hay que buscar un cristal dentro del otro girándose, como con dos espejos de verdad. `Twice` mide qué parte se ve, sin contar lo que tapa la cabeza. Solo ese reflejo recibe `TWICE_LAYER`.
 
 Los números están en `CONFIG.twice`. `npm run shots -- twice twiceafter` lo enseña y `check:play --only=twice` lo comprueba.
 
