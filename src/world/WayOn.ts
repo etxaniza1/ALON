@@ -7,6 +7,7 @@ import type { Rng } from '../core/rng.ts';
 import type { Interactable, InteractionSystem } from '../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createCorridorMaterial, type CorridorLighting } from '../rendering/corridorMaterial.ts';
+import { pip } from '../rendering/pip.ts';
 import { createToolMaterial } from '../rendering/toolMaterial.ts';
 import { CORRIDOR_Y, GATE, LEGS } from './corridor/layout.ts';
 import { Door } from './hills/Door.ts';
@@ -44,6 +45,8 @@ export class WayOn {
   onKey: () => void = () => {};
   /** Somebody turned the key and there is nothing behind the door yet. */
   onWaiting: () => void = () => {};
+  /** Is there still something they have to do before a key is any good to them? */
+  missing: () => boolean = () => false;
   key: KeyState = 0;
   spot = 0;
   readonly thing: Interactable & { mesh: Mesh };
@@ -65,6 +68,12 @@ export class WayOn {
     }
     group.updateMatrixWorld(true);
     this.gate = new Door(group.getObjectByName('gate') as Mesh, physics, audio, s.events, { id: 'gate', along: { x: 0, z: 1 }, swing: -1.52, width: GATE.half * 2, height: GATE.h, bus: 'indoor', leaf: 0.03 });
+    // On the leaf, on the side of the cellar, no higher than a child would reach.
+    const mark = pip(0.11, '#05070f', 0.85), leaf = group.getObjectByName('gate') as Mesh;
+    leaf.geometry.computeBoundingBox();
+    mark.position.set(leaf.geometry.boundingBox!.max.x + 0.002, 1.32, GATE.half * 1.02);
+    mark.rotation.y = Math.PI / 2;
+    leaf.add(mark);
     s.interactions.add(this.gate);
 
     const mesh = assets.mesh('bag', 'key').clone();
@@ -83,9 +92,9 @@ export class WayOn {
   private lock(audio: AudioEngine): void {
     const sound = (id: 'locked' | 'unlock'): void => { audio.play(id, { bus: 'indoor', position: this.gate.position, volume: 0.9, near: 2, echo: 0.4 }); };
     const lock = {
-      label: (): StringId => (this.key === 1 ? 'useKey' : 'attempt'),
+      label: (): StringId => (this.key === 1 && !this.missing() ? 'useKey' : 'attempt'),
       use: (): boolean => {
-        if (this.key === 0) { sound('locked'); return false; }
+        if (this.key === 0 || this.missing()) { sound('locked'); return false; }
         if (!this.ready()) { sound('locked'); this.onWaiting(); return false; }
         sound('unlock');
         this.set(2);

@@ -17,3 +17,4 @@
 - **Sombras.** En calidad baja las hay, pero solo cerca del jugador.
 - **Ctrl+W.** Un navegador en ventana no deja que una página use esa combinación. En pantalla completa, Chrome y Edge sí la ceden al juego, y Ctrl sirve para agacharse. En ventana, y siempre en Firefox y Safari, se usa C, y si se pulsa Ctrl+W jugando el navegador pregunta antes de cerrar.
 - **Doble reflejo del baño.** Con el espejo de mano en alto y el del baño detrás, la habitación se dibuja dos veces más, un fotograma sí y otro no. No se ha medido en un móvil real.
+- **El espejo cambiado.** Solo puede absorber lo que está en la lista de cada zona, no cualquier cosa que se vea en él. Lo lanzado no abre puertas ni rompe nada, y no se guarda al salir. El sonido de la escena y del disparo se ha medido, no se ha escuchado.

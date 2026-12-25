@@ -1,5 +1,7 @@
 /** How the player's body moves with them. Metres, seconds and radians. */
 export const BODY = {
+  /** Where the mark goes, under an eye, before anything has moved: metres, and from its middle to its tip. */
+  mark: { at: [-0.041, 1.483], tall: 0.0115 },
   /** The body stands this much behind the eyes, so that looking down shows a chest and not its inside. */
   behind: 0.08,
   /** And this much more with the chin on the chest, or one would look down one's own collar. */

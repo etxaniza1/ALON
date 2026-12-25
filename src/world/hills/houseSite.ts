@@ -1,4 +1,5 @@
 import { clamp01, smoothstep } from '../../core/math.ts';
+import type { Returned } from '../returns.ts';
 import { SITE } from './site.ts';
 
 /**
@@ -77,6 +78,17 @@ export const PICTURES = { x: -0.6, y: HOUSE.floor + 1.5, z: [-2.35, -3.1, -3.85]
 
 /** The glass above the basin, upstairs: just in front of the one modelled in its frame. */
 export const MIRROR = { x: 2.9, y: HOUSE.upper + 1.45, z: -3.668, half: [0.243, 0.313] } as const;
+
+/** What stands in the house that can be given back by a mirror: its lamps, and what is light enough. By their middles. */
+export const LOOSE: readonly { what: Returned['what']; at: readonly [number, number, number] }[] = [
+  ...([
+    [-4.72, 1.5, 3.5], [2.95, 1.82, 2.55], [0.05, 2.58, -2.4], [2.7, 2.58, -2.1], [-3, 2.58, -2.7], [2.6, 0.89, -4.42], [2.7, HOUSE.cellar + 1.78, -1.3],
+    [-3.63, HOUSE.upper + 0.88, -4.66], [0.05, 5.48, -2.4], [2.7, 5.48, -2.1], [-2.6, 5.48, 1.8], [2.6, 5.48, 1.8],
+  ] as const).map((at) => ({ what: 'lamp' as const, at })),
+  { what: 'back_chair', at: [2.95, HOUSE.floor + 0.7, 3.27] }, { what: 'back_chair', at: [-4.12, HOUSE.floor + 0.7, -2] }, { what: 'back_clock', at: [-1.3, HOUSE.floor + 1, -0.08] },
+  { what: 'back_blue_chair', at: [-2.55, HOUSE.upper + 0.7, -3.1] }, { what: 'back_blue_chair', at: [-2.9, HOUSE.upper + 0.7, 2.72] }, { what: 'back_blue_chair', at: [1.75, HOUSE.cellar + 0.45, -0.25] },
+  { what: 'back_ball', at: [-1.3, HOUSE.upper + 0.61, -4.6] },
+];
 
 /** Whole one-metre cells of the lawn, by their centre, that the house stands on. */
 export const underHouse = (x: number, z: number): boolean => Math.abs(x) < 5 && z > -5 && z < 4;

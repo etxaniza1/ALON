@@ -1,6 +1,6 @@
 # Arquitectura
 
-`Game` (`src/core/Game.ts`) crea cada sistema una vez, lleva el bucle y cambia entre título, despertar, juego, lectura y pausa. No contiene reglas de ningún sistema.
+`Game` (`src/core/Game.ts`) crea cada sistema una vez, lleva el bucle y cambia entre título, despertar, juego, lectura, escena y pausa. No contiene reglas de ningún sistema.
 
 | Carpeta | Se encarga de |
 |---|---|
@@ -36,7 +36,8 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 - `Arm` (`player/arm.ts`) coloca un brazo entero, del hombro a los dedos, donde haga falta su mano. Cómo se agarra cada herramienta está en `GRIPS` (`tools/catalogue.ts`), en el espacio de la herramienta: dónde toca la palma, hacia dónde mira y cuánto se doblan los dedos. Los ángulos de cada dedo no se escriben a mano: los calcula `tools/grips`, que cierra la mano real alrededor del modelo real hasta que la piel lo toca.
 - Las manos doblan por donde dobla una mano: cada nudillo está a la altura del hueso, dentro de la palma, y no en la membrana entre los dedos; el pulgar gira desde su base, junto a la muñeca. El eje de cada articulación va escrito en el propio `zen.glb` (`extras` de cada hueso: `hinge`, `swing`, `fingers`, `palm`) y `Arm` lo lee de ahí. La última falange se dobla siempre con la del medio, y `tests/hands.test.ts` vigila que ningún agarre pida algo que una mano no pueda hacer.
 - Con algo en la mano hay dos brazos derechos: uno suelto, que se dibuja con la herramienta por delante de todo y es el que ve el jugador, y el del cuerpo, que en ese momento solo ven los espejos, con una copia de lo que sujeta. El izquierdo suelto solo sale para la foto de la cámara.
-- `Reflection` dibuja el espejo del baño, solo con alguien delante. El de mano mira desde unos dos metros y un poco a un lado: el protagonista sale entero y no tapa lo que hay detrás. Si no hay sitio, se acerca y abarca más. De espaldas al del baño, mira por encima del hombro (`Twice`) y `Reflection.lend` vuelve a dibujar ese cristal para él, con lo que solo existe ahí.
+- `Reflection` dibuja el espejo del baño, solo con alguien delante. El de mano es un espejo plano (`tools/uses/behind.ts`): dibuja lo que vería el ojo del jugador reflejado al otro lado del cristal, por una ventana de su tamaño exacto. Si en él cae el cristal del baño (`Twice`), `Reflection.lend` lo vuelve a dibujar para él, con lo que solo existe ahí.
+- `Body.mark` (0 a 1) pinta una pica bajo un ojo; su sitio está en `BODY.mark`. Todavía no la enciende nada.
 - `zen.glb` llega mientras se ve el título. Si no llega, se juega igual, con la sombra sencilla de antes.
 
 `check:play --only=body` mide que los pies no patinen. `npm run shots -- zen_run` lo enseña desde fuera.

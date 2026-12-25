@@ -9,6 +9,7 @@ import { QUALITY } from '../config/quality.ts';
 import { isTouchDevice, type QualityLevel, type Settings } from '../config/settings.ts';
 import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/strings.ts';
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
+import { Gift } from '../cinema/Gift.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { Jester } from '../entities/jester/Jester.ts';
@@ -29,6 +30,7 @@ import { Opening, START_YAW } from '../player/Opening.ts';
 import { PlayerController } from '../player/PlayerController.ts';
 import { Messages } from '../messages/Messages.ts';
 import { HIDDEN_LAYER } from '../rendering/layers.ts';
+import { pip } from '../rendering/pip.ts';
 import { Reflection } from '../rendering/Reflection.ts';
 import { Renderer } from '../rendering/Renderer.ts';
 import { setMeadow } from '../rendering/meadow.ts';
@@ -49,9 +51,10 @@ import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
-import { HOUSE, MIRROR, WAY_ON } from '../world/hills/houseSite.ts';
+import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
 import { HillsZone } from '../world/hills/HillsZone.ts';
 import { SITE } from '../world/hills/site.ts';
+import { Thrown } from '../world/Thrown.ts';
 import { WayOn, type KeyState } from '../world/WayOn.ts';
 import { World } from '../world/World.ts';
 import type { ZoneId } from '../world/Zone.ts';
@@ -60,7 +63,7 @@ import { damp } from './math.ts';
 import { createObserver, type GameObserver } from './observer.ts';
 import { createRng } from './rng.ts';
 
-export type Mode = 'title' | 'opening' | 'play' | 'reading' | 'paused';
+export type Mode = 'title' | 'opening' | 'play' | 'reading' | 'cinema' | 'paused';
 
 const STEP = 1 / 60;
 /** Seconds in another world after which the hills are taken off the graphics card. */
@@ -104,6 +107,10 @@ export class Game {
   readonly company: Promise<void>;
   /** Him, once he has arrived. Nobody misses him if he does not. */
   jester: Jester | null = null;
+  /** What he does the first time, and whether he has. */
+  gift: Gift | null = null;
+  given = false;
+  readonly thrown: Thrown;
   private readonly reflection = new Reflection();
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
@@ -182,6 +189,7 @@ export class Game {
     this.corridor.beyond = () => this.school.ready;
     this.corridor.onWaiting = () => void this.school.prepare();
     this.way = new WayOn({ assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions }, this.corridor.light);
+    this.way.missing = () => !this.given && this.gift !== null;
     this.way.ready = () => this.corridor.ready;
     this.way.onWaiting = () => void this.corridor.prepare();
     scene.add(this.way.group, this.way.thing.mesh);
@@ -229,9 +237,11 @@ export class Game {
 
     this.hud = new Hud(host, touch);
     this.speech = new Speech(p.audio, (id) => this.hud.setCaption(this.settings.subtitles ? id : null));
+    this.thrown = new Thrown({ scene, assets: p.assets, physics: p.physics, audio: p.audio });
     this.tools = new Toolbox({ scene, assets: p.assets, physics: p.physics, interactions: this.interactions, ground: (x, z) => p.field.height(x, z) }, {
-      renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, entities: this.entities, observer: this.observer, contamination: this.contamination,
+      renderer: this.renderer, audio: p.audio, rig: this.rig, hud: this.hud, rng: this.rng, physics: p.physics, entities: this.entities, observer: this.observer, contamination: this.contamination,
       world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
+      toss: (what) => this.thrown.toss(what, camera.position, this.rig.forward, this.world.current),
       arranging: () => this.director.current,
     });
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
@@ -251,14 +261,18 @@ export class Game {
     window.addEventListener('pointerdown', (e) => this.setFingers(e.pointerType !== 'mouse'), true);
     // Phones have keys too: volume, back.
     window.addEventListener('keydown', (e) => { if (/^(Key|Arrow|Space|Shift|Control|Enter|Tab)/.test(e.code)) this.setFingers(false); }, true);
-    const show = (): void => this.hud.showBag(this.tools.owned, this.tools.held, this.way.key === 1);
+    const show = (): void => this.hud.showBag(this.tools.owned, this.tools.held, this.way.key === 1, this.given);
     this.way.onKey = () => { if (this.mode === 'play') show(); };
     this.tools.onChange = () => {
       show();
-      this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
+      this.touch.setTool(this.tools.held, this.tools.owned.length > 0, this.tools.mirror.changed);
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.hills.house.group.add(this.reflection.glass);
+    // The same thing that is on the blue door, drawn by the same hand.
+    const mark = pip(0.075, '#1a2740', 0.62);
+    mark.position.set(MIRROR.x + 0.42, MIRROR.y + 0.12, ROOMS.bathroom[2] + 0.004);
+    this.hills.house.group.add(mark);
     this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.corridor.prepare().then(() => this.school.prepare())]).then(() => undefined);
     this.connect();
     this.applyComfort();
@@ -285,6 +299,44 @@ export class Game {
     this.jester = new Jester(assets.figure('jester'));
     this.renderer.scene.add(this.jester.group);
     this.jester.warm(this.renderer);
+    // Without a body of their own to give it to, there is nothing to give.
+    if (!this.body) { this.jester.met = true; return; }
+    this.gift = new Gift({
+      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, rig: this.rig, player: this.player, tools: this.tools,
+      zone: () => this.world.current, done: () => this.receive(),
+    }, this.jester, this.body);
+    this.jester.onMet = () => this.meet();
+    // They may have gone on from where they were before he got here.
+    this.give(this.given);
+  }
+
+  /** He has been seen, and nothing else happens until it is over. */
+  private meet(): void {
+    if (this.mode !== 'play' || this.station || !this.gift) return;
+    this.director.stop(this.context);
+    this.speech.hush();
+    this.mode = 'cinema';
+    this.input.reset();
+    this.hud.setVisible(false);
+    this.touch.setVisible(false);
+    this.gift.begin();
+  }
+
+  private receive(): void {
+    this.give(true);
+    this.mode = 'play';
+    this.enterPlay();
+    const f = this.player.feet;
+    this.save.recordEvent({ runId: this.runId, type: 'gift', time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
+    this.store();
+  }
+
+  /** The mark, the other mirror and what it can do: all of it or none. */
+  private give(to: boolean): void {
+    this.given = to;
+    this.tools.change(to);
+    if (this.body) this.body.mark.value = to ? 1 : 0;
+    if (this.jester) this.jester.met = to || !this.gift;
   }
 
   /** Without their voice there are still the captions. */
@@ -304,7 +356,7 @@ export class Game {
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
     body.light.indoors.value = damp(body.light.indoors.value, this.world.current.id === 'hills' ? this.world.enclosure : 1, 8, dt);
     body.update(dt, {
-      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading',
+      player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0,
       holding: this.tools.inHand(),
       shown: this.mode !== 'title' && (!station || seat !== null) && rig.zoom === null,
     });
@@ -393,7 +445,7 @@ export class Game {
     void (on ? enterFullscreen(this.fingers) : leaveFullscreen());
   }
 
-  private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading'; }
+  private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading' || this.mode === 'cinema'; }
 
   // -------------------------------------------------------------- moving between modes
 
@@ -461,6 +513,7 @@ export class Game {
     if (this.world.current.id === to) return;
     this.director.stop(this.context);
     this.entities.dismissAll();
+    this.thrown.clear();
     this.rise(false);
     this.world.go(to);
     const under = to !== 'hills';
@@ -547,7 +600,10 @@ export class Game {
     this.tools.reset(this.save.memory.runs > 0);
     this.speech.reset();
     this.facing = 0;
+    this.gift?.stop();
     this.jester?.reset();
+    this.give(false);
+    this.thrown.clear();
     this.messages.reset(this.save.memory.witnessed);
     this.lastEntity = -1e4;
     this.wallStale = true;
@@ -610,6 +666,7 @@ export class Game {
     this.corridor.restore(c.changes);
     this.school.restore(c.changes);
     this.tools.restore(c.changes);
+    this.give(c.changes.gift === 1);
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
     b.bedroomDoor.set(c.changes.bedroomDoor ?? 0.3);
@@ -629,7 +686,7 @@ export class Game {
     this.input.reset();
     this.keys.clear();
     this.keys.enabled = true;
-    this.touch.setVisible(true);
+    this.touch.setVisible(this.mode !== 'cinema');
     this.touch.resetCrouch();
     this.hud.setVisible(this.mode === 'play');
     this.last = performance.now();
@@ -674,6 +731,7 @@ export class Game {
 
   private leave(): void {
     this.store();
+    this.gift?.stop();
     this.speech.hush();
     this.tools.rest();
     this.renderer.near.visible = false;
@@ -713,7 +771,7 @@ export class Game {
     this.speech.save(changes);
     this.corridor.save(changes);
     this.school.save(changes);
-    Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state });
+    Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state, gift: this.given ? 1 : 0 });
     for (const v of this.visited) changes[`visited:${v}`] = 1;
     void this.save.saveCheckpoint({
       runId: this.runId, time: this.time, zone: this.world.current.id, x: p.x, y: p.y, z: p.z, yaw: this.rig.yaw, pitch: this.rig.pitch,
@@ -775,6 +833,16 @@ export class Game {
         this.mode = 'play';
         this.hud.setVisible(true);
       }
+      return;
+    }
+    if (this.mode === 'cinema') {
+      // Whoever has seen it in an earlier run need not again.
+      if (input.takeAny() && this.gift!.time > 1 && this.save.memory.witnessed.gift) this.gift!.skip(); else this.gift!.update(dt);
+      input.reset();
+      this.world.update(dt, player.feet);
+      this.physics.step(dt || STEP);
+      this.time += dt;
+      rig.update(dt, player, this.settings);
       return;
     }
     if (this.mode === 'reading') {
@@ -879,6 +947,7 @@ export class Game {
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
     this.windowSun.update(dt, c);
+    this.thrown.update(dt, this.world.current, this.observer);
     this.jester?.update(dt, this.tools.held === 'mirror' ? this.tools.mirror : null, this.world.current);
     this.director.update(dt, c);
     this.entities.update(dt, this.observer);
@@ -900,7 +969,7 @@ export class Game {
     shared.uWindStrength.value = wind;
     this.sky.update(dt, wind);
     this.updateBody(dt);
-    this.tools.update(dt, this.mode === 'play' && !this.station?.o.zoom);
+    this.tools.update(dt, (this.mode === 'play' || this.mode === 'cinema') && !this.station?.o.zoom);
     this.reflection.update(zone.id === 'hills' && this.body?.group.visible ? this.rig : null, this.renderer, zone);
     if (zone.id === 'hills') this.way.update(dt, this.mode === 'title' ? eye : this.player.feet, (p, out) => this.hills.lightAt(p, out));
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);

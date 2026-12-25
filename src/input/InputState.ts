@@ -8,6 +8,8 @@ export class InputState {
   /** Look movement accumulated since the last frame, in radians before sensitivity. */
   lookX = 0;
   lookY = 0;
+  /** What uses the thing in the hand is still held down. */
+  using = false;
   private jumpQueued = false;
   private interactQueued = false;
   private useQueued = false;
@@ -39,7 +41,7 @@ export class InputState {
 
   reset(): void {
     this.moveX = this.moveY = this.lookX = this.lookY = 0;
-    this.run = this.crouch = false;
+    this.run = this.crouch = this.using = false;
     this.jumpQueued = this.interactQueued = this.anyQueued = this.useQueued = this.primaryQueued = false;
     this.cycled = 0;
     this.slot = null;

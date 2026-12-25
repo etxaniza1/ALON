@@ -61,6 +61,9 @@ export class Renderer {
     }
   }
 
+  /** How much wider than what is held the world is drawn: by this, something in the hand is where it covers the same of it. */
+  get spread(): number { return Math.tan((this.camera.fov * Math.PI) / 360) / Math.tan((this.nearEye.fov * Math.PI) / 360); }
+
   render(): void {
     this.gl.render(this.scene, this.camera);
     if (!this.near.visible) return;

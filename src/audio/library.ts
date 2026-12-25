@@ -341,6 +341,48 @@ const RECIPES = {
     for (let i = 0; i < 7; i++) mixInto(out, shape(filter(whiteNoise(Math.floor(0.13 * rate), rng), rate, 'band', i % 2 ? 1500 : 1100, 1.1), rate, (t) => Math.sin((Math.PI * Math.min(t, 0.12)) / 0.12)), i * 0.135, 0.8, rate);
     return tidy(normalise(out, 0.5), rate, 0.1);
   }),
+  /** One small bell with a pea in it, on something that has only just moved. */
+  bell: (rate, rng) => takes(4, () => {
+    const out = silence(0.9, rate), f = range(rng, 2350, 2900);
+    for (const [at, g] of [[0, 1], [range(rng, 0.05, 0.08), 0.5], [range(rng, 0.12, 0.17), 0.28]] as const)
+      mixInto(out, ring(0.7, rate, [{ f, decay: 0.12, gain: 0.7 }, { f: f * 1.52, decay: 0.07, gain: 0.4 }, { f: f * 2.31, decay: 0.045, gain: 0.3 }, { f: f * 3.4, decay: 0.02, gain: 0.15 }]), at, g, rate);
+    return tidy(normalise(out, 0.4), rate, 0.1);
+  }),
+  /** Glass that comes apart slowly and does not fall. */
+  splinter: (rate, rng) => takes(2, () => {
+    const out = silence(2.2, rate);
+    for (let i = 0; i < 26; i++) {
+      const at = 1.3 * rng() ** 1.6, f = range(rng, 2600, 7800);
+      mixInto(out, ring(0.5, rate, [{ f, decay: range(rng, 0.03, 0.14), gain: 0.6 }, { f: f * 1.47, decay: 0.03, gain: 0.3 }]), at, range(rng, 0.1, 0.6) * (1 - at * 0.5), rate);
+      mixInto(out, shape(filter(whiteNoise(Math.floor(0.02 * rate), rng), rate, 'high', 3000), rate, strike(0.0004, 0.002)), at, 0.4, rate);
+    }
+    return tidy(normalise(out, 0.45), rate, 0.3);
+  }),
+  /** Air and light going in where neither fits. */
+  intake: (rate, rng) => takes(1, () => {
+    const n = Math.floor(0.95 * rate), air = shape(filter(pinkNoise(n, rng), rate, 'band', (t) => 260 + 2100 * (t / 0.95) ** 2, 1.4), rate, (t) => (t / 0.95) ** 2), out = silence(1.1, rate);
+    let phase = 0;
+    for (let i = 0; i < n; i++) { const t = i / rate; phase += (180 + 520 * (t / 0.95) ** 2) / rate; air[i] = air[i]! + 0.16 * Math.sin(TAU * phase) * (t / 0.95) ** 2; }
+    mixInto(out, air, 0, 1, rate);
+    mixInto(out, ring(0.15, rate, [{ f: 3100, decay: 0.03, gain: 0.5 }, { f: 4700, decay: 0.02, gain: 0.3 }]), 0.93, 0.35, rate);
+    return tidy(normalise(out, 0.45), rate, 0.05);
+  }),
+  /** And coming out again, all at once. */
+  giveback: (rate, rng) => takes(2, () => {
+    const out = silence(1.1, rate);
+    mixInto(out, shape(filter(pinkNoise(out.length, rng), rate, 'band', (t) => 260 + 2600 * Math.exp(-t / 0.11), 0.8), rate, strike(0.004, 0.16)), 0, 1.6, rate);
+    mixInto(out, thud(rate, rng, 72, 0.06), 0, 0.7, rate);
+    mixInto(out, ring(0.9, rate, [{ f: 1870, decay: 0.2, gain: 0.3 }, { f: 2810, decay: 0.13, gain: 0.22 }, { f: 4990, decay: 0.05, gain: 0.15 }]), 0.004, 0.5, rate);
+    return tidy(normalise(out, 0.65), rate, 0.1);
+  }),
+  /** Something wooden that hits something else. */
+  clatter: (rate, rng) => takes(5, () => {
+    const out = silence(0.6, rate), k = range(rng, 0.88, 1.14);
+    for (const [at, g] of [[0, 1], [range(rng, 0.04, 0.11), range(rng, 0.2, 0.6)]] as const)
+      mixInto(out, ring(0.4, rate, [{ f: 210 * k, decay: 0.05, gain: 1 }, { f: 483 * k, decay: 0.035, gain: 0.7 }, { f: 890 * k, decay: 0.022, gain: 0.45 }, { f: 1610 * k, decay: 0.012, gain: 0.25 }]), at, g, rate);
+    mixInto(out, shape(filter(whiteNoise(Math.floor(0.05 * rate), rng), rate, 'low', 3200), rate, strike(0.0008, 0.007)), 0, 0.7, rate);
+    return tidy(normalise(out, 0.6), rate, 0.08);
+  }),
   cloth: (rate, rng) => takes(3, () => tidy(normalise(shape(filter(pinkNoise(Math.floor(0.5 * rate), rng), rate, 'band', 1300, 0.6), rate, (t) => Math.sin((Math.PI * t) / 0.5) ** 2), 0.25), rate, 0.05)),
 } satisfies Record<string, Recipe>;
 
