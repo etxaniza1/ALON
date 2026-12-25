@@ -96,8 +96,12 @@ export class Places {
 
   private pond(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
     const s = new Shape(), n = 40, R = WATER.r + 2.5, stones = new Shape();
-    s.put([0, 0, 0], [0, 1, 0], 0, 0);
-    for (let i = 0; i <= n; i++) { const a = (i / n) * 6.283; s.put([Math.cos(a) * R, 0, Math.sin(a) * R], [0, 1, 0], 0, 0); if (i) s.i.push(0, i + 1, i); }
+    // How deep it is under each point: at its edge there is less and less of it.
+    for (let j = 0; j <= 14; j++) for (let i = 0; i <= n; i++) {
+      const a = (i / n) * 6.283, d = R * (j / 14) ** 0.6, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      s.put([x, 0, z], [0, 1, 0], WATER.deep - WATER.under - (swell(placeX('pond') + x, placeZ('pond') + z) - swell(placeX('pond'), placeZ('pond'))), 0);
+      if (i && j) { const o = j * (n + 1) + i; s.quad(o - n - 2, o - n - 1, o, o - 1); }
+    }
     const water = add('pond', s.done(), skins.water, false, false);
     water.position.y = WATER.deep - WATER.under;
     water.renderOrder = 1;

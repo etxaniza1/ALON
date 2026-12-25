@@ -291,7 +291,7 @@ const tuft = ([cu, cv]: readonly [number, number], wide: number, high: number, p
   return s.done();
 };
 export const grass = (): BufferGeometry => tuft([0, 0.5], 0.95, 0.6, 3, 3);
-export const anemones = (): BufferGeometry => tuft([0.5, 0.5], 0.5, 0.3, 3, 5);
+export const anemones = (): BufferGeometry => tuft([0.5, 0.5], 0.4, 0.34, 3, 5);
 export const foxglove = (): BufferGeometry => tuft([0, 0], 1.05, 1.3, 2, 7);
 export const reeds = (): BufferGeometry => tuft([0.5, 0], 1.3, 1.9, 3, 9);
 export const bramble = (): BufferGeometry => {

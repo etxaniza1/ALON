@@ -75,7 +75,9 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
       vec4 bark = texture2D(uMap, vOn);
       diffuseColor.rgb = ${SKIN[kind]} * (0.8 + 0.45 * vTone);
       float low = smoothstep(${kind === 'oak' ? '1.9' : '0.75'}, 0.0, vUp + 0.7 * vnoise(vOn * vec2(9.0, 6.0))), top = smoothstep(0.35, 0.8, vWay.y + 0.3 * vnoise(vAt.xz * 3.0));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.1, 0.025) * (0.7 + 0.6 * vnoise(vOn * 60.0)), max(low * 0.75, top * ${kind === 'oak' ? '0.8' : '0.35'}));
+      // In cushions, with bark between them.
+      float grown = smoothstep(0.3, 0.62, vnoise(vAt.xz * 2.3 + vAt.y * 1.7) * 0.6 + bark.a * 0.55); low *= mix(grown, 1.0, smoothstep(0.5, 0.0, vUp)); top *= 0.25 + 0.75 * grown;
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.075, 0.02), vec3(0.13, 0.15, 0.04), vnoise(vOn * 60.0) * 0.6 + bark.a * 0.4), max(low * 0.75, top * ${kind === 'oak' ? '0.8' : '0.35'}));
       diffuseColor.rgb *= (0.45 + 0.55 * smoothstep(-0.05, 0.4, vUp)) * vShade;
       if (vBurnt > 0.5) {
         // Five long fingers and the heel of a hand, from one side round to the other.
@@ -119,7 +121,7 @@ export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
       .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.35 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * ${kind === 'crown' || kind === 'plant' ? '1024.0' : '512.0'}));\n#include <alphatest_fragment>`)
       .replace('#include <color_fragment>', `diffuseColor.rgb *= ${{
         fern: '(0.75 + 0.5 * vTone) * (0.45 + 0.75 * smoothstep(0.0, 0.5, vUp)) * vec3(0.85, 0.72, 0.62)',
-        plant: '(0.72 + 0.35 * vTone) * vShade * vec3(0.8, 0.8, 0.74)',
+        plant: '(0.72 + 0.35 * vTone) * vShade * vec3(0.7, 0.7, 0.64)',
         needles: '(0.75 + 0.5 * vTone) * vShade * vec3(1.0, 0.9, 0.95)',
         // No two of them turn at the same time.
         crown: 'vShade * mix(vec3(0.72, 0.84, 0.74), mix(vec3(1.0), vec3(1.42, 1.02, 0.6), smoothstep(0.6, 1.0, vTone)), smoothstep(0.0, 0.55, vTone))',
@@ -149,8 +151,8 @@ export const createSolid = (): MeshLambertMaterial => wood('solid', new MeshLamb
 
 /** Still, dark, and full of whatever stands round it. */
 export const createWater = (): MeshLambertMaterial => wood('water', new MeshLambertMaterial({ transparent: true, depthWrite: false }), {}, (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOver = position.xz;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; uniform float uTime, uWindStrength; uniform vec3 uPlayer;')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; varying float vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOver = position.xz; vDeep = uv.x;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; varying float vDeep; uniform float uTime, uWindStrength; uniform vec3 uPlayer;')
     .replace('outgoingLight = woodAir(', /* glsl */ `
       { vec2 p = vOver; float t = uTime * 0.35, k = 0.012 + 0.02 * uWindStrength; vec2 w = vec2(vnoise(p * 1.9 + t) - 0.5, vnoise(p * 2.1 - t + 9.0) - 0.5);
         // Round whoever stands in it.
@@ -161,7 +163,7 @@ export const createWater = (): MeshLambertMaterial => wood('water', new MeshLamb
         vec3 sky = mix(uHaze, uHaze * vec3(0.62, 0.8, 1.05), smoothstep(0.2, 1.4, h)), seenIn = mix(sky, vec3(0.05, 0.04, 0.03), trunks * smoothstep(0.75, 0.35, h));
         seenIn = mix(seenIn, vec3(0.045, 0.075, 0.025), smoothstep(0.42, 0.56, leaf + 0.22 - 0.24 * smoothstep(0.7, 2.6, h)) * smoothstep(0.22, 0.5, h));
         float f = 0.05 + 0.95 * pow(1.0 - max(0.0, dot(-eye, n)), 4.0), light = dot(directionalLights[0].color, vec3(0.33)) * 0.3;
-        outgoingLight = mix(vec3(0.016, 0.02, 0.011), seenIn * min(1.0, 0.35 + light), f); diffuseColor.a = mix(0.72, 1.0, f); }
+        outgoingLight = mix(vec3(0.016, 0.02, 0.011), seenIn * min(1.0, 0.35 + light), f); diffuseColor.a = mix(0.72, 1.0, f) * smoothstep(0.0, 0.16, vDeep + 0.05 * (vnoise(p * 3.0) - 0.5)); }
       outgoingLight = woodAir(`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = diffuseColor.a;');
 });
 

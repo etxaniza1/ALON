@@ -26,7 +26,7 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las diez animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills.
 
-Las texturas del bosque (`public/textures/forest/`) son dibujos propios hechos con `tools/blender/forest/paint.py`.
+Las texturas del bosque (`public/textures/forest/`: cortezas, hojas, hierbas, flores y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, y hojas en las puntas.
 
 ## Paisaje
 
