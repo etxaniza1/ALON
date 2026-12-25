@@ -56,9 +56,9 @@ const SHOTS: Record<string, string> = {
   h_fork: `${begin} alon.go(2.95, 3.02, 0, -0.95, 6.25); alon.game.input.crouch = true; alon.run(1)`,
   h_coat: `${begin} alon.go(-0.4, 3.1, -1.9, -0.2, 6.25)`,
   livingback: `${begin} alon.go(-4.6, 0.3, -2.5, -0.1, 6.25)`,
-  // The sun in the windows: turned to, and a moment later.
-  ...Object.fromEntries((Object.entries({ living: [-3.2, 1, 6.25], kitchen: [3, 1.6, 6.25], far: [0.3, 0.4, 6.25] }) as [string, number[]][]).flatMap(([k, [x, z, y]]) => [['', 1 / 60], ['after', 0.4]].map(([n, s]) =>
-    [`sun_${k}${n}`, `${begin} alon.go(${x}, ${z}, 0, 0, ${y}); alon.run(8); { const g = alon.game, d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y) * 0.6); } alon.run(${s}); alon.draw()`]))),
+  // The sun in the windows: nobody there, leaning in at the edge of the eye, and a moment after being looked at.
+  ...Object.fromEntries((Object.entries({ living: [-2.9, 1.4], kitchen: [3.2, 1.7], west: [-3, 1.8, Math.PI / 2] }) as [string, number[]][]).flatMap(([k, [x, z, turn = Math.PI]]) => ['before', '', 'after'].map((n) =>
+    [`sun_${k}${n}`, `${begin} { const g = alon.game; alon.go(${x}, ${z}, ${turn}, 0.02, 6.25); g.windowSun.reset(); alon.run(2); ${n === 'before' ? '' : `g.rig.face(${turn} + 0.42, 0.02); for (let i = 0; i < 90 && g.windowSun.out < 1; i++) alon.run(1 / 60, 1 / 60);`} ${n === 'after' ? `g.rig.face(${turn}, 0.02); alon.run(0.5);` : ''} } alon.draw()`]))),
   sofa: `${begin} alon.game.events.emit('station:taken', { id: 'sofa' }); alon.run(1)`,
   kitchen: `${begin} alon.go(0.9, 1.6, -1.57, -0.12, 6.25)`,
   kitchenin: `${begin} alon.go(1.9, 3.5, -0.85, -0.2, 6.25)`,
