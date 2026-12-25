@@ -41,7 +41,7 @@ export class Twice {
     to.copy(glass).sub(at).normalize().multiplyScalar(1.5).add(head).add(at);
     this.turn.setFromRotationMatrix(this.m.lookAt(at, to, UP));
     const depth = d + T.beyond;
-    this.spot.set(glass.x - ((at.x - glass.x) * depth) / (ahead + d) - this.side * 0.1, SITE.base + HOUSE.floor, glass.z + depth);
+    this.spot.set(glass.x - ((at.x - glass.x) * depth) / (ahead + d) - this.side * 0.1, SITE.base + HOUSE.upper, glass.z + depth);
     this.amount = amount;
   }
 }

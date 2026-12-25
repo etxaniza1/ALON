@@ -23,7 +23,9 @@ import { Television } from './Television.ts';
 interface Services { assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
 
 const world = (a: readonly number[]): Vector3 => new Vector3(a[0]!, a[1]! + SITE.base, a[2]!);
-const FLOOR = SITE.base + HOUSE.floor;
+const FLOOR = SITE.base + HOUSE.floor, UPPER = SITE.base + HOUSE.upper;
+/** From these nothing that stands upstairs can be seen. */
+const UNDER: ReadonlySet<HouseRoom | null> = new Set(['living', 'kitchen', 'study', 'cellar', 'stairs'] as const);
 
 /** The house in the meadow: model, baked light, doors, television, and the sounds that live there. */
 export class House {
@@ -40,6 +42,7 @@ export class House {
     daylight: new Color(1, 1, 1), lamps: new Color(1, 0.7, 0.4), television: new Color(0, 0, 0), doorway: { value: 0 },
   };
   private readonly inside: Mesh[] = [];
+  private readonly upstairs: Mesh;
   private readonly secondPlace: Mesh;
   private readonly audio: AudioEngine;
   private readonly voices: Voice[] = [];
@@ -64,6 +67,8 @@ export class House {
     part('roof');
     part('fittings');
     this.inside.push(part('furniture'), part('steps'));
+    this.upstairs = part('upstairs');
+    this.inside.push(this.upstairs);
     const front = part('front_door'), bed = part('bedroom_door'), small = part('small_door');
     this.secondPlace = part('second_place');
     this.secondPlace.visible = false;
@@ -86,7 +91,12 @@ export class House {
     sofa.o.exit.set(sofa.position.x + 1.55, FLOOR, sofa.position.z - 0.9);
     const chair = seat(events, 'kitchen_chair', new Vector3(place.x, FLOOR + 0.48, place.z + 0.72), 0, FLOOR, 0.3);
     chair.o.exit.set(place.x - 0.75, FLOOR, place.z + 0.8);
-    for (const one of [sofa, chair]) { this.stations.set(one.id, one); interactions.add(one); }
+    // At the desk in the study, and upstairs before the window. Both leave to the side that is free.
+    const desk = seat(events, 'desk_chair', new Vector3(-4.12, FLOOR + 0.48, -2), Math.PI / 2, FLOOR, 0.3);
+    desk.o.exit.set(-3.45, FLOOR, -2);
+    const lookout = seat(events, 'window_chair', new Vector3(-2.9, UPPER + 0.48, 2.72), Math.PI, UPPER, 0.3);
+    lookout.o.exit.set(-2.9, UPPER, 2.02);
+    for (const one of [sofa, chair, desk, lookout]) { this.stations.set(one.id, one); interactions.add(one); }
 
     this.pictures = PICTURES.z.map((_, i) => new Picture(i + 1));
     const { half: [w, h] } = PICTURES;
@@ -141,6 +151,9 @@ export class House {
     const chosen = choose(rng, images, this.pictures.length);
     await Promise.all(this.pictures.map((p, i) => (chosen[i] ? p.show(chosen[i]).catch(() => p.paint(i + 1)) : p.paint(i + 1))));
   }
+
+  /** Leave out what cannot be seen from here. */
+  updateView(eye: Vector3): void { this.upstairs.visible = Math.hypot(eye.x, eye.z) < 60 && !UNDER.has(House.room(eye)); }
 
   update(dt: number, player: Vector3): void {
     this.frontDoor.update(dt, player);

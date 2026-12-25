@@ -1,5 +1,6 @@
 import { wall } from '../world/corridor/layout.ts';
 import type { Grip } from '../player/arm.ts';
+import { HOUSE } from '../world/hills/houseSite.ts';
 import type { ZoneId } from '../world/Zone.ts';
 
 export const TOOL_IDS = ['torch', 'binoculars', 'camera', 'radio', 'music', 'mirror', 'eraser'] as const;
@@ -10,17 +11,19 @@ export interface Lying { zone: ZoneId; x: number; z: number; /** Above the groun
 
 /** In the house, whose floor is 0.2 above the grass and whose cellar is 2.5 below it. */
 const home = (x: number, z: number, from: number, yaw: number): Lying => ({ zone: 'hills', x, z, from, yaw });
+/** On its upper floor. */
+const up = (x: number, z: number, from: number, yaw: number): Lying => home(x, z, from + HOUSE.upper - HOUSE.floor, yaw);
 /** On the bench or the floor along the wall of the corridor, so many metres in. */
 const along = (s: number, side: 1 | -1, off: number, from: number, yaw: number): Lying => { const w = wall(s, side, off); return { zone: 'corridor', x: w.x, z: w.z, from, yaw }; };
 
 /** The first place is where it always is in the first run. Later on it may be the other. */
 export const LYING: Record<ToolId, readonly [Lying, Lying]> = {
   torch: [home(4.78, 1.05, 1.5, 0.9), home(-3.5, 1.6, 1, 2.1)],
-  binoculars: [home(-1.72, -0.02, 1.3, 0.25), home(-4.45, -3.1, 1.2, 0.7)],
-  camera: [home(-2.55, -3.1, 0.95, -0.9), home(2.65, 2.3, 1.3, 1.3)],
+  binoculars: [home(-1.72, -0.02, 1.3, 0.25), up(-4.45, -3.1, 1.2, 0.7)],
+  camera: [up(-2.55, -3.1, 0.95, -0.9), home(2.65, 2.3, 1.3, 1.3)],
   radio: [home(4.3, 0, 1.5, 0.1), home(2.6, 0.8, -1.5, 3.3)],
-  music: [home(-1.63, -4.62, 1, 0.2), home(4, 0.02, 1.5, 1.1)],
-  mirror: [home(1.55, -3.56, 1.3, 1.57), home(4.84, 2.75, 1.5, 0.6)],
+  music: [up(-1.63, -4.62, 1, 0.2), home(4, 0.02, 1.5, 1.1)],
+  mirror: [up(1.55, -3.56, 1.3, 1.57), home(4.84, 2.75, 1.5, 0.6)],
   eraser: [along(59.5, -1, 0.24, 1, 0.5), along(40.9, -1, 0.24, 1, 2)],
 };
 

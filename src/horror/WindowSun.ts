@@ -65,6 +65,7 @@ export class WindowSun {
   private aim(eye: Vector3): void {
     let best = Infinity;
     for (const w of SUNNY) {
+      if (w.y0 > HOUSE.upper !== eye.y - SITE.base > HOUSE.upper) continue;
       const front = w.side === 'front', u = w.at + w.half * S.aside * (front ? 1 : -1), x = (front ? u : HOUSE.x) - eye.x, z = (front ? HOUSE.front : u) - eye.z, d = Math.hypot(x, z);
       if (d >= best) continue;
       best = d;

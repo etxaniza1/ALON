@@ -83,6 +83,7 @@ export class HillsZone implements Zone {
     tv.camera.lookAt(0, SITE.base + 1.8, 4);
     tv.beforeFeed = () => {
       this.outdoors.visible = true;
+      this.house.updateView(tv.camera.position);
       this.terrain.update(tv.camera.position.x, tv.camera.position.z);
       shared.uPlayer.value.set(tv.camera.position.x, tv.camera.position.y, tv.camera.position.z - 8);
       for (const g of this.grass) g.update(tv.camera.position.x, tv.camera.position.z - 8, tv.camera);
@@ -123,6 +124,7 @@ export class HillsZone implements Zone {
 
   /** Scenery that depends on the final camera of this frame. */
   updateView(eye: Vector3, camera = this.s.camera): void {
+    this.house.updateView(eye);
     // There are windows everywhere but down in the cellar, and further.
     this.outdoors.visible = House.room(eye) === null || eye.y > SITE.base - 0.3;
     if (!this.outdoors.visible) return;

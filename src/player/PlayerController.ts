@@ -136,6 +136,17 @@ export class PlayerController {
 
     const was = this.grounded;
     this.grounded = this.character.computedGrounded() && this.velocity.y <= 0;
+    if (this.velocity.y <= 0) {
+      // On stairs as steep as those of the house, up or down, the controller now and then forgets that there is something underfoot,
+      // or hangs over the edge of the first step and then drops all at once.
+      const under = this.physics.footing(this.feet.x, this.feet.y + P.radius, this.feet.z, P.radius * 0.85, 0.5, this.collider);
+      if (under < (was ? P.keepFooting : P.footing)) {
+        this.grounded = true;
+        this.feet.y -= Math.max(0, under - P.footing);
+        // Whoever was standing comes down no faster than they walk.
+        if (was) this.feet.y = Math.max(this.feet.y, this.previous.y - Math.hypot(m.x, m.z) - P.settle * dt);
+      }
+    }
     if (wish.y < 0 && m.y > wish.y * 0.5 && (this.grounded || this.sinceGround > 0.1)) {
       // Pressed against something upright, the controller can take it for the ground, or for nothing at all, and one would hang from a door.
       const free = this.physics.footing(this.feet.x, this.feet.y + P.radius, this.feet.z, P.radius * 0.85, 0.5, this.collider);

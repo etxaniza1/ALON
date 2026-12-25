@@ -22,8 +22,8 @@ export interface Shift { to: ZoneId; dx: number; dy: number; dz: number }
  * where it is in the first run; later on it may be in any of them.
  */
 export const KEY_SPOTS = [
-  { x: -4.22, z: -3.35, floor: HOUSE.floor, yaw: 0.7, place: 'bedroom' },
-  { x: 3.13, z: -3.52, floor: HOUSE.floor, yaw: 2.2, place: 'bathroom' },
+  { x: -4.22, z: -3.35, floor: HOUSE.upper, yaw: 0.7, place: 'bedroom' },
+  { x: 3.13, z: -3.52, floor: HOUSE.upper, yaw: 2.2, place: 'bathroom' },
   { x: 3.35, z: 0.84, floor: HOUSE.cellar, yaw: -0.9, place: 'cellar' },
 ] as const;
 

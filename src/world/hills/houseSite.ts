@@ -11,10 +11,12 @@ import { SITE } from './site.ts';
 export const HOUSE = {
   /** Floor of the rooms, their ceiling, and the floor of the cellar. */
   floor: 0.2, ceiling: 2.8, cellar: -2.5, cellarTop: -0.25,
+  /** The same upstairs. */
+  upper: 3.1, upperTop: 5.7,
   /** Outer faces of the walls. */
   x: 5.4, back: -5.2, front: 4.2,
   /** Height of the walls at the sides, of the ridge, and the slope between. */
-  eaves: 3, ridge: 6.78, slope: 0.7,
+  eaves: 5.9, ridge: 9.68, slope: 0.7,
   /** The front door's leaf hangs here. */
   doorZ: 4.07, doorHalf: 0.5, doorHeight: 2.05,
 } as const;
@@ -24,15 +26,26 @@ export const ROOMS = {
   living: [-5.15, 1.2, -0.3, 3.95],
   kitchen: [1.4, 5.15, -0.3, 3.95],
   hall: [-0.6, 0.7, -4.95, -0.5],
+  study: [-5.15, -0.8, -4.95, -0.5],
+  /** Where the stairs begin that go up. */
+  foot: [0.9, 5.15, -3.7, -0.5],
+  /** Down to the cellar, and over it the way up. */
+  stairs: [0.9, 5.15, -4.95, -3.9],
+  climb: [0.9, 5.15, -4.95, -3.9],
+  cellar: [0.4, 5.2, -3.65, 1],
+  landing: [-0.6, 0.7, -4.95, -0.5],
   bedroom: [-5.15, -0.8, -4.95, -0.5],
   bathroom: [0.9, 5.15, -3.7, -0.5],
-  stairs: [0.9, 5.15, -4.95, -3.9],
-  cellar: [0.4, 5.2, -3.65, 1],
+  /** All along the front. */
+  long: [-5.15, 5.15, -0.3, 3.95],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type HouseRoom = keyof typeof ROOMS;
 
 /** The stairs go down along +X. */
 export const STAIRS = { from: 0.87, to: 4.27, steps: 13 } as const;
+/** And up along -X, over them. */
+export const CLIMB = { from: 4.3, to: 1.1, steps: 14 } as const;
+export const climbHeight = (x: number): number => HOUSE.floor + (HOUSE.upper - HOUSE.floor) * clamp01((CLIMB.from - x) / (CLIMB.from - CLIMB.to));
 export const rampHeight = (x: number): number => HOUSE.floor + (HOUSE.cellar - HOUSE.floor) * clamp01((x - STAIRS.from) / (STAIRS.to - STAIRS.from));
 
 /** Holes in the walls with glass in them. `at` runs along the wall, y is above the lawn. */
@@ -42,18 +55,28 @@ export const WINDOWS: readonly { side: 'front' | 'back' | 'west' | 'east'; at: n
   { side: 'west', at: 1.8, half: 0.65, y0: 1.15, y1: 2.3 },
   { side: 'west', at: -2, half: 0.6, y0: 1.15, y1: 2.3 },
   { side: 'east', at: 1.8, half: 0.65, y0: 1.25, y1: 2.3 },
-  { side: 'east', at: -2.1, half: 0.35, y0: 1.5, y1: 2.3 },
+  { side: 'east', at: -2.1, half: 0.6, y0: 1.15, y1: 2.3 },
   { side: 'back', at: -2.3, half: 0.6, y0: 1.15, y1: 2.3 },
+  // Upstairs. The last one lights the stairs.
+  { side: 'front', at: -2.9, half: 0.75, y0: 4.05, y1: 5.2 },
+  { side: 'front', at: 3.2, half: 0.75, y0: 4.05, y1: 5.2 },
+  { side: 'front', at: 0, half: 0.5, y0: 4.3, y1: 5.2 },
+  { side: 'west', at: 1.8, half: 0.65, y0: 4.05, y1: 5.2 },
+  { side: 'west', at: -2, half: 0.6, y0: 4.05, y1: 5.2 },
+  { side: 'east', at: 1.8, half: 0.65, y0: 4.05, y1: 5.2 },
+  { side: 'east', at: -2.1, half: 0.35, y0: 4.4, y1: 5.2 },
+  { side: 'back', at: -2.3, half: 0.6, y0: 4.05, y1: 5.2 },
+  { side: 'back', at: 2.6, half: 0.5, y0: 4.05, y1: 5.2 },
 ];
 
 /** The blue door in the west wall of the cellar: where the wall is, and how deep in it the door hangs. */
 export const WAY_ON = { x: ROOMS.cellar[0], z: -1.3, deep: 0.15 } as const;
 
-/** Photographs in the hall, on the wall of the bedroom. */
+/** Photographs in the hall, on the wall of the study. */
 export const PICTURES = { x: -0.6, y: HOUSE.floor + 1.5, z: [-2.35, -3.1, -3.85], half: [0.26, 0.195] } as const;
 
-/** The glass above the basin: just in front of the one modelled in its frame. */
-export const MIRROR = { x: 2.9, y: HOUSE.floor + 1.45, z: -3.668, half: [0.243, 0.313] } as const;
+/** The glass above the basin, upstairs: just in front of the one modelled in its frame. */
+export const MIRROR = { x: 2.9, y: HOUSE.upper + 1.45, z: -3.668, half: [0.243, 0.313] } as const;
 
 /** Whole one-metre cells of the lawn, by their centre, that the house stands on. */
 export const underHouse = (x: number, z: number): boolean => Math.abs(x) < 5 && z > -5 && z < 4;
@@ -70,15 +93,17 @@ export const soil = (x: number, z: number): [number, number] => {
 export const roomAt = (x: number, y: number, z: number): HouseRoom | null => {
   const stairs = x > 0.8 && x < 5.3 && z < -3.75 && z > -5.1;
   if (y < -0.3) return Math.hypot(x, z) < SITE.flatInner - 2 ? (stairs ? 'stairs' : 'cellar') : null;
-  if (y > HOUSE.ceiling + 0.1 || Math.abs(x) > 5.25 || z < -5.05 || z > 4.05) return null;
-  if (z > -0.4) return x < 1.3 ? 'living' : 'kitchen';
-  if (x < -0.7) return 'bedroom';
-  if (x < 0.8) return 'hall';
-  return stairs ? 'stairs' : 'bathroom';
+  if (y > HOUSE.upperTop + 0.1 || Math.abs(x) > 5.25 || z < -5.05 || z > 4.05) return null;
+  if (stairs) return y > climbHeight(x) - 0.15 ? 'climb' : 'stairs';
+  const up = y > HOUSE.upper - 0.15;
+  if (z > -0.4) return up ? 'long' : x < 1.3 ? 'living' : 'kitchen';
+  if (x < -0.7) return up ? 'bedroom' : 'study';
+  if (x < 0.8) return up ? 'landing' : 'hall';
+  return up ? 'bathroom' : 'foot';
 };
 
 /** Is a point of the house in the open air? A face just outside a wall is. */
 export const outdoors = (x: number, y: number, z: number, nx: number, nz: number): boolean => {
   const px = Math.abs(x + nx * 0.05), pz = z + nz * 0.05;
-  return y > -0.05 && (px > HOUSE.x - 0.12 || pz > HOUSE.front - 0.12 || pz < HOUSE.back + 0.12 || y > HOUSE.ceiling + 0.12);
+  return y > -0.05 && (px > HOUSE.x - 0.12 || pz > HOUSE.front - 0.12 || pz < HOUSE.back + 0.12 || y > HOUSE.upperTop + 0.12);
 };
