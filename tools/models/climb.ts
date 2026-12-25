@@ -46,14 +46,14 @@ export const buildClimb = (): GlbNode[] => {
   face([end, ROOF, F.z0], [F.x, DOWN + HIGH, F.z0], [F.x, DOWN + HIGH, F.z1], [end, ROOF, F.z1]);
   // The landing.
   flat(L.x0, end, L.z0, L.z1, LANDING);
-  flat(end - going, end, L.z0, L.z1, LANDING);
+  flat(end, end + going, L.z0, L.z1, LANDING);
   flat(L.x0, end, L.z0, open, ROOF, false);
   wallZ(L.z0, L.x0, end, LANDING, ROOF, 1);
   wallX(L.x0, L.z0, open, LANDING, ROOF, 1);
   wallX(L.x1, F.z1, open, LANDING, ROOF, -1);
   // And up into the open, between two walls.
   for (let i = 0; i < steps; i++) { const z = L.z1 + i * going, y = LANDING + i * rise; wallZ(z, L.x0, L.x1, y, y + rise, -1); if (i < steps - 1) flat(L.x0, L.x1, z, z + going, y + rise); }
-  flat(L.x0, L.x1, top, top + 0.5, GROUND);
+  flat(L.x0, L.x1, top - going, top, GROUND);
   wallX(L.x0, open, top, LANDING, RIM, 1);
   wallX(L.x1, open, top, LANDING, RIM, -1);
   wallZ(open, L.x0 - thick, L.x1 + thick, ROOF, RIM, 1);
