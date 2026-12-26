@@ -42,12 +42,27 @@ export class AssetLoader {
     ]);
   }
 
-  /** Bring in a model that does not come with the rest. */
-  async fetch(key: LaterKey): Promise<void> {
+  /** Bring in a model that does not come with the rest. With `most`, no picture on it is larger than that. */
+  async fetch(key: LaterKey, most = Infinity): Promise<void> {
     if (this.models.has(key)) return;
     const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(MANIFEST.later[key]));
     scene.animations = animations;
+    await this.shrink(scene, most);
     this.models.set(key, scene);
+  }
+
+  /** Half as large is a quarter of the memory, and on a small screen nobody can tell. */
+  private async shrink(model: Group, most: number): Promise<void> {
+    const all = new Set<Texture>();
+    model.traverse((o) => { if (o instanceof Mesh) for (const m of [o.material].flat()) for (const v of Object.values(m)) if (v instanceof Texture) all.add(v); });
+    await Promise.all([...all].map(async (t) => {
+      const image: unknown = t.image;
+      if (!(image instanceof ImageBitmap) || Math.max(image.width, image.height) <= most) return;
+      const k = most / Math.max(image.width, image.height);
+      t.image = await createImageBitmap(image, { resizeWidth: Math.round(image.width * k), resizeHeight: Math.round(image.height * k), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      t.needsUpdate = true;
+      image.close();
+    }));
   }
 
   async fetchTexture(key: LaterTexture): Promise<void> {

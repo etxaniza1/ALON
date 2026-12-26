@@ -16,6 +16,8 @@ export class Hud {
   private readonly bag: HTMLElement;
   private readonly flash: HTMLElement;
   private readonly words: HTMLElement;
+  private notice: HTMLElement | null = null;
+  private readonly host: HTMLElement;
   private bagTimer = 0;
   private label: StringId | null = null;
   private open = 1;
@@ -24,6 +26,7 @@ export class Hud {
 
   constructor(host: HTMLElement, touch: boolean) {
     this.touch = touch;
+    this.host = host;
     this.dot = h('div', { class: 'dot' });
     this.verb = h('div', { class: 'verb' });
     this.lids = h('div', { class: 'lids' }, h('i', {}), h('i', {}));
@@ -85,6 +88,13 @@ export class Hud {
     this.open = v;
     this.lids.style.setProperty('--open', String(v));
     this.lids.classList.toggle('on', v < 1);
+  }
+
+  /** Something they have to know before the game can go on, over everything. */
+  setNotice(text: string | null): void {
+    this.notice?.remove();
+    this.notice = text === null ? null : h('div', { class: 'loading' }, h('p', {}, text));
+    if (this.notice) this.host.append(this.notice);
   }
 
   setFade(v: number, seconds: number): void {

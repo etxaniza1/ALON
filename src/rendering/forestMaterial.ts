@@ -108,7 +108,7 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
         if (near > 0.0) {
           vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1);
           float hx = texture2D(uMap, vOn + dFdx(vOn)).a - bark.a, hy = texture2D(uMap, vOn + dFdy(vOn)).a - bark.a;
-          normal = normalize(abs(det) * normal - sign(det) * ${{ pine: '0.035', oak: '0.05', birch: '0.008', dead: '0.025' }[kind]} * near * (hx * r1 + hy * r2));
+          normal = normalize(max(abs(det), 1e-9) * normal - sign(det) * ${{ pine: '0.035', oak: '0.05', birch: '0.008', dead: '0.025' }[kind]} * near * (hx * r1 + hy * r2));
         }
       }`);
 }, FADED);
@@ -165,7 +165,7 @@ export const createSolid = (): MeshLambertMaterial => wood('solid', new MeshLamb
         vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx), ax = dFdx(vAt), ay = dFdy(vAt); float det = dot(dx, r1);
         #define PITS(p) (vnoise(p.xz * 9.0 + p.y * 7.0) * 0.6 + vnoise(p.zy * 27.0 + p.x * 21.0) * 0.3 + vnoise(p.xy * 71.0 + p.z * 60.0) * 0.1)
         float h0 = PITS(vAt), hx = PITS((vAt + ax)) - h0, hy = PITS((vAt + ay)) - h0;
-        normal = normalize(abs(det) * normal - sign(det) * 0.045 * (1.0 - smoothstep(7.0, 16.0, vViewPosition.z)) * (hx * r1 + hy * r2));
+        normal = normalize(max(abs(det), 1e-9) * normal - sign(det) * 0.045 * (1.0 - smoothstep(7.0, 16.0, vViewPosition.z)) * (hx * r1 + hy * r2));
       }`);
 }, FADED);
 

@@ -68,7 +68,8 @@ export class SkyDome {
           vec3 cloud = mix(vec3(0.36, 0.52, 0.78), vec3(1.16, 1.13, 1.07), smoothstep(0.55, 1.22, s));
           cloud = mix(uHaze * 1.25, cloud, smoothstep(0.0, 0.16, d.y) * 0.65 + 0.35);
           sky = mix(sky, cloud, a);
-          vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uSun));
+          // Right under everything, where it is when there is none, no side is its left: some cards make a black sky of that.
+          vec3 side = abs(uSun.y) > 0.9999 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), uSun));
           vec2 on = vec2(-dot(d, side), dot(d, cross(uSun, side))) / RAYS;
           on = mat2(cos(uSunIs.z), -sin(uSunIs.z), sin(uSunIs.z), cos(uSunIs.z)) * on;
           vec4 face = texture2D(uFace, clamp(on * 0.5 + 0.5, 0.0, 1.0));

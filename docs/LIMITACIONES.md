@@ -19,3 +19,4 @@
 - **Ctrl+W.** Un navegador en ventana no deja que una página use esa combinación. En pantalla completa, Chrome y Edge sí la ceden al juego, y Ctrl sirve para agacharse. En ventana, y siempre en Firefox y Safari, se usa C, y si se pulsa Ctrl+W jugando el navegador pregunta antes de cerrar.
 - **Doble reflejo del baño.** Con el espejo de mano en alto y el del baño detrás, la habitación se dibuja dos veces más, un fotograma sí y otro no. No se ha medido en un móvil real.
 - **El espejo cambiado.** Lo lanzado no abre puertas y no se guarda al salir. El sonido de la escena y de lo devuelto se ha medido, no se ha escuchado.
+- El bosque se vio negro al entrar en el equipo del autor (2026-12-26). No se ha podido repetir con SwiftShader ni con Mesa. Se han corregido las causas probables: una dirección sin lado en el cielo (`SkyDome`), la memoria en calidad baja (`QUALITY.low.skin`) y la pérdida del contexto gráfico (`Game.lost`). Falta confirmarlo en su equipo.
