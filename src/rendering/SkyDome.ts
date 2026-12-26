@@ -1,7 +1,9 @@
-import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3, Vector4, type Texture } from 'three';
 import { CONFIG } from '../config/gameConfig.ts';
 import { damp } from '../core/math.ts';
 import { SUN_DIRECTION, shared } from './shared.ts';
+
+const CLEAR = shared.uHaze.value.clone(), PALE = new Color(0.62, 0.65, 0.68);
 
 /** Drawn first, always centred on the camera. Clouds come from the offline panorama. */
 export class SkyDome {
@@ -14,6 +16,10 @@ export class SkyDome {
   private readonly sun = { value: SUN_DIRECTION.clone() };
   /** x: it hangs somewhere it should not be, and no cloud covers it. y: it has a face. z: how far its head is tilted. */
   private readonly sunIs = { value: new Vector3() };
+  /** Whether it is all one white cloud. */
+  private readonly covered = { value: 0 };
+  /** And what colour that is. */
+  private readonly air = { value: new Color(1, 1, 1) };
   private pace = 1;
   private paceTarget = 1;
   private hold = 0;
@@ -25,7 +31,7 @@ export class SkyDome {
       side: BackSide,
       depthWrite: false,
       depthTest: false,
-      uniforms: { uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uNight: shared.uNight },
+      uniforms: { uAir: this.air, uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uCovered: this.covered, uNight: shared.uNight },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
@@ -35,9 +41,9 @@ export class SkyDome {
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
         uniform sampler2D uClouds, uFace;
-        uniform float uDrift, uHeldAt, uNight;
+        uniform float uDrift, uHeldAt, uCovered, uNight;
         uniform vec4 uHeld;
-        uniform vec3 uSun, uSunIs, uSunDirection, uHaze;
+        uniform vec3 uSun, uSunIs, uSunDirection, uHaze, uAir;
         vec2 clouds(vec2 uv) {
           // Derivatives by hand: the seam behind the wrap would otherwise pick the smallest mip.
           vec2 dx = dFdx(uv), dy = dFdy(uv);
@@ -68,6 +74,8 @@ export class SkyDome {
           vec4 face = texture2D(uFace, clamp(on * 0.5 + 0.5, 0.0, 1.0));
           face.a *= uSunIs.y * step(0.0, dot(d, uSun)) * step(max(abs(on.x), abs(on.y)), 1.0);
           sky = mix(sky, mix(vec3(dot(pow(face.rgb, vec3(2.2)), vec3(0.3, 0.6, 0.1))), pow(face.rgb, vec3(2.2)), 0.72) * vec3(1.2, 1.24, 1.3), face.a);
+          vec3 white = mix(uHaze * 1.12, mix(vec3(0.72, 0.75, 0.78), vec3(dot(sky, vec3(0.33))), 0.2) * uAir, smoothstep(0.0, 0.6, h));
+          sky = mix(sky, white, uCovered * (1.0 - face.a));
           // Dark, and hardly darker where there are clouds.
           sky = mix(sky, vec3(0.0011, 0.0013, 0.0019) * (1.0 - 0.45 * a) + vec3(0.0012, 0.0014, 0.002) * smoothstep(0.3, 0.0, d.y), uNight);
           gl_FragColor = vec4(sky, 1.0);
@@ -98,6 +106,12 @@ export class SkyDome {
   get sunAt(): Vector3 { return this.sun.value; }
   set face(on: boolean) { this.sunIs.value.y = on ? 1 : 0; }
   get face(): boolean { return this.sunIs.value.y > 0; }
+
+  /** Over the wood there is no blue in it, nor in the air under it. */
+  get white(): boolean { return this.covered.value > 0; }
+  set white(on: boolean) { this.covered.value = on ? 1 : 0; this.air.value.setRGB(1, 1, 1); shared.uHaze.value.copy(on ? PALE : CLEAR); }
+  /** What is left of that white. */
+  stain(air: Color): void { this.air.value.copy(air); shared.uHaze.value.copy(PALE).multiply(air); }
 
   /** `wind` 0 freezes the sky as well. */
   update(dt: number, wind: number): void {

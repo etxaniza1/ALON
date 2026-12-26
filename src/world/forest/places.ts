@@ -8,10 +8,10 @@ import type { InteractionSystem } from '../../interactions/InteractionSystem.ts'
 import { Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { LAB_Y } from '../lab/layout.ts';
-import { CARD, Shape, bent, box, cards, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
+import { Shape, bent, box, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
 import { GROUND, PLACES, PLACE_IDS, SOLID, WATER, nearest, placeX, placeZ, swell, type PlaceId } from './layout.ts';
 
-export interface PlaceSkins { bark: Material; crown: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh }
+export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh }
 export interface PlaceServices { audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 interface Solid { c: Collider; x: number; y: number; z: number }
 const WOOD: V3 = [0.2, 0.155, 0.11];
@@ -48,8 +48,7 @@ export class Places {
     };
 
     const old = elder();
-    add('elder', old.trunk, skins.bark, true);
-    add('elder', old.crown!, skins.crown, false, false);
+    add('elder', old, skins.bark, true);
     skins.chair.position.set(0.98, 0.02, 0); skins.chair.rotation.y = Math.PI / 2; skins.chair.scale.setScalar(0.72); skins.chair.castShadow = skins.chair.receiveShadow = true;
     this.groups.elder.add(skins.chair);
 
@@ -79,6 +78,7 @@ export class Places {
     add('boulders', pile.done(), skins.solid, true);
 
     this.watch(add, skins);
+    this.blast(add, skins);
     this.settle(0, 0, true);
   }
 
@@ -126,12 +126,12 @@ export class Places {
 
   /** An oak with one long bough, and what somebody hung from it. */
   private hang(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
-    const old = grow('oak', 1, 0), s = new Shape(), leaves = new Shape(), rng = createRng(77);
-    add('swing', old.trunk, skins.bark); add('swing', old.crown!, skins.crown, false, false);
+    const old = grow('oak', 1, 0), s = new Shape(), rng = createRng(77);
+    add('swing', old.trunk, skins.bark);
     const line: V3[] = [[0.1, 3.5, 0], [1.2, 3.75, 0.04], [2.4, 3.85, -0.03], [3.6, 3.86, 0], [4.8, 4, 0.12], [6, 4.4, 0.05]];
     tube(s, line, [0.27, 0.23, 0.2, 0.17, 0.12, 0.05], 10);
-    for (let k = 0; k < 5; k++) { const q = bent(rng, line[3 + (k % 3)]!, [0.6, 0.6, k % 2 ? 1 : -1], 1.4, 0.05, 0.015, 3, 0.6, 0.05); tube(s, q.line, q.r, 5); for (const at of q.line.slice(1)) for (let i = 0; i < 3; i++) cards(leaves, rng, [at[0] + (rng() - 0.5) * 0.8, at[1] + (rng() - 0.5) * 0.6, at[2] + (rng() - 0.5) * 0.8], q.end, 1.2, CARD.oak, [4.6, 4, 0], 2.4, 1.6); }
-    add('swing', s.done(), skins.bark); add('swing', leaves.done(), skins.crown, false, false);
+    for (let k = 0; k < 5; k++) { const q = bent(rng, line[3 + (k % 3)]!, [0.6, 0.6, k % 2 ? 1 : -1], 1.4, 0.05, 0.015, 3, 0.6, 0.05); tube(s, q.line, q.r, 5); }
+    add('swing', s.done(), skins.bark);
     const seat = new Shape();
     for (const z of [-0.27, 0.27]) { const from = seat.count; tube(seat, [[0, 0.1, z], [0, -1.6, z], [0, -3.3, z]], [0.014, 0.014, 0.014], 5); seat.paint(from, 0.3, 0.24, 0.15); }
     box(seat, [0, -3.32, 0], [0.11, 0.018, 0.33], WOOD, 0.2);
@@ -159,6 +159,26 @@ export class Places {
     add('hide', s.done(), skins.solid);
     for (const x of [-1, 1]) for (const z of [-1, 1]) this.solid.hide.push({ c: this.s.physics.addCylinder(0, 0, 0, 1.6, 0.1), x: x * 0.85, y: 1.4, z: z * 0.85 });
     this.solid.hide.push({ c: this.s.physics.addBox(0, 0, 0, 0.32, 1.7, 0.3, PLACES.hide.yaw), x: -1.35, y: 1.6, z: 0 });
+  }
+
+  /** Trunks that lie away from the middle, all of them, and what is left standing of a few. */
+  private blast(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
+    const rng = createRng(911), s = new Shape();
+    for (const [x, z, r] of SOLID.burnt) {
+      // Broken off, with a point on the side that held longest.
+      const h = range(rng, 2.6, 5.4), line: V3[] = [], thick: number[] = [], l = Math.hypot(x, z);
+      for (let k = 0; k <= 7; k++) { const u = k / 7; line.push([x + (x / l) * 0.5 * u * u, -0.2 + h * u, z + (z / l) * 0.5 * u * u]); thick.push(r * (k ? 1.05 - 0.35 * u : 1.5) * (k > 5 ? (7.15 - k) * 0.55 : 1)); }
+      tube(s, line, thick, 16, (t, k) => 1 + 0.08 * Math.sin(5 * t + r * 40) + (k > 4 ? 0.3 * Math.sin(3 * t + r * 70) : 0));
+    }
+    for (let n = 0; n < 11; n++) {
+      const a = ((n + 0.35 * rng()) / 11) * 6.283, from = range(rng, 8.4, 11), long = range(rng, 5, 9), r = range(rng, 0.16, 0.34), c = Math.cos(a), d = Math.sin(a), line: V3[] = [], thick: number[] = [];
+      // Room to get in between them, from where one is led.
+      if (Math.abs(Math.atan2(Math.sin(a - 0.947), Math.cos(a - 0.947))) < 0.4) continue;
+      for (let k = 0; k <= 8; k++) { const u = k / 8, out = from + long * u, bow = 0.25 * Math.sin(u * 3 + n), x = c * out - d * bow, z = d * out + c * bow; line.push([x, swell(placeX('burnt') + x, placeZ('burnt') + z) - swell(placeX('burnt'), placeZ('burnt')) + r * 0.55, z]); thick.push(r * (1 - 0.6 * u) * (k ? 1 : 0.55)); }
+      tube(s, line, thick, 12, (t, k) => 1 + 0.07 * Math.sin(4 * t + k));
+      for (let k = 0; k < 4; k++) { const q = bent(rng, line[3 + k]!, [c + range(rng, -0.6, 0.6), range(rng, 0.5, 1.3), d + range(rng, -0.6, 0.6)], range(rng, 0.5, 1.6), r * 0.32, 0.012, 4, 0.5, 0); tube(s, q.line, q.r, 6); }
+    }
+    add('burnt', s.done(), skins.bark, true);
   }
 
   /** Each to the nearest there is of it. */

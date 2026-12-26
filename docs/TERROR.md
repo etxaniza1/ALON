@@ -73,7 +73,7 @@ Para añadir uno al director: un fichero en `src/horror/events/` que implemente 
 
 ## La escena del baño
 
-La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Es lo único del juego en lo que alguien habla con el jugador.
+La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`src/cinema/Gift.ts`, tiempos en `src/config/gift.ts`). Con el sol del bosque, es lo único del juego en lo que alguien habla con el jugador.
 
 1. En el cristal dentro del cristal, él se asoma por un lado, saluda moviendo los dedos y mira a los ojos (`Jester.lurk`). Todo calla. El jugador se gira de golpe hacia el espejo del baño y no hay nadie; lo busca a un lado y a otro.
 2. Levanta otra vez el espejo de mano y está justo detrás. El reflejo deja de imitarle y lo mira. Dura poco más de un segundo.
@@ -112,19 +112,31 @@ Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde den
 
 Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe siempre por dónde anda. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
 
-0. **No está.** Hasta que se llevan unos tres minutos y 190 m andados (`CONFIG.stalker.calm`) no hay nadie. La luz viene de lejos y gira despacio; algunos pinos tienen una mano quemada en la corteza, y tres veces se oye algo.
-1. **Se asoma** tres veces por detrás de un árbol, cada vez más cerca. Nunca se le ve llegar, y se va cuando se le ha mirado un rato.
-2. **Viene**, se para y ruge.
-3. **Se arranca un rayo y lo lanza.** Con el espejo en alto y de frente, vuelve a él. Tres lo derriban.
-4. **Corre a cuatro patas y pega con la mano.** El espejo no sirve contra eso: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra.
+0. **No está, y no sale por casualidad.** Por el bosque hay doce rayos suyos clavados en el suelo (`TRAIL` en `layout.ts`, `Trail.ts`). Solo arde uno, y es lo único con color. Al llegar a él se apaga, y se enciende otro más adentro, a la vista desde el anterior; la luz del bosque viene de ese rayo, así que las sombras también lo señalan. Con cada uno queda menos día. Quien no los siga no encuentra a nadie, tampoco en el claro. Por encargo del autor (2026-12-25): algo tiene que llevar hasta él.
+1. **Está sentado** en un claro quemado, de espaldas a quien llega, con todos los troncos tumbados hacia fuera. Nadie lo ve aparecer. A menos de 9,5 m (`CONFIG.stalker.wakes`) lo oye: levanta la cabeza, la vuelve del todo sin mover el cuerpo y se pone de pie. Vuelve el día.
+2. **Habla, lanza y pega**, y es tres cosas distintas, una detrás de otra. Por encargo del autor (2026-12-25): tres fases, de menos a más *creepypasta*, con palabras. Pasa de una a otra cada dos rayos que le devuelven (`each`); seis lo derriban.
+
+| Fase | Cómo es | Qué hace | Qué queda de luz |
+| --- | --- | --- | --- |
+| Primera | La cara pintada de siempre, dorada | Escucha, se presenta, dice «Catch» y juega: solo lanza, despacio, y si uno se acerca se aparta. No toca a nadie | La de siempre |
+| Segunda | La cara se agrieta y el cuerpo se le hace carbón, con brasas debajo | Ruge, corre a cuatro patas y pega con la mano, además de lanzar | Cielo de incendio |
+| Tercera | Quemada del todo: ceniza, dos huecos negros con un punto blanco, demasiados dientes. Más alto | Lo mismo, más deprisa y a veces dos rayos seguidos. No se le ve moverse, solo haberse movido (`still`), corre más si nadie lo mira (`unseen`), y a ratos lleva la cabeza mal puesta | Casi ninguna |
+
+- Entre una y otra **se deja caer**, encogido, y dice lo que no iba a decir. Mientras, no se le puede hacer nada, y se le puede mirar de cerca: la última frase la dice levantando la cara.
+- El espejo devuelve los rayos, puesto en alto y de frente. Contra la mano no sirve: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
+- Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
+- Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
+- «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón.
+- Sus frases (`sun*` en `config/voice.ts`) cuentan lo suyo: que alguien lo dibujó y no pasó de la sonrisa, que se terminó él solo, que se asomaba a la ventana y nadie lo saludó, y que solo iba a ser el sol. Además, que hubo tres antes y que alguien leyó un nombre en voz alta. **No tiene nada que ver con nadie más de ALON**, por decisión del autor (2026-12-26): no habla de ningún otro ni por ningún otro. No se añaden otras sin preguntar.
 
 - Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
 - Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.
-- Los números están en `CONFIG.stalker`.
+- Cuántos rayos se han apagado, si él se ha levantado ya y cuántos ha recibido (y con eso la fase) se guarda. Una vez levantado no vuelve a sentarse.
+- Los números están en `CONFIG.stalker` y `CONFIG.trail`.
 
 ### Lo que se encuentra en el bosque
 
-Un roble enorme y hueco con una silla pequeña dentro, una charca, una piedra alta rodeada de doce (su sombra dice dónde está la luz), un árbol caído con sus raíces, un columpio que se está moviendo cuando se llega, tocones en corro alrededor de otro, peñascos y un puesto de caza al que le faltan peldaños. Nada de esto se explica. En el columpio y en un tocón se puede uno sentar.
+Un roble enorme y hueco con una silla pequeña dentro, una charca, una piedra alta rodeada de doce (su sombra dice dónde está la luz), un árbol caído con sus raíces, un columpio que se está moviendo cuando se llega, tocones en corro alrededor de otro, peñascos y un puesto de caza al que le faltan peldaños. Los rayos pasan por el roble, los peñascos, la piedra y los tocones antes de llegar al claro quemado. Nada de esto se explica. En el columpio y en un tocón se puede uno sentar.
 
 ## Nadie
 

@@ -72,6 +72,28 @@ const bent = (rng: Rng, from: V3, way: V3, long: number, r0: number, r1: number,
 /** Some way off a direction, turned `about` it. */
 const off = (d: V3, angle: number, about: number): V3 => { const a = unit(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(d, a), c = Math.cos(angle), s = Math.sin(angle); return unit([d[0] * c + (a[0] * Math.cos(about) + b[0] * Math.sin(about)) * s, d[1] * c + (a[1] * Math.cos(about) + b[1] * Math.sin(about)) * s, d[2] * c + (a[2] * Math.cos(about) + b[2] * Math.sin(about)) * s]); };
 
+/** The same way, with half as many corners again between each two. */
+const eased = (line: readonly V3[], r: readonly number[]): [V3[], number[]] => {
+  const out: V3[] = [], thick: number[] = [], n = line.length - 1;
+  for (let k = 0; k < n; k++) {
+    const a = line[Math.max(0, k - 1)]!, b = line[k]!, c = line[k + 1]!, d = line[Math.min(n, k + 2)]!;
+    out.push(b, [0, 1, 2].map((i) => (9 * (b[i]! + c[i]!) - a[i]! - d[i]!) / 16) as unknown as V3); thick.push(r[k]!, (r[k]! + r[k + 1]!) / 2);
+  }
+  return [[...out, line[n]!], [...thick, r[n]!]];
+};
+/** One limb: it starts inside whatever it grows out of, and where nothing goes on from its end it comes to a point. */
+const arm = (s: Shape, l: Limb, all: ReadonlySet<V3>, line: readonly V3[], r: readonly number[], sides: number, lump: (t: number, k: number) => number, shade: number): void => {
+  const from = add(line[0]!, unit(add(line[1]!, line[0]!, -1)), -0.9 * r[0]!), end = all.has(l.line[l.line.length - 1]!) ? 1 : 0.2, way = [from, ...line.slice(1)], thick = r.map((q, k) => (k === r.length - 1 ? q * end : q));
+  if (sides > 6) tube(s, ...eased(way, thick), sides, lump, () => shade); else tube(s, way, thick, sides, lump, () => shade);
+};
+/** The thinnest of it, which leaves would hide. */
+const twigs = (s: Shape, rng: Rng, h: Habit, each: number, long: number, thick: number): void => {
+  for (const { at, way } of h.tips) for (let k = 0; k < each; k++) {
+    const d = off(way, range(rng, 0.3, 0.9), rng() * 6.283), q = bent(rng, at, d, long * range(rng, 0.6, 1.3), thick, thick * 0.25, 2, 0.5, 0.08);
+    tube(s, q.line, q.r, 3, () => 1, () => 0.8);
+  }
+};
+
 /** Smaller ones out of a limb, over and over, until they are thin enough for leaves. */
 const fork = (rng: Rng, h: Habit, l: Limb, long: number, count: number, twist: number, lift: number, last: number): void => {
   const n = l.line.length - 1;
@@ -117,7 +139,7 @@ const hazel = (): Habit => {
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * 6.283 + rng(), lean = range(rng, 0.12, 0.6), q = bent(rng, [Math.cos(a) * 0.22, -0.15, Math.sin(a) * 0.22], [Math.cos(a) * lean, 1, Math.sin(a) * lean], range(rng, 3.2, 5), 0.05, 0.012, 6, 0.24, -0.05);
     h.limbs.push({ ...q, level: 1 });
-    for (let j = 2; j < 7; j++) h.tips.push({ at: q.line[j]!, way: q.end }, { at: add(q.line[j]!, [rng() - 0.5, rng() * 0.3, rng() - 0.5], 1.1), way: q.end });
+    for (let j = 2; j < 7; j++) h.tips.push({ at: q.line[j]!, way: q.end });
   }
   return h;
 };
@@ -131,39 +153,31 @@ const dead = (form: number): Habit => {
   h.tips = [];
   return h;
 };
-/** Which quarter of the picture its leaves are in. */
-const CARD = { oak: [0, 0.5], birch: [0.5, 0.5], hazel: [0, 0], dead: [0, 0], bramble: [0.5, 0] } as const;
 /** Leaves, as cards that each have a bough's end on them. They are lit like the outside of the whole crown. */
-const cards = (s: Shape, rng: Rng, at: V3, way: V3, size: number, [cu, cv]: readonly [number, number], middle: V3, wide: number, high: number): void => {
+const cards = (s: Shape, rng: Rng, at: V3, way: V3, size: number, middle: V3, wide: number, high: number): void => {
   const out = [(at[0] - middle[0]) / wide, (at[1] - middle[1]) / high, (at[2] - middle[2]) / wide] as const, deep = Math.min(1, Math.hypot(...out)), n = unit([out[0], out[1] * 0.7 + 0.55, out[2]]);
   const up = unit([n[0] + (rng() - 0.5) * 1.6, n[1] + (rng() - 0.5) * 1.2 + 0.3, n[2] + (rng() - 0.5) * 1.6]), a = unit(cross(up, unit(add(way, [rng() - 0.5, 0, rng() - 0.5])))), b = cross(up, a), half = size / 2, o = s.count, turn = rng() < 0.5 ? 1 : -1;
   const shade = (0.3 + 0.7 * deep ** 1.6) * (0.62 + 0.38 * Math.max(0, Math.min(1, out[1] * 0.5 + 0.5)));
-  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) s.put(add(add(at, a, x * half), b, y * half), unit(add(n, add([0, 0, 0], a, x * 0.35))), cu + 0.25 + 0.245 * x * turn, cv + 0.25 + 0.245 * y, shade);
+  for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) s.put(add(add(at, a, x * half), b, y * half), unit(add(n, add([0, 0, 0], a, x * 0.35))), 0.5 + 0.49 * x * turn, 0.5 + 0.49 * y, shade);
   s.quad(o, o + 1, o + 2, o + 3);
 };
 const habits = new Map<string, Habit>();
-const LEAF: Partial<Record<Kind, readonly (readonly [each: number, size: number])[]>> = { oak: [[2, 1.5], [0.7, 2.5], [0.17, 4.6]], birch: [[2, 0.95], [0.8, 1.45], [0.26, 2.6]], hazel: [[2, 0.95], [0.8, 1.45], [0.25, 2.4]] };
 const branching = (kind: 'oak' | 'birch' | 'hazel' | 'dead', form: number, detail: Detail): Grown => {
   const key = kind + form, h = habits.get(key) ?? (kind === 'oak' ? oak(form) : kind === 'birch' ? birch(form) : kind === 'hazel' ? hazel() : dead(form)), s = new Shape(), rng = createRng(h.seed * 31 + 5), big = kind === 'oak' ? 1 : 0;
   habits.set(key, h);
+  const starts = new Set(h.limbs.map((l) => l.line[0]!));
   for (const l of h.limbs) {
-    const sides = [[big ? 16 : 10, 7, 5, 3], [big ? 9 : 6, 5, 3, 0], [big ? 6 : 4, big ? 3 : 0, 0, 0]][detail]![Math.min(3, l.level)]!;
+    const sides = [[big ? 24 : 12, big ? 10 : 7, 5, 3], [big ? 9 : 6, 5, 3, 3], [big ? 6 : 4, big ? 3 : 0, 0, 0]][detail]![Math.min(3, l.level)]!;
     if (!sides || (detail > 0 && l.line[0]![1] < 0.5 && l.level > 0 && kind === 'oak')) continue;
     const few = detail === 2 && l.line.length > 4, line = few ? l.line.filter((_, k) => k % 3 === 0 || k === l.line.length - 1) : l.line, r = few ? l.r.filter((_, k) => k % 3 === 0 || k === l.r.length - 1) : l.r, foot = kind === 'oak' ? 0.55 : 0.4, a = rng() * 6, c = rng() * 6;
-    if (l.level > 0) tube(s, line, r, sides, () => 1, () => 0.75);
+    if (l.level > 0) arm(s, l, starts, line, r, sides, () => 1, 0.75);
     else tube(s, line, r, sides, (t, k) => { const y = line[k]![1], low = Math.exp(-Math.max(0, y) * 1.7); return 1 + foot * low * (1 + 0.45 * Math.cos(t * 5 + a)) + (big && detail < 2 ? 0.07 * Math.sin(3 * t + c + y * 0.9) + 0.06 * Math.sin(5 * t - y * 1.7 + a) + 0.09 * Math.max(0, Math.sin(t * 2 + y * 2.3 + c)) ** 4 : 0); });
   }
-  const leaf = LEAF[kind];
-  if (!leaf) return { trunk: s.done(), crown: null };
-  const [each, size] = leaf[detail]!, crown = new Shape(), quarter = CARD[kind];
-  for (const { at, way } of h.tips) for (let k = 0; k < each; k++) {
-    if (each < 1 && rng() > each) continue;
-    cards(crown, rng, add(at, [(rng() - 0.5) * size, (rng() - 0.5) * size * 0.6 - (kind === 'birch' ? 0.25 : 0), (rng() - 0.5) * size], 0.7), way, size * range(rng, 0.8, 1.2), quarter, h.middle, h.wide, h.high);
-  }
-  return { trunk: s.done(), crown: crown.done() };
+  if (kind !== 'dead' && !detail) twigs(s, rng, h, 2, kind === 'oak' ? 1.1 : 0.7, kind === 'oak' ? 0.022 : 0.011);
+  return { trunk: s.done(), crown: null };
 };
 /** The oldest of them, with room inside for one. The hollow looks along x. */
-export const elder = (): Grown => {
+export const elder = (): BufferGeometry => {
   const s = new Shape(), rng = createRng(911), h: Habit = { seed: 9, middle: [0, 13, 0], wide: 14, high: 8.5, limbs: [], tips: [] }, line: V3[] = [], r: number[] = [], ys = [-0.4, 0, 0.3, 0.7, 1.1, 1.5, 1.9, 2.2, 2.45, 2.7, 3.2, 4, 5, 6, 6.8];
   for (const y of ys) { line.push([0.12 * Math.sin(y * 0.6), y, 0.18 * Math.sin(y * 0.45 + 1)]); r.push(2.15 - 0.1 * y + 0.9 * Math.exp(-Math.max(0, y) * 1.5) + (y > 5.5 ? 0.25 : 0)); }
   const inside = (t: number, y: number): number => { const a = Math.abs(Math.atan2(Math.sin(t), Math.cos(t))), arch = 0.47 * Math.sqrt(Math.max(0, 1 - (Math.max(0, y) / 2.6) ** 3)); return arch > 0.05 ? 1 - Math.min(1, Math.max(0, (a - arch) / 0.09)) : 0; };
@@ -177,10 +191,10 @@ export const elder = (): Grown => {
     fork(rng, h, l, 4.6, 3, 0.8, 0.04, 3);
   }
   for (let k = 0; k < 9; k++) { const a = 0.75 + (k / 9) * 5.2; h.limbs.push({ ...bent(rng, [Math.cos(a) * 1.7, 0.35, Math.sin(a) * 1.7], [Math.cos(a), -0.12, Math.sin(a)], range(rng, 3.2, 5.6), 0.5, 0.09, 6, 0.6, -0.045), level: 1 }); }
-  for (const l of h.limbs) tube(b, l.line, l.r, [16, 11, 6, 4][l.level]!, (t, k) => 1 + 0.08 * Math.sin(3 * t + k), () => 0.8);
-  const crown = new Shape();
-  for (const { at, way } of h.tips) for (let k = 0; k < 3; k++) cards(crown, rng, add(at, [(rng() - 0.5) * 2, (rng() - 0.5) * 1.3, (rng() - 0.5) * 2], 0.8), way, range(rng, 1.5, 2.3), CARD.oak, h.middle, h.wide, h.high);
-  return { trunk: joined([trunk_, b.done()]), crown: crown.done() };
+  const starts = new Set(h.limbs.map((l) => l.line[0]!));
+  for (const l of h.limbs) arm(b, l, starts, l.line, l.r, [16, 11, 6, 4][l.level]!, (t, k) => 1 + 0.08 * Math.sin(3 * t + k), 0.8);
+  twigs(b, rng, h, 3, 1.3, 0.025);
+  return joined([trunk_, b.done()]);
 };
 /** Several of them as one. */
 const joined = (all: BufferGeometry[]): BufferGeometry => {
@@ -191,7 +205,7 @@ const joined = (all: BufferGeometry[]): BufferGeometry => {
   g.setIndex(index);
   return g;
 };
-export { cards, CARD, bent, joined };
+export { bent, joined };
 
 
 // ------------------------------------------------------------------ those that have needles
@@ -228,20 +242,21 @@ const stubs = (s: Shape, seed: number, bend: (y: number) => [number, number], co
   }
 };
 const boughs = (seed: number, whorls: number, each: number, wide: number, bent: number): BufferGeometry => {
-  const s = new Shape(), rng = createRng(seed + 9);
+  // Near by they hang to both sides of their middle, so that from no side are they flat.
+  const s = new Shape(), rng = createRng(seed + 9), over = bent > 1 ? [-1, 0, 1] : [-1, 1], n = over.length;
   for (let w = 0; w < whorls; w++) {
     const k = w / (whorls - 1), y0 = CROWN + (TALL - CROWN + 0.2) * k;
     for (let b = 0; b < each; b++) {
       const t = ((b + 0.5 * (w % 2) + 0.35 * (rng() - 0.5)) / each) * 6.283, long = (2.7 * (1 - k) ** 0.62 * Math.min(1, 0.62 + k * 2.6) + 0.55) * range(rng, 0.82, 1.12), rise = range(rng, -0.12, 0.2) + 0.55 * k, half = long * wide * 0.5, tip = range(rng, -0.6, 0.6), y = y0 + range(rng, -0.22, 0.22), o = s.count, c = Math.cos(t), d = Math.sin(t);
       for (let i = 0; i <= bent; i++) {
         const u = i / bent, out = long * u, h = y + rise * out - 0.1 * out * out * (1 - k * 0.6);
-        for (const e of [-1, 1]) {
+        for (const e of over) {
           const flat = Math.cos(tip) * half * e, lean = Math.sin(tip) * half * e;
-          s.p.push(c * out - d * flat, h + lean - 0.12 * half, d * out + c * flat);
+          s.p.push(c * out - d * flat, h + lean - (n > 2 ? 0.5 * Math.abs(e) - 0.12 : 0.12) * half, d * out + c * flat);
           // Lit like the outside of the whole crown, not like a card.
           const nx = c * (0.3 + 0.6 * u) - d * 0.3 * e, nz = d * (0.3 + 0.6 * u) + c * 0.3 * e, l = Math.hypot(nx, 0.75, nz); s.n.push(nx / l, 0.75 / l, nz / l); s.uv.push(u, 0.5 + 0.47 * e); s.s.push((0.2 + 0.75 * Math.min(1, Math.max(0, u * 1.1 - 0.1))) * (0.55 + 0.45 * Math.min(1, Math.max(0, (h - 7) / 6))));
         }
-        if (i) { const q = o + i * 2; s.i.push(q - 2, q, q - 1, q - 1, q, q + 1); }
+        if (i) for (let j = 0; j < n - 1; j++) { const q = o + i * n + j; s.i.push(q - n, q, q - n + 1, q - n + 1, q, q + 1); }
       }
     }
   }
@@ -249,11 +264,11 @@ const boughs = (seed: number, whorls: number, each: number, wide: number, bent: 
 };
 /** A young one, or one with room: green down to the ground. */
 const fir = (detail: Detail): Grown => {
-  const s = new Shape(), c = new Shape(), rng = createRng(501), tall = 9.5, [whorls, each, bends] = ([[17, 7, 2], [10, 5, 1], [6, 4, 1]] as const)[detail];
+  const s = new Shape(), c = new Shape(), rng = createRng(501), tall = 9.5, [whorls, each, bends] = ([[17, 7, 3], [10, 5, 1], [6, 4, 1]] as const)[detail], over = detail ? [-1, 1] : [-1, 0, 1], n = over.length;
   tube(s, [[0, -0.2, 0], [0.03, tall * 0.4, 0], [0, tall, 0]], [0.17, 0.1, 0.012], detail ? 4 : 7);
   for (let w = 0; w < whorls; w++) for (let b = 0; b < each; b++) {
-    const k = w / (whorls - 1), t = ((b + 0.5 * (w % 2) + 0.4 * (rng() - 0.5)) / each) * 6.283, long = (2.5 * (1 - k) ** 0.85 + 0.35) * range(rng, 0.85, 1.12), half = long * (detail === 2 ? 0.55 : 0.34), y = 0.45 + (tall - 0.5) * k, x = Math.cos(t), z = Math.sin(t), o = c.count, drop = 0.42 - 0.6 * k;
-    for (let i = 0; i <= bends; i++) { const u = i / bends, out = long * u; for (const e of [-1, 1]) c.put([x * out - z * half * e, y - drop * out + 0.07 * out * out - 0.1 * half, z * out + x * half * e], unit([x * (0.35 + u * 0.6) - z * 0.25 * e, 0.75, z * (0.35 + u * 0.6) + x * 0.25 * e]), u, 0.5 + 0.47 * e, (0.22 + 0.73 * u) * (0.55 + 0.45 * k)); if (i) c.quad(o + i * 2 - 2, o + i * 2, o + i * 2 + 1, o + i * 2 - 1); }
+    const k = w / (whorls - 1), t = ((b + 0.5 * (w % 2) + 0.4 * (rng() - 0.5)) / each) * 6.283, long = (2.5 * (1 - k) ** 0.85 + 0.35) * range(rng, 0.85, 1.12), half = long * (detail === 2 ? 0.55 : 0.34), y = 0.45 + (tall - 0.5) * k, x = Math.cos(t), z = Math.sin(t), o = c.count, drop = 0.42 - 0.6 * k, roll = detail ? 0 : range(rng, -0.35, 0.35);
+    for (let i = 0; i <= bends; i++) { const u = i / bends, out = long * u; for (const e of over) c.put([x * out - z * half * e, y - drop * out + 0.07 * out * out + (roll * e - (n > 2 ? 0.55 * Math.abs(e) - 0.12 : 0.1)) * half, z * out + x * half * e], unit([x * (0.35 + u * 0.6) - z * 0.25 * e, 0.75, z * (0.35 + u * 0.6) + x * 0.25 * e]), u, 0.5 + 0.47 * e, (0.22 + 0.73 * u) * (0.55 + 0.45 * k)); if (i) for (let j = 0; j < n - 1; j++) { const q = o + i * n + j; c.quad(q - n, q, q + 1, q - n + 1); } }
   }
   return { trunk: s.done(), crown: c.done() };
 };
@@ -280,23 +295,21 @@ export const fern = (): BufferGeometry => {
   }
   return s.done();
 };
-/** Pictures standing up across each other. `quarter` of the sheet, how wide and how high. */
-const tuft = ([cu, cv]: readonly [number, number], wide: number, high: number, planes: number, seed: number): BufferGeometry => {
+/** Pictures standing up across each other: which half of the sheet, how wide and how high. */
+const tuft = (half: 0 | 0.5, wide: number, high: number, planes: number, seed: number): BufferGeometry => {
   const s = new Shape(), rng = createRng(seed);
   for (let k = 0; k < planes; k++) {
     const a = ((k + rng() * 0.5) / planes) * Math.PI, c = Math.cos(a) * wide * 0.5, d = Math.sin(a) * wide * 0.5, x = (rng() - 0.5) * wide * 0.3, z = (rng() - 0.5) * wide * 0.3, o = s.count, lean = (rng() - 0.5) * 0.3;
-    for (const [e, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) s.put([x + c * e - d * lean * y, y * high - 0.03, z + d * e + c * lean * y], unit([-d * 0.3, 1, c * 0.3]), cu + 0.25 + 0.245 * e, cv + 0.004 + 0.49 * y, 0.45 + 0.55 * y);
+    for (const [e, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) s.put([x + c * e - d * lean * y, y * high - 0.03, z + d * e + c * lean * y], unit([-d * 0.3, 1, c * 0.3]), half + 0.25 + 0.245 * e, 0.004 + 0.99 * y, 0.45 + 0.55 * y);
     s.quad(o, o + 1, o + 2, o + 3);
   }
   return s.done();
 };
-export const grass = (): BufferGeometry => tuft([0, 0.5], 0.95, 0.6, 3, 3);
-export const anemones = (): BufferGeometry => tuft([0.5, 0.5], 0.4, 0.34, 3, 5);
-export const foxglove = (): BufferGeometry => tuft([0, 0], 1.05, 1.3, 2, 7);
-export const reeds = (): BufferGeometry => tuft([0.5, 0], 1.3, 1.9, 3, 9);
+export const grass = (): BufferGeometry => tuft(0, 0.95, 0.6, 3, 3);
+export const reeds = (): BufferGeometry => tuft(0.5, 1.3, 1.9, 3, 9);
 export const bramble = (): BufferGeometry => {
   const s = new Shape(), rng = createRng(83);
-  for (let k = 0; k < 20; k++) { const a = rng() * 6.283, d = 0.95 * rng() ** 0.6, y = 0.12 + 0.75 * rng() * (1 - d * 0.55); cards(s, rng, [Math.cos(a) * d, y, Math.sin(a) * d], [Math.cos(a), 0.3, Math.sin(a)], range(rng, 0.65, 0.95), CARD.bramble, [0, 0.1, 0], 1.25, 1); }
+  for (let k = 0; k < 20; k++) { const a = rng() * 6.283, d = 0.95 * rng() ** 0.6, y = 0.12 + 0.75 * rng() * (1 - d * 0.55); cards(s, rng, [Math.cos(a) * d, y, Math.sin(a) * d], [Math.cos(a), 0.3, Math.sin(a)], range(rng, 0.65, 0.95), [0, 0.1, 0], 1.25, 1); }
   return s.done();
 };
 
@@ -314,11 +327,11 @@ export const rock = (s: Shape, at: V3, size: V3, seed: number, around = 12, tone
     pts.push([at[0] + d[0] * far * size[0], at[1] + d[1] * far * size[1], at[2] + d[2] * far * size[2]]);
   }
   const w = around + 1, P = (i: number, j: number): V3 => pts[Math.min(up, Math.max(0, j)) * w + ((i + around) % around)]!;
-  for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) { const n = j === 0 ? ([0, 1, 0] as V3) : unit(cross(add(P(i, j + 1), P(i, j - 1), -1), add(P(i + 1, j), P(i - 1, j), -1))), p = pts[j * w + i]!; s.put(p, n, i / around, j / up, 0.55 + 0.45 * Math.min(1, Math.max(0, (p[1] - at[1] + 0.15 * size[1]) / size[1] / 0.5))); }
+  for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) { const n = j === 0 ? ([0, 1, 0] as V3) : unit(cross(add(P(i + 1, j), P(i - 1, j), -1), add(P(i, j + 1), P(i, j - 1), -1))), p = pts[j * w + i]!; s.put(p, n, i / around, j / up, 0.55 + 0.45 * Math.min(1, Math.max(0, (p[1] - at[1] + 0.15 * size[1]) / size[1] / 0.5))); }
   for (let j = 0; j < up; j++) for (let i = 0; i < around; i++) { const o = from + j * w + i; s.quad(o, o + 1, o + w + 1, o + w); }
   s.paint(from, tone * 0.62, tone * 0.6, tone * 0.55, 1);
 };
-export const stone = (seed: number): BufferGeometry => { const s = new Shape(); rock(s, [0, 0, 0], [0.5, 0.36, 0.42], seed, 9); return s.done(); };
+export const stone = (seed: number): BufferGeometry => { const s = new Shape(); rock(s, [0, 0, 0], [0.5, 0.36, 0.42], seed, 16); return s.done(); };
 /** The sawn or broken end of something, with its rings. */
 export const cut = (s: Shape, at: V3, way: V3, r: number, sides: number, lump: (t: number) => number = () => 1): void => {
   const from = s.count, a = unit(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(way, a), rings = 5;

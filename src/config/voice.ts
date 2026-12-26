@@ -3,8 +3,10 @@ import type { StringId } from './strings.ts';
 /**
  * What the player's own character says aloud, always in English, and its caption. Only questions and
  * what anybody would see: nothing here knows more than the player does. The lines with `him` are said
- * by the one in the bathroom, who explains nothing either.
+ * by somebody else: the one in the bathroom, or the one in the wood, which says what it has seen and never
+ * who. `near`: from how far off it is heard as if it were beside them.
  */
+export interface Line { file: string; caption: StringId; him?: true; near?: number }
 export const LINES = {
   where: { file: 'voice/where.mp3', caption: 'sayWhere' },
   remember: { file: 'voice/remember.mp3', caption: 'sayRemember' },
@@ -29,7 +31,24 @@ export const LINES = {
   done: { file: 'voice/gift_done.mp3', caption: 'sayDone' },
   give: { file: 'voice/gift_give.mp3', caption: 'sayGive', him: true },
   wake: { file: 'voice/gift_wake.mp3', caption: 'sayWake', him: true },
-} as const satisfies Record<string, { file: string; caption: StringId; him?: true }>;
+  sunOh: { file: 'voice/sun_oh.mp3', caption: 'saySunOh', him: true, near: 8 },
+  sunDrew: { file: 'voice/sun_drew.mp3', caption: 'saySunDrew', him: true, near: 8 },
+  sunGoing: { file: 'voice/sun_going.mp3', caption: 'saySunGoing', him: true, near: 8 },
+  sunCatch: { file: 'voice/sun_catch.mp3', caption: 'saySunCatch', him: true, near: 8 },
+  sunBack: { file: 'voice/sun_back.mp3', caption: 'saySunBack', him: true, near: 8 },
+  sunThree: { file: 'voice/sun_three.mp3', caption: 'saySunThree', him: true, near: 8 },
+  sunTold: { file: 'voice/sun_told.mp3', caption: 'saySunTold', him: true, near: 8 },
+  sunName: { file: 'voice/sun_name.mp3', caption: 'saySunName', him: true, near: 8 },
+  sunAgain: { file: 'voice/sun_again.mp3', caption: 'saySunAgain', him: true, near: 8 },
+  sunWindow: { file: 'voice/sun_window.mp3', caption: 'saySunWindow', him: true, near: 8 },
+  sunMyself: { file: 'voice/sun_myself.mp3', caption: 'saySunMyself', him: true, near: 8 },
+  sunSmile: { file: 'voice/sun_smile.mp3', caption: 'saySunSmile', him: true, near: 8 },
+  sunQuiet: { file: 'voice/sun_quiet.mp3', caption: 'saySunQuiet', him: true, near: 8 },
+  sunOnly: { file: 'voice/sun_only.mp3', caption: 'saySunOnly', him: true, near: 8 },
+  sunWhat: { file: 'voice/sun_what.mp3', caption: 'saySunWhat' },
+  sunThem: { file: 'voice/sun_them.mp3', caption: 'saySunThem' },
+  sunWho: { file: 'voice/sun_who.mp3', caption: 'saySunWho' },
+} as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
 
 export const VOICE = {

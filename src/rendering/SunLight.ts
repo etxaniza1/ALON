@@ -3,7 +3,7 @@ import { VOID_LAYER } from './layers.ts';
 import { lerp } from '../core/math.ts';
 import { NIGHT, SUN_DIRECTION } from './shared.ts';
 
-const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(1, 0.9, 0.72), sky: new Color(0.62, 0.78, 1), ground: new Color(0.36, 0.33, 0.26) };
+const PLAIN = { sun: new Color(1, 0.955, 0.86), sky: new Color(0.55, 0.75, 1), ground: new Color(0.32, 0.5, 0.16) }, WOOD = { sun: new Color(0.9, 0.93, 1), sky: new Color(0.85, 0.9, 0.95), ground: new Color(0.35, 0.33, 0.3) };
 
 /** Sun and sky light, with one shadow map that travels with the player. */
 export class SunLight {
@@ -46,13 +46,13 @@ export class SunLight {
     this.right.set(0, 1, 0).cross(from).normalize();
     this.up.crossVectors(from, this.right);
   }
-  /** In the wood: from somebody, who may have more or less of it to give. Null for the light of day. */
-  carried(from: Vector3 | null, strength = 1): void {
+  /** In the wood: from somebody, who may have more or less of it to give; `air`, how much of it the sky gives back. Null for the light of day. */
+  carried(from: Vector3 | null, strength = 1, air = 1): void {
     const c = from ? WOOD : PLAIN;
     this.aim(from ?? SUN_DIRECTION);
     this.sun.color.copy(c.sun); this.sky.color.copy(c.sky); this.sky.groundColor.copy(c.ground);
-    this.strong = 4.6 * strength;
-    this.broad = from ? 1.55 + 0.35 * strength : 2.1;
+    this.strong = (from ? 2.3 : 4.6) * strength;
+    this.broad = from ? (1.95 + 0.42 * strength) * air : 2.1;
     this.shine();
   }
   /** 1 with nothing in the sky. There is always just enough to tell the ground from it. */
