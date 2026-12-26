@@ -12,6 +12,7 @@ import { getUp, lidsAt } from '../player/Opening.ts';
 import type { CameraRig } from '../player/CameraRig.ts';
 import type { PlayerController } from '../player/PlayerController.ts';
 import type { Renderer } from '../rendering/Renderer.ts';
+import type { Power } from '../power/Power.ts';
 import type { Toolbox } from '../tools/Toolbox.ts';
 import type { Speech } from '../voice/Speech.ts';
 import { HOUSE, MIRROR } from '../world/hills/houseSite.ts';
@@ -19,7 +20,7 @@ import { SITE } from '../world/hills/site.ts';
 import type { Zone } from '../world/Zone.ts';
 import { Card, Ink } from './Card.ts';
 
-export interface GiftServices { scene: Scene; renderer: Renderer; audio: AudioEngine; ambience: Ambience; speech: Speech; rig: CameraRig; player: PlayerController; tools: Toolbox; zone(): Zone; lids(open: number): void; done(): void }
+export interface GiftServices { scene: Scene; renderer: Renderer; audio: AudioEngine; ambience: Ambience; speech: Speech; rig: CameraRig; player: PlayerController; tools: Toolbox; power: Power; zone(): Zone; lids(open: number): void; done(): void }
 
 /** Something heavy that is swung round: it starts at once, goes a little past, and settles. */
 const swing = (t: number): number => { const { fast, damp: d } = G.swing, w = fast * Math.sqrt(1 - d * d); return t <= 0 ? 0 : 1 - Math.exp(-d * fast * t) * (Math.cos(w * t) + ((d * fast) / w) * Math.sin(w * t)); };
@@ -35,7 +36,7 @@ type Sound = 'bell' | 'breath' | 'cloth' | 'splinter' | 'paper' | 'intake' | 'kn
  * The first time he is seen, back to one glass and with the other in the hand. It takes over for two
  * minutes: he is in the mirror, he is nowhere, and he leaps out of the glass at them. Then there is
  * nothing but the two of them. They talk, he shows a card, and it leaves the player with a mark on
- * one hand and another mirror. They wake up on the floor of the bathroom, and it has got dark.
+ * one hand and what goes with it. They wake up on the floor of the bathroom, and it has got dark.
  */
 export class Gift {
   /** Seconds into it, or -1. */
@@ -102,8 +103,9 @@ export class Gift {
     player.yaw = W.yaw;
     rig.face(W.yaw, W.keys.at(-1)![2]);
     this.stop();
-    tools.change(true);
     tools.mirror.lift(false);
+    // It has done what it was for, and goes into the pocket.
+    tools.hold(null);
     this.s.done();
   }
 
@@ -124,7 +126,8 @@ export class Gift {
     jester.act('still', 'knowing');
     this.body.calm();
     jester.play('Reposo');
-    tools.pose.k = tools.pose.spin = tools.pose.near = tools.pose.round = tools.bare = 0;
+    tools.pose.k = tools.pose.near = tools.pose.round = tools.bare = 0;
+    this.s.power.drop();
     tools.mirror.reveal(false);
     tools.mirror.attend(false);
     speech.him.at = null;
@@ -159,11 +162,11 @@ export class Gift {
     // And for whatever there was, and is no longer.
     const lost = still ? 0 : 0.3 * Math.sin((t - G.astray[1]) * 2.1) * smoothstep(G.astray[1], G.astray[1] + 0.3, t) * (1 - smoothstep(G.hush - 0.1, G.hush + 0.1, t));
     const round = start + turned(G.back) + swung(G.round) + turned(G.astray) + swung(G.heard);
-    const breath = still ? 0 : Math.sin(t * 1.4) * 0.004, looks = 1 - smoothstep(...G.up, t) + smoothstep(...G.again, t), real = smoothstep(G.heard + 0.05, G.heard + 0.7, t) * looks;
+    const breath = still ? 0 : Math.sin(t * 1.4) * 0.004, real = smoothstep(G.heard + 0.05, G.heard + 0.7, t);
     rig.yaw = this.from.yaw + this.toBack * start + round * Math.PI + looking + lost;
     rig.pitch = lerp(this.from.pitch, 0, start) + breath;
 
-    const closer = smoothstep(...G.nearer[0], t) - smoothstep(...G.nearer[1], t), last = Number(t >= G.up[1]);
+    const closer = smoothstep(...G.nearer[0], t) - smoothstep(...G.nearer[1], t), last = smoothstep(...G.comes, t);
     him.set(MIRROR.x + G.beside * (t < G.leap[1] ? 1 : 0.4), player.feet.y, MIRROR.z + G.stand - G.behind + G.hang * (1 - smoothstep(G.over[0], G.over[1] + 1, t)) * Number(t > G.leap[1]) + 0.22 * closer + G.last * last);
     if (real > 0) {
       const { position: eye } = this.s.renderer.camera, puff = smoothstep(...G.blow, t) - smoothstep(...G.blown, t), showing = smoothstep(G.hand[0], G.hand[1], t) * 0.45 + smoothstep(...G.gaze, t) * 0.5 - smoothstep(...G.blink, t) * 0.95 - 0.42 * puff;
@@ -192,27 +195,19 @@ export class Gift {
     if (this.at(G.bare[0], before)) { own('cloth', 0.35, 1.2); own('intake', 0.3, 1.15); }
     if (this.at(G.mark[0] + 0.4, before)) own('breath', 0.4, 1.1);
     if (this.at(G.lowered[0], before)) own('cloth', 0.25);
-    if (this.at(G.up[0], before)) { mirror.lift(true); mirror.reveal(false); own('cloth', 0.35); }
     this.aside = still ? 0 : G.head * (smoothstep(...G.aside, t) - smoothstep(G.drop, G.round + 0.15, t));
 
     this.feel(t, dt);
     this.perform(t, before, dt);
     this.deal(t, before);
     this.hold(t);
-    const { spade, tattoo } = this.body.ink;
-    spade.value = clamp01((t - G.mark[0]) / (G.mark[1] - G.mark[0]));
+    const { mark, tattoo } = this.body.ink;
+    mark.value = clamp01((t - G.mark[0]) / (G.mark[1] - G.mark[0]));
     tattoo.value = clamp01((t - G.tattoo[0]) / (G.tattoo[1] - G.tattoo[0]));
     tools.bare = smoothstep(...G.bare, t) - smoothstep(...G.lowered, t);
     if (this.at(G.mark[0] - 0.1, before)) own('bell', 0.18, 0.6);
     if (this.at(G.tattoo[0] + 0.2, before)) own('bell', 0.14, 0.5);
 
-    // It goes round and round, and one of the times it is another.
-    const [from, to] = G.spin;
-    tools.pose.spin = still ? 0 : smoothstep(from, to, t) * G.shown.turns * Math.PI;
-    if (this.at(from, before)) own('splinter', 0.55);
-    if (this.at((from + to) / 2, before)) tools.change(true);
-    if (this.at(to - 0.4, before)) own('bell', 0.45, 1.15);
-    if (this.at(G.again[0], before)) own('cloth', 0.35);
     this.s.lids(1 - smoothstep(...G.cover, t));
   }
 
@@ -248,10 +243,10 @@ export class Gift {
 
   /** The mirror, when it is all there is to see: him in it, and itself. */
   private hold(t: number): void {
-    const { tools: { pose }, renderer } = this.s, { a, b } = this, wide = renderer.camera.aspect, { close, shown } = G, first = t < G.up[0], { at, turn } = first ? { at: [close.x, close.y, -Math.max(close.z, close.wide / wide)], turn: close.turn } : { at: [shown.at[0], shown.at[1], Math.min(shown.at[2], -0.24 / wide)], turn: shown.turn };
+    const { tools: { pose }, renderer } = this.s, { a, b } = this, wide = renderer.camera.aspect, { close } = G, { turn } = close;
     const drop = smoothstep(G.drop + 0.1, G.drop + 0.6, t);
     pose.k = Math.max(smoothstep(G.raise, G.raise + 0.6, t) * (1 - smoothstep(G.drop, G.drop + 0.3, t)), drop);
-    pose.at.copy(a.fromArray(at)).lerp(b.set(...G.down), drop - smoothstep(...G.up, t) + smoothstep(...G.again, t));
+    pose.at.copy(a.set(close.x, close.y, -Math.max(close.z, close.wide / wide))).lerp(b.set(...G.down), drop);
     // On an upright phone it is near enough, and he would be out at the side.
     pose.near = G.nears * smoothstep(0.8, 1.3, wide) * smoothstep(0, 0.6, t) * (1 - smoothstep(G.lower, G.lower + 0.4, t));
     pose.turn.set(turn[0], turn[1], turn[2]);
@@ -265,11 +260,13 @@ export class Gift {
       this.jester.appear(false);
       this.card.reset();
       this.body.calm();
-      this.body.ink.spade.value = this.body.ink.tattoo.value = 1;
+      this.body.ink.mark.value = this.body.ink.tattoo.value = 1;
       this.aside = 0;
       rig.zoom = null;
-      tools.pose.k = tools.pose.spin = 0;
+      tools.pose.k = 0;
+      this.s.power.drop();
       tools.mirror.lift(false);
+      tools.hold(null);
       player.teleport(W.at.x, FLOOR, W.at.z);
       player.yaw = W.yaw;
       rig.face(W.yaw, 0);
@@ -342,13 +339,13 @@ export class Gift {
     // He does not smile and speak at once.
     const talks = speech.his.some((v) => v > 0);
     acting.speaks = damp(acting.speaks, talks ? 1 : 0, talks ? 14 : 4, dt);
-    acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t));
+    acting.reach = smoothstep(...G.hand, t) * (1 - smoothstep(...G.letGo, t)) + smoothstep(...G.toss.hand, t) * (1 - smoothstep(...G.toss.down, t));
     acting.curl = lerp(0.1, 0.04, smoothstep(G.turned[0] - 0.3, G.turned[0] + 0.2, t));
     this.a.copy(eye).sub(this.heldAt()).setY(0).normalize();
     acting.palm.copy(this.a);
     // It lies along his fingers, with his thumb over a corner of it.
     acting.points.copy(UP).multiplyScalar(0.96).addScaledVector(this.a, 0.22).normalize();
-    acting.hand.copy(this.held).addScaledVector(acting.points, -0.18).addScaledVector(this.a, -0.075);
+    acting.hand.copy(this.held).addScaledVector(acting.points, -0.18).addScaledVector(this.a, this.flick(t) - 0.075);
     jester.live(dt);
   }
 
@@ -373,9 +370,47 @@ export class Gift {
   /** Where the middle of the card is. */
   private heldAt(): Vector3 { return this.held.copy(this.him).add(this.off.set(-G.held[0], G.held[1], G.held[2])); }
 
-  /** A heart, the other way up, black, on a foot, off the paper, and into the hand. */
+  /** How far towards them his hand is, from where it holds the card: back, and forward with it; and back again with what comes. */
+  private flick(t: number): number {
+    const { thrown: T, back } = G.toss, { draw, flick } = G.meet, bump = (from: number, to: number): number => Math.sin(Math.PI * clamp01((t - from) / (to - from)));
+    return -draw * bump(T - 0.55, T + 0.05) + flick * bump(T - 0.1, T + 0.42) - draw * bump(back - 0.03, back + 0.4);
+  }
+
+  /** One more, thrown at them. They have what it takes to give it back. */
+  private toss(t: number, before: number): void {
+    const { card, own, a, b } = this, { power, renderer: { camera: { position: eye } }, rig } = this.s, { group } = card, S = G.toss, still = comfort.stillCamera;
+    if (this.at(S.up, before)) power.raise(true);
+    if (this.at(S.meets, before)) power.meet();
+    if (this.at(S.fold, before)) power.fold();
+    if (this.at(S.shown[0], before)) { card.reset(); own('paper', 0.4, 1.35); }
+    if (this.at(S.thrown, before)) { own('cloth', 0.45, 1.5); own('paper', 0.4, 1.8); }
+    if (this.at(S.back, before)) { own('paper', 0.45, 0.95); own('bell', 0.3, 1.1); }
+    if (this.at(S.away[0], before)) own('paper', 0.3, 1.5);
+    group.visible = t >= S.shown[0] && t < S.away[1];
+    if (!group.visible) return;
+    const came = smoothstep(...S.shown, t), gone = smoothstep(...S.away, t), out = clamp01((t - S.thrown) / (S.meets - S.thrown)), home = clamp01((t - S.meets) / (S.back - S.meets)), fly = t < S.meets ? out ** 1.3 : 1 - home ** 0.8;
+    a.copy(this.heldAt());
+    a.addScaledVector(b.copy(eye).sub(a).setY(0).normalize(), this.flick(t));
+    // It comes round a little from the side, as a card does.
+    b.copy(eye).addScaledVector(rig.forward, G.meet.far);
+    group.position.copy(a).lerp(b, fly);
+    group.position.x -= 0.16 * Math.sin(Math.PI * fly) * (t < S.meets ? 1 : -0.6);
+    group.position.y += 0.05 * Math.sin(Math.PI * fly);
+    this.face.setFromRotationMatrix(group.matrix.lookAt(eye, group.position, UP));
+    const over = still ? 0 : (1 - came) * 3 + gone * 2 + out * 5 + home * 7;
+    // It went with one side to them, and comes back with the other.
+    group.quaternion.copy(this.face).multiply(this.q.setFromAxisAngle(Z, Math.PI + 1.15 * Math.sin(Math.PI * fly))).multiply(this.q.setFromAxisAngle(Y, over * Math.PI + (still && home > 0 ? Math.PI : 0) + 0.06 * Math.sin(t * 1.1)));
+    group.scale.setScalar(lerp(0.4, 1, smoothstep(0, 0.35, came)) * (1 - gone));
+    group.updateMatrixWorld(true);
+    card.ink.value = 1;
+    card.bend.value = 0.35 * (1 - came) + 0.16 + 0.25 * Math.sin(Math.PI * fly);
+    card.light.value.setScalar(0.95);
+  }
+
+  /** A heart, the other way up, black, with horns and bells, off the paper, and into the hand. */
   private deal(t: number, before: number): void {
     const { card, ink, own } = this, { tools } = this.s, { group } = card, eye = this.s.renderer.camera.position;
+    if (t >= G.toss.hand[0]) { this.toss(t, before); return; }
     group.visible = t >= G.card[0] && t < G.ash[1];
     if (!group.visible) { ink.mesh.visible = false; return; }
     const still = comfort.stillCamera, came = smoothstep(...G.card, t), over = smoothstep(...G.turned, t), idle = Math.sin(t * 1.7);

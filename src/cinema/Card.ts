@@ -1,15 +1,15 @@
 import { CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { clamp01, smoothstep, TAU } from '../core/math.ts';
 import { createRng, range } from '../core/rng.ts';
-import { SPADE } from '../rendering/spade.ts';
+import { CARD_BACK, CARD_HALF } from '../rendering/cardBack.ts';
+import { JOKER, joker } from '../rendering/joker.ts';
 import { VOID_LAYER } from '../rendering/layers.ts';
 import { createInkMaterial, NOISE } from './ink.ts';
 
-/** Half of a card's width and height, in metres. He has large hands. */
-const HALF = [0.052, 0.074] as const;
+const HALF = CARD_HALF;
 /** The figure in the middle: from its middle to its tip, in halves of the height. */
 const FIGURE = 0.46;
-/** What is printed whatever way up it is: the letter in two corners and the lines round the edge. */
+/** What is printed whatever way up it is: the lines round the edge, in green, and the letter in two corners, in red, which does not stay. */
 const print = (): CanvasTexture => {
   const w = 512, h = Math.round((w * HALF[1]) / HALF[0]), canvas = document.createElement('canvas');
   canvas.width = w;
@@ -17,11 +17,14 @@ const print = (): CanvasTexture => {
   const c = canvas.getContext('2d')!;
   c.fillStyle = '#000';
   c.fillRect(0, 0, w, h);
-  c.strokeStyle = c.fillStyle = '#fff';
+  // Where they cross, both.
+  c.globalCompositeOperation = 'lighter';
   for (const turn of [0, Math.PI]) {
     c.save();
     c.translate(w / 2, h / 2);
     c.rotate(turn);
+    c.fillStyle = '#f00';
+    c.strokeStyle = '#0f0';
     c.font = '700 74px Georgia, "Times New Roman", serif';
     c.textAlign = 'center';
     c.fillText('A', -w / 2 + 58, -h / 2 + 88);
@@ -44,8 +47,8 @@ const print = (): CanvasTexture => {
 };
 
 /**
- * A card of his. On it is a heart, and a heart the other way up is a spade that wants only its foot.
- * The red goes black, the foot runs down, and then the ink leaves the paper.
+ * A card of his. On it is a heart. The other way up its point is the middle of a cap: the red goes
+ * black, the rest of it grows two horns with their bells and a collar, and then the ink leaves the paper.
  */
 export class Card {
   readonly group = new Group();
@@ -72,12 +75,11 @@ export class Card {
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uLight; uniform float uInk, uBlank, uAsh; uniform sampler2D uPrint; varying vec2 vP; varying vec3 vN, vV;
-        ${SPADE} ${NOISE}
-        const vec2 HALF_ = vec2(${(HALF[0] / HALF[1]).toFixed(4)}, 1.0);
+        ${JOKER} ${NOISE} ${CARD_BACK}
         float heart(vec2 p) { p = -p; p.x = abs(p.x); float a = clamp((p.y + 0.02) / 1.02, 0.0, 1.0); return min(min(length(p - vec2(0.36, -0.2)) - 0.38, length(p - vec2(0.0, 0.0)) - 0.12), max(p.y < -0.02 ? 1.0 : p.x - 0.7 * pow(1.0 - a, 1.25), p.y - 1.0)); }
         void main() {
-          vec2 p = vP, q = abs(p) - HALF_ + 0.09;
-          float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.09, w = fwidth(p.y) * 1.2, shape = 1.0 - smoothstep(-w, w * 0.3, edge);
+          vec2 p = vP;
+          float edge = cardEdge(p), w = fwidth(p.y) * 1.2, shape = 1.0 - smoothstep(-w, w * 0.3, edge);
           float n = cloud(p * 5.0 + 2.0);
           float burnt = uAsh * 1.35 - 0.15 - (n * 0.75 + 0.25 * (p.y * 0.5 + 0.5));
           if (shape <= 0.0 || burnt > 0.0) discard;
@@ -88,19 +90,19 @@ export class Card {
             // The black comes up from the point of the heart, like ink into paper.
             float rise = smoothstep(-0.12, 0.05, uInk * 2.6 - 1.05 - (p.y * 1.0 + 0.3 * (cloud(p * 7.0) - 0.5)) - 0.25);
             vec2 at = p / ${FIGURE.toFixed(3)};
-            float d = heart(at), foot = smoothstep(0.55, 1.0, uInk);
-            float stem = max(spade(-at), at.y - (0.18 + 0.8 * foot));
-            d = foot > 0.0 ? min(d, stem) : d;
-            // A drop at the end of what is running.
-            if (foot > 0.0 && foot < 1.0) d = min(d, length(at - vec2(0.0, 0.16 + 0.78 * foot)) - 0.09);
-            d += (cloud(at * 9.0) - 0.5) * 0.035 * smoothstep(0.0, 0.3, uInk) * (1.0 - 0.6 * foot);
+            float d = heart(at), grown = smoothstep(0.42, 1.0, uInk);
+            // It swells where the horns come out, and draws back into what it is going to be.
+            float run = sin(3.1416 * grown);
+            d = mix(d, joker(-at), grown) - 0.05 * run * cloud(at * 4.0 + vec2(0.0, uInk * 2.0));
+            d += (cloud(at * 9.0) - 0.5) * 0.035 * smoothstep(0.0, 0.3, uInk) * (1.0 - 0.75 * grown);
             // It leaves from the edges inwards, and in holes.
             d += uBlank * (1.5 + 0.9 * cloud(at * 3.0)) * step(0.001, uBlank);
             float body = 1.0 - smoothstep(-w * 2.0, w * 2.0, d);
-            // Two small ones, in the corners.
-            vec2 c = p * (p.y > 0.0 ? 1.0 : -1.0) - vec2(-HALF_.x + 0.158, HALF_.y - 0.345);
-            float small = mix(heart(c / 0.085), spade(c / 0.085), step(0.5, rise)), corner = 1.0 - smoothstep(-w * 9.0, w * 9.0, small);
-            float printed = max(texture2D(uPrint, p / HALF_ * 0.5 + 0.5).r, corner) * (1.0 - smoothstep(0.1, 0.9, uBlank * 1.6 - n * 0.6));
+            // Two small ones, in the corners, that follow. The letter goes.
+            float late = smoothstep(0.62, 0.92, uInk);
+            vec2 c = p * (p.y > 0.0 ? 1.0 : -1.0) - vec2(-CARD.x + 0.158, CARD.y - 0.345);
+            float small = mix(heart(c / 0.085), joker(c / 0.1), late), corner = 1.0 - smoothstep(-w * 9.0, w * 9.0, small);
+            float printed = max(dot(texture2D(uPrint, p / CARD * 0.5 + 0.5).rg, vec2(1.0 - smoothstep(0.2, 0.7, late + 0.4 * (n - 0.5)), 1.0)), corner) * (1.0 - smoothstep(0.1, 0.9, uBlank * 1.6 - n * 0.6));
             vec3 red = vec3(0.42, 0.012, 0.022) * (0.85 + 0.3 * cloud(p * 11.0)), black = vec3(0.006, 0.005, 0.009);
             vec3 dye = mix(red, black, rise);
             // Wet where it has just come.
@@ -108,17 +110,10 @@ export class Card {
             colour = mix(paper, paper * vec3(0.55, 0.42, 0.45), front * 0.35 * smoothstep(0.25, 0.0, d));
             colour = mix(colour, dye, max(printed * 0.93, body));
             // What the ink leaves behind is hardly a stain.
-            colour *= 1.0 - 0.1 * uBlank * (1.0 - smoothstep(0.0, 0.06, heart(at)));
+            colour *= 1.0 - 0.1 * uBlank * (1.0 - smoothstep(0.0, 0.06, joker(-at)));
             gloss = mix(0.05, 0.5, body * rise * smoothstep(0.0, 0.2, uInk));
           } else {
-            // Its back: his own lozenges.
-            vec2 z = p * vec2(5.2, 3.0); vec2 cell = vec2(z.x + z.y, z.x - z.y);
-            float dark = mod(floor(cell.x) + floor(cell.y), 2.0); vec2 f = abs(fract(cell) - 0.5);
-            float line = smoothstep(0.44, 0.47, max(f.x, f.y)), dot_ = 1.0 - smoothstep(0.05, 0.08, length(fract(cell) - 0.5));
-            colour = mix(vec3(0.02, 0.016, 0.026), vec3(0.3, 0.012, 0.02), dark);
-            colour = mix(colour, vec3(0.55, 0.36, 0.1), max(line, dot_));
-            colour = mix(colour, paper, smoothstep(-0.075, -0.068, edge));
-            colour = mix(colour, vec3(0.55, 0.36, 0.1), smoothstep(0.008, 0.004, abs(edge + 0.09)));
+            colour = cardBack(p, edge, paper);
           }
           vec3 lamp = normalize(vec3(-0.35, 0.85, 0.4));
           float lit = 0.62 + 0.22 * normal.y + 0.5 * max(0.0, dot(normal, lamp)) + 0.18 * max(0.0, dot(normal, view));
@@ -167,14 +162,11 @@ export class Ink {
     this.mesh.frustumCulled = false;
     this.mesh.layers.enable(VOID_LAYER);
     this.mesh.visible = false;
-    const rng = createRng(52), scale = FIGURE * HALF[1], inside = (x: number, y: number): boolean => {
-      const ax = Math.abs(x), leaf = y < -0.02 ? 1 : Math.max(ax - 0.7 * (1 - Math.min(1, (y + 0.02) / 1.02)) ** 1.25, y - 1);
-      return Math.min(Math.hypot(ax - 0.36, y + 0.2) - 0.36, leaf, Math.max(ax - 0.07 - 0.3 * clamp01((-0.45 - y) / 0.45) ** 2, y + 0.1, -0.9 - y)) < 0;
-    };
+    const rng = createRng(52), scale = FIGURE * HALF[1];
     while (this.drops.length < DROPS) {
-      const x = range(rng, -0.8, 0.8), y = range(rng, -0.95, 1);
-      if (!inside(x, y)) continue;
-      // The tip goes first and the foot last.
+      const x = range(rng, -1, 1), y = range(rng, -0.8, 1);
+      if (joker(x, y) > 0) continue;
+      // The top goes first and the collar last.
       this.drops.push({ at: new Vector3(x * scale, y * scale, 0), wait: 0.62 * (0.5 - y * 0.5) + 0.38 * rng(), size: range(rng, 0.0022, 0.0046), turn: rng() * TAU, wide: range(rng, 0.25, 1) });
     }
   }

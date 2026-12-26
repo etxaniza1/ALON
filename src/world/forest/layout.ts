@@ -1,5 +1,6 @@
 import { smoothstep } from '../../core/math.ts';
 import { AREAS, DOWN, LAB_Y } from '../lab/layout.ts';
+import { PASS } from '../passage.ts';
 
 /**
  * The plan of what is above the laboratory: two flights of stairs up into the open, and an old wood, of
@@ -54,6 +55,8 @@ export const PLACES = {
   hide: { x: -100, z: 6, r: 5, yaw: 2 },
   /** Something hot came down here, or got up. Everything lies away from the middle of it. */
   burnt: { x: -40, z: -108, r: 16, yaw: 0 },
+  /** A bank, and a way through under it for people on foot. Not from here. */
+  way: { x: 6, z: -111, r: 17, yaw: 0 },
 } as const;
 export type PlaceId = keyof typeof PLACES;
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];
@@ -61,6 +64,10 @@ export const placeX = (id: PlaceId): number => MOUTH.x + PLACES[id].x;
 export const placeZ = (id: PlaceId): number => MOUTH.z + PLACES[id].z;
 /** How far a point is from a place, the nearest there is of it. */
 export const fromPlace = (id: PlaceId, x: number, z: number): number => Math.hypot(nearest(placeX(id), x) - x, nearest(placeZ(id), z) - z);
+
+/** What is left of a road, out of the way under the bank and on towards where it burnt. */
+export const TRACK = { from: -16.5, to: -6.9, half: 1.9 } as const;
+export const onRoad = (x: number, z: number): boolean => { const u = x - nearest(placeX('way'), x), v = z - nearest(placeZ('way'), z) + PASS.off; return u > TRACK.from && u < TRACK.to && Math.abs(v) < TRACK.half; };
 
 /** How much is left of what a point was before it burnt: 0 to 1. */
 export const spared = (x: number, z: number): number => smoothstep(16, 42, fromPlace('burnt', x, z));
@@ -177,6 +184,7 @@ export const SOLID: Record<PlaceId, readonly (readonly [number, number, number])
   elder: [[0, 0, 2.7]], pond: [], dial: [[0, 0, 0.5]], fallen: [...[-8, -6.6, -5.2, -3.8, -2.4, -1, 0.4, 1.8, 3.2, 4.6, 6].map((x) => [x, 0, 1] as const), [7.6, 0, 1.9]],
   swing: [[0, 0, 0.75]], stumps: [], boulders: [[0, 0, 2.6], [3.6, 1.2, 1.7], [-2.6, 2.9, 1.5], [1.2, -3.4, 1.3]], hide: [[0, 0, 1]],
   burnt: [[7.2, -3.4, 0.3], [-5.6, 7.4, 0.34], [2.4, 9.6, 0.26], [-9.6, -2.2, 0.3], [3.6, -9.8, 0.36]],
+  way: [-3.3, 1.7, 6.5].flatMap((x) => [-7.4, -2.4, 2.4, 7.4].map((z) => [x, z, 3] as const)),
 };
 export interface Post { x: number; z: number; r: number }
 /** Those that are near a point, where they are. */

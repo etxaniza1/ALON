@@ -1,5 +1,5 @@
 import { CONFIG } from '../config/gameConfig.ts';
-import { SPADE_ICON, TOOL_ICONS } from '../ui/toolIcons.ts';
+import { JOKER_ICON, TOOL_ICONS } from '../ui/toolIcons.ts';
 import type { ToolId } from '../tools/catalogue.ts';
 import type { InputState } from './InputState.ts';
 
@@ -61,6 +61,7 @@ export class TouchControls {
     button('pause', icon('pause'), 'Pause', onPause);
     this.act = button('act', '', 'Interact', () => input.pressInteract());
     this.tool = button('tool', '', 'Use', () => input.pressUse());
+    button('power', JOKER_ICON, 'Hand', () => input.pressPower());
     this.bag = button('swap', icon('swap'), 'Change', () => input.cycle(1));
     this.setAction(null);
 
@@ -139,11 +140,14 @@ export class TouchControls {
   }
 
   /** What the hand holds, and whether there is anything to change it for. */
-  setTool(held: ToolId | null, any: boolean, changed = false): void {
+  setTool(held: ToolId | null, any: boolean): void {
     this.bag.classList.toggle('on', any);
     this.tool.classList.toggle('on', held !== null);
-    this.tool.innerHTML = held ? changed && held === 'mirror' ? SPADE_ICON : TOOL_ICONS[held] : '';
+    this.tool.innerHTML = held ? TOOL_ICONS[held] : '';
   }
+
+  /** What their own hand can do has a button of its own, and the others make room for it. */
+  setPower(has: boolean): void { this.root.classList.toggle('able', has); }
 
   setVisible(v: boolean): void {
     this.shown = v;

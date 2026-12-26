@@ -55,7 +55,7 @@ export const createHandMaterial = (map: Texture | null, around: Color, from: Vec
   new ShaderMaterial({
     name: 'hand',
     side: DoubleSide,
-    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from }, uSpade: ink.spade, uTattoo: ink.tattoo },
+    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from }, uMark: ink.mark, uTattoo: ink.tattoo, uPower: ink.power },
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
@@ -87,19 +87,14 @@ export const createHandMaterial = (map: Texture | null, around: Color, from: Vec
 export const createPictureMaterial = (map: Texture | null, kind: 'print' | 'glass', around: Color): ShaderMaterial =>
   new ShaderMaterial({
     name: kind,
-    uniforms: { uMap: { value: map }, uShown: { value: 0 }, uAround: { value: around }, uPicture: { value: new Matrix4() }, uTime: shared.uTime, uBroken: { value: 0 }, uStruck: { value: 0 }, uFlash: { value: 0 }, uGlow: { value: new Color(1, 0.9, 0.7) } },
-    // Where each point of the glass is in the picture seen from behind it. Broken, its pieces hang loose, and none quite agrees with the next.
+    uniforms: { uMap: { value: map }, uShown: { value: 0 }, uAround: { value: around }, uPicture: { value: new Matrix4() } },
+    // Where each point of the glass is in the picture seen from behind it.
     vertexShader: /* glsl */ `
-      attribute vec3 shard; varying vec2 vUv; varying vec4 vIn; uniform mat4 uPicture; uniform float uBroken, uTime, uStruck;
+      varying vec2 vUv; varying vec4 vIn; uniform mat4 uPicture;
       void main() {
         vUv = uv;
-        float t = uTime * 1.1 + shard.z * 37.0, a = uBroken * (0.03 * sin(t) + uStruck * 0.16 * sin(t * 9.0)), c = cos(a), s = sin(a);
-        vec3 p = position; vec2 d = p.xy - shard.xy;
-        p.xy = shard.xy * (1.0 + uBroken * 0.06 * uStruck) + vec2(c * d.x - s * d.y, s * d.x + c * d.y);
-        p.z += uBroken * (0.0022 + 0.0014 * sin(t * 0.8) + 0.007 * uStruck * shard.z);
-        vIn = uPicture * vec4(p, 1.0);
-        vIn.xy += uBroken * 0.045 * vec2(cos(shard.z * 91.0), sin(shard.z * 91.0)) * vIn.w;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        vIn = uPicture * vec4(position, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: kind === 'print'
       ? /* glsl */ `
@@ -112,13 +107,12 @@ export const createPictureMaterial = (map: Texture | null, kind: 'print' | 'glas
           #include <colorspace_fragment>
         }`
       : /* glsl */ `
-        varying vec2 vUv; varying vec4 vIn; uniform sampler2D uMap; uniform float uShown, uBroken, uFlash; uniform vec3 uAround, uGlow;
+        varying vec2 vUv; varying vec4 vIn; uniform sampler2D uMap; uniform float uShown; uniform vec3 uAround;
         void main() {
           vec2 q = vIn.xy / vIn.w;
           vec3 c = texture2D(uMap, clamp(q, -1.0, 1.0) * 0.5 + 0.5).rgb;
-          float edge = mix(smoothstep(0.5, 0.43, length(vUv - 0.5)), 1.0, uBroken);
-          gl_FragColor = vec4(mix(uAround * vec3(0.3, 0.34, 0.36) * (0.8 + 0.5 * vUv.y), c * vec3(0.93, 0.97, 0.95), uShown) * mix(0.6, 1.0, edge)
-            + uBroken * vUv.x * uAround * 0.22 + uGlow * uFlash, 1.0);
+          float edge = smoothstep(0.5, 0.43, length(vUv - 0.5));
+          gl_FragColor = vec4(mix(uAround * vec3(0.3, 0.34, 0.36) * (0.8 + 0.5 * vUv.y), c * vec3(0.93, 0.97, 0.95), uShown) * mix(0.6, 1.0, edge), 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

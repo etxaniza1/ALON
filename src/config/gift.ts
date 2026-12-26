@@ -38,7 +38,7 @@ export const GIFT = {
     [49.7, 'me', 'sorry'], [51.3, 'nobody', 'grave'], [52.9, 'still', 'calm'],
     [54, 'covering', 'intent'], [55.1, 'offering', 'playful'], [57.2, 'holding', 'playful'], [58.4, 'waiting', 'curious'], [60.3, 'waiting', 'sorry'],
     [61, 'round', 'knowing'], [63.6, 'holding', 'intent'], [65.6, 'blowing', 'blow'], [68.1, 'proud', 'warm'],
-    [74, 'proud', 'calm'], [75.6, 'taking', 'grave'], [77.9, 'giving', 'intent'], [79.6, 'giving', 'warm'], [81.2, 'upright', 'warm'], [86.1, 'closing', 'warm'],
+    [74, 'proud', 'calm'], [75.6, 'taking', 'grave'], [77.9, 'giving', 'intent'], [79.5, 'holding', 'playful'], [81, 'holding', 'intent'], [82, 'holding', 'curious'], [82.9, 'holding', 'warm'], [84.2, 'upright', 'warm'], [86.1, 'closing', 'warm'],
   ] as readonly (readonly [number, PoseId, LookId])[],
   /** When he shuts his eyes for a moment. */
   blinks: [7.3, 17.5, 20, 21.7, 28.1, 31.8, 33.9, 38.4, 40, 42.1, 46.3, 48.7, 52.9, 55.3, 59.7, 62.6, 69.8, 75.3, 77.6, 80.4, 85.8],
@@ -52,7 +52,7 @@ export const GIFT = {
     [6.85, 0.75, 0.45, 0, 0.75, 0, 1, 1], [80, 0, 0.35, 0.25, 0, 0.2, 0.05, 0],
   ] as readonly (readonly [number, number, number, number, number, number, number, number])[],
   /** And when they blink: just before they see him, and at the end. */
-  winks: [6.7, 81],
+  winks: [6.7, 84.6],
   /** His hand comes up with nothing in it, and then there is a card. */
   hand: [53.7, 54.9], card: [54.7, 55.7], lean: [54.6, 56.4],
   /** While he talks they look at his face, nearer and nearer. */
@@ -62,27 +62,32 @@ export const GIFT = {
   /** He bends down to it to blow the ink off, and that they see. */
   blow: [65.6, 66.4], blown: [67.5, 68.4], puff: 44,
   /** And then on him. */
-  face: [75.8, 78.2], unface: [80.3, 81], facing: 34,
-  /** He turns it the other way up. The red goes black, and the ink runs down into a foot. */
+  face: [75.8, 78.2], unface: [80, 80.9], facing: 34,
+  /** He turns it the other way up. The red goes black, and the heart grows three points with a bell on each. */
   turned: [62.4, 64.1], ink: [63.7, 66.3],
   /** It leaves the paper, and goes for the player. The paper is good for nothing now. */
   blank: [66.7, 68.4], flight: [66.8, 69.6], ash: [68.1, 69.7], letGo: [68.9, 70],
   /** They have put their hand up between it and them. It goes in over the first knuckle, and from there on to the middle of the hand. */
   bare: [67.3, 68.7], mark: [69.35, 72], tattoo: [71.5, 74.1],
-  /** They look at him over it, and he says the last of it. The mirror comes up between them. It turns over and over, and is another one. */
-  lowered: [74.7, 75.7], up: [80.4, 81.2], leave: 81.2, spin: [81.3, 83.9],
-  /** Behind it he is nearer than he was. He puts a hand over their eyes. */
-  again: [84.1, 84.9], cover: [87.7, 88.7],
+  /** They look at him over it, and he says the last of it. */
+  lowered: [74.7, 75.7],
+  /**
+   * And he shows them. Another card in his hand, and he throws it. Their own finger goes up before they know; it meets what has come
+   * out of there, and goes back; he catches it, and folds it away. Then theirs goes back too.
+   */
+  toss: { hand: [79.5, 80.3], shown: [80.2, 80.8], up: 81.25, thrown: 81.4, meets: 81.98, back: 82.4, fold: 82.85, away: [83.7, 84.1], down: [83.9, 84.6] },
+  /** How far from their eyes it meets them, and how far his hand draws back and goes forward. */
+  meet: { far: 0.62, draw: 0.07, flick: 0.17 },
+  /** He comes nearer, and puts a hand over their eyes. */
+  comes: [84.5, 86.1], cover: [87.7, 88.7],
   /** From there on it is in `waking`. */
   floor: 89.7,
   /** From the glass on the wall: where they stand to look in it, where they step back to, and how near they lean. He, behind them. */
   stand: 1.42, away: 2.06, near: 1.86, behind: 0.62, beside: -0.2,
   /** The hand mirror while it is all there is to see: how near, and turned towards whom. */
   close: { x: 0.004, y: 0.002, z: 0.2, wide: 0.176, turn: [0.045, -0.2, -0.02] },
-  /** Down by their side, out of sight, while they talk. */
+  /** Down by their side, out of sight, from then on. */
   down: [0.2, -0.42, -0.3],
-  /** And while it changes. */
-  shown: { at: [0.01, 0.004, -0.34], turn: [0, -0.06, 0], turns: 4 },
   /** How far that head turns, how far back he bows, and where he holds the card, from between his feet: to his right, up, and forward. */
   head: -0.6, room: 0.3, held: [0.13, 1.55, 0.47],
   /** What little light there is where there is nothing. It is only for him. */

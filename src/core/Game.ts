@@ -10,6 +10,7 @@ import { isTouchDevice, type QualityLevel, type Settings } from '../config/setti
 import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/strings.ts';
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import { Gift } from '../cinema/Gift.ts';
+import { Power } from '../power/Power.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { Jester } from '../entities/jester/Jester.ts';
@@ -117,6 +118,7 @@ export class Game {
   jester: Jester | null = null;
   /** What he does the first time, and whether he has. */
   gift: Gift | null = null;
+  readonly power: Power;
   given = false;
   readonly thrown: Thrown;
   private readonly guard: Guard;
@@ -204,7 +206,8 @@ export class Game {
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
-    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
+    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
+    this.forest.onward = () => this.school.prepare(true);
     this.world.register(this.school);
     this.corridor.beyond = () => this.school.ready;
     this.corridor.onWaiting = () => void this.school.prepare();
@@ -265,8 +268,8 @@ export class Game {
       world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
-    const { mirror } = this.tools;
-    this.guard = { get up() { return mirror.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => mirror.rebound.meet() };
+    const power = (this.power = new Power({ renderer: this.renderer, audio: p.audio, tools: this.tools }));
+    this.guard = { get up() { return power.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => power.meet() };
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
     this.tools.onDrop = () => this.corridor.room?.setDown();
     this.touch = new TouchControls(host, this.input, () => this.pause());
@@ -288,7 +291,8 @@ export class Game {
     this.way.onKey = () => { if (this.mode === 'play') show(); };
     this.tools.onChange = () => {
       show();
-      this.touch.setTool(this.tools.held, this.tools.owned.length > 0, this.tools.mirror.changed);
+      this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
+      if (this.tools.held) this.power.fold();
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.hills.house.group.add(this.reflection.glass);
@@ -363,6 +367,7 @@ export class Game {
     this.events.on('player:land', ({ speed }) => body.land(speed));
     this.renderer.warm(body.group);
     this.tools.handOver(body);
+    this.power.handOver(body.ink);
     this.body = body;
   }
 
@@ -374,7 +379,7 @@ export class Game {
     // Without a body of their own to give it to, there is nothing to give.
     if (!this.body) { this.jester.met = true; return; }
     this.gift = new Gift({
-      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools,
+      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools, power: this.power,
       zone: () => this.world.current, lids: (open) => this.hud.setEyelids(open), done: () => this.receive(),
     }, this.jester, this.body);
     this.jester.onMet = () => this.meet();
@@ -403,11 +408,14 @@ export class Game {
     this.store();
   }
 
-  /** The mark, the other mirror and what it can do: all of it or none. */
+  /** The mark, and what they can do with it: both or neither. */
   private give(to: boolean): void {
     this.given = to;
-    this.tools.change(to);
-    if (this.body) this.body.ink.spade.value = this.body.ink.tattoo.value = to ? 1 : 0;
+    this.power.owned = to;
+    if (!to) this.power.drop();
+    this.touch.setPower(to);
+    this.menu.power = to;
+    if (this.body) this.body.ink.mark.value = this.body.ink.tattoo.value = to ? 1 : 0;
     if (this.jester) this.jester.met = to || !this.gift;
   }
 
@@ -503,6 +511,7 @@ export class Game {
       this.sun.setShadowSize(q.shadowSize);
       this.hills.setQuality(q);
       this.forest.setQuality(q);
+      this.school.setQuality(q);
     }
   }
 
@@ -532,7 +541,7 @@ export class Game {
   }
 
   /** Is there a sky over this world? */
-  private get outdoors(): boolean { const { id } = this.world.current; return id === 'hills' || id === 'forest'; }
+  private get outdoors(): boolean { const { id } = this.world.current; return id === 'hills' || id === 'forest' || (id === 'school' && this.school.dry); }
 
   private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading' || this.mode === 'cinema'; }
 
@@ -629,15 +638,16 @@ export class Game {
     const put = (root: Group, on: boolean): void => { if (on && !root.parent) scene.add(root); else if (!on && root.parent) root.removeFromParent(); }, show = (zone: CorridorZone | SchoolZone, on: boolean): void => put(zone.root, on);
     const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
-    show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && room !== 'class' && room !== 'hall'));
+    show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && !school.dry && room !== 'class' && room !== 'hall'));
     // The same on the stairs: from the landing one sees both ways.
     const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4, up = out && feet.x < CLIMB.first.x - 2;
     if (forest.ready) { put(forest.climb, id === 'forest' || out); put(forest.root, id === 'forest' || up); }
     if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2 && inStairs(feet.x, feet.z, 0.4)));
     this.sky.mesh.visible = id === 'hills' || id === 'forest' || up || school.root.parent !== null;
-    this.sun.setActive(id === 'hills' || id === 'forest' || up);
+    const plain = id === 'school' && school.dry;
+    this.sun.setActive(id === 'hills' || id === 'forest' || up || plain);
     if (up && !forest.stalker?.over) this.sky.hang(NOWHERE);
-    this.carry(id === 'forest' || up);
+    this.carry(id === 'forest' || up || plain);
   }
 
   private readonly carried = new Vector3();
@@ -663,11 +673,27 @@ export class Game {
     this.store();
   }
 
+  /** Past the middle of the way under the bank: the rest of it is in the other world. */
+  private crossBank(): void {
+    const { feet } = this.player, { id } = this.world.current, { forest, school } = this;
+    if (id !== 'forest' && id !== 'school') return;
+    if (!forest.ready || !school.ready || !school.dry) return;
+    const from = id === 'forest' ? forest.crossing(feet) : school.crossing(feet);
+    if (!from) return;
+    const there = id === 'forest' ? school.wayAt(this.carried) : forest.wayAt(this.carried.set(MOUTH.x, 0, MOUTH.z), this.carried), dx = there.x + from.x - feet.x, dy = there.y + from.y - feet.y, dz = there.z + from.z - feet.z;
+    if (id === 'school') forest.arrive();
+    this.travel(id === 'forest' ? 'school' : 'forest');
+    this.player.shift(dx, dz, dy);
+    this.rig.shift();
+    this.world.update(0, feet);
+    this.store();
+  }
+
   /** Through the last doors, one way or the other. It is all one place, and nothing moves. */
   private crossLast(): void {
     const { id } = this.world.current, { z } = this.player.feet;
     if (id === 'corridor' && z > END.z + 0.3 && this.school.ready) this.travel('school');
-    else if (id === 'school' && z < END.z - 0.3) this.travel('corridor');
+    else if (id === 'school' && !this.school.dry && z < END.z - 0.3) this.travel('corridor');
     else return;
     this.world.update(0, this.player.feet);
     this.store();
@@ -723,6 +749,7 @@ export class Game {
     this.speech.reset();
     this.facing = 0;
     this.gift?.stop();
+    this.power.drop();
     this.jester?.reset();
     this.give(false);
     this.thrown.clear();
@@ -757,10 +784,11 @@ export class Game {
     this.menu.hide();
     this.resetRun();
     this.hud.setFade(1, 0);
-    // Only what has been built can be gone back to.
-    const { corridor, school } = this, further = c.zone === 'school' && corridor.ready && school.ready;
-    const lab = (c.zone === 'lab' || c.zone === 'forest') && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || c.changes['lab:over'] === 1) && (await this.lab.onward());
-    this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
+    // Only what has been built can be gone back to, and a school from before had no plain round it.
+    const { corridor, school } = this, past = c.zone === 'school' && c.changes['school:entered'] !== undefined && !corridor.ready, further = c.zone === 'school' && corridor.ready && school.ready;
+    // From the school one can walk all the way back.
+    const lab = (c.zone === 'lab' || c.zone === 'forest' || past) && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || past || c.changes['lab:over'] === 1) && (await this.lab.onward()), dry = wood && past && (await school.prepare(true));
+    this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further || dry ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
     this.enterPlay();
@@ -858,6 +886,7 @@ export class Game {
   private leave(): void {
     this.store();
     this.gift?.stop();
+    this.power.drop();
     this.speech.hush();
     this.tools.rest();
     this.unhurt();
@@ -1003,9 +1032,10 @@ export class Game {
     if (this.mode === 'play') {
       this.hud.setFocus(focus);
       this.touch.setAction(focus ? t(focus) : this.station ? t('stand') : null);
-      const primary = input.takePrimary(), wield = input.takeUse();
+      const primary = input.takePrimary(), wield = input.takeUse(), able = this.station?.o.zoom === undefined;
+      if (input.takePower() && able) this.power.press();
       if (input.takeInteract() || (primary && focus)) { if (this.station && !focus) this.rise(); else this.interactions.use(); }
-      else if ((primary || wield) && this.station?.o.zoom === undefined) this.tools.use();
+      else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
       this.direct(dt);
     }
@@ -1033,6 +1063,7 @@ export class Game {
     this.crossBend();
     this.crossLast();
     this.crossStairs();
+    this.crossBank();
     this.player.interpolate(this.accumulator / STEP);
   }
 
@@ -1063,7 +1094,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
@@ -1120,6 +1151,7 @@ export class Game {
     this.darken();
     this.updateBody(dt);
     this.tools.update(dt, (this.mode === 'play' || (this.mode === 'cinema' && !this.gift?.lying)) && !this.station?.o.zoom);
+    if (this.mode !== 'paused') this.power.update(dt);
     this.reflection.update(zone.id === 'hills' && this.body?.group.visible && !this.renderer.empty ? this.rig : null, this.renderer, zone);
     if (zone.id === 'hills') this.way.update(dt, this.mode === 'title' ? eye : this.player.feet, (p, out) => this.hills.lightAt(p, out));
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);

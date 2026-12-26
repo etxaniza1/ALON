@@ -27,12 +27,12 @@ interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: C
 
 /** Whoever throws things: where the middle of them is, and what happens when one comes back to them. */
 export interface Thrower { readonly position: Vector3; struck(what: Loose): void; /** Or when it has come down on something without having been given back. */ landed?(what: Loose, at: Vector3): void }
-/** The mirror, if it is up: where from and which way it is held, and what it does when something meets it. */
+/** What the player holds up against them, if it is up: where from and which way, and what it does when something meets it. */
 export interface Guard { readonly up: boolean; readonly eye: Vector3; readonly forward: Vector3; meet(): void }
 
 /**
- * Things in the air, thrown by somebody. With the mirror up in front of them they go back, the wrong way
- * round as anything out of a mirror, to whoever threw them. Blows are not thrown, and it is no use against them.
+ * Things in the air, thrown by somebody. With that up in front of them they go back, the wrong way
+ * round, as a card that is turned over, to whoever threw them. Blows are not thrown, and it is no use against them.
  */
 export class Thrown {
   readonly all: One[] = [];
@@ -75,7 +75,7 @@ export class Thrown {
     body.setAngvel({ x: (way.z / level) * 5, y: 1.5, z: (-way.x / level) * 5 }, true);
   }
 
-  /** Coming at them, near enough, and from where the glass is. */
+  /** Coming at them, near enough, and from where that is. */
   private meets(one: One, guard: Guard): boolean {
     if (!guard.up || one.back) return false;
     const v = one.body.linvel(), speed = Math.hypot(v.x, v.y, v.z), { way } = this;

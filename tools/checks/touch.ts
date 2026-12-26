@@ -3,6 +3,11 @@ import { mkdirSync } from 'node:fs';
 import type { CDPSession } from 'playwright-core';
 import { open } from './browser.ts';
 
+interface Box { id: string; l: number; t: number; r: number; b: number }
+/** Every button in sight, and those of them that are on top of one another. */
+const LAID = (): Box[] => [...document.querySelectorAll('.touch-button')].filter((b) => getComputedStyle(b).opacity !== '0' && b.getBoundingClientRect().width).map((b) => { const r = b.getBoundingClientRect(); return { id: b.className, l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+const clashes = (boxes: Box[]): string[] => boxes.flatMap((p, i) => boxes.slice(i + 1).filter((q) => p.l < q.r - 1 && q.l < p.r - 1 && p.t < q.b - 1 && q.t < p.b - 1).map((q) => `${p.id} / ${q.id}`));
+
 const url = process.argv.find((a) => a.startsWith('--url='))?.slice(6);
 let failures = 0;
 const check = (name: string, ok: boolean, detail: unknown = ''): void => {
@@ -58,17 +63,20 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   check(`${label}: crouch`, await run('alon.run(1); return g.player.height < 1'));
   await run(`alon.run(0.1); const T = g.tools; for (const id of ['torch', 'camera', 'mirror']) T.take(id); T.hold('torch'); alon.run(1); alon.draw()`);
   await shot('tool');
-  const boxes = await s.page.evaluate(() => [...document.querySelectorAll('.touch-button')].filter((b) => getComputedStyle(b).opacity !== '0' && b.getBoundingClientRect().width).map((b) => { const r = b.getBoundingClientRect(); return { id: b.className, l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
-  const clash = boxes.flatMap((p, i) => boxes.slice(i + 1).filter((q) => p.l < q.r - 1 && q.l < p.r - 1 && p.t < q.b - 1 && q.t < p.b - 1).map((q) => `${p.id} / ${q.id}`));
+  const boxes = await s.page.evaluate(LAID), clash = clashes(boxes);
   check(`${label}: no button on top of another, all on screen`, clash.length === 0 && boxes.every((b) => b.l >= 0 && b.t >= 0 && b.r <= width && b.b <= height), clash.length ? clash : boxes.length);
   await s.page.locator('.touch-button.tool').tap();
   check(`${label}: the tool button uses what is held`, await run('alon.run(0.5); return g.tools.held === "torch" && g.tools.tools.torch.busy'));
   await s.page.locator('.touch-button.swap').tap();
   check(`${label}: the other one changes it`, await run('alon.run(1); return g.tools.held !== "torch" && !g.tools.tools.torch.busy'));
-  await run(`g.give(true); g.tools.hold('mirror'); g.input.crouch = false; alon.go(20, 100, 0.7, -0.8); alon.run(1.5); alon.draw()`);
-  await shot('spade');
+  await run(`g.give(true); g.tools.take('mirror'); g.input.crouch = false; alon.go(20, 100, 0.7, -0.05); alon.run(1.5); alon.draw()`);
+  await shot('joker');
+  const more = await s.page.evaluate(LAID);
+  check(`${label}: nor with the one for what the hand can do`, more.some((b) => b.id.includes('power')) && clashes(more).length === 0 && more.every((b) => b.l >= 0 && b.t >= 0 && b.r <= width && b.b <= height), clashes(more));
   await s.page.locator('.touch-button.tool').tap();
-  check(`${label}: the same button raises the mirror`, await run('alon.run(0.8); alon.draw(); return g.tools.mirror.guards'));
+  check(`${label}: one button raises the mirror`, await run('alon.run(0.8); return g.tools.mirror.busy && !g.power.busy'));
+  await s.page.locator('.touch-button.power').tap();
+  check(`${label}: and another the finger`, await run('alon.run(1); alon.draw(); return g.power.guards && g.tools.held === null'));
   await shot('raised');
   await s.page.locator('.touch-button.pause').tap();
   await run('alon.draw()');
