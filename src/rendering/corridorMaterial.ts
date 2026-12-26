@@ -269,7 +269,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float picture = windowIn(r);
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
-        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : p.z < 1.0 && p.x > -31.6 ? uBeyond * 1.6 : vec3(1.7);
+        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : (p.z < 1.0 && p.x > -31.6) || p.z > 22.0 ? uBeyond * 1.6 : vec3(1.7);
         if (kind == 27) color += vTint * (0.035 + 0.25 * fres);` : ''}
         color += vTint * vMisc.x * ${lab ? 'own' : school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(p, cameraPosition - uShift);

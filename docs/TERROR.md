@@ -102,7 +102,7 @@ El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve 
 
 ## El laboratorio (`src/world/lab/`)
 
-Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. Tres están rotas desde dentro; la última tiene el cristal entero y la puerta abierta, y un corte limpio en el techo. Nadie dice qué pasó.
+Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. Tres están rotas desde dentro; la última tiene el cristal entero y la puerta abierta, y un corte limpio en el techo. Detrás hay cuatro camas, una mesa con cinco sillas y una mano de cartas sin levantar, alturas marcadas en la pared, un pozo con un palo pintado en cada cuarto del suelo y el centro vacío, archivadores (uno sin nombre) y, abajo del todo, un aro roto con huellas descalzas que llegan y no vuelven. Junto al aro se oye, una vez, un timbre lejano. Nadie dice qué pasó: no se explica ni aquí ni en los papeles.
 
 - Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas con el espejo rompen el cristal.
 - No hay que saber hacerlo: sin espejo, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.

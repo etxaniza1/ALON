@@ -70,6 +70,9 @@ export type LetterId = keyof typeof LETTERS;
 
 /** The sheet on the desk under the cellar. */
 export const RECORD_LINES = ['♦  empty', '♣  empty', '♥  empty', '♠  empty'] as const;
+/** And two more, further in: on a wall by four beds, and on another desk. */
+export const NIGHT_LINES = ['♦  asleep', '♣  asleep', '♥  awake', '♠  asleep'] as const;
+export const HEART_LINES = ['♥', 'day 90   asks who the fifth chair is for', 'day 212   asks what is outside', 'day 213   does not ask'] as const;
 
 /** The sheet in the wardrobe. */
 export const NOTE_LINES = ['Population: 0'] as const;

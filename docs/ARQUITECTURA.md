@@ -64,7 +64,7 @@ Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (
 
 ### La puerta azul y el laboratorio
 
-Se abre con su llave y da a una escalera que baja. Abajo está el laboratorio (`world/lab/`), 400 m por debajo y en otras coordenadas: observación, un pasillo con cuatro celdas de cristal y, al fondo, dos puertas que solo se abren cuando termina lo de la última celda (`Trial`).
+Se abre con su llave y da a una escalera que baja. Abajo está el laboratorio (`world/lab/`), 400 m por debajo y en otras coordenadas: observación, un pasillo con cuatro celdas de cristal, hundido entre la segunda y la tercera, y, al fondo, dos puertas que solo se abren cuando termina lo de la última celda (`Trial`). El hundimiento se rodea por un dormitorio (`ward`), la pasarela de un pozo (`gallery`, `pit`) y un archivo (`archive`). Al fondo del pozo, 5 m más abajo, hay una sala con un aro roto (`ring`), que no hace falta visitar. Cada una de esas salas solo se dibuja si se ve desde donde se está (`WINGS` en `LabZone`).
 
 - `lab/layout.ts` es la única definición de su planta. `lab.glb` se pide mientras se ve el título; hasta que llega, la puerta no se abre y la llave no se gasta.
 - `check:play --only=lab,labkeep,labwalls,slow` lo recorre, lo guarda y corre contra todas sus paredes.
