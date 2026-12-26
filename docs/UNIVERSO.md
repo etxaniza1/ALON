@@ -38,11 +38,12 @@ Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
 1. The Hills (el despertar, el prado y una sola casa), y las siete herramientas (hecho).
 2. Dos zonas nuevas, por encargo del autor (2026-12-25): un laboratorio abandonado bajo el sótano, tras la puerta azul, y un bosque con alguien dentro, al que se sube desde él (hecho).
+   Y el instituto, solo en medio de un campo seco, por encargo del autor (2026-12-26): se llega a pie desde el bosque, cuando ya no queda nadie en él (hecho).
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.
 5. The Inbetween, The Unwritten, The Goodnight y The Broadcast.
 
-El pasillo que se convertía en instituto, con su aula, y el instituto entero están hechos y guardados: son el prólogo, y el autor los quiere para un recuerdo corto más adelante. El juego no los pide ni los descarga ([ARQUITECTURA](ARQUITECTURA.md)).
+El pasillo que se convertía en instituto, con su aula, y el instituto tal como era están hechos y guardados: son el prólogo, y el autor los quiere para un recuerdo corto más adelante. El juego no los enseña ([ARQUITECTURA](ARQUITECTURA.md)).
 
 The Burrows, la primera versión del segundo mundo, se retiró a petición del autor; está en el historial, en `9bdf78d`.
 

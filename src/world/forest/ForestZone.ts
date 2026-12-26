@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Vector3, type Material, type Scene, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, Object3D, Vector3, type Material, type Scene, type Texture } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { LaterTexture } from '../../assets/manifest.ts';
@@ -9,16 +9,18 @@ import type { Observer } from '../../entities/Entity.ts';
 import { Stalker, type StalkerServices } from '../../entities/sun/Stalker.ts';
 import { smoothstep } from '../../core/math.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
-import { createBark, createLeaves, createLitter, createSolid, createStairs, createWater, ash, put, seen } from '../../rendering/forestMaterial.ts';
+import { createAsphalt, createBark, createLeaves, createLitter, createPass, createSolid, createStairs, createWater, ash, put, seen } from '../../rendering/forestMaterial.ts';
 import { createToolMaterial } from '../../rendering/toolMaterial.ts';
 import type { Station } from '../../interactions/Station.ts';
 import type { Television } from '../hills/Television.ts';
 import { LAB_Y } from '../lab/layout.ts';
+import { PASS, inPass, underneath } from '../passage.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { bramble, fern, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
+import { Many } from './Many.ts';
 import { Trail } from './Trail.ts';
 import { Places, type PlaceServices } from './places.ts';
-import { CELL, CLIMB, GROUND, GROUND_Y, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
+import { CELL, CLIMB, GROUND, GROUND_Y, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inSight, inStairs, nearest, onRoad, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
 
 export interface ForestServices extends StalkerServices, PlaceServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; physics: PhysicsWorld; quality: QualityProfile }
 
@@ -27,24 +29,6 @@ const LOOKS = ['bark', 'branch', 'frond', 'litter', 'oakbark', 'birchbark', 'bra
 /** Smooth chance, the same again with the wood: 0 to 1. */
 const vary = (x: number, z: number, of: number): number => { const a = (Math.PI * 2) / SPAN, u = x * a + of, v = z * a - of; return 0.5 + 0.17 * Math.sin(9 * u + 4 * v + 1) + 0.17 * Math.sin(11 * v - 6 * u + 2) + 0.14 * Math.sin(17 * u + 13 * v) + 0.12 * Math.sin(5 * v + 19 * u + 4); };
 type Under = Record<'grass' | 'fern' | 'reed' | 'bramble' | 'brown' | 'red' | 'stoneA' | 'stoneB' | 'stump' | 'stumpTop' | 'log' | 'logTop', Many>;
-/** One kind of thing, many times over, each with a tone of its own. */
-class Many {
-  readonly mesh: InstancedMesh;
-  private readonly tones: InstancedBufferAttribute;
-  private n = 0;
-  constructor(geometry: BufferGeometry, material: ConstructorParameters<typeof InstancedMesh>[1], most: number, shadow: boolean) {
-    this.tones = new InstancedBufferAttribute(new Float32Array(most), 1);
-    geometry.setAttribute('tone', this.tones);
-    this.mesh = new InstancedMesh(geometry, material, most);
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = shadow;
-    this.mesh.receiveShadow = true;
-  }
-  begin(): void { this.n = 0; }
-  put(m: Matrix4, tone: number): void { if (this.n >= this.tones.count) return; this.mesh.setMatrixAt(this.n, m); this.tones.setX(this.n++, tone); }
-  end(): void { this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = this.tones.needsUpdate = true; }
-}
-
 /**
  * World 03: an old wood in broad daylight, with no sun in the sky over it. It goes on for
  * ever, by being the same again every `SPAN` metres. What light there is comes from somebody in it.
@@ -70,6 +54,14 @@ export class ForestZone implements Zone {
   trail: Trail | null = null;
   /** What light gets into the hollow. */
   private readonly shade = new Color(0.34, 0.33, 0.29);
+  /** Where the way under the bank is, for what is drawn on it. */
+  private readonly pass = { value: new Vector3() };
+  /** Asks for what is at the other end of the way under the bank. False while there is nothing. */
+  onward: () => Promise<boolean> = () => Promise.resolve(false);
+  private further = false;
+  private asking = 0;
+  /** Seconds until the bell. */
+  private bell: number = CONFIG.chime.first;
   /** Where somebody is sitting, if they are. */
   taken: () => string | null = () => null;
   private readonly posts: Collider[] = [];
@@ -83,7 +75,7 @@ export class ForestZone implements Zone {
   setQuality(profile: QualityProfile): void {
     this.sizes = profile.forest;
     this.skin = profile.skin;
-    seen.value = this.sizes.reach;
+    if (this.root.parent) seen.value = this.sizes.reach;
     this.cell = '';
   }
 
@@ -117,7 +109,7 @@ export class ForestZone implements Zone {
 
     const land = this.land();
     yield;
-    const ground = new Mesh(land, createLitter(tex('litter'), tex('fall')));
+    const litter = createLitter(tex('litter'), tex('fall')), ground = new Mesh(land, litter);
     ground.receiveShadow = true;
     // Nothing gets under it, light least of all.
     ground.castShadow = true;
@@ -153,7 +145,7 @@ export class ForestZone implements Zone {
     yield;
     const chair = assets.mesh('bag', 'back_chair').clone();
     chair.material = createToolMaterial(this.shade);
-    this.places = new Places(this.s, { bark: bark.oak, solid, water: createWater(), chair });
+    this.places = new Places(this.s, { bark: bark.oak, solid, water: createWater(), chair, concrete: createPass(this.pass), earth: litter, asphalt: createAsphalt(this.pass) });
     this.root.add(this.places.root);
     yield;
 
@@ -203,6 +195,7 @@ export class ForestZone implements Zone {
     }
     for (const m of every) { m.trunk.end(); m.crown?.end(); }
     this.places.settle(x, z);
+    this.wayAt(this.dummy.position.set(x, 0, z), this.pass.value);
     ash.value.set(nearest(placeX('burnt'), x), nearest(placeZ('burnt'), z));
     this.around = treesNear(cx, cz, F.solid);
     const low = this.sow(cx, cz), solid = this.around.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).map((t) => ({ x: t.x, z: t.z, r: t.r, high: 7 })).concat(low);
@@ -223,6 +216,8 @@ export class ForestZone implements Zone {
     const free = (x: number, z: number, by: number): boolean => {
       const dx = x - nearest(MOUTH.x, x), dz = z - nearest(MOUTH.z, z);
       if (Math.abs(dx) < 1.35 + by && dz > -5.2 - by && dz < 1.6 + by) return false;
+      // Neither under the bank nor through it, nor on what is left of the road.
+      if (fromPlace('way', x, z) < 14.5 || onRoad(x, z)) return false;
       for (const t of treesNear(x, z, 1.6)) if (Math.hypot(t.x - x, t.z - z) < t.r + by) return false;
       return true;
     };
@@ -262,8 +257,8 @@ export class ForestZone implements Zone {
   near(reach: number): Tree[] { return treesNear(MOUTH.x, MOUTH.z, reach); }
 
   save(into: Record<string, number>): void { this.stalker?.save(into); this.trail?.save(into); }
-  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.led(); }
-  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.led(); }
+  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.led(); this.bar(); }
+  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.led(); this.bar(); }
   /** Whoever is here is where it all leads, and there is less of the day the nearer that is. */
   private led(): void {
     const { stalker, trail } = this;
@@ -271,10 +266,36 @@ export class ForestZone implements Zone {
     Object.assign(stalker.lead, { x: trail.at.x, z: trail.at.z, day: 1 - (1 - CONFIG.trail.dusk) * trail.gone, there: trail.out >= TRAIL.length - 1 });
   }
 
-  enter(): void { this.s.scene.add(this.root, this.climb); this.cell = ''; }
+  enter(): void { this.s.scene.add(this.root, this.climb); this.cell = ''; seen.value = this.sizes.reach; }
   exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); this.trail?.hush(); }
 
-  attend(dt: number, player: Vector3, observer: Observer): void { this.trail?.update(dt, player); this.led(); this.stalker?.update(dt, player, observer); }
+  attend(dt: number, player: Vector3, observer: Observer): void {
+    this.trail?.update(dt, player);
+    this.led();
+    this.stalker?.update(dt, player, observer);
+    if (this.stalker?.over) this.lead(dt, player, observer);
+  }
+  /** Now that there is nobody in it any more, a bell can be heard, and it is not from here. */
+  private lead(dt: number, player: Vector3, observer: Observer): void {
+    const { places } = this;
+    if (!places) return;
+    if (!this.further) {
+      if (this.asking <= 0) { this.asking = 20; void this.onward().then((there) => { this.further = there; }); } else this.asking -= dt;
+      return;
+    }
+    const at = this.wayAt(player, this.probe), far = Math.hypot(player.x - at.x, player.z - at.z);
+    at.x -= PASS.end; at.y += 1.3; at.z -= PASS.off;
+    if (!places.way && (far > 40 || !observer.sees(at))) places.unbar(true);
+    if (!places.way || (this.bell -= dt) > 0 || far < 6) return;
+    const { wood, volume, near } = CONFIG.chime;
+    this.bell = wood;
+    this.s.audio.play('chime', { bus: 'outdoor', group: 'effects', position: { x: at.x, y: at.y, z: at.z }, volume, near, lowpass: 1500, echo: 0.8 });
+  }
+  /** Somebody has come back through it. */
+  arrive(): void { this.further = true; this.places?.unbar(true); }
+  private readonly probe = new Vector3();
+  /** Nothing is known yet of what comes after, or everything is. */
+  private bar(): void { const open = this.further && this.stalker?.over === true; this.bell = CONFIG.chime.first; this.places?.unbar(open); }
   update(dt: number, player: Vector3): void {
     this.places?.update(dt, player, this.taken());
     const cell = `${cellX(player.x)},${cellZ(player.z)}`;
@@ -285,8 +306,19 @@ export class ForestZone implements Zone {
 
   updateView(): void { /* It is all there, or it is not. */ }
 
+  /** A point as it is from the middle of the way under the bank, the nearest there is of it. */
+  private below(p: Vector3): readonly [number, number, number] { return [p.x - nearest(placeX('way'), p.x), p.z - nearest(placeZ('way'), p.z), p.y - GROUND_Y - swell(placeX('way'), placeZ('way'))]; }
+  /** Past the middle of it, going in: where one is, from there. */
+  crossing(p: Vector3): { x: number; y: number; z: number } | null {
+    const [x, z, y] = this.below(p);
+    return z > 0.2 && inPass(x, z, y) !== null ? { x, y, z } : null;
+  }
+  /** Where its middle is, as near the player as there is one. */
+  wayAt(p: Vector3, out: Vector3): Vector3 { return out.set(nearest(placeX('way'), p.x), GROUND_Y + swell(placeX('way'), placeZ('way')), nearest(placeZ('way'), p.z)); }
+
   /** 0 in the open, 1 where nothing of the sky gets to. */
   private depth(p: Vector3): number {
+    if (fromPlace('way', p.x, p.z) < 10) return 0.85 * underneath(...this.below(p));
     if (p.y > GROUND_Y - 0.25 || !inStairs(p.x, p.z, 0.4)) return 0;
     return p.z > CLIMB.open ? 0.35 * smoothstep(0, 2.4, GROUND_Y - p.y) : 0.35 + 0.65 * smoothstep(0, 2.2, CLIMB.open - p.z + Math.max(0, p.x - CLIMB.landing.x1));
   }
@@ -294,7 +326,7 @@ export class ForestZone implements Zone {
     const d = this.depth(p), k = (1 - d) ** 1.6, day = this.stalker?.light.strength ?? 1;
     return out.setRGB(0.05 + k * (0.42 + 0.62 * day), 0.047 + k * (0.45 + 0.5 * day), 0.043 + k * (0.42 + 0.34 * day));
   }
-  surfaceAt(p: Vector3): Surface { return this.wet(p) ? 'water' : inStairs(p.x, p.z) && p.y < GROUND_Y + 0.05 ? 'stone' : 'grass'; }
+  surfaceAt(p: Vector3): Surface { return this.wet(p) ? 'water' : (inStairs(p.x, p.z) && p.y < GROUND_Y + 0.05) || onRoad(p.x, p.z) || inPass(...this.below(p)) !== null ? 'stone' : 'grass'; }
   private wet(p: Vector3): boolean { return fromPlace('pond', p.x, p.z) < WATER.r + 2 && p.y < GROUND_Y + swell(placeX('pond'), placeZ('pond')) + WATER.deep - WATER.under - 0.04; }
   enclosure(p: Vector3): number { return this.depth(p); }
   opening(p: Vector3): number { return 1 - this.depth(p); }

@@ -3,8 +3,11 @@ import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
 import { CELL, CELLS, DOWN } from '../world/lab/layout.ts';
 import { AREAS, PANES } from '../world/school/layout.ts';
+import { WORN } from './forestMaterial.ts';
 import { glslMeadow } from './meadow.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
+
+const f = (n: number): string => n.toFixed(3);
 
 /** The parts of the light behind the blue door. Baked apart, so each can be changed without the others. */
 export class CorridorLighting {
@@ -24,7 +27,70 @@ export class SchoolLighting extends CorridorLighting {
   override readonly tubes = new Color(0.9, 0.98, 0.93);
   override readonly outside = new Color(1.0, 1.06, 1.1);
   override readonly beyond = new Color(1.75, 1.6, 1.3);
+  /** How long nobody has been there: 0 not at all, 1 for years. And whether it is looked at from inside. */
+  readonly dry = { value: 0 };
+  readonly within = { value: 1 };
+  /** Nothing is lit but by the day, and that is white; and one lamp, over the stage. */
+  age(dry: boolean): void {
+    this.dry.value = dry ? 1 : 0;
+    if (dry) { this.lamps.setRGB(1.5, 1.2, 0.85); this.tubes.setRGB(0, 0, 0); this.outside.setRGB(1.25, 1.225, 1.17); this.beyond.setRGB(0.92, 0.92, 0.9); }
+    else { this.lamps.setRGB(1.5, 1.26, 0.95); this.tubes.setRGB(0.9, 0.98, 0.93); this.outside.setRGB(1, 1.06, 1.1); this.beyond.setRGB(1.75, 1.6, 1.3); }
+  }
 }
+
+const { yard: Y } = AREAS;
+const { class: ROOM_, foyer: IN, hall: HALL, south: SO, north: NO } = AREAS;
+/** What years without anybody do to a place: the colour goes, the paint comes off, and the plain gets in. */
+const YEARS = /* glsl */ `${WORN}
+  uniform float uDry, uWithin;
+  float shed(vec2 q) { return cloudy(q * 0.9 + 13.0); }
+  // Dead leaves, one by one, thicker where \`much\` is more.
+  vec4 fallen(vec2 q, float much) {
+    vec4 o = vec4(0.0);
+    for (int k = 0; k < 3; k++) {
+      vec2 r = q * (5.2 + float(k) * 1.3) + float(k) * 17.3, c = floor(r); float id = hash12(c + 5.0);
+      if (id > much) continue;
+      float a = hash12(c + 9.0) * 6.283; vec2 d = fract(r) - 0.5 - 0.22 * (vec2(hash12(c + 21.0), hash12(c + 33.0)) - 0.5); d = mat2(cos(a), sin(a), -sin(a), cos(a)) * d;
+      float w = 0.13 * (1.0 - pow(abs(d.x) / 0.3, 2.0)) * (0.8 + 0.4 * sin(d.x * 60.0) * 0.4), in_ = smoothstep(0.0, 0.03 + fwidth(r.x), w - abs(d.y)) * step(abs(d.x), 0.3);
+      if (in_ > 0.0) o = vec4(mix(vec3(0.17, 0.1, 0.055), vec3(0.32, 0.21, 0.12), hash12(c + 41.0)) * (0.75 + 0.5 * smoothstep(0.0, 0.02, abs(d.y))), max(o.a, in_));
+    }
+    return o;
+  }
+  vec3 years(vec3 a, vec3 p, vec3 n, int kind, inout float gloss) {
+    float l = dot(a, vec3(0.3, 0.6, 0.1));
+    // What was green is straw.
+    float green = smoothstep(0.0, 0.07, a.g - max(a.r, a.b));
+    float blue = smoothstep(0.0, 0.05, a.b - a.r); a = mix(mix(vec3(l), a, 0.5 - 0.3 * blue) * (1.0 - 0.25 * blue), vec3(1.2, 0.98, 0.7) * l * 1.1, green * 0.85) * vec3(1.0, 0.965, 0.9);
+    if (kind == 14) a = vec3(0.33, 0.275, 0.18) * (0.55 + 1.6 * l) * (0.85 + 0.3 * vnoise(p.xz * 0.9));
+    if (kind == 28) {
+      // What the old way in was filled with.
+      vec2 q = vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y) / vec2(0.24, 0.078); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 e = abs(fract(q) - 0.5);
+      a = mix(mix(vec3(0.23, 0.115, 0.075), vec3(0.34, 0.18, 0.12), hash12(floor(q))) * (0.8 + 0.4 * vnoise(p.xy * 3.0 + p.z)), vec3(0.33, 0.3, 0.26), max(smoothstep(0.46, 0.48, e.x), smoothstep(0.4, 0.46, e.y)));
+    }
+    bool built = kind == 1 || kind == 2 || kind == 4 || kind == 5;
+    if (built && abs(n.y) < 0.6) {
+      float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y, side = dot(n.xz, vec2(3.0, 7.0)); vec2 q = vec2(u + side, h);
+      float off = shed(q) + 0.09 * smoothstep(0.9, 0.0, h) + 0.05 * smoothstep(2.2, 3.4, h), gone = smoothstep(0.62, 0.626, off), lip = smoothstep(0.605, 0.62, off) * (1.0 - gone);
+      float run = vnoise(vec2(q.x * 2.6, h * 0.25 + 4.0)) * 0.65 + vnoise(vec2(q.x * 9.0, h * 0.6)) * 0.35;
+      a *= mix(vec3(1.0), vec3(0.62, 0.52, 0.4), smoothstep(0.55, 0.85, run + 0.1 * smoothstep(1.5, 3.2, h)) * 0.8);
+      a = mix(a * (1.0 - 0.35 * lip), vec3(0.47, 0.43, 0.36) * (0.75 + 0.35 * vnoise(q * 14.0)), gone);
+      a *= 1.0 - 0.6 * cracks(q * 0.75, 0.5) * (1.0 - gone);
+      // The earth has come up it as high as a hand.
+      a = mix(a, vec3(0.3, 0.25, 0.19), smoothstep(0.35, 0.0, h - 0.18 * vnoise(vec2(q.x * 1.7, 3.0))) * 0.6);
+      gloss *= 0.15;
+    } else if (n.y > 0.6 && kind != 14) {
+      vec2 q = p.xz; float dust = 0.42 + 0.35 * vnoise(q * 1.1) + 0.2 * vnoise(q * 5.3);
+      if (built) {
+        // Deeper by the way in, under the windows, and along the walls.
+        float door = exp(-length((q - vec2(${f(IN.x0)}, 41.4)) * vec2(0.28, 0.42))), yard = exp(-max(0.0, max(max(${f(Y.x0)} - q.x, q.x - ${f(Y.x1)}), max(${f(Y.z0)} - q.y, q.y - ${f(Y.z1)}))) * 1.1) * step(q.y, ${f(NO.z1)}) * step(${f(SO.z0)}, q.y);
+        float panes = step(q.x, ${f(ROOM_.x1)}) * exp((${f(ROOM_.x0)} - q.x) * 0.7), much = door + 0.35 * yard + 0.5 * panes, drift = smoothstep(0.62, 0.95, vnoise(q * 0.7 + 50.0) * 0.6 + 0.3 * vnoise(q * 2.3) + much * 0.55);
+        a = mix(a, vec3(0.36, 0.31, 0.245) * (0.8 + 0.35 * vnoise(q * 23.0)), clamp(dust * 0.75 + drift, 0.0, 0.95));
+        vec4 leaf = fallen(q, 0.03 + 0.12 * smoothstep(0.55, 0.8, vnoise(q * 0.5 + 7.0)) + 0.5 * much); a = mix(a, leaf.rgb, leaf.a);
+        gloss *= 0.12;
+      } else { a = mix(a, vec3(0.4, 0.36, 0.3), dust * 0.62); gloss *= 0.25; }
+    } else { a *= 0.9 + 0.1 * vnoise(p.xz * 3.0 + p.y); gloss *= 0.5; }
+    return a;
+  }`;
 
 /** And for what is under the cellar. `outside` is the light in the cell nobody has used, `beyond` the lamp in the one before it. The lamps are those of the passage. */
 export class LabLighting extends CorridorLighting {
@@ -32,8 +98,6 @@ export class LabLighting extends CorridorLighting {
   override readonly outside = new Color(1.12, 1.2, 1.26);
   override readonly beyond = new Color(1.5, 0.16, 0.1);
 }
-
-const f = (n: number): string => n.toFixed(3);
 
 /** What the laboratory is lined with. The last cell has been kept clean. */
 const LINED = /* glsl */ `
@@ -68,7 +132,7 @@ const LINED = /* glsl */ `
     return a;
   }`;
 
-const { yard: Y } = AREAS, SUN = SUN_DIRECTION;
+const SUN = SUN_DIRECTION;
 /** The sun comes over the walls of the yard, and through the panes round it onto the floor behind them. */
 const SUNSHINE = /* glsl */ `
   float past(float d) { return smoothstep(-0.02, 0.02 + fwidth(d), d); }
@@ -105,7 +169,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     name: place,
     ...(school ? { defines: { SCHOOL: '' } } : lab ? { defines: { LAB: '' } } : {}),
     uniforms: {
-      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing,
+      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within }),
     },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
@@ -121,7 +185,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
       varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
       uniform vec3 uShift, uLamps, uTubes, uOutside, uBeyond; uniform vec2 uOut, uPassing;
       ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH} ${glslMeadow(isTouchDevice())}
-      ${school ? SUNSHINE : ''}
+      ${school ? SUNSHINE + YEARS : ''}
 
       // Metres walked from the blue door.
       float walked(vec2 p) {
@@ -258,9 +322,22 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         #endif
         else if (kind == 9) { albedo *= 0.72 + 0.42 * vnoise(p.xy * 6.0 + p.z * 5.0); }
 
+        #ifdef SCHOOL
+        if (uDry > 0.5) {
+          // Real windows look out at what there really is.
+          if (kind == 3) discard;
+          albedo = years(albedo, p, n, kind, gloss);
+          // Of all the lamps, one.
+          on = step(${f(HALL.x0)}, p.x);
+        }
+        #endif
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
         #ifdef SCHOOL
-        light += uBeyond * 1.75 * sunny(p, n);
+        light += uBeyond * 1.75 * (uDry > 0.5 ? 0.3 * step(${f(Y.x0 - 0.15)}, p.x) * step(p.x, ${f(Y.x1 + 0.15)}) * step(${f(Y.z0 - 0.15)}, p.z) * step(p.z, ${f(Y.z1 + 0.15)}) * (0.6 + 0.4 * n.y) : sunny(p, n));
+        #endif
+        #ifdef SCHOOL
+        // An even grey day: nothing burns out by the windows, and it gets to every corner.
+        if (uDry > 0.5) { light += 0.045; light /= 1.0 + 0.45 * max(0.0, dot(light, vec3(0.3, 0.6, 0.1)) - 0.7); }
         #endif
         light += torchLight(vWorld, n);
         vec3 color = albedo * light;
@@ -283,6 +360,11 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
           #ifdef SCHOOL
           // Frosted, with nothing but daylight on the other side.
           color = uOutside * (0.8 + 0.12 * vnoise(vec2(p.x + p.z, p.y) * 0.9) + 0.1 * smoothstep(0.5, 3.0, p.y)) * wire;
+          if (uDry > 0.5) {
+            // With years of dust on it. From outside it only gives back the sky.
+            float dirt = shed(vec2(p.x + p.z, p.y) * 1.3) + 0.25 * smoothstep(1.0, 0.0, abs(fract(p.y) - 0.5));
+            color = uWithin > 0.5 ? color * mix(vec3(0.78, 0.76, 0.7), vec3(0.42, 0.37, 0.29), smoothstep(0.35, 0.8, dirt)) : mix(vec3(0.05, 0.05, 0.048), vec3(0.24, 0.225, 0.195), smoothstep(0.3, 0.8, dirt)) + uHaze * 0.35 * fres;
+          }
           #else
           color = uBeyond * glow * wire * mix(1.0, 0.45 + 0.55 * smoothstep(0.55, 1.5, who), uPassing.y) * 0.72;
           // From the other side there is only a corridor behind it.

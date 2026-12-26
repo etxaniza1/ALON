@@ -74,8 +74,38 @@ const blades = (count: number, seed: number, where: (a: number, b: number) => { 
 
 // ---------------------------------------------------------------- what is only found here
 
-/** Glazed, and shut: the way everybody else came in. */
-const mainDoors = (): Mesh => merge(T.made('main_doors'), ...([[-1.76, -1.07], [-0.835, -0.075], [0.075, 0.835], [1.07, 1.76]] as const).map(([a, b]) => brick(a, b, 1.01, 2.08, -0.004, 0.004, frost, 0, 0.3)), ...([[-1.84, -0.9], [-0.91, 0.91], [0.9, 1.84]] as const).map(([a, b]) => brick(a, b, 2.24, MAIN.h - 0.07, -0.004, 0.004, frost, 0, 0.3)));
+/** Pieces of a thing that hang together, sorted by where each of them is. */
+const sorted = <K extends string>(m: Mesh, which: (lo: readonly number[], hi: readonly number[]) => K): Record<K, Mesh> => {
+  const n = m.position.length / 3, up = Array.from({ length: n }, (_, i) => i), at = new Map<string, number>(), top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; };
+  for (let i = 0; i < n; i++) { const k = [0, 1, 2].map((c) => m.position[i * 3 + c]!.toFixed(5)).join(), had = at.get(k); if (had === undefined) at.set(k, i); else up[top(i)] = top(had); }
+  m.index.forEach((v, i) => { up[top(v)] = top(m.index[i - (i % 3)]!); });
+  const reach = new Map<number, { lo: number[]; hi: number[] }>();
+  for (let i = 0; i < n; i++) { const r = top(i), b = reach.get(r) ?? { lo: [9, 9, 9], hi: [-9, -9, -9] }; for (let c = 0; c < 3; c++) { b.lo[c] = Math.min(b.lo[c]!, m.position[i * 3 + c]!); b.hi[c] = Math.max(b.hi[c]!, m.position[i * 3 + c]!); } reach.set(r, b); }
+  const out = {} as Record<K, Mesh>, to = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    const b = reach.get(top(i))!, o = (out[which(b.lo, b.hi)] ??= emptyMesh());
+    to.set(i, o.position.length / 3);
+    for (let c = 0; c < 3; c++) { o.position.push(m.position[i * 3 + c]!); o.normal.push(m.normal[i * 3 + c]!); o.color.push(m.color[i * 3 + c]!); }
+    for (let c = 0; c < 4; c++) o.misc.push(m.misc[i * 4 + c]!);
+  }
+  for (let i = 0; i < m.index.length; i += 3) { const b = reach.get(top(m.index[i]!))!; out[which(b.lo, b.hi)].index.push(to.get(m.index[i]!)!, to.get(m.index[i + 1]!)!, to.get(m.index[i + 2]!)!); }
+  return out;
+};
+const glazing = (...at: (readonly [number, number])[]): Mesh[] => at.map(([a, b]) => brick(a, b, 1.01, 2.08, -0.004, 0.004, frost, 0, 0.3));
+/** The way everybody else came in: what stays, the two leaves in the middle of it, and the chain round their handles. */
+const mainDoors = (): Record<'frame' | 'left' | 'right' | 'chain', Mesh> => {
+  const p = sorted(T.made('main_doors'), (lo, hi) => (hi[0]! - lo[0]! < 0.07 && hi[1]! - lo[1]! < 0.07 && lo[2]! > 0.04 && Math.abs(lo[0]!) < 0.2 ? 'chain' : lo[0]! < -0.94 || hi[0]! > 0.94 || (lo[0]! < -0.2 && hi[0]! > 0.2) ? 'frame' : lo[0]! + hi[0]! <= 0.001 ? 'left' : 'right'));
+  return {
+    frame: merge(p.frame, ...glazing([-1.76, -1.07], [1.07, 1.76]), ...([[-1.84, -0.9], [-0.91, 0.91], [0.9, 1.84]] as const).map(([a, b]) => brick(a, b, 2.24, MAIN.h - 0.07, -0.004, 0.004, frost, 0, 0.3))),
+    left: merge(p.left, ...glazing([-0.835, -0.075])), right: merge(p.right, ...glazing([0.075, 0.835])), chain: p.chain,
+  };
+};
+/** Bricks up to the top of a way through, and what was nailed over them. */
+const closed = (half: number, h: number): Mesh => merge(
+  sheetWall(half, h),
+  ...Array.from({ length: 6 }, (_, i) => roll(brick(-half - 0.16, half + 0.16, -0.085, 0.085, 0, 0.026, { color: i % 2 ? '#7d6a55' : '#8d7b66', pattern: 16, gloss: 0.05 }, 0.004, 0.3), Math.sin(i * 4.7) * 0.07)).map((m, i) => shift(m, 0.03 * Math.sin(i * 9), 0.3 + i * 0.37, 0.02 + 0.027 * (i % 2)))
+);
+const sheetWall = (half: number, h: number): Mesh => wallFace('x', -0.02, 1, -half - 0.12, half + 0.12, 0, h, { color: '#7a4a38', pattern: 28 }, [], 0.3);
 
 /** Cloth from a rail, down to the boards. */
 const curtain = (wide: number, tall: number, color: string): Mesh => {
@@ -96,7 +126,10 @@ export const buildSchool = (): SchoolParts => {
   // --- where they came in
   const F = A.foyer;
   lined(foyer, WAYS.foyer, 'foyer'); lined(foyer, { ...WAYS.last, z: 37.36 }, 'last');
-  foyer.add(mainDoors(), F.x0 - 0.1, MAIN.z, E).add(T.made('mat'), F.x0 + 1.1, MAIN.z, E, 0, false);
+  const doors = mainDoors(), way = (m: Mesh): Mesh => set(m, F.x0 - 0.1, MAIN.z, E);
+  foyer.add(doors.frame, F.x0 - 0.1, MAIN.z, E, 0, false).add(T.made('mat'), F.x0 + 1.1, MAIN.z, E, 0, false);
+  for (const d of [-1, 1]) foyer.solid.push(way(brick(Math.min(d * 0.91, d * 1.95), Math.max(d * 0.91, d * 1.95), 0, MAIN.h, -0.06, 0.06, frost, 0, 9)));
+  foyer.solid.push(way(brick(-1.9, 1.9, 2.16, MAIN.h, -0.06, 0.06, frost, 0, 9)));
   for (const dz of [-1, 0, 1]) { shine(F.x0 + 0.25, 1.5, MAIN.z + dz * 1.1, 0.4, 3.4, 2); shine(F.x0 + 1.3, 1.1, MAIN.z + dz * 1.1, 0.4, 2, 2); }
   foyer.add(T.made('cabinet'), F.x1, 41.4, W).add(T.bench, F.x1 - 0.24, 44, W).add(T.plant, F.x0 + 0.5, 38, 0).add(T.plant, F.x1 - 0.5, 38, 1.3).add(T.board, -48.4, F.z0, S, 1.6).add(T.clock, -45, F.z1, N, 3.45, false).add(T.speaker, -47.4, F.z0, S, 3.2, false).add(T.frame('big'), -42, F.z0, S, 1.75).add(T.extinguisher, -49.6, F.z1 - 0.1, N).add(T.sideTable, F.x0 + 0.02, 44.2, E).add(T.telephone, F.x0 + 0.17, 44.1, E, 0.745);
   for (const { x, z, y } of LAMPS.slice(0, 4)) { foyer.add(T.made('globe'), x, z, 0, y, false); shine(x, y, z, 0.17, 5, 0); }
@@ -173,6 +206,12 @@ export const buildSchool = (): SchoolParts => {
   const flower = T.made('flower');
   const flowers = merge(...Array.from({ length: 46 }, (_, i) => { const a = random(i + 400) * 6.3, r = 0.7 + 4.6 * random(i + 500), x = HILL.x + Math.cos(a) * r, z = HILL.z + Math.sin(a) * r; return x < Y.x0 + 0.2 || x > Y.x1 - 0.2 || z > Y.z1 - 0.2 || z < Y.z0 + 0.2 ? emptyMesh() : set(flower, x, z, a * 3, hill(x, z) - 0.02, 0.8 + 0.5 * random(i)); }));
 
+  // What there is once nobody has been here for years: the old way in walled up, and what was dropped.
+  const strewn = new Lot(), sheetOf = (m: Mesh): Mesh => { const low = Math.min(...m.position.filter((_, i) => i % 3 === 1)); return shift(m, 0, 0.004 - low, 0); }, leaf = sheetOf(T.paper(0)), over = (a: number): Mesh => { const m = roll(T.chair, a), low = Math.min(...m.position.filter((_, i) => i % 3 === 1)); return shift(m, 0, -low, 0); };
+  strewn.add(closed(WAYS.last.half + 0.1, WAYS.last.h + 0.62), WAYS.last.x, WAYS.last.z + 0.14, S, 0, true);
+  for (const [i, [x, z]] of ([[-47.6, 40.4], [-46.2, 42.1], [-44.8, 39.2], [-43.4, 43.6], [-45.9, 44.7], [-46.6, 46.3], [-49, 47.4], [-52.4, 46.6], [-54.9, 49.5], [-54.1, 52.6], [-55.1, 56.9], [-53.9, 60.4], [-41.2, 47.6], [-37.9, 46.5], [-35.1, 49.8], [-36, 54.4], [-34.9, 60], [-39.5, 64.1], [-44.2, 64.9], [-49.8, 63.9], [-59.6, 48.6], [-61.6, 50.9], [-57.9, 52.9], [-29.6, 55.2], [-27.2, 56.6], [-46.5, 67.4]] as const).entries()) strewn.add(leaf, x, z, i * 2.3, 0.0015 * (i % 3), false);
+  strewn.add(over(Math.PI / 2), -42.6, 46.9, 0.7).add(over(Math.PI / 2), -54.6, 58.2, 2.4).add(over(-Math.PI / 2), -47.7, 43.7, 4).add(over(Math.PI / 2), -36.1, 62.2, 5.4);
+
   // Nothing is seen of the panes but where they shine.
   const pane = (x: number, z: number, along: boolean): Mesh => (along ? brick(x - PANES.half, x + PANES.half, PANES.y0, PANES.y1, z - 0.002, z + 0.002, { color: '#ffffff', pattern: 15 }, 0) : brick(x - 0.002, x + 0.002, PANES.y0, PANES.y1, z - PANES.half, z + PANES.half, { color: '#ffffff', pattern: 15 }, 0));
   const glass = merge(...PANES.x.flatMap((x) => [pane(x, 48.77, true), ...(x === WAYS.yard.x ? [] : [pane(x, 62.83, true)])]), ...PANES.z.flatMap((z) => [pane(-52.83, z, false), pane(-37.17, z, false)]));
@@ -184,7 +223,8 @@ export const buildSchool = (): SchoolParts => {
   const coats = COATS.map((c, i) => { const p: [number, number, number] = [c.x, 0.33, c.z]; return { name: `coat_${i}`, mesh: set(coat, c.x, c.z, c.yaw, 0.33), pivot: p, error: 0.002 }; });
   return {
     statics, lights: LIGHTS,
-    moving: [{ name: 'seats_turned', mesh: merge(...away.seen), error: FAIR }, ...coats, { name: 'grass', mesh: grass }, { name: 'flowers', mesh: flowers }, { name: 'crept', mesh: crept }, { name: 'glass', mesh: glass }],
-    solids: [{ name: 'shell', mesh: merge(...names.map((n) => coarse[n])) }, { name: 'ground', mesh: ground(0.4) }, { name: 'set', mesh: merge(glass, ...all.flatMap((l) => l.solid)) }, { name: 'seats', mesh: merge(...facing.solid) }],
+    moving: [{ name: 'seats_turned', mesh: merge(...away.seen), error: FAIR }, ...coats, { name: 'grass', mesh: grass }, { name: 'flowers', mesh: flowers }, { name: 'crept', mesh: crept }, { name: 'glass', mesh: glass },
+      { name: 'main_left', mesh: way(doors.left), pivot: [F.x0 - 0.1, 0, MAIN.z + 0.905] }, { name: 'main_right', mesh: way(doors.right), pivot: [F.x0 - 0.1, 0, MAIN.z - 0.905] }, { name: 'main_chain', mesh: way(doors.chain) }, { name: 'strewn', mesh: merge(...strewn.seen), error: FAIR }],
+    solids: [{ name: 'shell', mesh: merge(...names.map((n) => coarse[n])) }, { name: 'ground', mesh: ground(0.4) }, { name: 'set', mesh: merge(glass, ...all.flatMap((l) => l.solid)) }, { name: 'seats', mesh: merge(...facing.solid) }, { name: 'main', mesh: way(brick(-0.91, 0.91, 0, 2.16, -0.06, 0.06, frost, 0, 9)) }, { name: 'strewn', mesh: merge(...strewn.solid) }],
   };
 };
