@@ -4,20 +4,27 @@ import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
 import type { StringId } from '../../config/strings.ts';
 import type { Traces } from '../../contamination/Contamination.ts';
+import { CONFIG } from '../../config/gameConfig.ts';
+import type { QualityProfile } from '../../config/quality.ts';
 import type { EventBus } from '../../core/EventBus.ts';
 import { clamp01 } from '../../core/math.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import { seat, type Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
+import { ash, put, seen, veil } from '../../rendering/forestMaterial.ts';
 import { SchoolLighting, createCorridorMaterial } from '../../rendering/corridorMaterial.ts';
 import { createPaneMaterial } from '../../rendering/paneMaterial.ts';
 import { END } from '../corridor/layout.ts';
+import { Door } from '../hills/Door.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
+import { inPass, underneath } from '../passage.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
+import { EXIT, HUB, REACH, SPAN, clearBetween, foldX, foldZ, fromRoad, fromSchool, onSlab, outside, plain } from './grounds.ts';
 import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
+import { OUTDOOR_LOOKS, Outdoors } from './Outdoors.ts';
 
-export interface SchoolServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
+export interface SchoolServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
 
 /** The one chair on the stage. */
 export const ON_STAGE = 'stage';
@@ -27,8 +34,10 @@ const PATIENCE = 3.2;
 const LAP = 0.5;
 
 /**
- * World 03: the school. Nobody is in it. Everything has been left as if they had only just gone,
- * and in the yard is a hill that was not there before.
+ * World 04: the school. Nobody is in it, and in the yard is a hill that was not there before. There are two of
+ * it. `dry`, as it is in the game: nobody has been there for years, it stands in the middle of an empty plain, and one
+ * gets there from the wood. Otherwise, as it was: everything left as if they had only just gone, at the end of the
+ * corridor. That one is put away, and only the checks ask for it.
  */
 export class SchoolZone implements Zone {
   readonly id = 'school' as const;
@@ -39,6 +48,17 @@ export class SchoolZone implements Zone {
   readonly screens: readonly Television[] = [];
   ready = false;
   onBuilt: () => Promise<void> = () => Promise.resolve();
+  /** Which of the two it is. */
+  dry = false;
+  outdoors: Outdoors | null = null;
+  /** The two leaves of the way in, once there is no chain on them. */
+  private leaves: { left: Door; right: Door } | null = null;
+  private readonly aged: Mesh[] = [];
+  private readonly fresh: Mesh[] = [];
+  private readonly inner: { foyer: Mesh[]; rest: Mesh[] } = { foyer: [], rest: [] };
+  /** Seconds until the bell, and whether they have come in yet: from then on there is nobody to ring it for. */
+  private bell = 0;
+  private entered = false;
   /** Coats that are no longer on their pegs. */
   gone = 0;
   /** The chairs of the hall have their backs to the stage. */
@@ -52,25 +72,40 @@ export class SchoolZone implements Zone {
   private seats: { facing: Mesh; away: Mesh } | null = null;
   private crept: Mesh | null = null;
   private job: Promise<boolean> | null = null;
+  /** Which coats, and whether the grass has come in: what is drawn of them also depends on who looks. */
+  private readonly taken = new Set<number>();
+  private spreading = false;
   private lapped = 0;
   private last: number | null = null;
   private seated = 0;
   private applause: Voice | null = null;
   private readonly probe = new Vector3();
 
-  constructor(s: SchoolServices) { this.s = s; }
+  private quality: QualityProfile;
+  constructor(s: SchoolServices) { this.s = s; this.quality = s.quality; }
+  setQuality(profile: QualityProfile): void { this.quality = profile; this.outdoors?.setQuality(profile); }
 
   /** Fetch and build. Asking twice is asking once; false means it could not be done, for now. */
-  prepare(): Promise<boolean> {
-    if (this.ready) return Promise.resolve(true);
-    return (this.job ??= this.come().finally(() => { this.job = null; }));
+  prepare(dry = false): Promise<boolean> {
+    if (this.ready) return Promise.resolve(this.dry === dry);
+    return (this.job ??= this.come(dry).finally(() => { this.job = null; }));
   }
-  private async come(): Promise<boolean> {
-    try { await this.s.assets.fetch('school'); } catch (e) {
-      console.info('What is behind the last doors could not be loaded:', e);
+  private async come(dry: boolean): Promise<boolean> {
+    const { assets } = this.s;
+    try { await Promise.all([assets.fetch('school'), ...(dry ? OUTDOOR_LOOKS.map((k) => assets.fetchTexture(k)) : [])]); } catch (e) {
+      console.info('The school could not be loaded:', e);
       return false;
     }
-    if (!this.root.children.length) this.build();
+    if (!this.root.children.length) {
+      this.dry = dry;
+      this.build();
+      if (dry) {
+        // Somebody is playing meanwhile.
+        await new Promise((go) => setTimeout(go, 0));
+        this.outdoors = new Outdoors(this.s, this.quality);
+        this.root.updateMatrixWorld(true);
+      }
+    }
     await this.onBuilt();
     return (this.ready = true);
   }
@@ -80,10 +115,12 @@ export class SchoolZone implements Zone {
     this.root.position.copy(at);
     for (const name of assets.names('school')) {
       const source = assets.mesh('school', name);
-      if (name.startsWith('collider_')) { this.solid(source); continue; }
+      if (name.startsWith('collider_')) { if (name === 'collider_main' ? !this.dry : name !== 'collider_strewn' || this.dry) this.solid(source); continue; }
       const m = source.clone();
       m.material = name === 'glass' ? createPaneMaterial() : material;
       if (name === 'glass') m.renderOrder = 2;
+      if (name === 'strewn') this.aged.push(m); else if (name === 'main_chain' || name === 'flowers') this.fresh.push(m);
+      if (/foyer|^main_/.test(name)) this.inner.foyer.push(m); else if (!name.endsWith('class')) this.inner.rest.push(m);
       (name === 'set_class' ? this.rooms.class : name === 'set_canteen' ? this.rooms.canteen : name === 'set_hall' || name.startsWith('seats') ? this.rooms.hall : this.root).add(m);
     }
     this.root.add(...Object.values(this.rooms));
@@ -97,8 +134,16 @@ export class SchoolZone implements Zone {
     sit('yours', YOURS.x, 0.45, YOURS.z + 0.45, 0);
     sit('foyer', AREAS.foyer.x1 - 0.24, 0.44, 44, Math.PI / 2, 0.55);
     for (const z of [52.1, 58.7]) sit(`pegs_${z}`, AREAS.west.x0 + 0.24, 0.44, z, -Math.PI / 2, 0.55);
-    // The way everybody else came in. It is chained, from this side.
-    interactions.add({
+    this.light.age(this.dry);
+    for (const m of this.aged) m.visible = this.dry;
+    for (const m of this.fresh) m.visible = !this.dry;
+    // The way everybody else came in. Whatever was round its handles has gone.
+    if (this.dry) {
+      this.root.updateMatrixWorld(true);
+      const leaf = (name: string, side: 1 | -1): Door => { const d = new Door(part(name), this.s.physics, this.s.audio, events, { id: `school:${name}`, along: { x: 0, z: -side }, swing: side * 1.5, width: 0.9, height: 2.15, bus: 'indoor', leaf: 0.026, size: 0.45 }); interactions.add(d); return d; };
+      this.leaves = { left: leaf('main_left', 1), right: leaf('main_right', -1) };
+    // Or it is chained, from this side.
+    } else interactions.add({
       position: new Vector3(AREAS.foyer.x0 + 0.05, SCHOOL_Y + 1.1, MAIN.z), size: 0.5, label: (): StringId => 'attempt',
       use: () => { this.s.audio.play('locked', { bus: 'indoor', group: 'effects', position: { x: AREAS.foyer.x0, y: SCHOOL_Y + 1.1, z: MAIN.z }, volume: 1, near: 2, echo: 0.7, rate: 0.7 }); events.emit('door:tried', { id: 'main' }); },
     });
@@ -108,13 +153,18 @@ export class SchoolZone implements Zone {
 
   enter(): void {
     this.s.scene.add(this.root);
+    if (this.dry) { seen.value = REACH; veil.value = 1; ash.value.set(1e4, 1e4); this.outdoors?.stale(); this.bell = Math.max(this.bell, 6); }
     const add = (id: 'hum' | 'birds' | 'wind', x: number, y: number, z: number, volume: number, rate: number, near: number): void => { this.voices.push(this.s.audio.play(id, { bus: 'indoor', group: 'ambience', loop: true, position: { x, y: SCHOOL_Y + y, z }, volume, near, rate })); };
-    for (const i of [1, 4, 8, 13]) { const t = TUBES[i]!; add('hum', t.x, t.y, t.z, 0.13, 1.6 + 0.04 * i, 1.6); }
+    if (this.dry) add('hum', ALONE.x, 4.1, ALONE.z, 0.16, 1.5, 1.4);
+    else for (const i of [1, 4, 8, 13]) { const t = TUBES[i]!; add('hum', t.x, t.y, t.z, 0.13, 1.6 + 0.04 * i, 1.6); }
     // The wind of the hills, in a yard.
     add('wind', -45, 3.5, 55.8, 0.42, 0.85, 5);
   }
   exit(): void {
     this.root.removeFromParent();
+    this.outdoors?.building.removeFromParent();
+    this.outdoors?.land.removeFromParent();
+    veil.value = 0.94;
     this.hush();
     for (const v of this.voices) v.stop(0.4);
     this.voices.length = 0;
@@ -128,6 +178,7 @@ export class SchoolZone implements Zone {
   private unseen(sight: HorrorSight, x: number, y: number, z: number): boolean { return !sight.facing(this.probe.set(x, SCHOOL_Y + y, z)) || !inSight(sight.eye.x, sight.eye.z, x, z); }
 
   attend(dt: number, player: Vector3, station: string | null, sight: HorrorSight): void {
+    if (this.dry) this.ring(dt, player);
     // Round and round the gallery, there are always fewer.
     const now = round(player.x, player.z);
     if (now !== null) {
@@ -135,8 +186,8 @@ export class SchoolZone implements Zone {
       this.last = now;
     }
     if (this.lapped > LAP && this.gone < COATS.length - 1) {
-      const next = COATS.findIndex((c, i) => this.coats[i]!.visible && this.unseen(sight, c.x + Math.sin(c.yaw) * 0.2, 1.2, c.z + Math.cos(c.yaw) * 0.2) && Math.hypot(c.x - player.x, c.z - player.z) > 3);
-      if (next >= 0) { this.coats[next]!.visible = false; this.gone++; this.lapped = 0; }
+      const next = COATS.findIndex((c, i) => !this.taken.has(i) && this.unseen(sight, c.x + Math.sin(c.yaw) * 0.2, 1.2, c.z + Math.cos(c.yaw) * 0.2) && Math.hypot(c.x - player.x, c.z - player.z) > 3);
+      if (next >= 0) { this.coats[next]!.visible = false; this.taken.add(next); this.gone++; this.lapped = 0; }
     }
     // Whoever has been in the hall and comes back finds that they are not looking at the stage any more.
     const place = areaAt(player.x, player.z);
@@ -149,37 +200,82 @@ export class SchoolZone implements Zone {
       this.applause = this.s.audio.play('applause', { bus: 'indoor', group: 'effects', loop: true, position: { x: -28.4, y: SCHOOL_Y + 1, z: 55.8 }, volume: 0.85, near: 6, echo: 0.8 });
     }
   }
+  /** It rings for whoever is out there, over and over, until they have come. */
+  private ring(dt: number, player: Vector3): void {
+    if (this.entered) return;
+    if (areaAt(player.x, player.z)) { this.entered = true; return; }
+    if (!outside(player.x, player.z) || (this.bell -= dt) > 0) return;
+    const { plain: every, volume, near } = CONFIG.chime;
+    this.bell = every;
+    this.s.audio.play('chime', { bus: 'outdoor', group: 'effects', position: { x: AREAS.foyer.x0 - 1, y: SCHOOL_Y + 6, z: MAIN.z }, volume, near, lowpass: 2600, echo: 0.5 });
+  }
   private turn(away: boolean): void { this.turned = away; if (this.seats) { this.seats.facing.visible = !away; this.seats.away.visible = away; } }
 
   /** The meadow does not stop at the door, for those who have been in it. */
   spread(t: Readonly<Traces>, sight: HorrorSight | null): void {
-    if (this.crept && this.crept.visible !== t.flowers > 1 && (!sight || areaAt(sight.eye.x, sight.eye.z) !== 'north' && !inSight(sight.eye.x, sight.eye.z, -45, 64))) this.crept.visible = t.flowers > 1;
+    if (this.crept && this.spreading !== t.flowers > 1 && (!sight || areaAt(sight.eye.x, sight.eye.z) !== 'north' && !inSight(sight.eye.x, sight.eye.z, -45, 64))) this.crept.visible = this.spreading = t.flowers > 1;
   }
 
-  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': this.coats.reduce((n, c, i) => n + (c.visible ? 0 : 2 ** i), 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); }
+  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': [...this.taken].reduce((n, i) => n + 2 ** i, 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); if (this.dry) Object.assign(into, { 'school:left': this.leaves?.left.state ?? 0, 'school:right': this.leaves?.right.state ?? 0, 'school:entered': this.entered ? 1 : 0 }); }
   restore(from: Readonly<Record<string, number>>): void {
     this.reset();
     const gone = from['school:gone'] ?? 0;
-    this.coats.forEach((c, i) => { c.visible = !(gone & (2 ** i)); if (!c.visible) this.gone++; });
+    this.coats.forEach((c, i) => { c.visible = !(gone & (2 ** i)); if (!c.visible) { this.taken.add(i); this.gone++; } });
     this.clapped = from['school:clapped'] === 1;
     this.turn(from['school:turned'] === 1);
+    this.leaves?.left.set(from['school:left'] ?? 0);
+    this.leaves?.right.set(from['school:right'] ?? 0);
+    this.entered = from['school:entered'] === 1;
   }
   reset(): void {
     this.hush();
     this.gone = this.lapped = 0;
     this.last = null;
-    this.clapped = false;
+    this.clapped = this.entered = false;
+    this.bell = 6;
+    this.leaves?.left.set(0);
+    this.leaves?.right.set(0);
+    this.taken.clear();
     for (const c of this.coats) c.visible = true;
     this.turn(false);
+    this.spreading = false;
     if (this.crept) this.crept.visible = false;
   }
 
   // -------------------------------------------------------------- what others ask
 
-  update(): void { /* Nothing here moves by itself. */ }
+  update(dt: number, player: Vector3): void {
+    if (!this.dry) return;
+    this.leaves?.left.update(dt, player);
+    this.leaves?.right.update(dt, player);
+    if (outside(player.x, player.z)) this.outdoors?.update(player.x, player.z);
+  }
+  /** Can the plain be seen from here? */
+  private airy(p: Vector3): boolean { const id = areaAt(p.x, p.z, 0.3); return id === null || id === 'class' || (this.ajar && id !== 'hall' && id !== 'canteen' && id !== 'north'); }
+  private get ajar(): boolean { return this.leaves !== null && (this.leaves.left.amount > 0 || this.leaves.right.amount > 0); }
   /** What is in the rooms is only drawn while there is a way to look into them. */
-  updateView(eye: Vector3): void { for (const id of ROOMS) this.rooms[id].visible = into(id, eye.x, eye.z); }
+  updateView(eye: Vector3): void {
+    const out = this.dry && outside(eye.x, eye.z), { outdoors, inner, ajar } = this;
+    for (const id of ROOMS) this.rooms[id].visible = out ? id === 'class' : into(id, eye.x, eye.z);
+    if (!this.dry || !outdoors) return;
+    this.light.within.value = out ? 0 : 1;
+    const here = this.root.parent, show = (g: Group, on: boolean): void => { if (on && here && !g.parent) here.add(g); else if (!(on && here) && g.parent) g.removeFromParent(); };
+    show(outdoors.building, true);
+    show(outdoors.land, this.airy(eye));
+    // From outside there is only what is behind the class windows, and what the way in lets one see.
+    const near = ajar && Math.hypot(eye.x - AREAS.foyer.x0, eye.z - MAIN.z) < 70;
+    for (const m of inner.foyer) m.visible = m.name === 'main_chain' ? false : !out || near || m.name.startsWith('main_') || m.name === 'set_foyer';
+    for (const m of inner.rest) m.visible = (!out || near) && this.kept(m);
+  }
+  /** Some of it is not there whoever looks. */
+  private kept(m: Mesh): boolean {
+    if (this.fresh.includes(m)) return false;
+    if (m === this.crept) return this.spreading;
+    const c = this.coats.indexOf(m);
+    return c < 0 || !this.taken.has(c);
+  }
   lightAt(p: Vector3, out: Color): Color {
+    if (this.dry) return this.greyAt(p, out);
     const id = areaAt(p.x, p.z, 0.3), near = (x: number, z: number, r: number): number => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
     if (id === 'yard') return out.setRGB(1.35, 1.32, 1.22);
     if (id === 'hall') { const k = 0.32 + 0.9 * near(ALONE.x, ALONE.z, 2.2); return out.setRGB(k * 1.08, k, k * 0.9); }
@@ -188,21 +284,48 @@ export class SchoolZone implements Zone {
     const k = id === 'foyer' ? 0.55 : 0.66;
     return out.setRGB(k, k * 1.02, k);
   }
+  private greyAt(p: Vector3, out: Color): Color {
+    const id = areaAt(p.x, p.z, 0.3), white = (k: number): Color => out.setRGB(k, k * 0.985, k * 0.95);
+    if (id === null) return white(1.04 - 0.72 * this.cover(p));
+    if (id === 'yard') return white(1);
+    if (id === 'hall') { const k = 0.9 * Math.max(0, 1 - Math.hypot(p.x - ALONE.x, p.z - ALONE.z) / 2.2); return out.setRGB(0.3 + k * 1.08, 0.3 + k * 0.95, 0.28 + k * 0.75); }
+    return white(id === 'class' ? 0.4 + 0.5 * clamp01((-60 - p.x) / 5) : id === 'foyer' ? 0.45 + 0.4 * clamp01((-46 - p.x) / 4) : 0.5);
+  }
+  /** Under the bank, the same again with every stretch of plain. */
+  private cover(p: Vector3): number { return underneath(foldX(p.x) - EXIT.x, foldZ(p.z) - EXIT.z, p.y - SCHOOL_Y - plain(EXIT.x, EXIT.z)); }
+  /** The middle of it. */
+  wayAt(out: Vector3): Vector3 { return out.set(EXIT.x, SCHOOL_Y + plain(EXIT.x, EXIT.z), EXIT.z); }
+  /** Back past the middle of the way under the bank: where one is, from there. */
+  crossing(p: Vector3): { x: number; y: number; z: number } | null {
+    if (!this.dry) return null;
+    const x = p.x - EXIT.x, z = p.z - EXIT.z, y = p.y - SCHOOL_Y - plain(EXIT.x, EXIT.z);
+    return z < -0.2 && inPass(x, z, y) !== null ? { x, y, z } : null;
+  }
   surfaceAt(p: Vector3): Surface {
+    if (this.dry && outside(p.x, p.z)) { const x = foldX(p.x), z = foldZ(p.z); return fromRoad(x, z) <= 0 || inPass(x - EXIT.x, z - EXIT.z) !== null || onSlab(x, z) ? 'stone' : 'sand'; }
     const id = areaAt(p.x, p.z, 0.2);
     return id === 'yard' ? 'grass' : id === 'hall' ? 'wood' : 'tile';
   }
   enclosure(p: Vector3): number {
+    if (this.dry && outside(p.x, p.z)) return Math.max(0.85 * this.cover(p), 1 - clamp01(fromSchool(p.x, p.z) / 0.8));
     const { yard } = AREAS, d = Math.max(yard.x0 - p.x, p.x - yard.x1, yard.z0 - p.z, p.z - yard.z1);
     // A yard is not quite the open.
     return 0.2 + 0.8 * clamp01((d + 0.5) / 1);
   }
-  opening(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'yard' ? 1 : id && placeOf(id) === 'gallery' ? 0.25 : 0; }
+  opening(p: Vector3): number { if (this.dry && outside(p.x, p.z)) return 1 - this.cover(p); const id = areaAt(p.x, p.z, 0.3); return id === 'yard' ? 1 : id && placeOf(id) === 'gallery' ? 0.25 : 0; }
   size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'hall' ? 0.95 : id === 'canteen' ? 0.6 : id === 'class' ? 0.4 : 0.6; }
-  placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.05); return id && `school:${placeOf(id)}`; }
-  floorAt(x: number, z: number): number { return SCHOOL_Y + (areaAt(x, z) === 'yard' ? hill(x, z) : 0); }
-  clear(a: Vector3, b: Vector3): boolean { return inSight(a.x, a.z, b.x, b.z); }
+  placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.05); if (id) return `school:${placeOf(id)}`; if (!this.dry || !outside(p.x, p.z)) return null; const x = foldX(p.x), z = foldZ(p.z); return inPass(x - EXIT.x, z - EXIT.z) !== null ? 'school:under' : fromRoad(x, z) <= 0 ? 'school:road' : 'school:plain'; }
+  floorAt(x: number, z: number): number { return SCHOOL_Y + (areaAt(x, z) === 'yard' ? hill(x, z) : this.dry && outside(x, z) && !onSlab(x, z) ? plain(x, z) : 0); }
+  clear(a: Vector3, b: Vector3): boolean { return this.dry ? clearBetween(a.x, a.z, b.x, b.z, this.ajar) : inSight(a.x, a.z, b.x, b.z); }
   station(id: string): Station | null { return this.stations.get(id) ?? null; }
   picture(): HTMLCanvasElement | null { return null; }
-  wrap(): null { return null; }
+  /** Whoever walks away from it for long enough is on their way to it. */
+  wrap(p: Vector3): { dx: number; dz: number } | null {
+    if (!this.dry) return null;
+    const dx = Math.round((HUB.x - p.x) / SPAN) * SPAN, dz = Math.round((HUB.z - p.z) / SPAN) * SPAN;
+    if (!dx && !dz) return null;
+    put.value.x += dx;
+    put.value.y += dz;
+    return { dx, dz };
+  }
 }

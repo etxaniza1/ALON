@@ -18,6 +18,8 @@ export const expose = (game: Game): void => {
       force: (id: string): boolean => { game.context.time = game.time; return game.director.force(id, game.context); },
       /** The hall and the school of what came before, which the game itself never asks for: `await alon.beyond()` first. With them there, the blue door leads to them. */
       beyond: (): Promise<boolean> => game.corridor.prepare().then(() => game.school.prepare()),
+      /** The school as it is in the game, in the middle of its plain, and everything on the way there. */
+      school: (): Promise<boolean> => game.lab.prepare().then(() => game.lab.onward()).then(() => game.forest.onward()),
       /** So many metres in from the blue door, `aside` to the right of the middle. */
       in(s: number, turn = 0, pitch = 0, aside = 0): void {
         (game as unknown as { travel(to: string): void }).travel('corridor');
@@ -29,7 +31,7 @@ export const expose = (game: Game): void => {
       /** Anywhere behind the blue door, by where it is. */
       at(zone: 'lab' | 'forest' | 'corridor' | 'school', x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
         (game as unknown as { travel(to: string): void }).travel(zone);
-        game.player.teleport(x, (zone === 'lab' || zone === 'forest' ? game[zone].floorAt(x, z) : CORRIDOR_Y) + y, z);
+        game.player.teleport(x, (zone === 'corridor' ? CORRIDOR_Y : game[zone].floorAt(x, z)) + y, z);
         game.player.yaw = yaw;
         game.rig.face(yaw, pitch);
       },

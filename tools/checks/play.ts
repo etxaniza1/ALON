@@ -324,6 +324,41 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('the hall and the school are not even fetched', back.asked === 0, back.asked);
   },
 
+  /** From the wood to the school on foot, once there is nobody in the wood; all round it, into it, and back. */
+  async dry(page) {
+    await start(page);
+    await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
+    const shut = await run<Record<string, unknown>>(page, `await g.lab.onward(); alon.at('forest', -58, -104.5, -Math.PI / 2); alon.run(1); const P = g.forest.places, was = P.way; ${WALK} const r = path([[-52, -104.5], [-46, -104.5]]); return { was, asked: performance.getEntriesByType('resource').filter((e) => /school/.test(e.name)).length, x: r.x, stuck: r.stuck !== null }`);
+    check('while there is somebody in the wood there are bars across the way under the bank', shut.was === false && shut.stuck === true && (shut.x as number) < -48.5 && shut.asked === 0, shut);
+    const open = await run<Record<string, unknown>>(page, `const heard = [], play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id); return play(id, o); }; window.through = (yaw, to) => { g.rig.face(yaw, 0); g.input.moveY = 1; let t = 0; for (; t < 3 && g.world.current.id !== to; t += 1 / 60) alon.run(1 / 60); g.input.reset(); return t; }; const S = g.forest.stalker; g.forest.restore({ 'forest:over': 1 }); alon.at('forest', -56, -104.5, -Math.PI / 2); alon.run(0.5); for (let i = 0; i < 400 && !g.school.ready; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 50)); alon.run(3); const looked = g.forest.places.way; g.rig.face(Math.PI / 2, 0); alon.run(1); const after = g.forest.places.way; alon.at('forest', -20, 60, 0); alon.run(12); g.audio.play = play; return { over: S.over, ready: g.school.ready, dry: g.school.dry, looked, after, bell: heard.filter((h) => h === 'chime').length }`);
+    check('afterwards they are open, though nobody sees it, and a bell is heard from there', open.over === true && open.ready === true && open.dry === true && open.looked === false && open.after === true && open.bell === 1, open);
+    const go = await run<Record<string, unknown>>(page, `alon.at('forest', -56, -104.5, -Math.PI / 2); alon.run(0.3); const a = path([[-46, -104.5], [-43, -104.5], [-43, -101.8]]), kept = g.renderer.camera.position.y - f.y; const over = through(Math.PI, 'school'); const mid = g.world.current.id, e1 = g.world.enclosure; const c = path(g.world.current.id === 'school' ? [[-172, 41.2], [-164, 41.4], [-150, 41.4]] : []); return { a, over, c, mid, e1, kept, sky: g.sky.mesh.visible && g.sky.white, wood: !!g.forest.root.parent, land: !!g.school.outdoors.land.parent, under: g.ambience.under, off: f.y - g.school.floorAt(f.x, f.z) }`);
+    const a = go.a as Record<string, unknown>, c = go.c as Record<string, unknown>;
+    check('one walks through under the bank, and comes out on the plain', a.zone === 'forest' && a.stuck === null && go.mid === 'school' && c.stuck === null && c.place === 'school:road' && (a.jump as number) < 0.15 && (c.jump as number) < 0.2 && go.wood === false && go.land === true && go.sky === true && go.under === false && Math.abs(go.off as number) < 0.1, go);
+    const back = await run<Record<string, unknown>>(page, `const r = path([[-164, 41.4], [-172, 41.4], [-172, 39]]); through(0, 'forest'); const zone = g.world.current.id, s = zone === 'forest' ? path([[-43, -104.5], [-52, -104.5], [-58, -104.5]]) : null; return { zone, r, s }`);
+    check('and back into the wood the same way', back.zone === 'forest' && (back.s as { stuck: unknown }).stuck === null && (back.s as { place: string }).place === 'forest:way', back);
+    const door = await run<Record<string, unknown>>(page, `alon.at('school', -60, 41.4, -Math.PI / 2); alon.run(0.4); const S = g.school, hit = path([[-49, 40.95]]); S.leaves.left.update(0, f); alon.at('school', -51.6, 40.95, -Math.PI / 2); alon.run(0.2); const label = S.leaves.right.label(); S.leaves.right.use(); alon.run(2); const inward = S.leaves.right.node.quaternion.y, r = path([[-49, 40.95], [-45, 41], [-45, 47]]); return { stopped: hit.stuck !== null && hit.x < -50.7, label, open: S.leaves.right.isOpen, inward, r, step: r.jump, entered: S.entered }`);
+    check('the front door is shut, opens away from them, and one walks in', door.stopped === true && door.label === 'open' && door.open === true && (door.r as { place: string }).place === 'school:gallery' && (door.r as { stuck: unknown }).stuck === null && (door.step as number) < 0.2 && door.entered === true, door);
+    const rooms = await run<Record<string, unknown>>(page, `const seen = [], go = (...p) => { const x = path(p); seen.push(x.place + (x.stuck ? ' stuck' : '')); }; go([-54.5, 47.2], [-54.5, 48.6], [-57.3, 48.6]); go([-54.5, 48.6], [-54.2, 56], [-55.2, 60], [-54.5, 64.5]); go([-45, 64.5], [-45, 67.8]); go([-45, 64.5], [-45, 60.5]); go([-45, 64.5], [-35.2, 64.5], [-35, 55.8], [-31.8, 55.8]); alon.at('school', -45, 38.4, 0); g.input.moveY = 1; alon.run(1.5); g.input.reset(); return { seen, shut: f.z > 37.4 }`);
+    check('every room of it can be walked into, and the old way in is walled up', JSON.stringify(rooms.seen) === JSON.stringify(['class', 'gallery', 'canteen', 'yard', 'hall'].map((k) => `school:${k}`)) && rooms.shut === true, rooms);
+    const round = await run<Record<string, unknown>>(page, `let inside = 0, sunk = 0; const O = { x: -42, z: 56 }; for (let k = 0; k < 40; k++) { const t = k * 0.157, x = O.x + Math.sin(t) * 42, z = O.z + Math.cos(t) * 38; alon.at('school', x, z, Math.atan2(x - O.x, z - O.z)); g.school.leaves.right.set(0); g.input.moveY = 1; g.input.run = true; alon.run(9, 1 / 30); g.input.reset(); if (!/school:(plain|road)/.test(g.world.placeAt(f) ?? '')) inside++; if (f.y < g.school.floorAt(f.x, f.z) - 0.2) sunk++; } return { inside, sunk }`);
+    check('40 runs at it from outside get into none of its walls', round.inside === 0 && round.sunk === 0, round);
+    const far = await run<Record<string, unknown>>(page, `alon.at('school', -42, 56 + 219, Math.PI); alon.run(0.3); let n = 0, low = 0, off = g.events.on('world:wrapped', () => n++); g.input.moveY = 1; for (let i = 0; i < 25; i++) { alon.run(0.1); low = Math.max(low, Math.abs(f.y - g.school.floorAt(f.x, f.z))); } g.input.reset(); off(); return { n, low, z: f.z, zone: g.world.current.id }`);
+    check('whoever walks away from it is on their way to it', far.n === 1 && (far.low as number) < 0.25 && (far.z as number) < -150, far);
+    const k = await run<Record<string, unknown>>(page, `alon.at('school', -48, 41, 0.4); g.school.leaves.left.set(1); alon.run(0.3); g.store(); const c = JSON.parse(JSON.stringify(g.save.resumable)); g.school.reset(); await g.resume(); alon.run(0.3); return { zone: g.world.current.id, place: g.world.placeAt(f), open: g.school.leaves.left.isOpen, saved: c.zone, x: f.x, bell: g.school.entered }`);
+    check('it is kept, with its doors as they were', k.zone === 'school' && k.place === 'school:foyer' && k.open === true && k.bell === true, k);
+  },
+
+  /** A game left in the school is gone on with from a page that has loaded none of it. */
+  async dryresume(page) {
+    await start(page);
+    await run(page, `await alon.school(); g.forest.restore({ 'forest:over': 1 }); alon.at('school', -100, 41.4, -Math.PI / 2); alon.run(0.5); g.store(); await new Promise((r) => setTimeout(r, 600));`);
+    await page.reload();
+    await page.waitForFunction('window.alon && alon.game.save.resumable', undefined, { timeout: 60_000 });
+    const r = await run<Record<string, unknown>>(page, `await g.resume(); alon.run(0.5); alon.draw(); return { zone: g.world.current.id, place: g.world.placeAt(f), x: f.x, wood: g.forest.ready, white: g.sky.white, over: g.forest.stalker.over }`);
+    check('from the start of the page', r.zone === 'school' && r.place === 'school:road' && r.wood === true && r.white === true && r.over === true, r);
+  },
+
   /** A card that gives up in the wood gives it all back; and if it does not, they are told, with the game kept. */
   async lost(page) {
     await start(page);

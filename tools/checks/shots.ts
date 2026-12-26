@@ -12,7 +12,17 @@ const inside = (s: number, turn = 0, pitch = 0, aside = 0, more = ''): string =>
 const facing = (zone: 'corridor' | 'school', x: number, z: number, yaw: number, d: number, pitch: number, low = false, more = ''): string =>
   `${begin} await alon.beyond(); alon.at('${zone}', ${x + Math.sin(yaw) * d}, ${z + Math.cos(yaw) * d}, ${yaw}, ${pitch}); alon.game.director.quietUntil = 1e9; ${more} ${low ? 'alon.game.input.crouch = true;' : ''} alon.run(${low ? 1 : 0.3})`;
 const hung = (s: number, side: 1 | -1, d: number, pitch: number, low = false): string => { const w = wall(s, side); return facing('corridor', w.x, w.z, w.yaw, d, pitch, low); };
+/** The school as it is in the game: from where, and which way. */
+const dry = (zone: 'school' | 'forest', x: number, z: number, tx: number, tz: number, pitch = 0, more = ''): string => `${begin} await alon.school(); alon.game.forest.stalker.act = 'gone'; alon.game.forest.arrive(); alon.at('${zone}', ${x}, ${z}, Math.atan2(${x - tx}, ${z - tz}), ${pitch}); alon.game.director.quietUntil = 1e9; ${more} alon.run(0.6)`;
+const doors = 'alon.game.school.leaves.left.set(-1); alon.game.school.leaves.right.set(-1);';
 const SHOTS: Record<string, string> = {
+  // The way there: the bank in the wood, through it, and what is at the other end.
+  dry_wood: dry('forest', -66, -113, -49, -104), dry_bank: dry('forest', -56, -112, -49, -104.5), dry_in: dry('forest', -52, -104.5, -42, -104.5), dry_bars: dry('forest', -53, -104.3, -49, -104.5, 0, 'alon.game.forest.places.unbar(false);'), dry_bend: dry('forest', -43, -104.4, -43, -98),
+  dry_other: dry('school', -172, 40.5, -172, 36), dry_out: dry('school', -169.5, 41.4, -150, 41.4), dry_first: dry('school', -163, 41.4, -60, 43, 0.03), dry_back: dry('school', -152, 45, -166, 40),
+  dry_road: dry('school', -120, 42, -58, 44, 0.05), dry_gate: dry('school', -90, 41, -58, 44, 0.08), dry_front: dry('school', -66, 39, -50, 43, 0.16), dry_court: dry('school', -72, 30, -52, 44, 0.12), dry_doors: dry('school', -55.5, 41.6, -50, 41.4, -0.02), dry_open: dry('school', -55, 41.6, -50, 41.8, -0.02, doors),
+  dry_side: dry('school', -78, 66, -58, 54, 0.1), dry_rear: dry('school', -30, 92, -42, 66, 0.08), dry_hall: dry('school', -8, 34, -26, 50, 0.1), dry_far: dry('school', 60, 150, -40, 60, 0.02), dry_goals: dry('school', -100, 88, -110, 70, 0), dry_none: dry('school', 100, 200, 160, 260, 0),
+  dry_foyer: dry('school', -45, 38.2, -45, 50, 0), dry_entry: dry('school', -43, 43.5, -51, 40.5, -0.05, doors), dry_shut: dry('school', -46, 43.8, -44, 37.4, 0), dry_gallery: dry('school', -36, 47.1, -56, 47.3, -0.05), dry_north: dry('school', -52, 64.5, -34, 64.5, -0.05), dry_yard: dry('school', -45, 62.4, -46.4, 50, 0.05),
+  dry_class: dry('school', -57.2, 54, -64, 49, -0.05), dry_window: dry('school', -62.6, 51.9, -66, 51.3, 0), dry_canteen: dry('school', -45, 66.8, -42, 75, -0.08), dry_stage: dry('school', -33, 55.8, -20, 55.8, 0), dry_floor: dry('school', -46.5, 43, -48, 40, -0.8),
   title: `alon.run(2)`,
   wake11: `alon.game.begin(); alon.run(11.4)`, wake15: `alon.game.begin(); alon.run(15.2)`, wake16: `alon.game.begin(); alon.run(16.6)`,
   body: `${begin} alon.go(20, 100, 0.7, -0.75); alon.run(0.6)`, bodydown: `${begin} alon.go(20, 100, 0.7, -1.5); alon.run(0.6)`,

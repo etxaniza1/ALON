@@ -204,7 +204,8 @@ export class Game {
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
-    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
+    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
+    this.forest.onward = () => this.school.prepare(true);
     this.world.register(this.school);
     this.corridor.beyond = () => this.school.ready;
     this.corridor.onWaiting = () => void this.school.prepare();
@@ -503,6 +504,7 @@ export class Game {
       this.sun.setShadowSize(q.shadowSize);
       this.hills.setQuality(q);
       this.forest.setQuality(q);
+      this.school.setQuality(q);
     }
   }
 
@@ -532,7 +534,7 @@ export class Game {
   }
 
   /** Is there a sky over this world? */
-  private get outdoors(): boolean { const { id } = this.world.current; return id === 'hills' || id === 'forest'; }
+  private get outdoors(): boolean { const { id } = this.world.current; return id === 'hills' || id === 'forest' || (id === 'school' && this.school.dry); }
 
   private get playing(): boolean { return this.mode === 'play' || this.mode === 'opening' || this.mode === 'reading' || this.mode === 'cinema'; }
 
@@ -629,15 +631,16 @@ export class Game {
     const put = (root: Group, on: boolean): void => { if (on && !root.parent) scene.add(root); else if (!on && root.parent) root.removeFromParent(); }, show = (zone: CorridorZone | SchoolZone, on: boolean): void => put(zone.root, on);
     const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
-    show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && room !== 'class' && room !== 'hall'));
+    show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && !school.dry && room !== 'class' && room !== 'hall'));
     // The same on the stairs: from the landing one sees both ways.
     const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4, up = out && feet.x < CLIMB.first.x - 2;
     if (forest.ready) { put(forest.climb, id === 'forest' || out); put(forest.root, id === 'forest' || up); }
     if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2 && inStairs(feet.x, feet.z, 0.4)));
     this.sky.mesh.visible = id === 'hills' || id === 'forest' || up || school.root.parent !== null;
-    this.sun.setActive(id === 'hills' || id === 'forest' || up);
+    const plain = id === 'school' && school.dry;
+    this.sun.setActive(id === 'hills' || id === 'forest' || up || plain);
     if (up && !forest.stalker?.over) this.sky.hang(NOWHERE);
-    this.carry(id === 'forest' || up);
+    this.carry(id === 'forest' || up || plain);
   }
 
   private readonly carried = new Vector3();
@@ -663,11 +666,27 @@ export class Game {
     this.store();
   }
 
+  /** Past the middle of the way under the bank: the rest of it is in the other world. */
+  private crossBank(): void {
+    const { feet } = this.player, { id } = this.world.current, { forest, school } = this;
+    if (id !== 'forest' && id !== 'school') return;
+    if (!forest.ready || !school.ready || !school.dry) return;
+    const from = id === 'forest' ? forest.crossing(feet) : school.crossing(feet);
+    if (!from) return;
+    const there = id === 'forest' ? school.wayAt(this.carried) : forest.wayAt(this.carried.set(MOUTH.x, 0, MOUTH.z), this.carried), dx = there.x + from.x - feet.x, dy = there.y + from.y - feet.y, dz = there.z + from.z - feet.z;
+    if (id === 'school') forest.arrive();
+    this.travel(id === 'forest' ? 'school' : 'forest');
+    this.player.shift(dx, dz, dy);
+    this.rig.shift();
+    this.world.update(0, feet);
+    this.store();
+  }
+
   /** Through the last doors, one way or the other. It is all one place, and nothing moves. */
   private crossLast(): void {
     const { id } = this.world.current, { z } = this.player.feet;
     if (id === 'corridor' && z > END.z + 0.3 && this.school.ready) this.travel('school');
-    else if (id === 'school' && z < END.z - 0.3) this.travel('corridor');
+    else if (id === 'school' && !this.school.dry && z < END.z - 0.3) this.travel('corridor');
     else return;
     this.world.update(0, this.player.feet);
     this.store();
@@ -758,9 +777,10 @@ export class Game {
     this.resetRun();
     this.hud.setFade(1, 0);
     // Only what has been built can be gone back to.
-    const { corridor, school } = this, further = c.zone === 'school' && corridor.ready && school.ready;
-    const lab = (c.zone === 'lab' || c.zone === 'forest') && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || c.changes['lab:over'] === 1) && (await this.lab.onward());
-    this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
+    const { corridor, school } = this, past = c.zone === 'school' && !corridor.ready, further = c.zone === 'school' && corridor.ready && school.ready;
+    // From the school one can walk all the way back.
+    const lab = (c.zone === 'lab' || c.zone === 'forest' || past) && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || past || c.changes['lab:over'] === 1) && (await this.lab.onward()), dry = wood && past && (await school.prepare(true));
+    this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further || dry ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
     this.mode = 'play';
     requestAnimationFrame(() => requestAnimationFrame(() => this.hud.setFade(0, 2)));
     this.enterPlay();
@@ -1033,6 +1053,7 @@ export class Game {
     this.crossBend();
     this.crossLast();
     this.crossStairs();
+    this.crossBank();
     this.player.interpolate(this.accumulator / STEP);
   }
 
@@ -1063,7 +1084,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');
