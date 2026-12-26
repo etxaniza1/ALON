@@ -5,7 +5,7 @@ import { SUN_DIRECTION, shared } from './shared.ts';
 
 const CLEAR = shared.uHaze.value.clone(), PALE = new Color(0.62, 0.65, 0.68);
 
-/** Drawn first, always centred on the camera. Clouds come from the offline panorama. */
+/** Drawn last of what is solid, only where there is nothing else; always centred on the camera. Clouds come from the offline panorama. */
 export class SkyDome {
   readonly mesh: Mesh;
   private readonly drift = { value: 0 };
@@ -19,7 +19,7 @@ export class SkyDome {
   /** Whether it is all one white cloud. */
   private readonly covered = { value: 0 };
   /** And what colour that is. */
-  private readonly air = { value: new Color(1, 1, 1) };
+  private readonly air = shared.uAir;
   private pace = 1;
   private paceTarget = 1;
   private hold = 0;
@@ -30,13 +30,14 @@ export class SkyDome {
       defines: { RAYS: Math.sin(CONFIG.windowSun.rays * Math.PI / 180).toFixed(5) },
       side: BackSide,
       depthWrite: false,
-      depthTest: false,
       uniforms: { uAir: this.air, uClouds: { value: clouds }, uDrift: this.drift, uHeld: this.held, uHeldAt: this.heldAt, uSun: this.sun, uSunDirection: shared.uSunDirection, uSunIs: this.sunIs, uFace: { value: face }, uHaze: shared.uHaze, uCovered: this.covered, uNight: shared.uNight },
       vertexShader: /* glsl */ `
         varying vec3 vDir;
         void main() {
           vDir = position;
           gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0);
+          // As far away as there is anything.
+          gl_Position.z = gl_Position.w * 0.9999999;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vDir;
@@ -86,7 +87,7 @@ export class SkyDome {
     });
     this.mesh = new Mesh(new SphereGeometry(10, 48, 32), material);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -100;
+    this.mesh.renderOrder = 100;
   }
 
   /** The clouds hurry, except for the ones in this direction. Pass null to let them go. */

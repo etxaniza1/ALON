@@ -47,8 +47,8 @@ export class Thrown {
   /** Something of somebody's own that can be thrown. */
   bring(what: Loose, mesh: Mesh): void { this.own.set(what, mesh); }
 
-  /** From one point so that it falls on another, at about so many metres a second. */
-  toss(what: Loose, from: Vector3, to: Vector3, speed: number, zone: Zone, by: Thrower | null): void {
+  /** From one point so that it falls on another, at about so many metres a second. Where it is, from then on. */
+  toss(what: Loose, from: Vector3, to: Vector3, speed: number, zone: Zone, by: Thrower | null): Vector3 {
     const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mine = this.own.get(what), mesh: Mesh = (mine ?? assets.mesh('bag', what)).clone();
     if (!mine) mesh.material = createToolMaterial(light);
     mesh.castShadow = true;
@@ -62,6 +62,7 @@ export class Thrown {
     this.send(one, to, speed);
     this.all.push(one);
     if (this.all.length > T.most) this.drop(this.all[0]!);
+    return group.position;
   }
 
   /** Over and over, and as much upwards as it is going to fall on the way. */

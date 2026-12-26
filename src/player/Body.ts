@@ -1,4 +1,4 @@
-import { AnimationMixer, BufferAttribute, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type BufferGeometry, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { AnimationMixer, BufferAttribute, BufferGeometry, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
 import type { Lips } from '../config/lips.ts';
 import { CONFIG } from '../config/gameConfig.ts';
@@ -34,8 +34,14 @@ const alike = (m: SkinnedMesh, geometry: BufferGeometry, material: Material): Sk
 };
 /** Not seen, but its shadow is. */
 const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
-  const shade = alike(m, m.geometry, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  // The same points, but how many of them are gone through is its own: none, except for its shadow.
+  const own = new BufferGeometry(), { geometry: g } = m;
+  own.setIndex(g.index);
+  Object.assign(own, { attributes: g.attributes, morphAttributes: g.morphAttributes, morphTargetsRelative: g.morphTargetsRelative });
+  const shade = alike(m, own, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   shade.castShadow = true;
+  shade.onBeforeShadow = () => own.setDrawRange(0, Infinity);
+  shade.onBeforeRender = () => own.setDrawRange(0, 0);
   return shade;
 };
 
