@@ -21,6 +21,8 @@ export const shared = {
   uWindStrength: { value: 1 },
   uSunDirection: { value: SUN_DIRECTION },
   uHaze: { value: DAY.clone() },
+  /** What colour the white over the wood is, where it is white. */
+  uAir: { value: new Color(1, 1, 1) },
   /** 1 when there is nothing in the sky, not even the day. */
   uNight: { value: 0 },
   uHazeDensity: { value: 0.00034 },

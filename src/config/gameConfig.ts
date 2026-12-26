@@ -101,7 +101,7 @@ export const CONFIG = {
   /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */
   chime: { first: 9, wood: 34, plain: 52, /** How loud, and from how near it is as loud as that. */ volume: 0.9, near: 24 },
   /** What leads to them. Metres and seconds: how near one gets before it goes out, how long until the next, how slowly that comes, and how much of the day is left after the last. */
-  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6 },
+  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6, /** After which of them somebody stands where the next will be, and how much longer that takes to burn. */ dark: [3, 7, 10], lingers: 2.2 },
   /** Who is in it. Metres and seconds. */
   stalker: {
     /**
@@ -113,8 +113,20 @@ export const CONFIG = {
     phases: [
       { worn: 0, burn: 0, glow: 0.55, day: 1, air: [1, 1, 1], tall: 1, rate: 1, speed: 10, wait: [1.5, 2.6], runs: false, twice: 0 },
       { worn: 0.62, burn: 1, glow: 0.5, day: 0.62, air: [0.72, 0.5, 0.31], tall: 1.05, rate: 1.12, speed: 12.5, wait: [0.8, 1.7], runs: true, twice: 0 },
-      { worn: 1, burn: 0, glow: 0.5, day: 0.3, air: [0.17, 0.18, 0.21], tall: 1.16, rate: 1.3, speed: 14.5, wait: [0.3, 0.9], runs: true, twice: 0.6 },
+      { worn: 1, burn: 0, glow: 0.5, day: 0.015, air: [0.0095, 0.0102, 0.0125], tall: 1.16, rate: 1.3, speed: 13.5, wait: [0.3, 0.9], runs: true, twice: 0.35 },
     ],
+    /**
+     * The last of them puts everything out. How many seconds that takes, and how dark it is for whoever has asked for
+     * less; how long it is nowhere, how long it is only two eyes once it has been seen and at the most, and how often it
+     * then runs. Each so-manieth time (`close`) it is its face, `face_` metres away, stooping as it does so far into
+     * looking about, for `stays` seconds. How bright that face is, what it throws, the smear round it and how far that
+     * reaches, how far off it stands otherwise, and how long at the most one is in the air.
+     */
+    dark: { comes: 2.6, calm: 0.7, out: [1.5, 2.6] as const, looms: [0.45, 1.1] as const, waits: 4, runs: 0.25, close: [2, 5, 9], face_: [1.75, 2.1] as const, stoops: 4.68, stays: 0.95, face: 1.1, ray: 2.4, halo: 1.5, reach: 5, far: [6.5, 11] as const, flight: 2.6 },
+    /** While it sits: from how near its head comes round to them, by how much each time they look away, how far, and from how near while they look. */
+    stares: { from: 26, step: 0.95, round: 2.55, now: 13 },
+    /** Before that: no nearer than this is anybody seen where the next will burn. */
+    glimpse: 15,
     /** How far it raises its head to them while it is down. The last of them moves so many times a second and no more, and is this much quicker while nobody looks. */
     lift: -1.1, still: 9, unseen: 1.7,
     /** How near one gets before it hears them. */
