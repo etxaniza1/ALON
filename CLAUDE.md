@@ -17,7 +17,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - La incertidumbre va primero. Un acontecimiento puede ocurrir sin que nadie lo vea.
 - Lo que existe dentro del mundo (carta, escritos, voces) está siempre en inglés: `inWorld()`. Menús, botones y subtítulos van con `t()`, en inglés de partida y en español si se elige.
 - El protagonista habla, poco y sin saber más que el jugador (`src/config/voice.ts`). El bufón habla solo en su escena, por encargo del autor (2026-12-25), y no explica nada. El sol del bosque también habla, por encargo del autor (2026-12-25), que pidió darle lore al mundo: dice lo que ha visto, a medias, y nunca quién es quién. No hay narrador.
-- Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. La única llave es la de la puerta azul, por encargo del autor, y no sirve hasta tener el espejo cambiado; no se añaden otras sin preguntar. Sin música constante.
+- Sin tutorial, NPC que expliquen, flechas, objetivos ni minimapa. La única llave es la de la puerta azul, por encargo del autor, y no sirve hasta tener la marca que da el bufón; no se añaden otras sin preguntar. Sin música constante.
 - Una puerta se abre siempre alejándose de quien la abre.
 - Todo diseño, modelo y sonido es original. No se copian personajes ni assets protegidos.
 
@@ -30,7 +30,7 @@ Terror psicológico 3D en primera persona para navegador, ordenador y móvil. Le
 - Aleatoriedad del juego: siempre con el `Rng` que se recibe.
 - Sin dependencias nuevas salvo que ahorren mucho. En ejecución solo hay dos: `three` y `@dimforge/rapier3d-compat`.
 - Cada mundo es una `Zone` con su propia carga. Entre mundos se pasa andando: sin fundidos ni cargas visibles.
-- El protagonista tiene poderes, por encargo del autor (2026-12-25), y con ellos podrá defenderse. De momento hay uno, el del espejo cambiado: devuelve a quien lo lanza lo que le lancen, y no sirve contra golpes ([docs/TERROR.md](docs/TERROR.md)). No se añaden otros, ni armas corrientes, sin preguntar. Las demás herramientas no hacen daño a nadie. Perder una nunca bloquea nada.
+- El protagonista tiene poderes, por encargo del autor (2026-12-25), y con ellos podrá defenderse. De momento hay uno: levanta el índice derecho, salen naipes de él y lo que le lancen vuelve a quien lo lanzó; no sirve contra golpes. El espejo de mano solo sirve para dar con el bufón (encargo del autor, 2026-12-26) ([docs/TERROR.md](docs/TERROR.md)). No se añaden otros, ni armas corrientes, sin preguntar. Las demás herramientas no hacen daño a nadie. Perder una nunca bloquea nada.
 - Rutas de assets siempre relativas (`import.meta.env.BASE_URL`): el juego vive en `/ALON/`.
 
 ## Antes de dar algo por hecho

@@ -80,8 +80,9 @@ La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`
 3. Baja el espejo y se gira otra vez de golpe. No hay nadie, ni en la habitación ni en el cristal. Cuando ha dado tiempo a comprobarlo, él salta del espejo de la pared a su cara, y todo se vuelve negro (encargo del autor, 2026-12-25).
 4. No queda nada: ni baño, ni suelo, ni ruido. El protagonista se vuelve y no hay nadie. Lo oye a su espalda: está cabeza abajo, muy cerca y con un dedo en los labios, y se da la vuelta. Cuando le preguntan quién es, hace una reverencia entera, con un pie atrás, y desde abajo levanta la vista. Hablan de por qué está aquí el protagonista; las frases están en `config/voice.ts` y ninguna explica nada.
 5. Él enseña un as de corazones y le da la vuelta. El rojo se vuelve negro, y al corazón le salen dos cuernos, tres cascabeles y un cuello de puntas: es la carta que no es de ningún palo. La letra de las esquinas se borra. Él se inclina y sopla: la tinta deja el papel y va a la mano derecha del jugador, que la ha levantado delante de los ojos; la carta arde (`src/cinema/Card.ts`).
-6. En el dorso de la mano, la tinta corre y se recoge en ese mismo gorro, pequeño, sobre el nudillo del índice, donde empieza el dedo. De él sale una línea hasta el centro de la mano, y allí se dibuja un aro con un rombo y doce puntas alrededor, como las de un cuello. El espejo de mano gira y es otro: medio negro y medio rojo, con tres puntas y un cascabel en cada una. Él le cubre los ojos con la mano.
-7. El protagonista despierta en el suelo del baño. Fuera es de noche. Se levanta, y ahí acaba (`WAKING`; las cámaras son las del despertar del principio, en `player/Opening.ts`).
+6. En el dorso de la mano, la tinta corre y se recoge en ese mismo gorro, pequeño, sobre el nudillo del índice, donde empieza el dedo. De él sale una línea hasta el centro de la mano, y allí se dibuja un aro con un rombo y doce puntas alrededor, como las de un cuello.
+7. Él saca otro naipe y se lo lanza. El índice del jugador sube solo, la tinta corre hasta la punta y de ella salen trece naipes que forman una rueda. El suyo da en ella y vuelve; él lo coge al vuelo, contento. Luego se acerca y le cubre los ojos con la mano.
+8. El protagonista despierta en el suelo del baño. Fuera es de noche. Se levanta, y ahí acaba (`WAKING`; las cámaras son las del despertar del principio, en `player/Opening.ts`).
 
 - El negro es una capa de dibujo (`VOID_LAYER`): la cámara y el espejo de mano solo ven esa y el cuerpo del protagonista. Nadie se mueve del baño.
 - Desde la escena, en The Hills no hay sol ni día: cielo negro, y dentro de la casa solo lámparas. Dura hasta que se vence al sol del bosque, que es quien falta en el cielo (`Game.dark`, `NIGHT` en `rendering/shared.ts`). Mientras tanto no se asoma nadie a las ventanas.
@@ -92,12 +93,15 @@ La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`
 - Se puede pausar. Solo se puede saltar si ya se ha visto en otra partida. Si se sale a mitad, se repite.
 - Después él sigue apareciendo de vez en cuando en el doble reflejo, y se va en cuanto se le ve.
 
-### Lo que hace el espejo cambiado
+### Lo que puede hacer el índice
 
-El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve contra quien lo lanzó. Nada más: ni absorbe ni dispara, y contra un golpe directo no sirve (encargo del autor, 2026-12-25). Números en `CONFIG.rebound`.
+El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). El espejo de mano no cambia ni devuelve nada: solo sirve para dar con el bufón y para leer lo escrito del revés, y tras la escena vuelve al bolsillo.
 
+- Con la mano vacía, el mismo botón de usar; con algo en ella, clic derecho o R. En el móvil tiene botón propio (`TouchControls.setPower`). Lo que haya en la mano se guarda solo.
+- Sube el índice, la tinta de la marca trepa por él y salen los naipes (`src/power/`, números en `config/power.ts`). Dura unos segundos, algo más si ha devuelto algo, y otra pulsación lo recoge antes.
+- Mientras la rueda está abierta, lo que alguien le lance al jugador vuelve contra quien lo lanzó. Los naipes se dan la vuelta y en medio se estampa la marca un momento, más tenue si se evitan los destellos. Contra un golpe directo no sirve. Las distancias están en `CONFIG.rebound`.
 - Tiene que venir por el aire, hacia el jugador y por delante (`Thrown.meets`). Por la espalda no lo para.
-- Vuelve más deprisa de lo que vino, y del revés, como todo lo que sale de un espejo.
+- Vuelve más deprisa de lo que vino, y del revés, como un naipe al que se da la vuelta.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
 - Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
 
@@ -105,8 +109,8 @@ El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve 
 
 Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde dentro. La última está limpia y abierta. Nadie dice qué pasó.
 
-- Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas con el espejo rompen el cristal.
-- No hay que saber hacerlo: sin espejo, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
+- Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas rompen el cristal.
+- No hay que saber hacerlo: sin devolver ninguna, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
 - Entonces se abre la salida del fondo. Los números están en `CONFIG.trial`.
 
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
@@ -124,7 +128,7 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 | Tercera | Quemada del todo: ceniza, dos huecos negros con un punto blanco, demasiados dientes. Más alto | Lo mismo, más deprisa y a veces dos rayos seguidos. No se le ve moverse, solo haberse movido (`still`), corre más si nadie lo mira (`unseen`), y a ratos lleva la cabeza mal puesta | Casi ninguna |
 
 - Entre una y otra **se deja caer**, encogido, y dice lo que no iba a decir. Mientras, no se le puede hacer nada, y se le puede mirar de cerca: la última frase la dice levantando la cara.
-- El espejo devuelve los rayos, puesto en alto y de frente. Contra la mano no sirve: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
+- El índice en alto y de frente devuelve los rayos. Contra la mano no sirve: hay que apartarse, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
 - Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
 - Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
 - «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón.
@@ -180,7 +184,7 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 | Cámara | Casa, dormitorio (arriba) | Foto que se revela en la mano y queda guardada. Capta lo que no se ve |
 | Radio | Casa, cocina | Capta el otro mundo |
 | Caja de música | Casa, arcón del dormitorio (arriba) | Suena 15 s, y su melodía se extiende |
-| Espejo | Casa, baño (arriba) | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más. Luego cambia |
+| Espejo | Casa, baño (arriba) | Muestra lo que hay detrás, lo que se ha escrito para él y, frente a otro espejo, algo más |
 | Borrador | Un banco del pasillo guardado: hoy no se puede encontrar | Tres usos. Quita algo escrito, o corta lo que esté pasando |
 
 ## El instituto

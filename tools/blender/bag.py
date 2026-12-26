@@ -146,35 +146,6 @@ t.add(loft([row(y, w, d) for y, w, d in ((-.0780, .0300, .0062), (-.0830, .0215,
 for y in (-.0955, -.1810): t.add(loft([row(y - .0022, .0108, .0094), row(y - .0012, .0134, .0114), row(y + .0012, .0134, .0114), row(y + .0022, .0108, .0094)]), 'brass', sharp=60)
 t.add(lathe([(0, -.2060), (.0070, -.2045), (.0125, -.1995), (.0142, -.1935), (.0125, -.1875), (.0085, -.1830)], 28), 'pink_paint', sharp=70)
 
-# ---------------------------------------------------------------- the same mirror, once it is somebody else's gift: a jester's cap, half of it black and half red, with a bell on each of its three points. Its handle is the other one's
-t = Thing('mirror_joker')
-def cap(k=1., z=0., half=False, n=12):
-    """The outline of a cap with three points, from the middle below and round, or only its right half. The same as in src/tools/uses/shards.ts."""
-    o, (x, y) = [], (0., -.64)
-    for cx, cy, tx, ty in ((.4, -.66, .62, -.5), (.46, -.06, .84, .22), (.70, .66, .32, .42), (.20, .72, 0, 1)):
-        for i in range(n): f = i / n; u = 1 - f; o.append((u * u * x + 2 * u * f * cx + f * f * tx, u * u * y + 2 * u * f * cy + f * f * ty))
-        x, y = tx, ty
-    o.append((x, y)); o += [] if half else [(-a, b) for a, b in o[1:-1][::-1]]
-    return [(a * k * .112, (b + .1) * k * .112 - .0145, z) for a, b in o]
-def bell(x, y, z=.0012, tilt=0.):
-    P = lambda shape: moved(moved(shape, (0, 0, 0), (0, 0, tilt)), (x, y, z))
-    t.add(P(lathe([(0, -.0088), (.0050, -.0074), (.0086, -.0026), (.0090, 0), (.0086, .0026), (.0050, .0074), (.0022, .0088), (0, .0090)], 20)), 'brass', sharp=80)
-    t.add(P(lathe([(.0091, -.0010), (.0098, -.0004), (.0098, .0004), (.0091, .0010)], 20)), 'brass'); t.add(P(box(-.0050, .0050, -.0056, -.0044, -.0088, .0088)), 'ink')
-BODY = ((.80, -.0092), (.95, -.0078), (1.02, -.0040), (1.05, .0010), (1.03, .0058), (.97, .0084), (.91, .0080), (.895, .0060), (.89, .0015))
-for s, c in ((1, 'safety_red'), (-1, 'ink_shiny')):
-    rows = [cap(k, z, True) for k, z in BODY]
-    t.add(loft(rows if s > 0 else [[(-x, y, z) for x, y, z in r][::-1] for r in rows], (True, True), False), c, sharp=70)
-    way = curve([(s * x, y, z) for x, y, z in ((.0915, .0300, -.0040), (.0985, .0400, -.0035), (.109, .046, -.003), (.128, .040, -.002), (.137, .020, 0), (.1355, .002, .001))], 7); r = np.interp(np.linspace(0, 1, len(way)), (0, .25, .6, 1), (.0105, .0125, .0092, .0030))
-    t.add(tube(way, r, 18, .8, up=(0, 0, 1)), c, sharp=80)
-    for k in (10, 20): t.add(tube([way[k] + (r[k] * 1.03) * np.array([math.cos(a) * -s * .55, math.cos(a) * .83, math.sin(a) * .82]) for a in np.linspace(0, TAU, 25)[:-1]], .0010, 6, cap='loop'), 'brass', sharp=80)
-    bell(s * .1352, -.0065)
-t.add(tube(cap(.945, .0086), .0011, 8, cap='loop'), 'brass', sharp=80)
-t.add(tube(cap(.62, -.0093), .0011, 8, cap='loop'), 'brass', sharp=80)
-bell(0, .1180, .0012, PI)
-t.add(loft([row(y, w, d) for y, w, d in ((-.0480, .0140, .0060), (-.0640, .0150, .0072), (-.0800, .0142, .0080), (-.0880, .0128, .0083), (-.0930, .0114, .0084), (-.0985, .0108, .0086), (-.1100, .0108, .0092), (-.1300, .0116, .0102), (-.1500, .0128, .0112), (-.1680, .0132, .0116), (-.1790, .0122, .0110), (-.1840, .0104, .0100))][::-1]), 'ink_shiny', sharp=60)
-for y in (-.0955, -.1810): t.add(loft([row(y - .0022, .0108, .0094), row(y - .0012, .0134, .0114), row(y + .0012, .0134, .0114), row(y + .0022, .0108, .0094)]), 'brass', sharp=60)
-t.add(lathe([(0, -.2100), (.0040, -.2075), (.0110, -.2010), (.0142, -.1935), (.0125, -.1875), (.0085, -.1830)], 28), 'safety_red', sharp=70)
-
 # ---------------------------------------------------------------- eraser: used at one corner only, by someone pressing hard
 t = Thing('eraser')
 def worn(P):

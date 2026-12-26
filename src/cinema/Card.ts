@@ -1,12 +1,12 @@
 import { CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { clamp01, smoothstep, TAU } from '../core/math.ts';
 import { createRng, range } from '../core/rng.ts';
+import { CARD_BACK, CARD_HALF } from '../rendering/cardBack.ts';
 import { JOKER, joker } from '../rendering/joker.ts';
 import { VOID_LAYER } from '../rendering/layers.ts';
 import { createInkMaterial, NOISE } from './ink.ts';
 
-/** Half of a card's width and height, in metres. He has large hands. */
-const HALF = [0.052, 0.074] as const;
+const HALF = CARD_HALF;
 /** The figure in the middle: from its middle to its tip, in halves of the height. */
 const FIGURE = 0.46;
 /** What is printed whatever way up it is: the lines round the edge, in green, and the letter in two corners, in red, which does not stay. */
@@ -75,12 +75,11 @@ export class Card {
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uLight; uniform float uInk, uBlank, uAsh; uniform sampler2D uPrint; varying vec2 vP; varying vec3 vN, vV;
-        ${JOKER} ${NOISE}
-        const vec2 HALF_ = vec2(${(HALF[0] / HALF[1]).toFixed(4)}, 1.0);
+        ${JOKER} ${NOISE} ${CARD_BACK}
         float heart(vec2 p) { p = -p; p.x = abs(p.x); float a = clamp((p.y + 0.02) / 1.02, 0.0, 1.0); return min(min(length(p - vec2(0.36, -0.2)) - 0.38, length(p - vec2(0.0, 0.0)) - 0.12), max(p.y < -0.02 ? 1.0 : p.x - 0.7 * pow(1.0 - a, 1.25), p.y - 1.0)); }
         void main() {
-          vec2 p = vP, q = abs(p) - HALF_ + 0.09;
-          float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.09, w = fwidth(p.y) * 1.2, shape = 1.0 - smoothstep(-w, w * 0.3, edge);
+          vec2 p = vP;
+          float edge = cardEdge(p), w = fwidth(p.y) * 1.2, shape = 1.0 - smoothstep(-w, w * 0.3, edge);
           float n = cloud(p * 5.0 + 2.0);
           float burnt = uAsh * 1.35 - 0.15 - (n * 0.75 + 0.25 * (p.y * 0.5 + 0.5));
           if (shape <= 0.0 || burnt > 0.0) discard;
@@ -101,9 +100,9 @@ export class Card {
             float body = 1.0 - smoothstep(-w * 2.0, w * 2.0, d);
             // Two small ones, in the corners, that follow. The letter goes.
             float late = smoothstep(0.62, 0.92, uInk);
-            vec2 c = p * (p.y > 0.0 ? 1.0 : -1.0) - vec2(-HALF_.x + 0.158, HALF_.y - 0.345);
+            vec2 c = p * (p.y > 0.0 ? 1.0 : -1.0) - vec2(-CARD.x + 0.158, CARD.y - 0.345);
             float small = mix(heart(c / 0.085), joker(c / 0.1), late), corner = 1.0 - smoothstep(-w * 9.0, w * 9.0, small);
-            float printed = max(dot(texture2D(uPrint, p / HALF_ * 0.5 + 0.5).rg, vec2(1.0 - smoothstep(0.2, 0.7, late + 0.4 * (n - 0.5)), 1.0)), corner) * (1.0 - smoothstep(0.1, 0.9, uBlank * 1.6 - n * 0.6));
+            float printed = max(dot(texture2D(uPrint, p / CARD * 0.5 + 0.5).rg, vec2(1.0 - smoothstep(0.2, 0.7, late + 0.4 * (n - 0.5)), 1.0)), corner) * (1.0 - smoothstep(0.1, 0.9, uBlank * 1.6 - n * 0.6));
             vec3 red = vec3(0.42, 0.012, 0.022) * (0.85 + 0.3 * cloud(p * 11.0)), black = vec3(0.006, 0.005, 0.009);
             vec3 dye = mix(red, black, rise);
             // Wet where it has just come.
@@ -114,14 +113,7 @@ export class Card {
             colour *= 1.0 - 0.1 * uBlank * (1.0 - smoothstep(0.0, 0.06, joker(-at)));
             gloss = mix(0.05, 0.5, body * rise * smoothstep(0.0, 0.2, uInk));
           } else {
-            // Its back: his own lozenges.
-            vec2 z = p * vec2(5.2, 3.0); vec2 cell = vec2(z.x + z.y, z.x - z.y);
-            float dark = mod(floor(cell.x) + floor(cell.y), 2.0); vec2 f = abs(fract(cell) - 0.5);
-            float line = smoothstep(0.44, 0.47, max(f.x, f.y)), dot_ = 1.0 - smoothstep(0.05, 0.08, length(fract(cell) - 0.5));
-            colour = mix(vec3(0.02, 0.016, 0.026), vec3(0.3, 0.012, 0.02), dark);
-            colour = mix(colour, vec3(0.55, 0.36, 0.1), max(line, dot_));
-            colour = mix(colour, paper, smoothstep(-0.075, -0.068, edge));
-            colour = mix(colour, vec3(0.55, 0.36, 0.1), smoothstep(0.008, 0.004, abs(edge + 0.09)));
+            colour = cardBack(p, edge, paper);
           }
           vec3 lamp = normalize(vec3(-0.35, 0.85, 0.4));
           float lit = 0.62 + 0.22 * normal.y + 0.5 * max(0.0, dot(normal, lamp)) + 0.18 * max(0.0, dot(normal, view));

@@ -4,6 +4,8 @@ export const HAND = {
   middle: [0.0005, 0.034],
   /** That mark from its middle to its top, and how far round the middle it is drawn. */
   mark: 0.0088, ring: 0.0125,
+  /** The first finger, from the end of that mark to its tip. */
+  finger: { from: [-0.0322, 0.0755], long: 0.074 },
 } as const;
 
 /** How the player's body moves with them. Metres, seconds and radians. */

@@ -55,6 +55,8 @@ export class Arm {
   private bone(n: string): Bone { return this.bones[`${n}_${this.side}`]!; }
   /** Of the first finger, on the outside of the hand. */
   knuckle(out: Vector3): Vector3 { const b = this.bone('Indice1'); return out.fromArray((this.wrist.userData as Record<string, number[]>).palm!).multiplyScalar(-0.014).add(b.position).applyMatrix4(this.wrist.matrixWorld); }
+  /** The very end of that finger. */
+  tip(out: Vector3): Vector3 { return out.fromArray((this.wrist.userData as Record<string, number[]>).fingers!).multiplyScalar(0.024).applyMatrix4(this.bone('Indice3').matrixWorld); }
   get wrist(): Bone { return this.bone('Mano'); }
 
   /** Where the wrist has to be, and turned how, to hold something that stands at `at`, turned by `turn`. */

@@ -3,8 +3,8 @@ import { BufferAttribute, Matrix4, Vector3 } from 'three';
 import { HAND } from '../config/body.ts';
 import { JOKER } from './joker.ts';
 
-/** What there is on the back of the player's right hand, 0 .. 1 each: a mark over the first knuckle, and what is drawn in the middle. */
-export interface HandInk { mark: { value: number }; tattoo: { value: number } }
+/** What there is on the back of the player's right hand, 0 .. 1 each: a mark over the first knuckle, what is drawn in the middle, and what runs up that finger now and then. */
+export interface HandInk { mark: { value: number }; tattoo: { value: number }; /** How far up the first finger it has run. */ power: { value: number } }
 
 const at = ([x, y]: readonly [number, number]): string => `vec2(${x}, ${y})`;
 
@@ -13,12 +13,25 @@ const at = ([x, y]: readonly [number, number]): string => `vec2(${x}, ${y})`;
  * its outer side, towards the fingers, and out of it. Where there is no hand, `p.z` is 0.
  */
 export const HAND_INK = /* glsl */ `
-  uniform float uMark, uTattoo;
+  uniform float uMark, uTattoo, uPower;
   ${JOKER}
   float stroke(float d, float wide, float w) { return 1.0 - smoothstep(wide - w, wide + w, abs(d)); }
   float between(vec2 p, vec2 a, vec2 b, out float k) { vec2 q = p - a, d = b - a; k = clamp(dot(q, d) / dot(d, d), 0.0, 1.0); return length(q - d * k); }
   float inkOn(vec3 at) {
-    if (uMark <= 0.0 || at.z <= 0.0) return 0.0;
+    if (uMark <= 0.0) return 0.0;
+    float finger = 0.0;
+    if (uPower > 0.0) {
+      // Two threads wind up the first finger, over and under one another, and its end goes black.
+      vec2 u = at.xy - ${at(HAND.finger.from)}; float up = u.y / ${HAND.finger.long}, px_ = max(length(fwidth(at.xy)) * 0.7, 0.00012), swing = 0.0052 * (1.0 - 0.35 * up), wave = up * 13.0;
+      u.x += 0.0018 * up;
+      float on = step(0.0, up) * step(up, uPower * 1.1) * step(abs(u.x), 0.013);
+      float threads = max(stroke(u.x - swing * sin(wave), 0.0009, px_), stroke(u.x + swing * sin(wave), 0.0006, px_));
+      threads = max(threads, 1.0 - smoothstep(0.0011 - px_, 0.0011 + px_, abs(u.x) + abs(fract(wave / 3.1416) - 0.5) * 0.004));
+      float dipped = smoothstep(0.0, 0.05, up - (1.02 - 0.3 * uPower) - 0.03 * sin(u.x * 900.0)) * step(0.4, uPower);
+      finger = on * max(threads, dipped);
+    }
+    // That finger hangs a little below the back of the hand, and nothing else is drawn there.
+    if (at.z <= 0.0) return finger;
     vec2 v = (at.xy - ${at(HAND.knuckles[0])}) / ${HAND.mark};
     float w = clamp(fwidth(v.y) * 1.2, 0.02, 0.4), d = joker(v);
     // While it comes: a drop, threads that run out of it under the skin, and all of it drawn back into the shape.
@@ -29,6 +42,7 @@ export const HAND_INK = /* glsl */ `
     float drop = far - 1.25 * smoothstep(0.0, 0.3, uMark) - 0.14 * sin(turn * 3.0 + uMark * 5.0) - 0.1 * sin(turn * 5.0 - uMark * 4.0) * sin(turn * 2.0 + 1.0);
     d = mix(min(drop, d + rest * 2.0), d, smoothstep(0.45, 0.95, uMark));
     float ink = max(1.0 - smoothstep(-w, w, d), 0.85 * (1.0 - smoothstep(-w * 0.6, w * 1.4, thread)) * smoothstep(0.0, 0.08, rest)) * smoothstep(0.0, 0.04, uMark);
+    ink = max(ink, finger);
     if (uTattoo <= 0.0) return ink;
     // From the mark a line runs down to the middle of the hand; there it goes round, and puts out points like those of a collar.
     vec2 c = at.xy - ${at(HAND.middle)}; float px = max(length(fwidth(at.xy)) * 0.7, 0.00012), k, r = ${HAND.ring};
@@ -53,7 +67,7 @@ export const HAND_INK = /* glsl */ `
 /** Where each point of a mesh is on the back of the right hand. */
 export const measureHand = (m: SkinnedMesh): void => {
   const { position, skinIndex, skinWeight } = m.geometry.attributes, n = position!.count, out = new Float32Array(n * 3), { bones, boneInverses } = m.skeleton;
-  const wrist = bones.findIndex((b) => b.name === 'Mano_R'), of = bones.map((b) => /^(Mano|Indice1|Corazon1|Anular1|Menique1|Pulgar1|Indice2|Corazon2|Anular2|Menique2)_R$/.test(b.name));
+  const wrist = bones.findIndex((b) => b.name === 'Mano_R'), of = bones.map((b) => /^(Mano|Indice1|Corazon1|Anular1|Menique1|Pulgar1|Indice2|Corazon2|Anular2|Menique2|Indice3)_R$/.test(b.name));
   if (wrist >= 0) {
     const to = new Matrix4().multiplyMatrices(boneInverses[wrist]!, m.bindMatrix), p = new Vector3(), told = bones[wrist]!.userData as Record<'fingers' | 'palm', number[]>, along = new Vector3().fromArray(told.fingers), palm = new Vector3().fromArray(told.palm), across = new Vector3().crossVectors(palm, along);
     for (let i = 0; i < n; i++) {

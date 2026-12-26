@@ -67,7 +67,7 @@ export const CONFIG = {
     /** Once it has been seen, it stays away for something in this range. */
     again: [40, 90] as const,
   },
-  /** What the changed mirror does while it is up: whatever is thrown at the player goes back to whoever threw it. Metres, seconds and degrees. */
+  /** While that finger is up: whatever is thrown at the player goes back to whoever threw it. Metres, seconds and degrees. */
   rebound: {
     /** How near the thing gets, how far to one side of where they look it may come from, and how fast it has to be. */
     near: 1.15,
@@ -78,8 +78,6 @@ export const CONFIG = {
     least: 9,
     /** How near to the middle of whoever threw it is a hit. */
     hit: 0.6,
-    /** The mirror is pushed out for this long. */
-    pushed: 0.22,
     /** How many things thrown there can be. Out of sight for so long, once there for so long, they are gone. */
     most: 5,
     fades: { unseen: 4, after: 12 },

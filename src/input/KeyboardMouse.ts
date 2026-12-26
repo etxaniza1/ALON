@@ -28,6 +28,7 @@ export class KeyboardMouse {
       if (e.code === 'Space') input.pressJump();
       if (e.code === 'KeyE' || e.code === 'Enter') input.pressInteract();
       if (e.code === 'KeyQ') input.pressUse();
+      if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) input.pressPower();
       const digit = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
       if (digit) input.pick(Number(digit[1]) - 1);
       if (e.code === 'KeyC') this.crouchToggle = !this.crouchToggle;
@@ -42,7 +43,7 @@ export class KeyboardMouse {
       input.pressAny();
       if (!this.locked) { this.dragging = true; this.capture(); }
       else if (e.button === 0) input.pressPrimary();
-      else if (e.button === 2) input.pressUse();
+      else if (e.button === 2) input.pressPower();
     });
     view.addEventListener('contextmenu', (e) => e.preventDefault());
     view.addEventListener('wheel', (e) => { if (this.enabled && Math.abs(e.deltaY) > 3 && e.timeStamp - this.wheeled > 140) { this.wheeled = e.timeStamp; input.cycle(Math.sign(e.deltaY)); } }, { passive: true });

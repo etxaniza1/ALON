@@ -1,5 +1,6 @@
-import { Color, Euler, Group, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
+import { Color, Euler, Group, Object3D, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
+import { POINT } from '../config/power.ts';
 import type { StringId } from '../config/strings.ts';
 import { damp, lerp } from '../core/math.ts';
 import type { InputState } from '../input/InputState.ts';
@@ -43,10 +44,13 @@ export class Toolbox {
   private readonly s: ToolboxServices;
   /** Something too big for a pocket, in both hands. */
   private burden: Mesh | null = null;
-  /** Where a scene wants the thing in the hand instead, how much, and how far round it has been turned. */
-  readonly pose = { at: new Vector3(), turn: new Euler(), k: 0, spin: 0, /** How much nearer than it would be, where it is, and turned how much more. */ near: 0, round: 0 };
+  /** Where a scene wants the thing in the hand instead, how much, */
+  readonly pose = { at: new Vector3(), turn: new Euler(), k: 0, /** How much nearer than it would be, where it is, and turned how much more. */ near: 0, round: 0 };
   /** The right hand with nothing in it, held up to be looked at: how far up it is, 0 .. 1. */
   bare = 0;
+  /** The same hand with its first finger up, 0 .. 1. */
+  point = 0;
+  private readonly nothing = new Object3D();
   private readonly palm = new Quaternion();
   private readonly posed = new Quaternion();
   /** They want their hands for something else. */
@@ -103,12 +107,24 @@ export class Toolbox {
     for (const root of roots) root.visible = false;
   }
 
+  /** The light on the hands. */
+  get around(): Color { return this.light; }
+  /** There is nothing in their hands any more; and nor do they want both of them for something. */
+  get free(): boolean { return !this.burden && !this.hand.userData.id; }
+  get idle(): boolean { return !this.burden; }
+
   /** What the player's body has in its hand at this moment, where they see it. */
   inHand(): Holding | null {
     const id = this.hand.userData.id as ToolId | null | undefined ?? null, shown = this.kit.renderer.near.visible;
     for (const [k, d] of this.doubles) d.visible = shown && k === id;
-    if (!id || !shown || !this.arms) return null;
+    if (!shown || !this.arms) return null;
     const { at, turn } = this.holding, eye = this.kit.rig.camera;
+    if (this.point > 0.05) {
+      at.copy(this.probe).setY(this.probe.y - 0.12).applyQuaternion(eye.quaternion).add(eye.position);
+      turn.copy(eye.quaternion).multiply(this.palm);
+      return { grip: POINT.grip, at, turn, thing: this.nothing };
+    }
+    if (!id) return null;
     // A little lower than it looks, or in a mirror it would be held up to the chin. Lower still the mirror, not to hide the face it shows.
     at.copy(this.hand.position).setY(this.hand.position.y - (id === 'mirror' ? 0.5 : 0.1)).applyQuaternion(eye.quaternion).add(eye.position);
     turn.copy(eye.quaternion).multiply(this.hand.quaternion);
@@ -215,15 +231,6 @@ export class Toolbox {
     this.out = 0;
   }
 
-  /** The mirror becomes the other one, or the one it was. */
-  change(to: boolean): void {
-    if (this.mirror.changed === to) return;
-    this.mirror.change(to);
-    this.doubles.get('mirror')?.removeFromParent();
-    this.doubles.delete('mirror');
-    this.onChange();
-  }
-
   /** Put everything down for now: a pause, a seat, the end. */
   rest(): void { if (this.held) this.tools[this.held].stow(); }
   use(): boolean { if (!this.held || this.out < 0.5) return false; this.tools[this.held].use(); return true; }
@@ -243,6 +250,8 @@ export class Toolbox {
     const { rig, world, renderer } = this.kit, eye = rig.camera.position;
     this.lying();
     world.current.lightAt(eye, this.target);
+    // What comes out of that finger gives a little light of its own.
+    if (this.point > 0) { const { target: l } = this, k = this.point; l.setRGB(Math.max(l.r, 0.34 * k), Math.max(l.g, 0.25 * k), Math.max(l.b, 0.17 * k)); }
     this.light.lerp(this.target, 1 - Math.exp(-5 * dt));
     if (this.burden) { this.bear(dt, active, this.burden); return; }
 
@@ -257,13 +266,15 @@ export class Toolbox {
         this.raise = this.out = 0;
       }
     } else this.out = damp(this.out, this.next && active ? 1 : 0, 9, dt);
-    renderer.near.visible = active && inHand !== null && (rig.zoom === null || this.pose.k > 0);
-    if (!inHand) return;
+    renderer.near.visible = active && (inHand !== null || this.point > 0) && (rig.zoom === null || this.pose.k > 0);
+    const side = Math.min(1, renderer.camera.aspect * 0.95);
+    if (this.point > 0) { this.hand.visible = false; this.look(side, POINT, this.point); return; }
+    if (!inHand) { if (this.arms) this.arms.right.root.visible = false; return; }
     const tool = this.tools[inHand];
     if (this.held && active) tool.update(dt);
     this.raise = damp(this.raise, tool.busy ? 1 : 0, 11, dt);
 
-    const { rest, use } = HOLDS[inHand], k = this.raise, h = this.hand, narrow = Math.min(1, renderer.camera.aspect * 0.95);
+    const { rest, use } = HOLDS[inHand], k = this.raise, h = this.hand, narrow = side;
     this.swayX = damp(this.swayX, Math.max(-0.05, Math.min(0.05, (rig.yaw - this.lastYaw) * 0.6)), 9, dt);
     this.swayY = damp(this.swayY, Math.max(-0.04, Math.min(0.04, (rig.pitch - this.lastPitch) * -0.5)), 9, dt);
     this.lastYaw = rig.yaw;
@@ -277,31 +288,28 @@ export class Toolbox {
     h.position.multiplyScalar(1 - pose.near);
     h.rotation.y += pose.round;
     if (pose.k > 0) { h.position.lerp(pose.at, pose.k); h.quaternion.slerp(this.posed.setFromEuler(pose.turn), pose.k); }
-    if (inHand === 'mirror') {
-      // To give, it is turned to face what is in front, and held out of the way of the eyes.
-      const give = this.mirror.rebound.thrust;
-      h.position.x += give * 0.09 * narrow; h.position.y -= give * 0.09; h.position.z -= give * 0.07;
-      for (const p of tool.parts) p.rotation.y = pose.spin + give * Math.PI;
-    }
     h.visible = this.bare <= 0;
-    if (this.bare > 0) this.look(narrow); else this.grasp(inHand, narrow);
+    if (this.bare > 0) this.look(narrow, BARE, this.bare); else this.grasp(inHand, narrow);
   }
 
-  /** Their own hand, back towards them. */
-  private look(narrow: number): void {
+  /** Their own hand, back towards them, so far up. */
+  private look(narrow: number, how: typeof BARE, k: number): void {
     if (!this.arms) return;
-    const { right, left } = this.arms, { at, turn, from, turned } = BARE, k = this.bare, { elbow } = SHOULDER;
+    const { right, left } = this.arms, { at, turn, from, turned } = how, { elbow } = SHOULDER;
     this.probe.set(lerp(from[0], at[0], k) * narrow, lerp(from[1], at[1], k) + Math.sin(this.time * 1.3) * 0.002, lerp(from[2], at[2], k) - (1 - narrow) * 0.13);
     this.palm.setFromEuler(new Euler(lerp(turned[0], turn[0], k), lerp(turned[1], turn[1], k) + Math.sin(this.time * 0.9) * 0.03, lerp(turned[2], turn[2], k)));
     right.root.visible = true;
     left.root.visible = false;
-    right.arm.hold(BARE.grip, this.probe, this.palm, new Vector3(SHOULDER.at[0] * narrow, SHOULDER.at[1] - 0.06, SHOULDER.at[2]), new Vector3(...elbow));
+    right.arm.hold(how.grip, this.probe, this.palm, new Vector3(SHOULDER.at[0] * narrow, SHOULDER.at[1] - 0.06, SHOULDER.at[2]), new Vector3(...elbow));
     right.root.children[0]!.position.copy(right.arm.origin);
     right.root.updateMatrixWorld(true);
   }
 
   /** Where the first knuckle of that hand is, seen from the eye. */
   knuckle(out: Vector3): Vector3 { return this.arms ? this.arms.right.arm.knuckle(out) : out.set(0, -0.1, -0.3); }
+
+  /** And the tip of its first finger. */
+  fingertip(out: Vector3): Vector3 { return this.arms ? this.arms.right.arm.tip(out) : out.set(0.1, -0.05, -0.35); }
 
   /** Drop each thing onto whatever is under it, the first time its world is there. */
   private lying(): void {
