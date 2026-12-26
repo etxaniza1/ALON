@@ -33,7 +33,7 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 ## Acontecimientos tras la puerta azul
 
-Del pasillo y el instituto, que están guardados: hoy no ocurre ninguno en el juego.
+`tried_handle` y `passing_by` son del pasillo, que está guardado: hoy no ocurren. Los otros tres, sí, dentro del instituto.
 
 | Id | Qué ocurre | Condición | Máximo |
 |---|---|---|---|
@@ -184,7 +184,14 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 
 ## El instituto
 
-Guardado: hoy no se puede entrar.
+Está solo, en un campo seco que se repite, bajo el mismo cielo blanco del bosque. No vive nadie en él y no se ve a nadie.
+
+- En el bosque hay un paso por debajo de un terraplén, con una reja. Mientras quede alguien en el bosque está cerrada. Después se abre, y nunca a la vista.
+- Desde entonces suena a lo lejos el timbre de un instituto: primero dentro del paso, y al salir, en el edificio. Se calla cuando alguien entra. No hay más señal que esa.
+- Quien se aleja del edificio por el campo acaba llegando a él (`SPAN` en `school/grounds.ts`).
+- La puerta principal se abre. Por donde se entraba antes hay una pared de ladrillo y tablas.
+- De todas las lámparas, solo da luz la del escenario.
+- Falta por decidir qué ocurre dentro, y si hay alguien: hoy pasa lo de siempre, que sigue.
 
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
 

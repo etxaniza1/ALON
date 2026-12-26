@@ -16,9 +16,10 @@ export const MANIFEST = {
     lab: 'models/lab.glb',
     /** Who is in the wood up the stairs. */
     sunBody: 'models/sun.glb',
+    /** Beyond the wood: fetched once there is nobody left in it. */
+    school: 'models/school.glb',
     // What came before: put away, and only fetched by the checks.
     corridor: 'models/corridor.glb',
-    school: 'models/school.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.
     burrow: 'models/burrow.glb',
     landmarks: 'models/landmarks.glb',

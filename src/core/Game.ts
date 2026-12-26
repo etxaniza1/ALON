@@ -776,8 +776,8 @@ export class Game {
     this.menu.hide();
     this.resetRun();
     this.hud.setFade(1, 0);
-    // Only what has been built can be gone back to.
-    const { corridor, school } = this, past = c.zone === 'school' && !corridor.ready, further = c.zone === 'school' && corridor.ready && school.ready;
+    // Only what has been built can be gone back to, and a school from before had no plain round it.
+    const { corridor, school } = this, past = c.zone === 'school' && c.changes['school:entered'] !== undefined && !corridor.ready, further = c.zone === 'school' && corridor.ready && school.ready;
     // From the school one can walk all the way back.
     const lab = (c.zone === 'lab' || c.zone === 'forest' || past) && (await this.lab.prepare()), wood = lab && (c.zone === 'forest' || past || c.changes['lab:over'] === 1) && (await this.lab.onward()), dry = wood && past && (await school.prepare(true));
     this.restore(c, c.zone === 'forest' && wood ? 'forest' : c.zone === 'lab' && lab ? 'lab' : further || dry ? 'school' : c.zone === 'corridor' && corridor.ready ? 'corridor' : 'hills');
