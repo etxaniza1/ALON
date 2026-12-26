@@ -9,7 +9,7 @@
 | `rendering` | Contexto WebGL, materiales, cielo, sol y sombras |
 | `physics` | Rapier: mallas fijas, puertas y cápsula del jugador |
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
-| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `lab/`, el laboratorio, y `forest/`, el bosque; `corridor/` y `school/`, el pasillo y el instituto, guardados; `WayOn`, la puerta azul, su llave y el paso que hay detrás |
+| `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `lab/`, el laboratorio, y `forest/`, el bosque; `school/`, el instituto y el campo que tiene alrededor; `corridor/`, el pasillo, guardado; `passage` y `underpass`, el paso por el que se va de uno a otro; `WayOn`, la puerta azul, su llave y el paso que hay detrás |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
 | `tools` | Las siete herramientas (solo el espejo está en el juego, ver `IN_PLAY`): dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
@@ -82,9 +82,20 @@ Las puertas del fondo dan a dos tramos de escalera (`CLIMB`) que suben a un bosq
 - Las tres fases son una tabla, `CONFIG.stalker.phases`, y todo se acerca poco a poco a lo que toca. La cara quemada (`worn.webp`) es la misma pintura punto por punto, así que el material mezcla las dos (`createSunSkin`, `Worn`). La boca y la cabeza se mueven encima de la animación (`Stalker.pose`); la boca, con `Speech.his`.
 - `check:play --only=wood,woodplaces,woodtrail,woodfight,woodhurt` lo recorre y lo juega. `npm run shots -- wood_elder` y las demás `wood_*` lo enseñan.
 
-### Lo de antes, guardado: el pasillo y el instituto
+### El instituto, solo
 
-Lo que sigue está hecho y **el juego no lo usa**. `Game` crea las dos zonas, pero nadie llama a su `prepare()`: no se descargan, no se construyen y no se puede entrar. Con `?debug`, `await alon.beyond()` las trae y todo funciona como antes; así las siguen probando `check:play` (`below`, `corridor`, `room`, `school`...) y se podrán usar para el recuerdo que quiere el autor. Una partida guardada allí continúa delante de la puerta azul.
+El modelo es el del instituto guardado, más abajo, con otro aspecto y otra entrada. `SchoolZone.prepare(true)` lo trae **seco**: se pide cuando se ha vencido a quien hay en el bosque, y hasta entonces no se descarga. En una misma carga de la página está de una manera o de la otra, nunca de las dos.
+
+- **El paso.** `world/passage.ts` son sus medidas y `underpass.ts` lo construye. Existe en los dos mundos, girado media vuelta, y desde su mitad no se ve ninguno de los extremos: ahí `Game.crossBank` cambia uno por otro conservando velocidad y mirada. En el bosque es un sitio más (`PLACES.way`).
+- **El campo.** `school/grounds.ts` es la única definición: alturas (`plain`), carretera, patio de entrada, árboles, postes y la salida. Se repite cada 440 m (`SPAN`), y a esa distancia no se ve el edificio (`REACH`). El suelo se pisa y se dibuja con los mismos triángulos.
+- **El edificio por fuera.** `school/facade.ts`, hecho al vuelo con `Cast`; el material es `createFacade`. `Outdoors` lo junta todo.
+- **Por dentro.** `corridorMaterial` tiene `YEARS`: desconchones, grietas, polvo y hojas, solo si `SchoolLighting.dry`. Los nodos `strewn` y `main_*` de `school.glb` son las cosas tiradas y las puertas que se abren.
+- Desde fuera no se dibuja lo de dentro si no se puede ver, y al revés (`SchoolZone.updateView`).
+- `check:play --only=dry,dryresume` lo recorre. `npm run shots -- dry_front` y las demás `dry_*` lo enseñan. Con `?debug`, `await alon.school()` lo trae.
+
+### Lo de antes, guardado: el pasillo y el instituto como era
+
+Lo que sigue está hecho y **el juego no lo enseña**. Nadie llama a `prepare()` del pasillo, ni al del instituto sin pedirlo seco. Con `?debug`, `await alon.beyond()` las trae y todo funciona como antes; así las siguen probando `check:play` (`below`, `corridor`, `room`, `school`...) y se podrán usar para el recuerdo que quiere el autor. Una partida guardada allí continúa delante de la puerta azul.
 
 Tras la puerta azul del sótano, el pasillo de la casa sigue más de lo que cabe y acaba siendo el de un instituto. Vive 200 m por debajo, en otras coordenadas. `corridor/layout.ts` es la única definición de su planta: tramos, lámparas, puertas falsas y ventanas. La usan el juego, su material, las pruebas y las herramientas de modelado.
 
@@ -102,7 +113,7 @@ Se pasa andando por un recodo (`WayOn`): el primer tramo existe en los dos mundo
 - `school.glb` se pide después de `corridor.glb`. Los dos van comprimidos con `EXT_meshopt_compression`.
 - La luz indirecta está calculada, también la del cielo del patio. El sol directo lo calcula el material (`sunny`): por encima de los muros y a través de los cristales.
 - `SchoolZone` guarda lo que cambia sin que se vea: abrigos que faltan, sillas del salón y si ya han aplaudido.
-- La entrada principal está encadenada por dentro: el mundo siguiente no existe todavía. Solo ofrece «Probar».
+- La entrada principal está encadenada por dentro. Solo ofrece «Probar».
 
 La llave está en el suelo, debajo de algo (`KEY_SPOTS`): en la primera partida, siempre bajo la cama; después, en cualquiera de los tres sitios. `check:play --only=below` hace el camino entero, ida y vuelta.
 

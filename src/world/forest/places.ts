@@ -9,12 +9,16 @@ import { Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { LAB_Y } from '../lab/layout.ts';
 import { Shape, bent, box, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
-import { GROUND, PLACES, PLACE_IDS, SOLID, WATER, nearest, placeX, placeZ, swell, type PlaceId } from './layout.ts';
+import { PASS } from '../passage.ts';
+import { buildBank, buildPass } from '../underpass.ts';
+import { GROUND, PLACES, PLACE_IDS, SOLID, TRACK, WATER, nearest, placeX, placeZ, swell, woodAt, type PlaceId } from './layout.ts';
 
-export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh }
+export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh; /** Of the way under the bank: what is poured, the earth over it, and what is left of the road. */ concrete: Material; earth: Material; asphalt: Material }
 export interface PlaceServices { audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 interface Solid { c: Collider; x: number; y: number; z: number }
 const WOOD: V3 = [0.2, 0.155, 0.11];
+/** How far in the bars are, from the middle of the way under the bank. */
+const BARS = -PASS.end + 0.7;
 
 /** Leaves and trunks here are drawn one at a time, by what draws them by the hundred: each has a tone all over. */
 const toned = (g: BufferGeometry, tone: number): BufferGeometry => g.setAttribute('tone', new BufferAttribute(new Float32Array(g.attributes.position!.count).fill(tone), 1));
@@ -79,6 +83,7 @@ export class Places {
 
     this.watch(add, skins);
     this.blast(add, skins);
+    this.bank(skins);
     this.settle(0, 0, true);
   }
 
@@ -181,6 +186,47 @@ export class Places {
     add('burnt', s.done(), skins.bark, true);
   }
 
+  /** Somebody made a way through under a bank, and put bars across it. */
+  private bank(skins: PlaceSkins): void {
+    const g = this.groups.way, { seen, points, corners } = buildPass(-1), earth = buildBank(-1).done(), n = earth.attributes.position!.count, kind = new Float32Array(n * 4), { oak, birch, damp } = woodAt(placeX('way'), placeZ('way'));
+    for (let i = 0; i < n; i++) kind.set([oak, birch, damp * 0.6, 0], i * 4);
+    earth.setAttribute('kind', new BufferAttribute(kind, 4));
+    const { from, to, half } = TRACK, road = new Shape();
+    for (const [x, z, u, v] of [[from, -half, 0, 0], [from, half, 0, 1], [to, half, 1, 1], [to, -half, 1, 0]] as const) road.put([x, 0.012, z - PASS.off], [0, 1, 0], u, v);
+    road.quad(0, 1, 2, 3);
+    for (const [geometry, material, shadow] of [[seen, skins.concrete, true], [earth, skins.earth, true], [road.done(), skins.asphalt, false]] as const) { const m = new Mesh(geometry, material); m.castShadow = shadow; m.receiveShadow = true; g.add(m); }
+    this.block('way', earth);
+    this.solid.way.push({ c: this.s.physics.addMesh(points, corners), x: 0, y: 0, z: 0 });
+    // The bars, as they are shut: from one side of the way to the other, a little way in.
+    const s = new Shape(), W = PASS.half - 0.03, bar = (a: V3, b: V3, r: number): void => { tube(s, [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], b], [r, r, r], 6); };
+    for (let k = 0; k <= 14; k++) bar([0, 0.1, k * (2 * W / 14)], [0, PASS.h - 0.12, k * (2 * W / 14)], k % 14 ? 0.011 : 0.022);
+    for (const y of [0.14, 1.15, PASS.h - 0.16]) box(s, [0, y, W], [0.012, 0.022, W], [0.2, 0.12, 0.08], 0);
+    box(s, [0, 1.15, 2 * W - 0.09], [0.03, 0.09, 0.07], [0.12, 0.1, 0.09], 0);
+    s.tint.length = 0; s.paint(0, 0.15, 0.092, 0.062, 0);
+    const leaf = new Mesh(s.done(), skins.solid);
+    leaf.castShadow = leaf.receiveShadow = true;
+    this.bars.add(leaf);
+    this.bars.position.set(BARS, 0, -PASS.off - W);
+    g.add(this.bars);
+    this.across = { c: this.s.physics.addBox(0, 0, 0, 0.06, PASS.h / 2, PASS.half), x: BARS, y: PASS.h / 2, z: -PASS.off };
+    this.solid.way.push(this.across);
+    this.s.interactions.add({
+      position: this.handle, size: 0.5, label: () => (this.open ? null : 'attempt'),
+      use: () => { this.s.audio.play('locked', { bus: 'outdoor', group: 'effects', position: this.handle, volume: 0.9, near: 2, echo: 0.5, rate: 0.75 }); this.s.events.emit('door:tried', { id: 'wood:way' }); },
+    });
+  }
+  private readonly bars = new Group();
+  private readonly handle = new Vector3();
+  private across: Solid | null = null;
+  private open = false;
+  get way(): boolean { return this.open; }
+  /** Nobody is ever there when it is opened. It is found like that, back against the wall. */
+  unbar(open: boolean): void {
+    this.open = open;
+    this.bars.rotation.y = open ? Math.PI / 2 - 0.05 : 0;
+    this.across?.c.setEnabled(!open);
+  }
+
   /** Each to the nearest there is of it. */
   settle(x: number, z: number, all = false): void {
     for (const id of PLACE_IDS) {
@@ -189,6 +235,7 @@ export class Places {
       const y = GROUND + swell(px, pz), c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
       g.position.set(px, y, pz);
       for (const o of this.solid[id]) this.s.physics.move(o.c, px + o.x * c + o.z * s, LAB_Y + y + o.y, pz - o.x * s + o.z * c);
+      if (id === 'way') this.handle.set(px + BARS, LAB_Y + y + 1.15, pz - PASS.off + 0.9);
       for (const { st, id: own, at, yaw } of this.seats) if (own === id) {
         st.position.set(px + at[0] * c + at[2] * s, LAB_Y + y + at[1], pz - at[0] * s + at[2] * c);
         const way = yaw + PLACES[id].yaw, ex = st.position.x - Math.sin(way) * 0.75, ez = st.position.z - Math.cos(way) * 0.75;

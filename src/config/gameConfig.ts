@@ -100,6 +100,8 @@ export const CONFIG = {
   },
   /** The wood. How many trees can be walked into at once, and from how far. */
   forest: { posts: 170, solid: 26 },
+  /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */
+  chime: { first: 9, wood: 34, plain: 52, /** How loud, and from how near it is as loud as that. */ volume: 0.9, near: 24 },
   /** What leads to them. Metres and seconds: how near one gets before it goes out, how long until the next, how slowly that comes, and how much of the day is left after the last. */
   trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6 },
   /** Who is in it. Metres and seconds. */
