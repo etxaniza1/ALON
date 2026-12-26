@@ -24,7 +24,7 @@ export interface StalkerServices {
 }
 const S = CONFIG.stalker;
 /** What is said, in the order of it: when it gets up, when it goes down and comes back worse, twice, and at the end. */
-const SAYS = [['sunWhat', 'sunDrew', 'sunGoing', 'sunCatch'], ['sunThree', 'sunThem', 'sunTold'], ['sunWindow', 'sunMyself'], ['sunQuiet', 'sunOnly']] as const satisfies readonly (readonly LineId[])[];
+const SAYS = [['sunWhat', 'sunDrew', 'sunGoing', 'sunCatch'], ['sunFour', 'sunThem', 'sunRan'], ['sunWindow', 'sunMyself'], ['sunQuiet', 'sunOnly']] as const satisfies readonly (readonly LineId[])[];
 /** And in between, each time it gets one back. */
 const STUNG: Readonly<Record<number, readonly LineId[]>> = { 1: ['sunBack'], 3: ['sunName', 'sunWho', 'sunAgain'], 5: ['sunSmile'] };
 const ALL: readonly LineId[] = [...SAYS.flat(), ...Object.values(STUNG).flat(), 'sunOh'];
@@ -351,7 +351,7 @@ export class Stalker implements Thrower {
     if (!wrong) this.tiltTo = 0;
     this.tilt = damp(this.tilt, this.tiltTo, 16, dt);
     // The last thing it says down there it says to their face.
-    this.lift = damp(this.lift, this.act === 'turn' && this.done && (voice.saying === 'sunTold' || voice.saying === 'sunMyself') ? S.lift : 0, 5, dt);
+    this.lift = damp(this.lift, this.act === 'turn' && this.done && (voice.saying === 'sunRan' || voice.saying === 'sunMyself') ? S.lift : 0, 5, dt);
     this.ajar = damp(this.ajar, mine * 0.5, 22, dt);
     neck.quaternion.multiply(extra.setFromEuler(turned.set(this.lift, 0, this.tilt)));
     jaw.quaternion.multiply(extra.setFromEuler(turned.set(this.ajar, 0, 0)));

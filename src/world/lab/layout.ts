@@ -16,7 +16,11 @@ export interface Area { x0: number; x1: number; z0: number; z1: number; /** Floo
 const { lead } = LEGS;
 export const STAIRS = { from: -7.9, to: -11.14, steps: 12 } as const;
 
-/** The cells, from the way in to the way out. The last has not been used. */
+/** The stairs down into the hole, along its side, and the floor they lead to. */
+export const FLIGHT = { from: 14, one: 0.27, steps: 28, rise: 0.18 } as const;
+export const PIT = DOWN - FLIGHT.steps * FLIGHT.rise;
+
+/** The cells, from the way in to the way out. The last to be left is the last. */
 export const SUITS = ['diamonds', 'clubs', 'hearts', 'spades'] as const;
 export type Suit = (typeof SUITS)[number];
 export const CELL = { half: 1.85, z0: -3, z1: 1, h: 3, /** The front: how wide the opening in the wall is, how high, and where the glass stands. */ front: 1.55, frontH: 2.7, glass: 1.1, /** The door in the glass, from the middle of the cell. */ door: [0.48, 1.5] } as const;
@@ -29,17 +33,33 @@ export const AREAS = {
   hall: { x0: -36, x1: -18.4, z0: 1.2, z1: 6.8, y: DOWN, top: DOWN + 4.2 },
   diamonds: cell('diamonds'), clubs: cell('clubs'), hearts: cell('hearts'), spades: cell('spades'),
   out: { x0: -43, x1: -36.2, z0: 3.1, z1: 4.9, y: DOWN, top: DOWN + 2.5 },
+  // Behind the hall, and round what has come down in it: where four beds are, a hole in the ground, what was written down.
+  ward: { x0: -25.9, x1: -18.6, z0: 7, z1: 12, y: DOWN, top: DOWN + 2.9 },
+  gallery: { x0: -33, x1: -21, z0: 12.2, z1: 13.8, y: DOWN, top: DOWN + 3.6 },
+  pit: { x0: -33, x1: -22.4, z0: 13.8, z1: 22.3, y: PIT, top: DOWN + 3.6 },
+  flight: { x0: -22.4, x1: -21, z0: 13.8, z1: 22.3, y: PIT, top: DOWN + 3.6 },
+  ring: { x0: -33, x1: -25, z0: 22.5, z1: 30.5, y: PIT, top: PIT + 4.2 },
+  archive: { x0: -33, x1: -26.5, z0: 7, z1: 12, y: DOWN, top: DOWN + 2.7 },
 } as const satisfies Record<string, Area>;
 export type AreaId = keyof typeof AREAS;
 export const AREA_IDS = Object.keys(AREAS) as AreaId[];
 
 /** Ways through the walls: where, which wall, half as wide, how high. The first and the last have doors. */
-export interface Way { x: number; z: number; across: 'x' | 'z'; half: number; h: number }
+export interface Way { x: number; z: number; across: 'x' | 'z'; half: number; h: number; /** Its sill, where that is not `DOWN`. */ y?: number }
 export const WAYS = {
   watch: { x: -12.3, z: 5.2, across: 'x', half: 0.5, h: 2.1 },
   hall: { x: -18.3, z: 5.9, across: 'x', half: 0.6, h: 2.2 },
   out: { x: -36.1, z: 4, across: 'x', half: 0.8, h: 2.25 },
+  ward: { x: -21.5, z: 6.9, across: 'z', half: 0.6, h: 2.2 },
+  gallery: { x: -24.6, z: 12.1, across: 'z', half: 0.6, h: 2.2 },
+  archive: { x: -31.6, z: 12.1, across: 'z', half: 0.6, h: 2.2 },
+  back: { x: -30, z: 6.9, across: 'z', half: 0.6, h: 2.2 },
+  ring: { x: -29, z: 22.4, across: 'z', half: 0.8, h: 2.25, y: PIT },
 } as const satisfies Record<string, Way>;
+/** The ceiling of the hall has come down between the second cell and the third, and whoever wants to go on has to go round. */
+export const FALL = { x: -27.2, half: 0.95 } as const;
+/** What stands at the bottom of it all, and is broken. */
+export const RING = { x: -29, z: 27, y: 1.4, r: 1.2 } as const;
 /** What the room before the cells looks at them through. */
 export const WINDOW = { x: -18.3, z: 3.2, half: 1.35, y0: 0.95, y1: 2.05 } as const;
 
@@ -51,6 +71,11 @@ export const TUBES: readonly { x: number; z: number; y: number }[] = [-20.9, -25
 /** The lamps of the stairs, on their walls, and of the room with the window. */
 export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2, z: 4.65, y: 0.95 }, { x: -10.7, z: 5.75, y: 0.1 }, { x: -14.3, z: 4.2, y: DOWN + 1.86 }, { x: -16.7, z: 3.2, y: DOWN + 1.86 }];
 
+/** Those of what is behind: lamps with a shade, or on a wall, and tubes. Heights from the origin. */
+export const DEEP_LAMPS: readonly { x: number; z: number; y: number; on: 'cord' | 'wall' }[] = [
+  { x: -23.6, z: 9.2, y: DOWN + 1.95, on: 'cord' }, { x: -28.2, z: 9.6, y: DOWN + 1.86, on: 'cord' }, { x: -21, z: 16.5, y: DOWN + 0.4, on: 'wall' }, { x: -21, z: 21.2, y: PIT + 2.1, on: 'wall' }, { x: -33, z: 25, y: PIT + 2.2, on: 'wall' },
+];
+export const DEEP_TUBES: readonly { x: number; z: number }[] = [{ x: -30, z: 15.6 }, { x: -25.4, z: 19.6 }];
 
 /** Height of the floor along the stairs. */
 export const stairAt = (x: number): number => DOWN * clamp01((STAIRS.from - x) / (STAIRS.from - STAIRS.to));
@@ -74,5 +99,7 @@ export const inSight = (ax: number, az: number, bx: number, bz: number): boolean
   return true;
 };
 
+/** And along those into the hole. */
+export const flightAt = (z: number): number => Math.max(PIT, DOWN - FLIGHT.rise * Math.max(0, Math.ceil((z - FLIGHT.from) / FLIGHT.one)));
 /** What there is under somebody's feet, from the origin. */
-export const floorHeight = (x: number, z: number): number => { const id = areaAt(x, z, 0.3); return id === 'stairs' ? stairAt(x) : id === null && x > lead.to[0] ? 0 : DOWN; };
+export const floorHeight = (x: number, z: number): number => { const id = areaAt(x, z) ?? areaAt(x, z, 0.3); return id === 'stairs' ? stairAt(x) : id === 'flight' ? flightAt(z) : id === 'pit' || id === 'ring' ? PIT : id === null && x > lead.to[0] ? 0 : DOWN; };

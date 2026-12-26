@@ -11,6 +11,7 @@ OWN = {
     'rust': dict(color='#7a4a2f', gloss=.1, pattern=9), 'ticking': dict(color='#d9d6cb', pattern=17), 'linen': dict(color='#f1efe8', pattern=17), 'gown': dict(color='#e9ecea', pattern=17), 'strap_hide': dict(color='#6b4a30', gloss=.4, pattern=24),
     'gun_paint': dict(color='#3b4442', gloss=.5), 'gun_steel': dict(color='#aeb5b6', pattern=18, gloss=.85), 'eye_red': dict(color='#ff5a3c', lampGlow=.9), 'warning': dict(color='#c9a02c', gloss=.5), 'dial': dict(color='#e8e2cf', gloss=.4, lampGlow=.12), 'needle': dict(color='#b52a1e'),
     'suit_red': dict(color='#a32a22', gloss=.6), 'suit_black': dict(color='#17181b', gloss=.6), 'plate': dict(color='#d8dad3', gloss=.7), 'crystal': dict(color='#b3122a', gloss=1., pattern=27), 'crystal_deep': dict(color='#5e0716', gloss=1., pattern=27), 'root': dict(color='#4d3d2c', gloss=.05), 'clover': dict(color='#3f6b2e', gloss=.15), 'clover_dry': dict(color='#7c7a3a', gloss=.05),
+    'print': dict(color='#262523'), 'worn_white': dict(color='#b9bab2', pattern=9), 'worn_red': dict(color='#8c2f27', pattern=9), 'worn_black': dict(color='#1d1e20', pattern=9), 'copper': dict(color='#b8713f', pattern=18, gloss=.7), 'ripple': dict(color='#9b9a92', pattern=10),
     'red_lamp': dict(color='#ff4a3a', lampGlow=1.), 'cell_lamp': dict(color='#eef6ff', lampGlow=1.), 'dead_tube': dict(color='#aab1ae', gloss=.8), 'reel': dict(color='#1f2022', gloss=.7), 'tape': dict(color='#4a2d1c', gloss=.8), 'folder': dict(color='#b79a63', gloss=.1), 'ball_steel': dict(color='#c9ced2', pattern=18, gloss=1.),
 }
 S = {**STUFFS, **OWN}
@@ -85,11 +86,12 @@ t = Thing('port'); t.add(lathe([(.125, -.03), (.175, -.03), (.180, -.022), (.180
 for i in range(8): a = i / 8 * TAU; screw(t, .152 * math.cos(a), .152 * math.sin(a), .03, .009); screw(t, .152 * math.cos(a), .152 * math.sin(a), -.034, .009)
 
 # ---------------------------------------------------------------- the machine. It stands in the hall and looks in: the origin is where it turns, in the port, 1.32 above the floor; the hall is towards +z
-t = Thing('gun_stand'); y = -1.32
-for a in (0, TAU / 3, 2 * TAU / 3):
-    c, s = math.sin(a + .5), math.cos(a + .5); t.add(tube([(c * .05, y + .34, .62 + s * .05), (c * .40, y + .03, .62 + s * .40)], .020, 10), 'gun_paint'); t.add(lathe([(0, 0), (.045, 0), (.045, .02), (.02, .034), (0, .034)], 14, (c * .41, y, .62 + s * .41)), 'rubber', sharp=40)
-t.add(lathe([(.034, y + .22), (.055, y + .24), (.055, y + .48), (.040, y + .50), (.040, y + 1.02), (.066, y + 1.03), (.066, y + 1.10), (.03, y + 1.11)], 20, (0, 0, .62)), 'gun_paint', sharp=40)
-t.add(tube(curve([(.05, y + .55, .62), (.16, y + .45, .66), (.22, y + .12, .80), (.34, y + .015, 1.20), (.30, y + .015, 2.2), (.05, y + .015, 3.4), (0, y + .015, 5.1)], 8), .013, 7), 'ink_dull', fine=.4)
+for name in ('gun_stand', 'gun_stand_bare'):
+    t = Thing(name); y = -1.32
+    for a in (0, TAU / 3, 2 * TAU / 3):
+        c, s = math.sin(a + .5), math.cos(a + .5); t.add(tube([(c * .05, y + .34, .62 + s * .05), (c * .40, y + .03, .62 + s * .40)], .020, 10), 'gun_paint'); t.add(lathe([(0, 0), (.045, 0), (.045, .02), (.02, .034), (0, .034)], 14, (c * .41, y, .62 + s * .41)), 'rubber', sharp=40)
+    t.add(lathe([(.034, y + .22), (.055, y + .24), (.055, y + .48), (.040, y + .50), (.040, y + 1.02), (.066, y + 1.03), (.066, y + 1.10), (.03, y + 1.11)], 20, (0, 0, .62)), 'gun_paint', sharp=40)
+    if name == 'gun_stand': t.add(tube(curve([(.05, y + .55, .62), (.16, y + .45, .66), (.22, y + .12, .80), (.34, y + .015, 1.20), (.30, y + .015, 2.2), (.05, y + .015, 3.4), (0, y + .015, 5.1)], 8), .013, 7), 'ink_dull', fine=.4)
 t = Thing('gun')
 t.add(lathe([(0, .30), (.055, .30), (.060, .29), (.060, .10), (.050, .09), (.050, .02), (.058, .01), (.058, -.075), (.050, -.085), (.043, -.085), (.041, .02), (0, .03)][::-1], 24, (0, 0, 0), 'z'), 'gun_steel', sharp=35)
 t.add(lathe([(.111, -.040), (.112, 0), (.103, .045), (.080, .080), (.05, .100)], 28, (0, 0, 0), 'z'), 'gun_paint', sharp=60)
@@ -117,14 +119,25 @@ def bunk(name, made_up):
         t.add(box(-.40, -.20, .478, .492, -.352, .352), 'linen', .006, 3, fine=.15)
     return t
 bunk('bunk', True); t = bunk('bunk_bare', False); t.add(moved(cushion(.90, .06, .33, (0, 0, 0), 6, 40, 7, .03), (.06, .42, .10), (.10, .22, -.04)), 'ticking', sharp=80)
-# folded, for whoever is coming: a gown, and on it what goes round the wrists, open
+# taken off and left on the floor: a gown, and what went round the wrists, cut through
 t = Thing('gown')
-for i, (hx, hz, y) in enumerate(((.17, .13, 0), (.168, .128, .022), (.166, .126, .044))): t.add(cushion(hx, .012, hz, (.002 * i, y + .013, 0), 7, 36, 5), 'gown', sharp=80)
-t.add(tube(curve([(-.05, .068, .1), (-.02, .075, .02), (.03, .072, -.03), (.10, .069, -.05)], 4), .004, 6, .5), 'linen')
+def dropped(u, v):
+    a, b = u * 2 - 1, v * 2 - 1; r = 1 + .16 * math.sin(3 * math.atan2(b, a) + 1) + .09 * math.sin(7 * math.atan2(b, a)); d = max(abs(a), abs(b))
+    fold = .5 + .5 * math.sin(a * 9 + 2.2 * math.sin(b * 4 + 1)) * math.cos(b * 6 + 1.6 * math.sin(a * 5))
+    return (a * .40 * r + .03 * math.sin(b * 8), .006 + (.085 * fold + .03) * (1 - d ** 3), b * .30 * r + .03 * math.sin(a * 7))
+t.add(sheet(lambda u, v: dropped(1 - u, v), 34, 30, .004), 'gown', sharp=80); t.add(sheet(lambda u, v: (lambda p: (.42 + .30 * u, .008 + .03 * math.sin(u * PI) * (.6 + .4 * math.sin(v * 9)), -.05 + (v - .5) * (.20 - .05 * u) + .06 * u))(0), 12, 8, .004), 'gown', sharp=80)
 t = Thing('cuffs')
 for s in (-1, 1):
-    a = [(s * .085 + .038 * math.cos(q), .009, .034 * math.sin(q)) for q in np.linspace(.5, TAU - .9, 18)]; t.add(tube(a, .0085, 8, 1.4), 'gun_steel', sharp=70); t.add(box(s * .085 + .022, s * .085 + .046, .0, .018, .012, .034), 'gun_steel', .003, 2)
-for i in range(4): t.add(tube([(-.045 + .025 * i + .014 * math.cos(q), .006 + (.004 if i % 2 else 0), .045 + .008 * math.sin(q)) for q in np.arange(10) / 10 * TAU], .0025, 6, cap='loop'), 'gun_steel')
+    a = [(s * .16 + .038 * math.cos(q), .009, .034 * math.sin(q) + s * .03) for q in np.linspace(.5 + s, TAU - .4 + s, 18)]; t.add(tube(a, .0085, 8, 1.4), 'gun_steel', sharp=70)
+    for i in range(2): t.add(tube([(s * (.105 - .024 * i) + .014 * math.cos(q), .006 + (.004 if i % 2 else 0), .02 * s + .01 * i + .008 * math.sin(q)) for q in np.arange(10) / 10 * TAU], .0025, 6, cap='loop'), 'gun_steel')
+# where a wall has been gone through as if it were nothing: one stroke each, thin at both ends. Origin at the foot of the wall
+def strokes(name, all_):
+    t = Thing(name)
+    for x, y, l, a in all_:
+        n = 14; w = .008 + .007 * l; line = [(q * l / 2, w * (1 - q * q)) for q in np.linspace(-1, 1, n)] + [(q * l / 2, -w * .6 * (1 - q * q)) for q in np.linspace(1, -1, n)[1:-1]]; c, s = math.cos(a), math.sin(a)
+        out = np.array([(x + u * c - v * s, y + u * s + v * c) for u, v in line]); mid = out.mean(0)
+        t.add(loft([front(mid + (out - mid) * (1.0, 1.0), .0015), front(out, .003)]), 'ink', sharp=30)
+strokes('cuts_a', ((.1, 1.3, 1.5, .95), (.42, 1.05, 1.1, 1.0), (-.35, 1.62, .8, .9), (.75, 1.75, 1.3, -.72), (-.7, .85, .5, 1.1))); strokes('cuts_b', ((0, 2.1, 1.5, 1.25), (.32, 2.25, 1.2, 1.32), (-.35, 1.9, .8, 1.2)))
 t = Thing('drain'); t.add(lathe([(0, .002), (.10, .002), (.105, .005), (.125, .005), (.130, 0)][::-1], 28), 'galvanised', sharp=40)
 for i in range(5): x = -.064 + .032 * i; l = math.sqrt(.09 ** 2 - x * x); t.add(box(x - .006, x + .006, .0021, .0032, -l, l), 'ink')
 t = Thing('cell_light'); t.add(loft([level(rect(.42, .17, .02, 3), y) for y in (0, -.05)]), 'plate', .004, 2, fine=.25); t.add(loft([level(rect(.38, .13, .02, 3), y) for y in (-.0505, -.058)]), 'cell_lamp', .003, 1, fine=.2)
@@ -150,8 +163,8 @@ for i, k in enumerate(SUITS):
     for d in (-.13, .13):
         t.add(on(lathe([(.082, .006), (.088, .010), (.088, .022), (.080, .026), (.076, .018)], 28, (d, .055, 0), 'z'), x, .5), 'gun_paint', sharp=40); t.add(on(lathe([(.077, .012), (0, .012)], 28, (d, .055, 0), 'z'), x, .5), 'dial', one=(0, 1, .4))
         for a in np.linspace(-2.1, 2.1, 9): t.add(on(moved(box(-.0015, .0015, .055, .069, .0122, .0130), (d, .055, 0), (0, 0, a)), x, .5), 'ink')
-        # three of them have gone round as far as they go
-        a = -2.1 if k != 'spades' else (.0 if d < 0 else .5); t.add(on(moved(box(-.0025, .0025, -.012, .060, .0135, .0150), (d, .055, 0), (0, 0, a)), x, .5), 'needle')
+        # all of them have gone round as far as they go
+        a = -2.1; t.add(on(moved(box(-.0025, .0025, -.012, .060, .0135, .0150), (d, .055, 0), (0, 0, a)), x, .5), 'needle')
     for j in range(5): t.add(on(lathe([(.013, .008), (.013, .012), (.006, .014), (.005, .034), (.007, .036), (0, .038)], 10, (-.18 + .06 * j, -.095, 0), 'z'), x, .5), 'gun_steel', sharp=50)
     t.add(on(loft([front(suit(k, .040), z, (.19, -.095)) for z in (.008, .0105)]), x, .5), 'suit_red' if ink(k) == 'suit_red' else 'plate', sharp=30)
 t = Thing('reels'); t.add(box(-.30, .30, 0, .44, -.14, .10), 'lab_dark', .012, 3, fine=.2); t.add(box(-.285, .285, .015, .425, .10, .108), 'brushed', .002, 1, fine=.2)
@@ -161,12 +174,16 @@ for s in (-1, 1):
     t.add(lathe([(.018, .117), (.018, .140), (0, .142)], 14, (s * .14, .28, 0), 'z'), 'gun_steel', sharp=50)
 t.add(box(-.06, .06, .09, .145, .106, .135), 'ink_shiny', .005, 2)
 for i in range(6): t.add(box(-.20 + .07 * i, -.16 + .07 * i, .035, .058, .106, .118), 'ivory' if i != 4 else 'pin_red', .003, 1)
-t = Thing('drawers'); t.add(box(-.24, .24, 0, 1.32, -.31, .30), 'lab_paint', .006, 2, fine=.3)
-for i, k in enumerate(SUITS):
-    y0 = 1.005 - .315 * i; pull = .24 if k == 'diamonds' else 0
-    t.add(box(-.222, .222, y0, y0 + .298, .29, .318 + pull), 'lab_paint', .004, 2, fine=.25) if not pull else [t.add(box(-.222, .222, y0, y0 + .298, .30 + pull, .318 + pull), 'lab_paint', .004, 2, fine=.25), t.add(box(-.21, .21, y0 + .01, y0 + .02, .29, .31 + pull), 'lab_dark'), t.add(box(-.21, -.205, y0 + .01, y0 + .24, .29, .31 + pull), 'lab_dark'), t.add(box(.205, .21, y0 + .01, y0 + .24, .29, .31 + pull), 'lab_dark')]
-    mould(t, .055, .035, [(.006, .318 + pull), (.006, .324 + pull), (0, .324 + pull), (0, .319 + pull)], 'brushed', (0, y0 + .20)); t.add(box(-.055, .055, y0 + .165, y0 + .235, .318 + pull, .320 + pull), 'card'); stamp(t, k, .024, .3195 + pull, .3212 + pull, (0, y0 + .20))
-    t.add(tube(curve([(-.06, y0 + .10, .318 + pull), (-.06, y0 + .10, .342 + pull), (-.045, y0 + .10, .35 + pull), (.045, y0 + .10, .35 + pull), (.06, y0 + .10, .342 + pull), (.06, y0 + .10, .318 + pull)], 3), .006, 8), 'brushed')
+def drawers(name, labels, out):
+    """Four of them, one over the other. `labels`: what is on each card, or nothing; `out`: which stand open."""
+    t = Thing(name); t.add(box(-.24, .24, 0, 1.32, -.31, .30), 'lab_paint', .006, 2, fine=.3)
+    for i, k in enumerate(labels):
+        y0 = 1.005 - .315 * i; pull = .24 if i in out else 0
+        t.add(box(-.222, .222, y0, y0 + .298, .29, .318 + pull), 'lab_paint', .004, 2, fine=.25) if not pull else [t.add(box(-.222, .222, y0, y0 + .298, .30 + pull, .318 + pull), 'lab_paint', .004, 2, fine=.25), t.add(box(-.21, .21, y0 + .01, y0 + .02, .29, .31 + pull), 'lab_dark'), t.add(box(-.21, -.205, y0 + .01, y0 + .24, .29, .31 + pull), 'lab_dark'), t.add(box(.205, .21, y0 + .01, y0 + .24, .29, .31 + pull), 'lab_dark')]
+        mould(t, .055, .035, [(.006, .318 + pull), (.006, .324 + pull), (0, .324 + pull), (0, .319 + pull)], 'brushed', (0, y0 + .20)); t.add(box(-.055, .055, y0 + .165, y0 + .235, .318 + pull, .320 + pull), 'card')
+        if k: stamp(t, k, .024, .3195 + pull, .3212 + pull, (0, y0 + .20))
+        t.add(tube(curve([(-.06, y0 + .10, .318 + pull), (-.06, y0 + .10, .342 + pull), (-.045, y0 + .10, .35 + pull), (.045, y0 + .10, .35 + pull), (.06, y0 + .10, .342 + pull), (.06, y0 + .10, .318 + pull)], 3), .006, 8), 'brushed')
+drawers('drawers', SUITS, (0,)); drawers('drawers_shut', SUITS, ()); drawers('drawers_heart', ('hearts',) * 4, (1, 3)); drawers('drawers_blank', (None,) * 4, (2,))
 t = Thing('folders')
 for i in range(5): t.add(moved(box(-.155, .155, 0, .012 + .006 * rnd(i), -.11, .11), (.012 * math.sin(i * 4), .019 * i, .01 * math.sin(i * 7)), (0, .18 * math.sin(i * 3.1), 0)), 'folder', .002, 1)
 t = Thing('sheet_table'); t.add(sheet(lambda u, v: (u * .21 - .105, .0012 + .0012 * math.sin(u * 4), .148 - v * .296), 4, 6), 'paper_sheet', one=(0, 1, 0))
@@ -189,10 +206,9 @@ for x in (-.33, .33):
     for z in (-.21, .21): t.add(tube([(x, .06, z), (x, .92, z)], .011, 8), 'cell_steel', fine=.4); t.add(lathe([(0, -.01), (.032, -.01), (.032, .01), (0, .01)], 14, (x, .032, z), 'z'), 'rubber', sharp=40)
 t.add(tube(curve([(.33, .92, -.21), (.38, .97, -.21), (.38, .97, .21), (.33, .92, .21)], 4), .011, 8), 'cell_steel')
 for i in range(5): t.add(moved(box(-.075, .075, 0, .005, -.006, .006), (-.18 + .055 * i, .826, .02 * math.sin(i * 3)), (0, 1.4 + .1 * i, 0)), 'gun_steel', .002, 1)
-# somebody laid them out: four cards, one face up
+# somebody laid them out: four cards, all of them turned over by now
 for i in range(4):
-    t.add(moved(box(-.032, .032, 0, .0012, -.045, .045), (-.16 + .085 * i, .271, .05), (0, .1 * math.sin(i * 5), 0)), 'white_card' if i == 3 else 'pin_red', .0004, 1)
-t.add(moved(loft([level(suit('spades', .020), y) for y in (.0013, .0018)]), (.095, .271, .05), (0, .1 * math.sin(15), 0)), 'suit_black')
+    t.add(moved(box(-.032, .032, 0, .0012, -.045, .045), (-.16 + .085 * i, .271, .05), (0, .1 * math.sin(i * 5), 0)), 'white_card', .0004, 1); t.add(moved(loft([level(suit(SUITS[i], .020), y) for y in (.0013, .0018)]), (-.16 + .085 * i, .271, .05), (0, .1 * math.sin(i * 5), 0)), ink(SUITS[i]))
 t = Thing('duct'); t.add(box(-1, 1, -.20, .20, -.20, .20), 'galvanised', .008, 2, fine=.25)
 for x in (-.98, 0, .98): t.add(box(x - .02, x + .02, -.225, .225, -.225, .225), 'galvanised', .004, 1, fine=.25)
 for i in range(9): t.add(box(.35, .75, -.202 - .0, -.206, -.14 + .032 * i, -.128 + .032 * i), 'ink')
@@ -244,7 +260,69 @@ for i in range(15):
     p = curve([(x, .05, z), (x + .05 * math.sin(s), -.3 * l, z + .06 * math.cos(s)), (x + .12 * math.sin(s * 1.7), -.7 * l, z + .10 * math.sin(s)), (x + .16 * math.sin(s * 2.3), -l, z + .12 * math.cos(s * 1.3))], 6); t.add(tube(p, np.linspace(.022, .003, len(p)), 6), 'root', sharp=80)
     for j in range(3): k = p[4 + 4 * j]; t.add(tube([k, k + A(.07 * math.sin(s + j * 2), -.09, .07 * math.cos(s + j * 2)), k + A(.10 * math.sin(s + j * 2), -.20, .09 * math.cos(s + j * 2))], [.007, .005, .002], 5), 'root')
 
-NAMES = [n for n in Thing.all if n.split('_')[0] in 'sign lamp lamps leaf lining out front slide port gun bunk gown cuffs drain cell heart straps console reels drawers folders sheet stool gurney trolley duct cables wall rail crystals vines heave roots ball'.split() and n not in ('leaf_room_l', 'leaf_room_r', 'leaf_yard_l', 'leaf_yard_r', 'lining_room', 'lining_class', 'lining_yard', 'lining_way', 'lining_foyer', 'lining_last')]
+# ---------------------------------------------------------------- behind the hall
+def flat(t, outline, y0, y1, st, at=(0, 0), turn=0.):
+    c, s = math.cos(turn), math.sin(turn); q = [(x * c - y * s + at[0], x * s + y * c + at[1]) for x, y in outline]
+    t.add(loft([[(x, yy, -z) for x, z in q] for yy in (y0, y1)]), st, sharp=30)
+def band(t, r0, r1, y, st, a0=0., a1=TAU, n=72):
+    """Painted on a floor."""
+    t.add(sheet(lambda u, v: ((r0 + (r1 - r0) * v) * math.cos(a0 + (a1 - a0) * u), y, (r0 + (r1 - r0) * v) * math.sin(a0 + (a1 - a0) * u)), n, 1), st, one=(0, 1, 0))
+# five hands were dealt, and four taken up
+t = Thing('deep_table'); t.add(lathe([(0, .70), (.60, .70), (.62, .712), (.62, .732), (.605, .742), (0, .742)], 40), 'lab_paint', sharp=40, fine=.2); t.add(lathe([(.05, .02), (.045, .70)], 14), 'cell_steel')
+t.add(lathe([(0, 0), (.30, 0), (.30, .015), (.06, .05), (0, .05)], 28), 'gun_paint', sharp=40)
+def card(t, x, z, a, k=None, y=.7425):
+    t.add(moved(box(-.032, .032, 0, .0009, -.045, .045), (x, y, z), (0, a, 0)), 'white_card' if k else 'suit_red', .0004, 1)
+    if k: t.add(moved(loft([level(suit(k, .020), h) for h in (.0010, .0014)]), (x, y, z), (0, a, 0)), ink(k))
+for h in range(5):
+    a = h * TAU / 5 + PI / 2; c, s = math.cos(a), math.sin(a)
+    for i in range(5):
+        # each in its own way; the fifth as it was put down
+        if h == 0: card(t, .43 * c, .43 * s, -a + PI / 2, None, .7425 + .001 * i); continue
+        w = (i - 2) * .075 + .03 * (rnd(h * 9 + i) - .5); d = .40 + .07 * (rnd(h * 5 + i * 3) - .5); card(t, d * c - w * s, d * s + w * c, -a + PI / 2 + .5 * (rnd(h * 7 + i) - .5), SUITS[h - 1] if i != 2 or h != 2 else None, .7425 + .0011 * i)
+# how tall they were, year after year: four on one line, beside a door
+t = Thing('deep_heights'); t.add(box(-.004, .004, .50, 1.86, 0, .0015), 'ink')
+for j, (k, first, step) in enumerate((('diamonds', .80, .115), ('clubs', .72, .100), ('hearts', .66, .125), ('spades', .86, .105))):
+    for i in range(7 if k == 'hearts' else 8):
+        y = first + step * i * (1 - .025 * i); s = 1 if j % 2 else -1; x = s * (.05 + .07 * (j // 2)); t.add(box(*sorted((0, s * .05 + (x - s * .05))), y - .0012, y + .0012, 0, .0015), 'ink'); stamp(t, k, .017, .0004, .0018, (x + s * .028, y))
+# somebody went one way, with nothing on their feet; from z = 0 towards -z
+t = Thing('deep_prints')
+for i in range(8):
+    s = 1 if i % 2 else -1; z = -.46 * i; x = s * .075; toe = lambda a, l, r, q=0: flat(t, [(x + s * a + r * math.cos(b), -z + l + r * 1.25 * math.sin(b)) for b in np.arange(12) / 12 * TAU], .002, .0032, 'print')
+    flat(t, [(x + s * (.032 + .008 * math.sin(b * 2)) * math.cos(b) - s * .012 * math.exp(-((math.sin(b) - .0) / .3) ** 2) * (math.cos(b) < 0), -z + .088 * math.sin(b)) for b in np.arange(28) / 28 * TAU], .002, .0032, 'print')
+    for a, l, r in ((-.026, .100, .0125), (-.006, .108, .0085), (.009, .104, .0075), (.022, .096, .0068), (.033, .085, .006)): toe(a, l, r)
+# the floor of the hole: a sign to each quarter of it, and the middle, which has none
+t = Thing('deep_mark'); band(t, 3.55, 3.67, .002, 'worn_white'); band(t, .78, .88, .002, 'worn_white', n=40)
+for i, k in enumerate(SUITS):
+    a = PI / 4 + i * PI / 2; c, s = math.cos(a), math.sin(a); flat(t, suit(k, .62), .0015, .003, 'worn_red' if ink(k) == 'suit_red' else 'worn_black', (2.2 * c, 2.2 * s), a - PI / 2)
+    b = i * PI / 2; t.add(moved(box(.88, 3.55, .0015, .003, -.03, .03), (0, 0, 0), (0, b, 0)), 'worn_white', fine=.4)
+# where one of them leant against the wall, or shouted at it: it has gone in, and stayed like water. Its back at z = 0
+t = Thing('deep_ripple'); prof = [(r, .003 + .075 * (.5 + .5 * math.cos(r * 21)) * math.exp(-r * .5) * (1 - (r / 1.8) ** 2)) for r in np.linspace(1.75, .02, 60)]; t.add(lathe([(1.80, 0)] + prof + [(0, prof[-1][1])], 64, (0, 0, 0), 'z'), 'ripple', sharp=60, one=(0, 0, 1))
+# what stands at the bottom: a ring one could walk through, wound with copper, and gone at the top, where it burst. Its middle at 0
+t = Thing('deep_ring'); R = 1.42
+def arc(a0, a1, r, w, st, n=26, bend=0.):
+    ring = [(-w, -w * .8), (w, -w * .8), (w, w * .8), (-w, w * .8)]; L = []
+    for a in np.linspace(a0, a1, n): k = r + bend * max(0, (a - a0) / (a1 - a0) - .6) ** 2; L.append([((k + u) * math.cos(a), (k + u) * math.sin(a), v) for u, v in ring])
+    t.add(loft(L), st, .012, 2, sharp=35)
+arc(PI / 2 + .52, PI / 2 + PI + .02, R, .11, 'gun_paint', 30); arc(PI / 2 - .30, PI / 2 - PI + .02, R, .11, 'gun_paint', 30, .3)
+for i in range(22):
+    a = PI / 2 + .62 + i * (TAU - 1.1) / 22; c, s = math.cos(a), math.sin(a); L = []
+    for q in np.linspace(-.075, .075, 4): d = a + q; L.append([((R + u) * math.cos(d), (R + u) * math.sin(d), v) for u, v in ((-.15, -.13), (.15, -.13), (.15, .13), (-.15, .13))])
+    t.add(loft(L), 'copper' if i % 2 else 'gun_steel', .015, 2, sharp=35)
+for s in (-1, 1):
+    t.add(tube([(s * .95, -1.40, .75), (s * 1.10, -1.0, .10)], .05, 10), 'gun_paint', fine=.3); t.add(tube([(s * .95, -1.40, -.75), (s * 1.10, -1.0, -.10)], .05, 10), 'gun_paint', fine=.3); t.add(box(s * .95 - .14, s * .95 + .14, -1.40, -1.37, -.95, .95), 'gun_paint', .006, 1, fine=.3)
+    for i in range(3): t.add(tube(curve([(s * (1.55 + .02 * i), -.2 + .15 * i, -.1), (s * (1.9 + .1 * i), -.7, -.5), (s * (2.1 + .15 * i), -1.36, -1.4), (s * (2.0 + .4 * i), -1.37, -3.4)], 9), .028 - .005 * i, 8), 'ink_dull', fine=.4)
+# and the piece that is not in it any more
+t = Thing('deep_piece'); arc(PI / 2 - .33, PI / 2 + .33, R, .11, 'gun_paint', 10)
+for i in range(3): a = PI / 2 - .2 + .2 * i; t.add(loft([[((R + u) * math.cos(a + q), (R + u) * math.sin(a + q), v) for u, v in ((-.15, -.13), (.15, -.13), (.15, .13), (-.15, .13))] for q in np.linspace(-.06, .06, 3)]), 'copper' if i % 2 else 'gun_steel', .015, 2, sharp=35)
+# taken off and folded, this one
+t = Thing('deep_folded')
+for i in range(3): t.add(cushion(.17 - .004 * i, .016, .13 - .004 * i, (.004 * math.sin(i * 3), .016 + .03 * i, .004 * math.cos(i * 2)), 7, 32, 5), 'gown', sharp=80)
+for s in (-1, 1): t.add(tube([(s * .05 + .036 * math.cos(q), .10, .034 * math.sin(q)) for q in np.arange(18) / 18 * TAU], .0085, 8, 1.4, cap='loop'), 'gun_steel', sharp=70)
+# in a bed, coming up through it
+t = Thing('deep_sprout')
+for i in range(5): a = i * 1.3; vine(t, [(0, 0, 0), (.10 * math.cos(a), .10, .08 * math.sin(a)), (.25 * math.cos(a), .06, .2 * math.sin(a)), (.42 * math.cos(a), .03, .27 * math.sin(a))], .010, 11, 1300 + 40 * i, (0, 1, 0))
+
+NAMES = [n for n in Thing.all if n.split('_')[0] in 'sign lamp lamps leaf lining out front slide port gun bunk gown cuffs drain cell heart cuts straps console reels drawers folders sheet stool deep gurney trolley duct cables wall rail crystals vines heave roots ball'.split() and n not in ('leaf_room_l', 'leaf_room_r', 'leaf_yard_l', 'leaf_yard_r', 'lining_room', 'lining_class', 'lining_yard', 'lining_way', 'lining_foyer', 'lining_last')]
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1:
