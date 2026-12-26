@@ -12,6 +12,9 @@ export class Renderer {
   private readonly nearEye = new PerspectiveCamera(50, 1, 0.02, 4);
   private maxPixelRatio = 1.5;
   private scale = 1;
+  /** The card has let go of everything, and may or may not take it up again. */
+  onLost: () => void = () => {};
+  onBack: () => void = () => {};
   private slow = 0;
   private fast = 0;
 
@@ -23,6 +26,8 @@ export class Renderer {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.domElement.className = 'view';
+    this.gl.domElement.addEventListener('webglcontextlost', () => this.onLost());
+    this.gl.domElement.addEventListener('webglcontextrestored', () => this.onBack());
     host.append(this.gl.domElement);
     this.camera.layers.enable(BODY_LAYER);
     window.addEventListener('resize', this.resize);

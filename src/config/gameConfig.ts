@@ -165,5 +165,5 @@ export const CONFIG = {
     /** Out of sight for this long, he may be there again. */
     again: 90,
   },
-  save: { trailInterval: 2, trailLimit: 1800, keepRuns: 6, keepPhotos: 24, autosave: 15 },
+  save: { trailInterval: 2, trailLimit: 1800, keepRuns: 6, keepPhotos: 24, autosave: 15, /** Seconds the card has to come back before they are told. */ lost: 4 },
 } as const;

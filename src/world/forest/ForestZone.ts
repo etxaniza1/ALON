@@ -61,6 +61,7 @@ export class ForestZone implements Zone {
   stalker: Stalker | null = null;
   private readonly s: ForestServices;
   private sizes: QualityProfile['forest'];
+  private skin: number;
   /** By kind, by shape, and by how near they are. */
   private readonly trees = {} as Record<Kind, { trunk: Many; crown: Many | null }[][]>;
   private under: Under | null = null;
@@ -77,10 +78,11 @@ export class ForestZone implements Zone {
   private readonly dummy = new Object3D();
   private job: Promise<boolean> | null = null;
 
-  constructor(s: ForestServices) { this.s = s; this.sizes = s.quality.forest; }
+  constructor(s: ForestServices) { this.s = s; this.sizes = s.quality.forest; this.skin = s.quality.skin; }
 
   setQuality(profile: QualityProfile): void {
     this.sizes = profile.forest;
+    this.skin = profile.skin;
     seen.value = this.sizes.reach;
     this.cell = '';
   }
@@ -91,7 +93,7 @@ export class ForestZone implements Zone {
   }
   private async come(): Promise<boolean> {
     const { assets } = this.s;
-    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody'), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
+    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody', this.skin), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
       console.info('What is up the stairs could not be loaded:', e);
       return false;
     }

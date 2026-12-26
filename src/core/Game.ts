@@ -149,6 +149,7 @@ export class Game {
   private sinceThreshold = 0;
   private titleTime = 0;
   private photoWanted: string | null = null;
+  private gone: number | null = null;
   /** How long they have been looking at themselves. */
   private facing = 0;
   private readonly up = new Vector3();
@@ -181,6 +182,8 @@ export class Game {
 
     this.renderer = new Renderer(host, true);
     this.renderer.setMaxPixelRatio(profile.maxPixelRatio);
+    this.renderer.onLost = () => this.lost();
+    this.renderer.onBack = () => this.back();
     const { scene, camera } = this.renderer;
     this.sky = new SkyDome(p.assets.texture('clouds'), p.assets.texture('sun'));
     scene.add(this.sky.mesh);
@@ -475,6 +478,19 @@ export class Game {
     const leaving = (): void => { if (document.hidden) { this.store(); this.pause(); } };
     document.addEventListener('visibilitychange', leaving);
     window.addEventListener('pagehide', () => this.store());
+  }
+
+  /** Too much for the card. It is kept where they are, asked for less, and if the card does not come back they are told what to do. */
+  private lost(): void {
+    this.pause();
+    this.renderer.setMaxPixelRatio(1);
+    this.sun.setShadowSize(0);
+    this.gone ??= window.setTimeout(() => this.hud.setNotice(t('lost')), CONFIG.save.lost * 1000);
+  }
+  private back(): void {
+    if (this.gone !== null) clearTimeout(this.gone);
+    this.gone = null;
+    this.hud.setNotice(null);
   }
 
   private applySettings(): void {

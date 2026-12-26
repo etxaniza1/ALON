@@ -324,6 +324,19 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('the hall and the school are not even fetched', back.asked === 0, back.asked);
   },
 
+  /** A card that gives up in the wood gives it all back; and if it does not, they are told, with the game kept. */
+  async lost(page) {
+    await start(page);
+    await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
+    await run(page, `await g.lab.onward(); alon.at('forest', -48.99, 14, Math.PI); alon.run(0.3); alon.draw(); window.card = g.renderer.gl.getContext().getExtension('WEBGL_lose_context');
+      window.seen = () => { alon.draw(); const k = document.createElement('canvas'); k.width = k.height = 8; const q = k.getContext('2d'); q.drawImage(g.renderer.gl.domElement, 0, 0, 8, 8); return q.getImageData(0, 0, 8, 8).data.reduce((a, b, i) => (i % 4 === 3 ? a : a + b), 0) / 192; };`);
+    const before = await run<number>(page, 'const v = seen(); card.loseContext(); return v');
+    await page.waitForFunction(`alon.game.mode === 'paused'`, undefined, { timeout: 5000 });
+    await page.waitForSelector('.loading p', { timeout: 8000 });
+    const kept = await run<Record<string, unknown>>(page, `const zone = g.save.resumable?.zone; card.restoreContext(); await new Promise((r) => setTimeout(r, 300)); g.unpause(); alon.run(0.2); return { zone, after: seen(), told: !!document.querySelector('.loading p') }`);
+    check('a card that gives up is waited for, and the wood is there again', before > 40 && Math.abs((kept.after as number) - before) < 25 && kept.told === false && kept.zone === 'forest', { before, ...kept });
+  },
+
   /** Up the stairs into the wood on foot, and back; round it until it is the same again; and all of it kept. */
   async wood(page) {
     await start(page);
