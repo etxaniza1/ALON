@@ -10,6 +10,7 @@ import { isTouchDevice, type QualityLevel, type Settings } from '../config/setti
 import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/strings.ts';
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import { Gift } from '../cinema/Gift.ts';
+import { Power } from '../power/Power.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
 import { Jester } from '../entities/jester/Jester.ts';
@@ -117,6 +118,7 @@ export class Game {
   jester: Jester | null = null;
   /** What he does the first time, and whether he has. */
   gift: Gift | null = null;
+  readonly power: Power;
   given = false;
   readonly thrown: Thrown;
   private readonly guard: Guard;
@@ -265,8 +267,8 @@ export class Game {
       world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
-    const { mirror } = this.tools;
-    this.guard = { get up() { return mirror.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => mirror.rebound.meet() };
+    const power = (this.power = new Power({ renderer: this.renderer, audio: p.audio, tools: this.tools }));
+    this.guard = { get up() { return power.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => power.meet() };
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
     this.tools.onDrop = () => this.corridor.room?.setDown();
     this.touch = new TouchControls(host, this.input, () => this.pause());
@@ -288,7 +290,8 @@ export class Game {
     this.way.onKey = () => { if (this.mode === 'play') show(); };
     this.tools.onChange = () => {
       show();
-      this.touch.setTool(this.tools.held, this.tools.owned.length > 0, this.tools.mirror.changed);
+      this.touch.setTool(this.tools.held, this.tools.owned.length > 0);
+      if (this.tools.held) this.power.fold();
     };
     this.interactions.reaches = (eye, at) => this.world.current.id !== 'hills' || Math.hypot(eye.x, eye.z) > 24 || this.hills.clear(eye, at);
     this.hills.house.group.add(this.reflection.glass);
@@ -363,6 +366,7 @@ export class Game {
     this.events.on('player:land', ({ speed }) => body.land(speed));
     this.renderer.warm(body.group);
     this.tools.handOver(body);
+    this.power.handOver(body.ink);
     this.body = body;
   }
 
@@ -374,7 +378,7 @@ export class Game {
     // Without a body of their own to give it to, there is nothing to give.
     if (!this.body) { this.jester.met = true; return; }
     this.gift = new Gift({
-      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools,
+      scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools, power: this.power,
       zone: () => this.world.current, lids: (open) => this.hud.setEyelids(open), done: () => this.receive(),
     }, this.jester, this.body);
     this.jester.onMet = () => this.meet();
@@ -403,11 +407,14 @@ export class Game {
     this.store();
   }
 
-  /** The mark, the other mirror and what it can do: all of it or none. */
+  /** The mark, and what they can do with it: both or neither. */
   private give(to: boolean): void {
     this.given = to;
-    this.tools.change(to);
-    if (this.body) this.body.ink.spade.value = this.body.ink.tattoo.value = to ? 1 : 0;
+    this.power.owned = to;
+    if (!to) this.power.drop();
+    this.touch.setPower(to);
+    this.menu.power = to;
+    if (this.body) this.body.ink.mark.value = this.body.ink.tattoo.value = to ? 1 : 0;
     if (this.jester) this.jester.met = to || !this.gift;
   }
 
@@ -723,6 +730,7 @@ export class Game {
     this.speech.reset();
     this.facing = 0;
     this.gift?.stop();
+    this.power.drop();
     this.jester?.reset();
     this.give(false);
     this.thrown.clear();
@@ -858,6 +866,7 @@ export class Game {
   private leave(): void {
     this.store();
     this.gift?.stop();
+    this.power.drop();
     this.speech.hush();
     this.tools.rest();
     this.unhurt();
@@ -1003,9 +1012,10 @@ export class Game {
     if (this.mode === 'play') {
       this.hud.setFocus(focus);
       this.touch.setAction(focus ? t(focus) : this.station ? t('stand') : null);
-      const primary = input.takePrimary(), wield = input.takeUse();
+      const primary = input.takePrimary(), wield = input.takeUse(), able = this.station?.o.zoom === undefined;
+      if (input.takePower() && able) this.power.press();
       if (input.takeInteract() || (primary && focus)) { if (this.station && !focus) this.rise(); else this.interactions.use(); }
-      else if ((primary || wield) && this.station?.o.zoom === undefined) this.tools.use();
+      else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
       this.direct(dt);
     }
@@ -1120,6 +1130,7 @@ export class Game {
     this.darken();
     this.updateBody(dt);
     this.tools.update(dt, (this.mode === 'play' || (this.mode === 'cinema' && !this.gift?.lying)) && !this.station?.o.zoom);
+    if (this.mode !== 'paused') this.power.update(dt);
     this.reflection.update(zone.id === 'hills' && this.body?.group.visible && !this.renderer.empty ? this.rig : null, this.renderer, zone);
     if (zone.id === 'hills') this.way.update(dt, this.mode === 'title' ? eye : this.player.feet, (p, out) => this.hills.lightAt(p, out));
     for (const tv of zone.screens) tv.renderFeed(dt, this.renderer);

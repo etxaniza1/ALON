@@ -1,11 +1,9 @@
-import { HalfFloatType, type BufferGeometry, WebGLRenderTarget, type Mesh } from 'three';
+import { HalfFloatType, WebGLRenderTarget, type Mesh } from 'three';
 import { damp } from '../../core/math.ts';
 import { BODY_LAYER, HEAD_LAYER, HIDDEN_LAYER, TWICE_LAYER, VOID_LAYER } from '../../rendering/layers.ts';
 import { createPictureMaterial } from '../../rendering/toolMaterial.ts';
 import type { Kit, Tool } from '../Tool.ts';
 import { Behind } from './behind.ts';
-import { Rebound } from './rebound.ts';
-import { REACH, shards } from './spade.ts';
 import { Twice } from './twice.ts';
 
 /** Good for what is far away, and for what only looks empty from here. */
@@ -53,12 +51,7 @@ export class Mirror implements Tool {
   private shown = 0;
   private frame = 0;
   private time = 0;
-  /** Of either mirror: the frame, and what is in it. */
-  private readonly looks: { plain: [BufferGeometry, BufferGeometry]; changed: [BufferGeometry, BufferGeometry] };
-  /** It is the other one now, and what is thrown at it goes back. */
-  changed = false;
   private lonely = false;
-  readonly rebound: Rebound;
 
   constructor(kit: Kit) {
     this.kit = kit;
@@ -66,25 +59,12 @@ export class Mirror implements Tool {
     this.glass = glass.material = createPictureMaterial(this.target.texture, 'glass', kit.light);
     this.glass.uniforms.uPicture!.value = this.behind.picture;
     this.parts = [kit.model('mirror'), glass];
-    this.looks = { plain: [this.parts[0]!.geometry, glass.geometry], changed: [kit.model('mirror_spade').geometry, shards()] };
-    this.rebound = new Rebound(kit);
     this.alone(false);
   }
 
   get busy(): boolean { return this.up; }
-  /** In front of them, and the one that gives things back. */
-  get guards(): boolean { return this.changed && this.up && this.shown > 0.5; }
   /** How plainly the other glass can be seen in this one, 0 .. 1. */
   get double(): number { return this.shown < 0.02 ? 0 : this.shown * this.twice.amount; }
-
-  /** One mirror or the other. */
-  change(to: boolean): void {
-    this.changed = to;
-    this.looks[to ? 'changed' : 'plain'].forEach((g, i) => { this.parts[i]!.geometry = g; });
-    this.behind.radius = to ? REACH : 0.075;
-    this.glass.uniforms.uBroken!.value = to ? 1 : 0;
-    this.rebound.drop();
-  }
 
   /** Finer while it is all there is to see, and with whoever is only in reflections in it. */
   attend(closely: boolean): void { this.target.setSize(closely ? 1024 : 512, closely ? 1024 : 512); }
@@ -112,7 +92,6 @@ export class Mirror implements Tool {
     this.time += dt;
     this.shown = damp(this.shown, this.up ? 1 : 0, 7, dt);
     this.glass.uniforms.uShown!.value = this.shown;
-    this.rebound.show(dt, this.glass);
     if (!this.up || this.frame++ % 2) return;
     const { rig, renderer, world, reflection, hand } = this.kit, { eye } = this.behind;
     this.behind.look(rig.camera, hand, renderer.spread);
@@ -121,5 +100,5 @@ export class Mirror implements Tool {
     if (this.twice.within && !this.lonely) reflection.lend(eye.position, renderer, world.current, draw); else draw();
   }
 
-  stow(): void { this.rebound.drop(); this.up = false; this.shown = 0; this.twice.amount = 0; this.glass.uniforms.uShown!.value = 0; }
+  stow(): void { this.up = false; this.shown = 0; this.twice.amount = 0; this.glass.uniforms.uShown!.value = 0; }
 }

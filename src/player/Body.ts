@@ -86,8 +86,8 @@ export interface LooseArm { arm: Arm; root: Group; skin: SkinnedMesh[] }
 export class Body {
   readonly group = new Group();
   readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
-  /** The spade over the first knuckle of their right hand and what is drawn on the back of it: 0 without, 1 with it. */
-  readonly ink: HandInk = { spade: { value: 0 }, tattoo: { value: 0 } };
+  /** The mark over the first knuckle of their right hand and what is drawn on the back of it: 0 without, 1 with it. */
+  readonly ink: HandInk = { mark: { value: 0 }, tattoo: { value: 0 }, power: { value: 0 } };
   /** What their face shows, for mirrors: see `Face`. The eyes, how wide, how shut, and how small what is in the middle of them; `held` while somebody else decides when they blink. */
   readonly brows = { value: new Vector3() };
   readonly eyes = { wide: 0, shut: 0, small: 0, held: false };

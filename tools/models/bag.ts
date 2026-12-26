@@ -20,7 +20,7 @@ const disc = (r: number, n = 40): Mesh => {
 export const buildBag = (): GlbNode[] => [
   ...['camera', 'binoculars', 'radio', 'torch', 'music'].map((name) => ({ name, mesh: made(name) })), { name: 'music_crank', pivot: [0.06, -0.006, 0], mesh: made('music_crank') },
   { name: 'mirror', mesh: made('mirror') }, { name: 'mirror_glass', mesh: lift(disc(0.075), 0, 0.0065) },
-  { name: 'mirror_spade', mesh: made('mirror_spade') }, ...['chair', 'blue_chair', 'ball', 'clock'].map((n) => ({ name: `back_${n}`, mesh: made(`back_${n}`) })),
+  ...['chair', 'blue_chair', 'ball', 'clock'].map((n) => ({ name: `back_${n}`, mesh: made(`back_${n}`) })),
   { name: 'eraser', mesh: made('eraser') }, { name: 'key', mesh: made('key') },
   { name: 'print', mesh: made('print') }, { name: 'print_picture', mesh: lift(sheet(0.078, 0.078), 0.01, 0.0042) },
 ];
