@@ -1,5 +1,5 @@
 import type { Collider } from '@dimforge/rapier3d-compat';
-import { Color, Group, Mesh, Vector3, type BufferGeometry, type Scene } from 'three';
+import { Box3, Color, Frustum, Group, Matrix4, Mesh, Vector3, type BufferGeometry, type Material, type PerspectiveCamera, type Scene } from 'three';
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
 import type { StringId } from '../../config/strings.ts';
@@ -7,7 +7,7 @@ import type { Traces } from '../../contamination/Contamination.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import type { QualityProfile } from '../../config/quality.ts';
 import type { EventBus } from '../../core/EventBus.ts';
-import { clamp01 } from '../../core/math.ts';
+import { clamp01, smoothstep } from '../../core/math.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import { seat, type Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
@@ -21,10 +21,10 @@ import type { Television } from '../hills/Television.ts';
 import { inPass, underneath } from '../passage.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { EXIT, HUB, REACH, SPAN, clearBetween, foldX, foldZ, fromRoad, fromSchool, onSlab, outside, plain } from './grounds.ts';
-import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
+import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, WAYS, areaAt, hill, inSight, into, placeOf, round, type RoomId } from './layout.ts';
 import { OUTDOOR_LOOKS, Outdoors } from './Outdoors.ts';
 
-export interface SchoolServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
+export interface SchoolServices { scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
 
 /** The one chair on the stage. */
 export const ON_STAGE = 'stage';
@@ -55,7 +55,7 @@ export class SchoolZone implements Zone {
   private leaves: { left: Door; right: Door } | null = null;
   private readonly aged: Mesh[] = [];
   private readonly fresh: Mesh[] = [];
-  private readonly inner: { foyer: Mesh[]; rest: Mesh[] } = { foyer: [], rest: [] };
+  private readonly inner: { foyer: Mesh[]; class: Mesh[]; rest: Mesh[] } = { foyer: [], class: [], rest: [] };
   /** Seconds until the bell, and whether they have come in yet: from then on there is nobody to ring it for. */
   private bell = 0;
   private entered = false;
@@ -81,6 +81,9 @@ export class SchoolZone implements Zone {
   private applause: Voice | null = null;
   private readonly probe = new Vector3();
 
+  private readonly frame = new Frustum();
+  private readonly sight = new Matrix4();
+  private readonly doorway = new Box3();
   private quality: QualityProfile;
   constructor(s: SchoolServices) { this.s = s; this.quality = s.quality; }
   setQuality(profile: QualityProfile): void { this.quality = profile; this.outdoors?.setQuality(profile); }
@@ -110,6 +113,9 @@ export class SchoolZone implements Zone {
     return (this.ready = true);
   }
 
+  /** All that is drawn of it, whether it is there now or not. */
+  get parts(): Group[] { return this.outdoors ? [this.root, this.outdoors.building, this.outdoors.land] : [this.root]; }
+
   private build(): void {
     const { assets, events, interactions } = this.s, at = new Vector3(0, SCHOOL_Y, 0), material = createCorridorMaterial(this.light, at, 'school');
     this.root.position.copy(at);
@@ -120,7 +126,7 @@ export class SchoolZone implements Zone {
       m.material = name === 'glass' ? createPaneMaterial() : material;
       if (name === 'glass') m.renderOrder = 2;
       if (name === 'strewn') this.aged.push(m); else if (name === 'main_chain' || name === 'flowers') this.fresh.push(m);
-      if (/foyer|^main_/.test(name)) this.inner.foyer.push(m); else if (!name.endsWith('class')) this.inner.rest.push(m);
+      if (/foyer|^main_/.test(name)) this.inner.foyer.push(m); else if (name === 'shell_class') this.inner.class.push(m); else if (name !== 'set_class') this.inner.rest.push(m);
       (name === 'set_class' ? this.rooms.class : name === 'set_canteen' ? this.rooms.canteen : name === 'set_hall' || name.startsWith('seats') ? this.rooms.hall : this.root).add(m);
     }
     this.root.add(...Object.values(this.rooms));
@@ -164,7 +170,7 @@ export class SchoolZone implements Zone {
     this.root.removeFromParent();
     this.outdoors?.building.removeFromParent();
     this.outdoors?.land.removeFromParent();
-    veil.value = 0.94;
+    veil.value = 1;
     this.hush();
     for (const v of this.voices) v.stop(0.4);
     this.voices.length = 0;
@@ -253,24 +259,40 @@ export class SchoolZone implements Zone {
   /** Can the plain be seen from here? */
   private airy(p: Vector3): boolean { const id = areaAt(p.x, p.z, 0.3); return id === null || id === 'class' || (this.ajar && id !== 'hall' && id !== 'canteen' && id !== 'north'); }
   private get ajar(): boolean { return this.leaves !== null && (this.leaves.left.amount > 0 || this.leaves.right.amount > 0); }
-  /** What is in the rooms is only drawn while there is a way to look into them. */
-  updateView(eye: Vector3): void {
-    const out = this.dry && outside(eye.x, eye.z), { outdoors, inner, ajar } = this;
-    for (const id of ROOMS) this.rooms[id].visible = out ? id === 'class' : into(id, eye.x, eye.z);
+  /** Is a way through a wall in the picture at all? */
+  private framed(w: { x: number; z: number; across: string; half: number; h: number }): boolean {
+    const a = w.across === 'z' ? w.half + 0.2 : 0.4, b = w.across === 'z' ? 0.4 : w.half + 0.2;
+    this.doorway.min.set(w.x - a, SCHOOL_Y - 0.2, w.z - b);
+    this.doorway.max.set(w.x + a, SCHOOL_Y + w.h + 0.2, w.z + b);
+    return this.frame.intersectsBox(this.doorway);
+  }
+  /** What is in the rooms is only drawn while there is a way to look into them, and that way is in the picture. */
+  updateView(eye: Vector3, camera = this.s.camera): void {
+    const out = this.dry && outside(eye.x, eye.z), { outdoors, inner, ajar } = this, id = out ? null : areaAt(eye.x, eye.z), within = ROOMS.find((r) => r === id) ?? null;
+    camera.updateMatrixWorld();
+    this.frame.setFromProjectionMatrix(this.sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const past = within === null || this.framed(WAYS[within]);
+    for (const r of ROOMS) this.rooms[r].visible = !out && (r === within || (past && this.framed(WAYS[r]) && into(r, eye.x, eye.z)));
     if (!this.dry || !outdoors) return;
     this.light.within.value = out ? 0 : 1;
     const here = this.root.parent, show = (g: Group, on: boolean): void => { if (on && here && !g.parent) here.add(g); else if (!(on && here) && g.parent) g.removeFromParent(); };
     show(outdoors.building, true);
     show(outdoors.land, this.airy(eye));
-    // From outside there is only what is behind the class windows, and what the way in lets one see.
-    const near = ajar && Math.hypot(eye.x - AREAS.foyer.x0, eye.z - MAIN.z) < 70;
-    for (const m of inner.foyer) m.visible = m.name === 'main_chain' ? false : !out || near || m.name.startsWith('main_') || m.name === 'set_foyer';
-    for (const m of inner.rest) m.visible = (!out || near) && this.kept(m);
+    // From far off there is nothing behind the windows, or the doors: it comes in with whoever comes near.
+    const shut = (m: Mesh, far: number): boolean => { const k = out ? smoothstep(far * 0.72, far, Math.hypot(eye.x - m.userData.x, eye.z - m.userData.z)) : 0, look = m.material as Material; m.visible = k > 0; look.opacity = k; look.depthWrite = k >= 1; return k >= 1; };
+    const panes = shut(outdoors.shut.class, 40), doors = shut(outdoors.shut.door, ajar ? 70 : 40);
+    if (out) this.rooms.class.visible = !panes;
+    for (const m of inner.class) m.visible = out ? !panes : past || within === 'class';
+    for (const m of inner.foyer) m.visible = m.name === 'main_chain' ? false : out ? !doors : past;
+    for (const m of inner.rest) m.visible = (out ? ajar && !doors : past || this.home(m) === within) && this.kept(m);
   }
+  /** Which of the rooms with a door of its own it belongs to. */
+  private home(m: Mesh): RoomId | null { return ROOMS.find((r) => m.name.endsWith(r)) ?? (m.name.startsWith('seats') ? 'hall' : null); }
   /** Some of it is not there whoever looks. */
   private kept(m: Mesh): boolean {
     if (this.fresh.includes(m)) return false;
     if (m === this.crept) return this.spreading;
+    if (this.seats && (m === this.seats.facing || m === this.seats.away)) return (m === this.seats.away) === this.turned;
     const c = this.coats.indexOf(m);
     return c < 0 || !this.taken.has(c);
   }

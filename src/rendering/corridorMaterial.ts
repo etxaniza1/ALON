@@ -3,7 +3,7 @@ import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
 import { CELL, CELLS, DOWN } from '../world/lab/layout.ts';
 import { AREAS, PANES } from '../world/school/layout.ts';
-import { WORN } from './forestMaterial.ts';
+import { WORN, worn } from './worn.ts';
 import { glslMeadow } from './meadow.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
@@ -61,34 +61,34 @@ const YEARS = /* glsl */ `${WORN}
     // What was green is straw.
     float green = smoothstep(0.0, 0.07, a.g - max(a.r, a.b));
     float blue = smoothstep(0.0, 0.05, a.b - a.r); a = mix(mix(vec3(l), a, 0.5 - 0.3 * blue) * (1.0 - 0.25 * blue), vec3(1.2, 0.98, 0.7) * l * 1.1, green * 0.85) * vec3(1.0, 0.965, 0.9);
-    if (kind == 14) a = vec3(0.33, 0.275, 0.18) * (0.55 + 1.6 * l) * (0.85 + 0.3 * vnoise(p.xz * 0.9));
+    if (kind == 14) a = vec3(0.33, 0.275, 0.18) * (0.55 + 1.6 * l) * (0.85 + 0.3 * soft(p.xz * 0.9));
     if (kind == 28) {
       // What the old way in was filled with.
       vec2 q = vec2(abs(n.x) > abs(n.z) ? p.z : p.x, p.y) / vec2(0.24, 0.078); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 e = abs(fract(q) - 0.5);
-      a = mix(mix(vec3(0.23, 0.115, 0.075), vec3(0.34, 0.18, 0.12), hash12(floor(q))) * (0.8 + 0.4 * vnoise(p.xy * 3.0 + p.z)), vec3(0.33, 0.3, 0.26), max(smoothstep(0.46, 0.48, e.x), smoothstep(0.4, 0.46, e.y)));
+      a = mix(mix(vec3(0.23, 0.115, 0.075), vec3(0.34, 0.18, 0.12), hash12(floor(q))) * (0.8 + 0.4 * soft(p.xy * 3.0 + p.z)), vec3(0.33, 0.3, 0.26), max(smoothstep(0.46, 0.48, e.x), smoothstep(0.4, 0.46, e.y)));
     }
     bool built = kind == 1 || kind == 2 || kind == 4 || kind == 5;
     if (built && abs(n.y) < 0.6) {
       float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y, side = dot(n.xz, vec2(3.0, 7.0)); vec2 q = vec2(u + side, h);
       float off = shed(q) + 0.09 * smoothstep(0.9, 0.0, h) + 0.05 * smoothstep(2.2, 3.4, h), gone = smoothstep(0.62, 0.626, off), lip = smoothstep(0.605, 0.62, off) * (1.0 - gone);
-      float run = vnoise(vec2(q.x * 2.6, h * 0.25 + 4.0)) * 0.65 + vnoise(vec2(q.x * 9.0, h * 0.6)) * 0.35;
+      float run = soft(vec2(q.x * 2.6, h * 0.25 + 4.0)) * 0.65 + soft(vec2(q.x * 9.0, h * 0.6)) * 0.35;
       a *= mix(vec3(1.0), vec3(0.62, 0.52, 0.4), smoothstep(0.55, 0.85, run + 0.1 * smoothstep(1.5, 3.2, h)) * 0.8);
-      a = mix(a * (1.0 - 0.35 * lip), vec3(0.47, 0.43, 0.36) * (0.75 + 0.35 * vnoise(q * 14.0)), gone);
-      a *= 1.0 - 0.6 * cracks(q * 0.75, 0.5) * (1.0 - gone);
+      a = mix(a * (1.0 - 0.35 * lip), vec3(0.47, 0.43, 0.36) * (0.75 + 0.35 * soft(q * 14.0)), gone);
+      if (gone < 1.0) a *= 1.0 - 0.6 * cracks(q * 0.75, 0.5) * (1.0 - gone);
       // The earth has come up it as high as a hand.
-      a = mix(a, vec3(0.3, 0.25, 0.19), smoothstep(0.35, 0.0, h - 0.18 * vnoise(vec2(q.x * 1.7, 3.0))) * 0.6);
+      a = mix(a, vec3(0.3, 0.25, 0.19), smoothstep(0.35, 0.0, h - 0.18 * soft(vec2(q.x * 1.7, 3.0))) * 0.6);
       gloss *= 0.15;
     } else if (n.y > 0.6 && kind != 14) {
-      vec2 q = p.xz; float dust = 0.42 + 0.35 * vnoise(q * 1.1) + 0.2 * vnoise(q * 5.3);
+      vec2 q = p.xz; float dust = 0.42 + 0.35 * soft(q * 1.1) + 0.2 * soft(q * 5.3);
       if (built) {
         // Deeper by the way in, under the windows, and along the walls.
         float door = exp(-length((q - vec2(${f(IN.x0)}, 41.4)) * vec2(0.28, 0.42))), yard = exp(-max(0.0, max(max(${f(Y.x0)} - q.x, q.x - ${f(Y.x1)}), max(${f(Y.z0)} - q.y, q.y - ${f(Y.z1)}))) * 1.1) * step(q.y, ${f(NO.z1)}) * step(${f(SO.z0)}, q.y);
-        float panes = step(q.x, ${f(ROOM_.x1)}) * exp((${f(ROOM_.x0)} - q.x) * 0.7), much = door + 0.35 * yard + 0.5 * panes, drift = smoothstep(0.62, 0.95, vnoise(q * 0.7 + 50.0) * 0.6 + 0.3 * vnoise(q * 2.3) + much * 0.55);
-        a = mix(a, vec3(0.36, 0.31, 0.245) * (0.8 + 0.35 * vnoise(q * 23.0)), clamp(dust * 0.75 + drift, 0.0, 0.95));
-        vec4 leaf = fallen(q, 0.03 + 0.12 * smoothstep(0.55, 0.8, vnoise(q * 0.5 + 7.0)) + 0.5 * much); a = mix(a, leaf.rgb, leaf.a);
+        float panes = step(q.x, ${f(ROOM_.x1)}) * exp((${f(ROOM_.x0)} - q.x) * 0.7), much = door + 0.35 * yard + 0.5 * panes, drift = smoothstep(0.62, 0.95, soft(q * 0.7 + 50.0) * 0.6 + 0.3 * soft(q * 2.3) + much * 0.55);
+        a = mix(a, vec3(0.36, 0.31, 0.245) * (0.8 + 0.35 * soft(q * 23.0)), clamp(dust * 0.75 + drift, 0.0, 0.95));
+        vec4 leaf = fallen(q, 0.03 + 0.12 * smoothstep(0.55, 0.8, soft(q * 0.5 + 7.0)) + 0.5 * much); a = mix(a, leaf.rgb, leaf.a);
         gloss *= 0.12;
       } else { a = mix(a, vec3(0.4, 0.36, 0.3), dust * 0.62); gloss *= 0.25; }
-    } else { a *= 0.9 + 0.1 * vnoise(p.xz * 3.0 + p.y); gloss *= 0.5; }
+    } else { a *= 0.9 + 0.1 * soft(p.xz * 3.0 + p.y); gloss *= 0.5; }
     return a;
   }`;
 
@@ -169,7 +169,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     name: place,
     ...(school ? { defines: { SCHOOL: '' } } : lab ? { defines: { LAB: '' } } : {}),
     uniforms: {
-      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within }),
+      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within, uWorn: worn }),
     },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;

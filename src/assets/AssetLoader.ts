@@ -14,6 +14,9 @@ export const fetchFile = async (path: string): Promise<ArrayBuffer> => {
   return r.arrayBuffer();
 };
 
+/** Unpacking a whole building takes a second: it is done to one side, so that whoever is playing does not notice. */
+MeshoptDecoder.useWorkers(2);
+
 /** Loads everything the current build needs, relative to wherever the game is hosted. */
 export class AssetLoader {
   private readonly models = new Map<ModelKey, Group>();
