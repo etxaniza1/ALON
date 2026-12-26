@@ -26,7 +26,7 @@ export class SchoolLighting extends CorridorLighting {
   override readonly beyond = new Color(1.75, 1.6, 1.3);
 }
 
-/** And for what is under the cellar. `outside` is the light in the cell nobody has used, `beyond` the lamp in the one before it. The lamps are those of the passage. */
+/** And for what is under the cellar. `outside` is the light in the last cell, `beyond` the lamp in the one before it. The lamps are those of the passage. */
 export class LabLighting extends CorridorLighting {
   override readonly tubes = new Color(0.86, 1.0, 0.95);
   override readonly outside = new Color(1.12, 1.2, 1.26);
@@ -35,9 +35,9 @@ export class LabLighting extends CorridorLighting {
 
 const f = (n: number): string => n.toFixed(3);
 
-/** What the laboratory is lined with. The last cell has been kept clean. */
+/** What the laboratory is lined with. The last cell has not been left as long as the rest. */
 const LINED = /* glsl */ `
-  float spotless(vec3 p) { return step(p.x, ${f(CELLS.spades.x + CELL.half + 0.05)}) * step(p.z, ${f(CELL.z1 + 0.02)}) * step(${f(CELLS.spades.x - CELL.half - 0.05)}, p.x); }
+  float spotless(vec3 p) { return 0.4 * step(p.x, ${f(CELLS.spades.x + CELL.half + 0.05)}) * step(p.z, ${f(CELL.z1 + 0.02)}) * step(${f(CELLS.spades.x - CELL.half - 0.05)}, p.x); }
   vec3 concrete(vec3 p, vec3 n) {
     float u = abs(n.x) > abs(n.z) ? p.z : p.x; vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(u, p.y);
     float board = abs(fract(q.y * 1.6) - 0.5), run = vnoise(vec2(q.x * 5.0, q.y * 0.6));
@@ -269,7 +269,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float picture = windowIn(r);
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
-        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : p.z < 1.0 && p.x > -31.6 ? uBeyond * 1.6 : vec3(1.7);
+        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : (p.z < 1.0 && p.x > -31.6) || p.z > 22.0 ? uBeyond * 1.6 : vec3(1.7);
         if (kind == 27) color += vTint * (0.035 + 0.25 * fres);` : ''}
         color += vTint * vMisc.x * ${lab ? 'own' : school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(p, cameraPosition - uShift);
