@@ -16,7 +16,7 @@ export interface Area { x0: number; x1: number; z0: number; z1: number; /** Floo
 const { lead } = LEGS;
 export const STAIRS = { from: -7.9, to: -11.14, steps: 12 } as const;
 
-/** The cells, from the way in to the way out. The last has not been used. */
+/** The cells, from the way in to the way out. The last to be left is the last. */
 export const SUITS = ['diamonds', 'clubs', 'hearts', 'spades'] as const;
 export type Suit = (typeof SUITS)[number];
 export const CELL = { half: 1.85, z0: -3, z1: 1, h: 3, /** The front: how wide the opening in the wall is, how high, and where the glass stands. */ front: 1.55, frontH: 2.7, glass: 1.1, /** The door in the glass, from the middle of the cell. */ door: [0.48, 1.5] } as const;

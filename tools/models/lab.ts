@@ -24,17 +24,62 @@ const LIGHTS: BakeLight[] = [];
 const shine = (x: number, y: number, z: number, r: number, power: number, channel: number): void => { LIGHTS.push({ p: [x, y, z], r, power, channel, down: false }); };
 
 type Side = 'x0' | 'x1' | 'z0' | 'z1';
-const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Side, Hole[] | null>>, step: number, ceiling: Look): Mesh => {
-  const out = [sheetY(a.x0, a.x1, a.z0, a.z1, a.y, 1, floor, step), sheetY(a.x0, a.x1, a.z0, a.z1, a.top, -1, ceiling, step)];
+const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Side, Hole[] | null>>, step: number, ceiling: Look | Mesh): Mesh => {
+  const out = [sheetY(a.x0, a.x1, a.z0, a.z1, a.y, 1, floor, step), 'position' in ceiling ? ceiling : sheetY(a.x0, a.x1, a.z0, a.z1, a.top, -1, ceiling, step)];
   const face = (side: Side, axis: 'x' | 'z', c: number, dir: 1 | -1, lo: number, hi: number): void => { const h = holes[side]; if (h !== null) out.push(wallFace(axis, c, dir, lo, hi, a.y, a.top, walls, h ?? [], step)); };
   face('z0', 'x', a.z0, 1, a.x0, a.x1); face('z1', 'x', a.z1, -1, a.x0, a.x1); face('x0', 'z', a.x0, 1, a.z0, a.z1); face('x1', 'z', a.x1, -1, a.z0, a.z1);
   return merge(...out);
 };
+/**
+ * The way out of the last cell: two strokes through its ceiling that meet at both ends, and what was between
+ * them down on the floor. In the axes of the cell, from its middle.
+ */
+const CUT = { x: 0.78, z: -1.75, wide: 0.5, long: 1.02, deep: 0.62 } as const;
+const outline = (n: number, k = 1): [number, number][] => Array.from({ length: n * 2 }, (_, i) => { const u = i <= n ? -1 + (2 * i) / n : 1 - (2 * (i - n)) / n; return [(i <= n ? 1 : -1) * CUT.wide * (1 - u * u) * k, u * CUT.long * k]; });
+/** One flat piece between two lines of as many points, facing `n`. */
+const strip = (a: readonly [number, number, number][], b: readonly [number, number, number][], look: Look, facing: (i: number) => [number, number, number]): Mesh => {
+  const m = emptyMesh(), col = linear(look.color);
+  a.forEach((_, i) => {
+    const j = (i + 1) % a.length, q = [a[i]!, a[j]!, b[j]!, b[i]!], [p0, p1, p2] = q as unknown as [number[], number[], number[]], e = [0, 1, 2].map((k) => p1[k]! - p0[k]!), f = [0, 1, 2].map((k) => p2[k]! - p0[k]!), g = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!], n = facing(i), o = m.position.length / 3, ok = g[0]! * n[0] + g[1]! * n[1] + g[2]! * n[2] > 0;
+    for (const v of q) { m.position.push(...v); m.normal.push(...n); m.color.push(...col); m.misc.push(0, look.gloss ?? 0, (look.pattern ?? 0) / 255, 0); }
+    m.index.push(...(ok ? [o, o + 1, o + 2, o, o + 2, o + 3] : [o, o + 2, o + 1, o, o + 3, o + 2]));
+  });
+  return m;
+};
+/** The ceiling of that cell round the hole, what one sees of its thickness, and the dark over it. */
+const opened = (a: Area): Mesh => {
+  const cx = CELLS.spades.x + CUT.x, { x0, x1, z0, z1 } = a, line = outline(21), y = a.top, top = y + CUT.deep;
+  const flat = line.map(([u, v]): [number, number, number] => [cx + u, y, CUT.z + v]), high = flat.map(([u, , w]): [number, number, number] => [u, top, w]);
+  // Round it in rows that end where the cut does, so that the light lies evenly on them.
+  const tips = [CUT.z - CUT.long, CUT.z + CUT.long], rows = [z0, tips[0]!, tips[1]!, z1].flatMap((to, i, all) => { const from = all[i - 1]; if (from === undefined) return [to]; const n = Math.max(1, Math.ceil((to - from) / 0.1)); return Array.from({ length: n }, (_, k) => from + ((to - from) * (k + 1)) / n); });
+  const round = emptyMesh(), col = linear(RAW.color), across = 14, open_ = (z: number): number => CUT.wide * Math.max(0, 1 - ((z - CUT.z) / CUT.long) ** 2);
+  for (const [from, side] of [[x0, -1], [x1, 1]] as const) {
+    const o = round.position.length / 3;
+    for (const z of rows) for (let k = 0; k <= across; k++) { const to = cx + side * open_(z); round.position.push(from + ((to - from) * k) / across, y, z); round.normal.push(0, -1, 0); round.color.push(...col); round.misc.push(0, RAW.gloss ?? 0, (RAW.pattern ?? 0) / 255, 0); }
+    for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < across; k++) { const p = o + r * (across + 1) + k, q = p + across + 1; round.index.push(...(side < 0 ? [p, p + 1, q + 1, p, q + 1, q] : [p, q + 1, p + 1, p, q, q + 1])); }
+  }
+  const inward = (i: number): [number, number, number] => { const p = line[i]!, q = line[(i + 1) % line.length]!, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), s = dz * p[0] - dx * p[1] > 0 ? -1 : 1; return [(s * dz) / l, 0, (-s * dx) / l]; };
+  const over: [number, number, number][] = high.map(() => [cx, top, CUT.z]), down = (): [number, number, number] => [0, -1, 0], black: Look = { color: '#030303' };
+  return merge(round, strip(flat, high, RAW, inward), strip(high, over, black, down));
+};
+/** And what came down: standing on one of its points. */
+const slab = (): Mesh => {
+  const n = 14, across = 8, col = linear(RAW.color), face = (z: number, side: 1 | -1): Mesh => {
+    const m = emptyMesh(); // in rows, so that the light lies evenly on it
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= across; i++) { const v = -1 + (2 * j) / n; m.position.push(CUT.wide * 0.97 * (1 - v * v) * (-1 + (2 * i) / across), v * CUT.long * 0.97, z); m.normal.push(0, 0, side); m.color.push(...col); m.misc.push(0, RAW.gloss ?? 0, (RAW.pattern ?? 0) / 255, 0); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < across; i++) { const p = j * (across + 1) + i, q = p + across + 1; m.index.push(...(side > 0 ? [p, p + 1, q + 1, p, q + 1, q] : [p, q + 1, p + 1, p, q, q + 1])); }
+    return m;
+  };
+  const line = outline(14, 0.97), at = (z: number) => line.map(([u, v]): [number, number, number] => [u, v, z]), out = (i: number): [number, number, number] => { const [u, v] = line[i]!, [p, q] = line[(i + 1) % line.length]!, dx = p - u, dy = q - v, l = Math.hypot(dx, dy), s = dy * (u + p) - dx * (v + q) > 0 ? 1 : -1; return [(s * dy) / l, (-s * dx) / l, 0]; };
+  return merge(face(0.09, 1), face(-0.09, -1), strip(at(-0.09), at(0.09), RAW, out));
+};
+/** What it left round it. */
+const rubble = (x: number, z: number): Mesh => merge(...Array.from({ length: 34 }, (_, i) => { const far = 0.15 + 1.1 * random(i * 3.1) ** 1.6, a = random(i * 7.7) * 6.283, s = 0.008 + 0.034 * random(i * 5.3) ** 2; return set(brick(-s, s, 0, s * 1.1, -s * 0.8, s * 0.8, RAW, 0, 0.3), x + Math.cos(a) * far * 0.8, Math.max(CELL.z0 + 0.05, z + Math.sin(a) * far), a * 3, DOWN); }));
 const gap = (at: number, half: number, h: number, y0 = 0): Hole => ({ a0: at - half, a1: at + half, y0: DOWN + y0, y1: DOWN + h });
 type Shell = 'stairs' | 'watch' | 'hall' | 'out' | Suit;
 const shells = (step: number): Record<Shell, Mesh> => {
   const w = WAYS, through = (x: { z: number; half: number; h: number }): Hole => gap(x.z, x.half, x.h), look = gap(WINDOW.z, WINDOW.half, WINDOW.y1, WINDOW.y0), fronts = SUITS.map((s) => gap(CELLS[s].x, CELL.front, CELL.frontH));
-  const cell = (s: Suit): Mesh => merge(room(AREAS[s], FLOOR, WALL, { z1: [gap(CELLS[s].x, CELL.front, CELL.frontH)] }, step, RAW), jamb(CELLS[s].x, step));
+  const cell = (s: Suit): Mesh => merge(room(AREAS[s], FLOOR, WALL, { z1: [gap(CELLS[s].x, CELL.front, CELL.frontH)] }, step, s === 'spades' && step < 1 ? opened(AREAS[s]) : RAW), jamb(CELLS[s].x, step));
   return {
     stairs: merge(room(AREAS.stairs, FLOOR, RAW, { x1: null, x0: [through(w.watch)] }, step, RAW), flight()),
     watch: merge(room(AREAS.watch, FLOOR, WALL, { x1: [through(w.watch)], x0: [through(w.hall), look] }, step, RAW), sill()),
@@ -172,10 +217,12 @@ export const buildLab = (): LabParts => {
   const v = CELLS.hearts.x;
   hearts.add(made('bunk'), v - 0.1, -1.35, 0, Y).add(made('straps'), v - 0.1, -1.35, 0, Y, false).add(made('heart_light'), v - 0.1, -1.35, 0, Y + CELL.h, false).add(T.speaker, v + 0.9, back, S, Y + 2.4, false);
   shine(v - 0.1, Y + CELL.h - 0.13, -1.35, 0.09, 5, 3);
-  // The last. Nobody has slept in it.
+  // The last. Its glass never broke: whoever it was went another way, and not so long ago.
   const p = CELLS.spades.x;
-  spades.add(made('bunk'), p - 0.45, back + 0.42, 0, Y).add(made('gown'), p - 0.2, back + 0.42, 0.06, Y + 0.485, false).add(made('cuffs'), p - 0.19, back + 0.40, 0.2, Y + 0.555, false).add(made('stool'), p + 1.35, back + 0.45, 0, Y).add(T.speaker, p + 0.6, back, S, Y + 2.4, false);
-  for (const z of [-0.2, -2]) { spades.add(made('cell_light'), p, z, 0, Y + CELL.h, false); shine(p - 0.2, Y + CELL.h - 0.1, z, 0.25, 3.4, 2); shine(p + 0.2, Y + CELL.h - 0.1, z, 0.25, 3.4, 2); }
+  spades.add(made('bunk_bare'), p - 0.45, back + 0.42, 0, Y).add(made('gown'), p - 0.75, -1.15, 0.5, Y, false).add(made('cuffs'), p + 0.05, -0.75, 0.9, Y, false).add(over(pitch(made('stool'), 1.35)), p + 1.3, -0.35, 2.1, Y).add(roll(T.speaker, 0.3), p - 0.3, back, S, Y + 2.4, false);
+  spades.add(made('cuts_a'), p - CELL.half, -1.2, E, Y, false).add(made('cuts_b'), p + 1.15, back, S, Y, false).add(pitch(lift(slab(), CUT.long * 0.97), -0.2), p + CUT.x + 0.1, back + 0.52, -0.12, Y).add(rubble(p + CUT.x, CUT.z), 0, 0, 0, 0, false);
+  spades.add(made('cell_light'), p - 0.1, -0.2, 0, Y + CELL.h, false).add(roll(dead(made('cell_light')), 0.42), p - 0.35, -2, 0, Y + CELL.h - 0.16, false);
+  for (const s of [-1, 1]) shine(p - 0.1 + s * 0.2, Y + CELL.h - 0.1, -0.2, 0.25, 4.2, 2);
 
   // --- the way out, as far as it goes
   out.add(made('roots'), -39.6, 4, 0, Y + 2.5, false).add(made('wall_lamp'), -37.2, A.out.z1, N, Y + 1.95, false);

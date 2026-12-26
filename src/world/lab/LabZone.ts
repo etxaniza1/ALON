@@ -27,7 +27,7 @@ const INSIDE = WAYS.watch.x;
 
 /**
  * World 02: what is under the cellar. Four cells with a sign over each. Three have been broken from
- * within, and the last one is clean, lit and open.
+ * within, and from the last one somebody has gone through the ceiling: its glass is whole, and its door open.
  */
 export class LabZone implements Zone {
   readonly id = 'lab' as const;

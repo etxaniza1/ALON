@@ -102,7 +102,7 @@ El botón lo sube y lo baja. En alto, lo que alguien le lance al jugador vuelve 
 
 ## El laboratorio (`src/world/lab/`)
 
-Cuatro celdas de cristal, una por palo de la baraja. Tres están rotas desde dentro. La última está limpia y abierta. Nadie dice qué pasó.
+Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. Tres están rotas desde dentro; la última tiene el cristal entero y la puerta abierta, y un corte limpio en el techo. Nadie dice qué pasó.
 
 - Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas con el espejo rompen el cristal.
 - No hay que saber hacerlo: sin espejo, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
@@ -127,7 +127,7 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 - Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
 - Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
 - «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón.
-- Sus frases (`sun*` en `config/voice.ts`) cuentan lo suyo: que alguien lo dibujó y no pasó de la sonrisa, que se terminó él solo, que se asomaba a la ventana y nadie lo saludó, y que solo iba a ser el sol. Además, que hubo tres antes y que alguien leyó un nombre en voz alta. **No tiene nada que ver con nadie más de ALON**, por decisión del autor (2026-12-26): no habla de ningún otro ni por ningún otro. No se añaden otras sin preguntar.
+- Sus frases (`sun*` en `config/voice.ts`) cuentan lo suyo: que alguien lo dibujó y no pasó de la sonrisa, que se terminó él solo, que se asomaba a la ventana y nadie lo saludó, y que solo iba a ser el sol. Además, que hubo cuatro antes, que corrieron y que alguien leyó un nombre en voz alta. **No tiene nada que ver con nadie más de ALON**, por decisión del autor (2026-12-26): no habla de ningún otro ni por ningún otro. No se añaden otras sin preguntar.
 
 - Los golpes duelen y se curan solos. Al caer, se cierran los ojos y se abren al pie del bosque, donde acaba la escalera. No se pierde nada, tampoco los rayos ya devueltos.
 - Cuando cae, la luz se apaga con él. Su cuerpo desaparece cuando nadie lo mira, y después hay un sol en el cielo.
