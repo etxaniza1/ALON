@@ -206,7 +206,7 @@ export class Game {
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
-    this.school = new SchoolZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
+    this.school = new SchoolZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
     this.forest.onward = () => this.school.prepare(true);
     this.world.register(this.school);
     this.corridor.beyond = () => this.school.ready;
@@ -240,12 +240,10 @@ export class Game {
     for (const zone of [this.lab, this.forest, this.corridor, this.school]) zone.onBuilt = async () => {
       if (zone === this.forest) this.people();
       // Nothing is compiled in the middle of a step through a door.
-      const { gl } = this.renderer, { root } = zone;
-      if (gl.extensions.has('KHR_parallel_shader_compile')) await gl.compileAsync(root, camera, scene).catch(() => undefined);
-      if (root.parent) return;
-      scene.add(root);
-      this.renderer.warm(root);
-      root.removeFromParent();
+      const { gl } = this.renderer, parts = zone === this.school ? this.school.parts : [zone.root];
+      if (gl.extensions.has('KHR_parallel_shader_compile')) for (const part of parts) await gl.compileAsync(part, camera, scene).catch(() => undefined);
+      await this.renderer.stock(parts);
+      await this.renderer.warmAll(parts);
     };
     for (const e of [this.messages, this.second]) this.entities.add(e);
     this.contamination = new Contamination(this.rng, (t) => p.save.saveTraces(t));

@@ -45,6 +45,24 @@ const WALLS: readonly Stretch[] = [
 ];
 const UPPER = { half: 0.85, y0: 5.1, y1: 6.9 } as const, BLIND = { half: 0.85, y0: 1, y1: 2.5 } as const;
 
+/** What the ways to look in are from far off: the same windows and the same doors, with nothing behind them. */
+export const buildShut = (): { class: BufferGeometry; door: BufferGeometry } => {
+  const panes = new Cast(), doors = new Cast(), grey: [number, number, number] = [0.6, 0.63, 0.64], pale: [number, number, number] = [0.9, 0.88, 0.82];
+  const as = (c: Cast, kind: number, tint: [number, number, number]): void => { c.kind = kind; c.tint = tint; c.one = 0.93; };
+  for (const h of gaps(VIEWS.z, VIEWS)) {
+    const x = K.x0 + 0.03;
+    as(panes, WALL.glass, PLASTER); panes.wall('z', x, -1, h.a0, h.a1, h.y0, h.y1);
+    as(panes, WALL.frame, pale);
+    for (const z of [h.a0 + 0.04, (h.a0 + h.a1) / 2, h.a1 - 0.04]) panes.wall('z', x - 0.02, -1, z - 0.04, z + 0.04, h.y0, h.y1);
+    for (const y of [h.y0 + 0.04, h.y0 + 1, h.y1 - 0.04]) panes.wall('z', x - 0.02, -1, h.a0, h.a1, y - 0.03, y + 0.03);
+  }
+  const x = F.x0 - 0.02;
+  as(doors, WALL.roof, grey); doors.wall('z', x, -1, door.a0, door.a1, door.y0, door.y1);
+  as(doors, WALL.roof, pale);
+  for (const [a, b] of [[-1.76, -1.07], [-0.8, -0.08], [0.08, 0.8], [1.07, 1.76]] as const) { doors.wall('z', x - 0.02, -1, MAIN.z + a, MAIN.z + b, 1.02, 2.08); doors.wall('z', x - 0.02, -1, MAIN.z + a, MAIN.z + b, 2.28, 2.66); }
+  return { class: panes.done(), door: doors.done() };
+};
+
 export const buildFacade = (): { seen: BufferGeometry; points: Float32Array; corners: Uint32Array } => {
   const c = new Cast(), solid = new Cast();
   const as = (kind: number, tint: [number, number, number], one = 0): void => { c.kind = kind; c.tint = tint; c.one = one; };

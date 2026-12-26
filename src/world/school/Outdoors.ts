@@ -2,43 +2,56 @@ import { BufferAttribute, BufferGeometry, Group, Mesh, Object3D, type Material, 
 import type { AssetLoader } from '../../assets/AssetLoader.ts';
 import type { LaterTexture } from '../../assets/manifest.ts';
 import { QUALITY, type QualityProfile } from '../../config/quality.ts';
+import { smoothstep } from '../../core/math.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
-import { createBark, createFacade, createLeaves, createPlain, createPass, createSolid } from '../../rendering/forestMaterial.ts';
+import { createBark, createFacade, createLeaves, createPlain, createPass, createSolid, straws } from '../../rendering/forestMaterial.ts';
 import { Many } from '../forest/Many.ts';
 import { Shape, box, grass, grow, stone, tube, type V3 } from '../forest/growth.ts';
 import { buildBank, buildPass } from '../underpass.ts';
-import { buildFacade } from './facade.ts';
+import { buildFacade, buildShut } from './facade.ts';
 import { CELL, COURT, EXIT, HUB, POLES, REACH, ROAD, SNAGS, SPAN, foldX, foldZ, fromExit, fromRoad, outside, plain } from './grounds.ts';
-import { SCHOOL_Y } from './layout.ts';
+import { AREAS, MAIN, SCHOOL_Y, VIEWS } from './layout.ts';
 
 /** What the plain is drawn with, besides what the school has. */
 export const OUTDOOR_LOOKS = ['bark', 'plants', 'fall'] as const satisfies readonly LaterTexture[];
 /** How far apart tufts are looked for, in metres. */
 const TUFT = 1.6;
-/** A tree is as fine as it can be up to here, and coarse from there on. */
-const FINE = 16, COARSE = 95;
+/** How many of them there are along a stretch of plain before it is the same one again. */
+const ROUND = Math.round(SPAN / TUFT);
+/** A tree is as fine as it can be up to here, and coarse from there on: where nobody can tell. */
+const FINE = 38, COARSE = 120;
+/** What is kept of each tuft: whether there is one, where in its square, how high up, which way, how wide, how tall, how pale; and how large a stone lies by it. */
+const KEPT = 9;
 
 /** All there is outside the school, for miles, and the outside of it. */
 export class Outdoors {
   /** The building, which is also seen from its own yard. */
   readonly building = new Group();
   readonly land = new Group();
+  /** What can be looked into, shut: drawn as far as it hides something. */
+  readonly shut: { class: Mesh; door: Mesh };
   private readonly snags: Many[][] = [];
   private readonly tufts: Many;
   private readonly stones: Many;
   private readonly dummy = new Object3D();
   private cell = '';
   private reach: number;
+  /** Every tuft of a stretch of plain, worked out the first time it is asked for. */
+  private readonly kept = new Float32Array(ROUND * ROUND * KEPT).fill(NaN);
 
   constructor(s: { assets: AssetLoader; physics: PhysicsWorld }, quality: QualityProfile) {
     const { assets, physics } = s, tex = (k: LaterTexture): Texture => assets.texture(k), at = { x: 0, y: SCHOOL_Y, z: 0 };
-    this.reach = quality.forest.ferns;
+    this.reach = quality.plain;
     this.building.position.y = this.land.position.y = SCHOOL_Y;
     const add = (to: Group, g: BufferGeometry, m: Material, shadow = true): Mesh => { const mesh = new Mesh(g, m); mesh.castShadow = shadow; mesh.receiveShadow = true; to.add(mesh); return mesh; };
 
     const front = buildFacade();
     add(this.building, front.seen, createFacade());
     physics.addMesh(front.points, front.corners, at);
+    const far = buildShut();
+    this.shut = { class: add(this.building, far.class, createFacade(true), false), door: add(this.building, far.door, createFacade(true), false) };
+    Object.assign(this.shut.class.userData, { x: AREAS.class.x0, z: VIEWS.z[1] });
+    Object.assign(this.shut.door.userData, { x: AREAS.foyer.x0, z: MAIN.z });
 
     const land = ground(), dirt = createPlain(tex('fall'), { road: ROAD, court: COURT, hub: HUB, span: SPAN });
     add(this.land, land, dirt, false);
@@ -72,13 +85,26 @@ export class Outdoors {
       this.snags.push(kind);
     }
     for (const t of SNAGS) physics.addCylinder(t.x, SCHOOL_Y + plain(t.x, t.z) + 2, t.z, 2.4, 0.27 * t.size);
-    const most = Math.ceil((Math.PI * (Math.max(...Object.values(QUALITY).map((q) => q.forest.ferns)) + 6) ** 2) / TUFT ** 2);
+    const most = Math.ceil((Math.PI * (Math.max(...Object.values(QUALITY).map((q) => q.plain)) + 3) ** 2) / TUFT ** 2);
     this.tufts = new Many(grass(), createLeaves(tex('plants'), 'straw'), most, false);
     this.stones = new Many(stone(4), solid, 700, false);
     this.land.add(this.tufts.mesh, this.stones.mesh);
   }
 
-  setQuality(profile: QualityProfile): void { this.reach = profile.forest.ferns; this.cell = ''; }
+  /** Where what is kept of a tuft begins. */
+  private tuft(i: number, j: number): number {
+    const { kept } = this, o = (j * ROUND + i) * KEPT;
+    if (kept[o] === kept[o]) return o;
+    const h = (q: number): number => { const s = Math.sin(i * 127.1 + j * 311.7 + q * 74.7) * 43758.5453; return s - Math.floor(s); };
+    const x = foldX((i + h(1)) * TUFT), z = foldZ((j + h(2)) * TUFT), patch = 0.5 + 0.5 * Math.sin(x * 0.0999599 + 2 * Math.sin(z * 0.0713999)), road = fromRoad(x, z);
+    // Anywhere but on the road, where it only comes up through the cracks.
+    if (!outside(x, z) || fromExit(x, z) < 13.5 || h(3) > (road < 0.3 ? 0.035 : 0.22 + 0.62 * patch)) { kept[o] = 0; return o; }
+    const size = road < 0.3 ? 0.4 : 0.55 + 0.55 * h(5);
+    kept.set([1, h(1), h(2), plain(x, z), h(4) * 6.283, size, size * (0.55 + 0.6 * h(6)), h(7), h(8) < 0.06 ? 0.2 + 0.5 * h(10) ** 3 : 0], o);
+    return o;
+  }
+
+  setQuality(profile: QualityProfile): void { this.reach = profile.plain; this.cell = ''; }
   /** Set everything down again the next time it is asked. */
   stale(): void { this.cell = ''; }
 
@@ -95,17 +121,17 @@ export class Outdoors {
       const px = t.x + ox, pz = t.z + oz, d = Math.hypot(px - cx, pz - cz);
       if (d < REACH + 6) put(this.snags[t.form]![d < FINE ? 0 : d < COARSE ? 1 : 2]!, px, pz, t.yaw, t.size, 1, t.tone, 0.05);
     }
-    // Every so many of them there is a whole stretch of plain again, so that nobody sees it begin.
-    const n = Math.ceil(this.reach / TUFT), a0 = Math.floor(cx / TUFT), b0 = Math.floor(cz / TUFT), round = SPAN / TUFT;
+    straws.value = this.reach;
+    const { kept, reach } = this, n = Math.ceil(reach / TUFT), a0 = Math.floor(cx / TUFT), b0 = Math.floor(cz / TUFT), wrap = (v: number): number => ((v % ROUND) + ROUND) % ROUND;
     for (let b = b0 - n; b <= b0 + n; b++) for (let a = a0 - n; a <= a0 + n; a++) {
-      const k = (v: number): number => ((v % round) + round) % round, h = (q: number): number => { const s = Math.sin(k(a) * 127.1 + k(b) * 311.7 + q * 74.7) * 43758.5453; return s - Math.floor(s); };
-      const px = (a + h(1)) * TUFT, pz = (b + h(2)) * TUFT, d = Math.hypot(px - cx, pz - cz);
-      if (d > this.reach) continue;
-      const fx = foldX(px), fz = foldZ(pz), patch = 0.5 + 0.5 * Math.sin(fx * 0.0999599 + 2 * Math.sin(fz * 0.0713999)), road = fromRoad(fx, fz);
-      // Anywhere but on the road, where it only comes up through the cracks.
-      if (!outside(fx, fz) || fromExit(px, pz) < 13.5 || h(3) > (road < 0.3 ? 0.035 : 0.22 + 0.62 * patch)) continue;
-      put(this.tufts, px, pz, h(4) * 6.283, (road < 0.3 ? 0.4 : 0.55 + 0.55 * h(5)), 0.55 + 0.6 * h(6), h(7));
-      if (h(8) < 0.06 && d < this.reach * 0.8) put(this.stones, px + 0.5, pz + 0.3, h(9) * 6.283, 0.2 + 0.5 * h(10) ** 3, 0.7, 0, 0.02);
+      const o = this.tuft(wrap(a), wrap(b));
+      if (!kept[o]) continue;
+      const px = (a + kept[o + 1]!) * TUFT, pz = (b + kept[o + 2]!) * TUFT, d = Math.hypot(px - cx, pz - cz);
+      if (d > reach) continue;
+      dummy.position.set(px, kept[o + 3]!, pz); dummy.rotation.set(0, kept[o + 4]!, 0); dummy.scale.set(kept[o + 5]!, kept[o + 6]!, kept[o + 5]!); dummy.updateMatrix();
+      this.tufts.put(dummy.matrix, kept[o + 7]!);
+      const size = kept[o + 8]! * (1 - smoothstep(reach * 0.6, reach * 0.95, d));
+      if (size > 0.02) put(this.stones, px + 0.5, pz + 0.3, kept[o + 4]! * 3, size, 0.7, 0, 0.02);
     }
     for (const m of [...every, this.tufts, this.stones]) m.end();
   }

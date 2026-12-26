@@ -1,5 +1,6 @@
-import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
+import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
+import { WORN, worn } from './worn.ts';
 
 /** Every row ends in the same bright air, long before the trees do. */
 const AIR = /* glsl */ `
@@ -18,11 +19,14 @@ export const seen: { value: number } = { value: 110 };
 /** How little is left of what is that far away: 1 for nothing at all. */
 export const veil: { value: number } = { value: 0.94 };
 
+/** How far there is straw: before that, less and less of it stands up. */
+export const straws: { value: number } = { value: 45 };
+
 type Edit = (s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, IUniform> }) => void;
 /** `grey`: what is left of its colour `c`, of brightness `l`. */
 const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit, grey = ''): MeshLambertMaterial => {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uAsh: ash }, own);
+    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uAsh: ash, uWorn: worn }, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -40,7 +44,9 @@ const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>
   m.customProgramCacheKey = () => `wood-${key}`;
   return m;
 };
-const tiled = (t: Texture, times = 8): Texture => { t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = times; t.needsUpdate = true; return t; };
+/** Set it up, once: every time costs handing it to the card again. */
+const settle = (t: Texture, wrap: Wrapping, times = 8): Texture => { if (t.colorSpace !== SRGBColorSpace || t.wrapS !== wrap || t.anisotropy !== times) { t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = wrap; t.anisotropy = times; t.needsUpdate = true; } return t; };
+const tiled = (t: Texture, times = 8): Texture => settle(t, RepeatWrapping, times);
 
 /** How far they have been put back, all in all: what is worked out from where a thing is must not notice. */
 export const put: { value: Vector2 } = { value: new Vector2() };
@@ -118,10 +124,10 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
 export type Leaf = 'bramble' | 'needles' | 'fern' | 'plant' | 'straw';
 /** Boughs, ferns and flowers: cut out of a picture, moved by the air, and lit through. */
 export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
-  map.colorSpace = SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
+  settle(map, map.wrapS);
   const low = kind === 'fern' || kind === 'plant' || kind === 'straw';
-  return wood(`leaves-${kind}`, new MeshLambertMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide }), {}, (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade; uniform float uTime, uWindStrength; uniform vec3 uPlayer; varying float vUp;')
+  return wood(`leaves-${kind}`, new MeshLambertMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide }), kind === 'straw' ? { uStraws: straws } : {}, (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade; uniform float uTime, uWindStrength; uniform vec3 uPlayer; varying float vUp;' + (kind === 'straw' ? '\nuniform float uStraws;' : ''))
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTone = tone; vUp = position.y; vShade = shade;
         { vec3 at = vec3(0.0);
@@ -130,7 +136,7 @@ export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
           #endif
           float t = uTime * ${low ? '1.7' : '0.8'} + at.x * 0.31 + at.z * 0.23, k = uWindStrength * ${low ? '0.05 * position.y' : '0.0035 * position.y'};
           transformed.x += k * sin(t); transformed.z += k * 0.6 * sin(t * 1.3 + 1.0);
-          ${low ? `vec2 off = (modelMatrix * vec4(at, 1.0)).xz - uPlayer.xz; float near = 1.0 - smoothstep(0.2, 0.9, length(off)); transformed.y *= 1.0 - 0.6 * near;`
+          ${low ? `vec2 off = (modelMatrix * vec4(at, 1.0)).xz - uPlayer.xz; float near = 1.0 - smoothstep(0.2, 0.9, length(off)); transformed.y *= 1.0 - 0.6 * near;${kind === 'straw' ? ' transformed *= 1.0 - smoothstep(0.6, 0.95, length(off) / uStraws);' : ''}`
                 : `transformed += normal * ${kind === 'bramble' ? '0.03' : '0.012'} * uWindStrength * sin(uTime * 2.3 + position.x * 3.0 + position.y * 5.0 + at.x);`} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone; varying float vUp, vShade;')
       // Far away a thin thing must not wear away to nothing.
@@ -190,13 +196,6 @@ export const createWater = (): MeshLambertMaterial => wood('water', new MeshLamb
       outgoingLight = woodAir(`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = diffuseColor.a;');
 });
 
-/** Unevenness that does not run along any wall, and cracks: straight, at angles, only here and there. Needs GLSL_NOISE. */
-export const WORN = /* glsl */ `
-  const mat2 AWRY = mat2(0.8, 0.6, -0.6, 0.8);
-  float cloudy(vec2 q) { float a = vnoise(q); q = AWRY * q * 2.07 + 3.1; a += 0.55 * vnoise(q); q = AWRY * q * 2.13 + 1.7; a += 0.3 * vnoise(q); q = AWRY * q * 2.03; a += 0.17 * vnoise(q); return a / 2.02; }
-  /** How far a point is from where two pieces meet: 0 on the line. */
-  float pieces(vec2 q) { vec2 c = floor(q), f_ = fract(q); float a = 9.0, b = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), h = vec2(hash12(c + o), hash12(c + o + 17.0)); float d = length(o + 0.1 + 0.8 * h - f_); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
-  float cracks(vec2 q, float where_) { float m = smoothstep(where_, where_ + 0.1, cloudy(q * 0.45 + 23.0)); if (m <= 0.0) return 0.0; vec2 w = q + 0.11 * (vec2(vnoise(q * 4.3), vnoise(q * 4.3 + 9.0)) - 0.5) + 0.04 * (vec2(vnoise(q * 17.0), vnoise(q * 17.0 + 5.0)) - 0.5); return m * (1.0 - smoothstep(0.006, 0.02 + fwidth(q.x) + fwidth(q.y), pieces(w))); }`;
 /** Poured concrete, and how much of the sky each point of it gets. */
 export const createStairs = (): MeshLambertMaterial => poured('stairs', { value: new Vector3() });
 /** The same, drier, and with more of the day in it. `from`: where its middle is, so that it is the same in both of its worlds. */
@@ -224,7 +223,8 @@ const poured = (key: 'stairs' | 'pass', from: { value: Vector3 }): MeshLambertMa
 /** Old asphalt, cracked right through, with whatever has blown over it. */
 const ASPHALT = /* glsl */ `${WORN}
   vec3 asphalt(vec2 q, float near) {
-    float grit = vnoise(q * 41.0) * 0.6 + vnoise(q * 97.0) * 0.4, crack = near > 0.0 ? max(cracks(q * 2.3, 0.47) * near, cracks(q * 0.5, 0.36)) : cracks(q * 0.5, 0.36);
+    float grit = soft(q * 41.0) * 0.6 + soft(q * 97.0) * 0.4, crack = cracks(q * 0.5, 0.36);
+    if (near > 0.0) crack = max(crack, cracks(q * 2.3, 0.47) * near);
     vec3 c = vec3(0.128, 0.12, 0.112) * (0.72 + 0.45 * cloudy(q * 0.5) + 0.35 * (grit - 0.5) * near);
     c = mix(c, vec3(0.2, 0.17, 0.135), smoothstep(0.46, 0.68, cloudy(q * 0.4 + 9.0)) * 0.8);
     return mix(c, vec3(0.05, 0.043, 0.035), crack * 0.85);
@@ -249,18 +249,20 @@ void main() {`).replace('#include <color_fragment>', /* glsl */ `
     vec2 p = vWorld.xz - uPut, w = mod(vWorld.xz - vec2(${g(hub.x)}, ${g(hub.z)}) + ${g(span / 2)}, ${g(span)}) - ${g(span / 2)} + vec2(${g(hub.x)}, ${g(hub.z)});
     float d = distance(vWorld, cameraPosition), near = 1.0 - smoothstep(5.0, 24.0, d), wide = cloudy(p / 15.0), fine = cloudy(p * 1.7);
     // Straw that lies whichever way the wind left it.
-    float lie = vnoise(p / 4.0) * 3.0; vec2 along = mat2(cos(lie), sin(lie), -sin(lie), cos(lie)) * p; float straw = vnoise(along * vec2(5.0, 47.0)) * 0.55 + vnoise(along.yx * vec2(4.0, 39.0) + 7.0) * 0.45;
+    float lie = soft(p / 4.0) * 3.0; vec2 along = mat2(cos(lie), sin(lie), -sin(lie), cos(lie)) * p; float straw = soft(along * vec2(5.0, 47.0)) * 0.55 + soft(along.yx * vec2(4.0, 39.0) + 7.0) * 0.45;
     vec3 grass = mix(vec3(0.15, 0.115, 0.08), vec3(0.3, 0.245, 0.165), mix(0.5, straw, near) * 0.75 + 0.25 * fine), dust = vec3(0.245, 0.2, 0.158) * (0.72 + 0.5 * fine);
     float bare = smoothstep(0.44, 0.6, wide + (fine - 0.5) * 0.35), shrunk = near * smoothstep(0.55, 0.66, wide);
-    if (shrunk > 0.0) dust *= 1.0 - 0.6 * shrunk * (1.0 - smoothstep(0.02, 0.07 + fwidth(p.x) * 2.0, pieces(p * 3.1 + 0.16 * vec2(vnoise(p * 5.0), vnoise(p * 5.0 + 8.0)))));
-    vec3 c = mix(grass, dust, bare) * (0.84 + 0.3 * vnoise(p / 31.0));
+    if (shrunk > 0.0) dust *= 1.0 - 0.6 * shrunk * (1.0 - smoothstep(0.02, 0.07 + fwidth(p.x) * 2.0, pieces(p * 3.1 + 0.16 * grain(p * 5.0))));
+    vec3 c = mix(grass, dust, bare) * (0.84 + 0.3 * soft(p / 31.0));
     float in_ = max(rect(w, vec2(${g(road.x0 - 0.5)}, ${g(road.z - road.half)}), vec2(${g(road.x1 + 0.3)}, ${g(road.z + road.half)})), rect(w, vec2(${g(court.x0)}, ${g(court.z0)}), vec2(${g(court.x1)}, ${g(court.z1)})));
     float worn = in_ + 0.6 - 1.5 * cloudy(p * 0.9 + 5.0);
+    if (worn > 0.0) {
     vec3 paved = asphalt(w, near);
     // Squares that somebody chalked, and nobody has hopped along since.
     { vec2 h = (w - vec2(-63.0, 35.2)) / 0.42; float line = 9.0; for (int k = 0; k < 8; k++) { float row = float(k) * 1.05; if (k == 3 || k == 6) { vec2 e = abs(h - vec2(row, 0.0)) - vec2(0.5, 1.0); line = min(line, min(abs(max(e.x, e.y)), max(abs(h.y), abs(h.x - row) - 0.5))); } else { vec2 e = abs(h - vec2(row, 0.0)) - 0.5; line = min(line, abs(max(e.x, e.y))); } }
-      paved = mix(paved, vec3(0.5, 0.48, 0.44), (1.0 - smoothstep(0.03, 0.06, line)) * smoothstep(0.35, 0.6, vnoise(w * 7.0)) * 0.55); }
+      paved = mix(paved, vec3(0.5, 0.48, 0.44), (1.0 - smoothstep(0.03, 0.06, line)) * smoothstep(0.35, 0.6, soft(w * 7.0)) * 0.55); }
     c = mix(c, paved, smoothstep(0.0, 0.1, worn) * (1.0 - 0.85 * smoothstep(0.55, 0.68, cloudy(p * 0.4 + 40.0))));
+    }
     // Leaves, from trees that are not there any more, where something stops them.
     float drift = smoothstep(0.58, 0.72, cloudy(p * 0.3 + 60.0));
     if (drift > 0.0) { vec3 l = texture2D(uFall, p * 0.44).rgb; c = mix(c, mix(vec3(dot(l, vec3(0.3, 0.6, 0.1))), l, 0.35) * vec3(1.05, 0.88, 0.7), drift * 0.7); }
@@ -270,7 +272,7 @@ void main() {`).replace('#include <color_fragment>', /* glsl */ `
 /** Which of them a face of the building is, in the third number of each point. */
 export const WALL = { plaster: 0, glass: 1, frame: 2, roof: 3, boards: 4, bricks: 5 } as const;
 /** The outside of the school: plaster coming off its bricks, and the water that has run down it. */
-export const createFacade = (): MeshLambertMaterial => wood('facade', new MeshLambertMaterial(), {}, (s) => {
+export const createFacade = (through = false): MeshLambertMaterial => wood('facade', new MeshLambertMaterial({ transparent: through }), {}, (s) => {
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _misc; attribute vec3 _tint; varying vec4 vIs; varying vec3 vTint, vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIs = _misc; vTint = _tint * _tint; vN = normal;');
   s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec4 vIs; varying vec3 vTint, vN;${WORN}
     vec3 bricks(vec2 q) { q /= vec2(0.24, 0.078); float row = floor(q.y); q.x += 0.5 * mod(row, 2.0); vec2 c = floor(q), e = abs(fract(q) - 0.5); float f_ = max(fwidth(q.x), fwidth(q.y)), j = max(smoothstep(0.47 - f_ * 0.3, 0.485, e.x), smoothstep(0.42 - f_, 0.46, e.y)); return mix(mix(vec3(0.23, 0.115, 0.075), vec3(0.34, 0.18, 0.12), hash12(c)), vec3(0.3, 0.275, 0.24), mix(j, 0.22, smoothstep(0.4, 1.4, f_))); }\nvoid main() {`)
@@ -279,19 +281,20 @@ export const createFacade = (): MeshLambertMaterial => wood('facade', new MeshLa
     float broad = cloudy(q * 0.55 + 11.0), shine = 0.0;
     diffuseColor.rgb = vTint;
     if (is == ${WALL.plaster}) {
-      float run = vnoise(vec2(q.x * 3.1, q.y * 0.22 + 4.0)) * 0.6 + vnoise(vec2(q.x * 11.0, q.y * 0.5)) * 0.4, foot = smoothstep(1.5, -0.1, q.y - 0.9 * vnoise(vec2(q.x * 0.9, 2.0)));
-      diffuseColor.rgb *= 0.82 + 0.3 * broad + 0.1 * (vnoise(q * 37.0) - 0.5);
+      float run = soft(vec2(q.x * 3.1, q.y * 0.22 + 4.0)) * 0.6 + soft(vec2(q.x * 11.0, q.y * 0.5)) * 0.4, foot = smoothstep(1.5, -0.1, q.y - 0.9 * soft(vec2(q.x * 0.9, 2.0)));
+      diffuseColor.rgb *= 0.82 + 0.3 * broad + 0.1 * (soft(q * 37.0) - 0.5);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.45, 0.38), smoothstep(0.52, 0.85, run) * 0.75) * mix(vec3(1.0), vec3(0.62, 0.55, 0.46), foot);
       float off = broad + 0.13 * foot, lip = smoothstep(0.625, 0.64, off), gone = smoothstep(0.64, 0.645, off);
-      diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.72, lip), bricks(q) * (0.8 + 0.4 * broad), gone);
-diffuseColor.rgb *= 1.0 - 0.6 * cracks(q * 0.42, 0.47) * (1.0 - gone);
+      diffuseColor.rgb *= mix(1.0, 0.72, lip);
+      if (gone < 1.0) diffuseColor.rgb *= 1.0 - 0.6 * cracks(q * 0.42, 0.47) * (1.0 - gone);
+      if (gone > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, bricks(q) * (0.8 + 0.4 * broad), gone);
     } else if (is == ${WALL.bricks}) diffuseColor.rgb = bricks(q) * (0.75 + 0.45 * broad);
     else if (is == ${WALL.roof}) diffuseColor.rgb *= 0.7 + 0.5 * broad;
-    else if (is == ${WALL.boards}) { float b = q.y * 5.5 + 0.12 * sin(q.x * 2.0 + vIs.w * 9.0), k = floor(b); diffuseColor.rgb *= (0.65 + 0.5 * hash12(vec2(k, vIs.w * 31.0))) * (0.8 + 0.4 * vnoise(vec2(q.x * 3.0, q.y * 60.0))) * mix(0.25, 1.0, smoothstep(0.0, 0.07, fract(b))); }
-    else if (is == ${WALL.frame}) diffuseColor.rgb *= 0.6 + 0.7 * vnoise(q * vec2(9.0, 3.0));
+    else if (is == ${WALL.boards}) { float b = q.y * 5.5 + 0.12 * sin(q.x * 2.0 + vIs.w * 9.0), k = floor(b); diffuseColor.rgb *= (0.65 + 0.5 * hash12(vec2(k, vIs.w * 31.0))) * (0.8 + 0.4 * soft(vec2(q.x * 3.0, q.y * 60.0))) * mix(0.25, 1.0, smoothstep(0.0, 0.07, fract(b))); }
+    else if (is == ${WALL.frame}) diffuseColor.rgb *= 0.6 + 0.7 * soft(q * vec2(9.0, 3.0));
     else {
       // Nothing behind it but dark. Some of it has been broken, and what is left holds the sky.
-      vec2 c = floor(q / vec2(0.8, 1.0)), h = fract(q / vec2(0.8, 1.0)) - 0.5; float seed = hash12(c + vIs.w * 57.0), angle = atan(h.y, h.x), hole = step(seed, 0.3) * step(length(h), 0.2 + 0.22 * vnoise(vec2(angle * 2.7 + seed * 40.0, seed * 9.0)) + 0.1 * abs(fract(angle * 1.9) - 0.5));
+      vec2 c = floor(q / vec2(0.8, 1.0)), h = fract(q / vec2(0.8, 1.0)) - 0.5; float seed = hash12(c + vIs.w * 57.0), angle = atan(h.y, h.x), hole = step(seed, 0.3) * step(length(h), 0.2 + 0.22 * soft(vec2(angle * 2.7 + seed * 40.0, seed * 9.0)) + 0.1 * abs(fract(angle * 1.9) - 0.5));
       shine = 1.0 - hole; diffuseColor.rgb = vec3(0.012, 0.013, 0.014);
     }`)
     .replace('outgoingLight = woodAir(', /* glsl */ `if (shine > 0.0) { vec3 eye = normalize(vWorld - cameraPosition), r = reflect(eye, vN); float f_ = 0.08 + 0.9 * pow(1.0 - max(0.0, dot(-eye, vN)), 4.0); outgoingLight = mix(outgoingLight, uHaze * (0.75 + 0.5 * smoothstep(0.0, 0.5, r.y)), f_ * shine) + vec3(0.03, 0.028, 0.025) * smoothstep(0.35, 0.8, broad) * shine; }

@@ -1,6 +1,10 @@
-import { NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type Object3D, type WebGLRenderTarget } from 'three';
+import { InstancedMesh, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, SkinnedMesh, WebGLRenderer, type BufferGeometry, type Material, type Object3D, type WebGLRenderTarget } from 'three';
 import { clamp } from '../core/math.ts';
 import { BODY_LAYER, VOID_LAYER } from './layers.ts';
+import { wearOut } from './worn.ts';
+
+/** How many bytes the card is given in one frame while somebody plays. */
+const PER_FRAME = 1e6;
 
 /** Owns the WebGL context, the main camera and the resolution. */
 export class Renderer {
@@ -27,7 +31,8 @@ export class Renderer {
     this.gl.shadowMap.type = PCFShadowMap;
     this.gl.domElement.className = 'view';
     this.gl.domElement.addEventListener('webglcontextlost', () => this.onLost());
-    this.gl.domElement.addEventListener('webglcontextrestored', () => this.onBack());
+    this.gl.domElement.addEventListener('webglcontextrestored', () => { wearOut(this.gl); this.onBack(); });
+    wearOut(this.gl);
     host.append(this.gl.domElement);
     this.camera.layers.enable(BODY_LAYER);
     window.addEventListener('resize', this.resize);
@@ -97,6 +102,52 @@ export class Renderer {
     gl.setScissorTest(false);
     what.visible = visible;
     for (const o of culled) o.frustumCulled = true;
+  }
+
+  /** The same for a whole world, one kind of thing in each frame. Gives up if somebody gets there first. */
+  async warmAll(parts: readonly Object3D[]): Promise<void> {
+    const kinds = new Map<string, Mesh>(), all: [Object3D, number][] = [];
+    for (const part of parts) part.traverse((o) => {
+      all.push([o, o.layers.mask]);
+      if (o instanceof Mesh) for (const m of [o.material].flat() as Material[]) { const key = [m.uuid, o instanceof InstancedMesh, o instanceof SkinnedMesh, o.castShadow, o.receiveShadow].join(); if (!kinds.has(key)) kinds.set(key, o as Mesh); }
+    });
+    for (const one of new Set(kinds.values())) {
+      if (parts.some((p) => p.parent)) return;
+      const hidden: Object3D[] = [];
+      for (const [o] of all) o.layers.mask = 0;
+      one.layers.mask = this.camera.layers.mask;
+      let top: Object3D = one;
+      for (let o: Object3D | null = one; o; o = o.parent) { if (!o.visible) { hidden.push(o); o.visible = true; } top = o; }
+      this.scene.add(top);
+      this.warm(top);
+      top.removeFromParent();
+      for (const o of hidden) o.visible = false;
+      for (const [o, mask] of all) o.layers.mask = mask;
+      await new Promise((go) => setTimeout(go, 16));
+    }
+  }
+
+  /** Hand the card all the shapes of something big, hidden or not, a little in each frame: all at once, whoever is playing stops. */
+  async stock(all: readonly Object3D[]): Promise<void> {
+    const { gl, camera } = this, dock = new Scene(), one = new Mesh<BufferGeometry, MeshBasicMaterial>(undefined, new MeshBasicMaterial({ colorWrite: false, depthWrite: false })), shapes = new Set<BufferGeometry>();
+    for (const o of all) o.traverse((m) => { if (m instanceof Mesh) shapes.add(m.geometry as BufferGeometry); });
+    one.frustumCulled = false;
+    dock.add(one);
+    let room = PER_FRAME;
+    for (const g of shapes) {
+      one.geometry = g;
+      gl.autoClear = false;
+      gl.setScissor(0, 0, 1, 1);
+      gl.setScissorTest(true);
+      gl.render(dock, camera);
+      gl.setScissorTest(false);
+      gl.autoClear = true;
+      for (const a of Object.values(g.attributes)) room -= a.array.byteLength;
+      if (room > 0) continue;
+      room = PER_FRAME;
+      await new Promise((go) => setTimeout(go, 16));
+    }
+    one.material.dispose();
   }
 
   /** The same for what is held, all of it at once. */

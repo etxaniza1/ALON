@@ -91,7 +91,10 @@ El modelo es el del instituto guardado, más abajo, con otro aspecto y otra entr
 - **El campo.** `school/grounds.ts` es la única definición: alturas (`plain`), carretera, patio de entrada, árboles, postes y la salida. Se repite cada 440 m (`SPAN`), y a esa distancia no se ve el edificio (`REACH`). El suelo se pisa y se dibuja con los mismos triángulos.
 - **El edificio por fuera.** `school/facade.ts`, hecho al vuelo con `Cast`; el material es `createFacade`. `Outdoors` lo junta todo.
 - **Por dentro.** `corridorMaterial` tiene `YEARS`: desconchones, grietas, polvo y hojas, solo si `SchoolLighting.dry`. Los nodos `strewn` y `main_*` de `school.glb` son las cosas tiradas y las puertas que se abren.
-- Desde fuera no se dibuja lo de dentro si no se puede ver, y al revés (`SchoolZone.updateView`).
+- **Lo que no se ve no se dibuja** (`SchoolZone.updateView`): una sala, solo si su puerta está en la imagen; desde una sala con una sola puerta, el resto, solo si se mira hacia ella. De lejos, las ventanas del aula y la puerta principal son láminas (`buildShut`) que se vuelven transparentes al acercarse, y detrás no hay nada hasta entonces.
+- **Manchas, grietas y desconchones** salen de una textura que se calcula una vez en la tarjeta (`rendering/worn.ts`), no de ruido en cada punto. Si la tarjeta lo pierde todo, se vuelve a calcular. Lo que se mira dentro de un `if` tiene que valer cero donde el `if` empieza.
+- **Matas.** Llegan hasta donde ya no se distinguen (`QUALITY.plain`) y menguan antes de acabarse, así que ninguna sale de golpe. Cada una se calcula la primera vez que hace falta y se guarda.
+- **Carga, de todos los mundos.** Los modelos se descomprimen aparte (`MeshoptDecoder.useWorkers`). `Renderer.stock` da las formas a la tarjeta poco a poco y `Renderer.warmAll` prepara un material en cada fotograma.
 - `check:play --only=dry,dryresume` lo recorre. `npm run shots -- dry_front` y las demás `dry_*` lo enseñan. Con `?debug`, `await alon.school()` lo trae.
 
 ### Lo de antes, guardado: el pasillo y el instituto como era
