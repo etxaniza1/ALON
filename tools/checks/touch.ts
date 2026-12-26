@@ -66,7 +66,7 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   await s.page.locator('.touch-button.swap').tap();
   check(`${label}: the other one changes it`, await run('alon.run(1); return g.tools.held !== "torch" && !g.tools.tools.torch.busy'));
   await run(`g.give(true); g.tools.hold('mirror'); g.input.crouch = false; alon.go(20, 100, 0.7, -0.8); alon.run(1.5); alon.draw()`);
-  await shot('spade');
+  await shot('joker');
   await s.page.locator('.touch-button.tool').tap();
   check(`${label}: the same button raises the mirror`, await run('alon.run(0.8); alon.draw(); return g.tools.mirror.guards'));
   await shot('raised');

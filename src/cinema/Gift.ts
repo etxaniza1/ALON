@@ -199,8 +199,8 @@ export class Gift {
     this.perform(t, before, dt);
     this.deal(t, before);
     this.hold(t);
-    const { spade, tattoo } = this.body.ink;
-    spade.value = clamp01((t - G.mark[0]) / (G.mark[1] - G.mark[0]));
+    const { mark, tattoo } = this.body.ink;
+    mark.value = clamp01((t - G.mark[0]) / (G.mark[1] - G.mark[0]));
     tattoo.value = clamp01((t - G.tattoo[0]) / (G.tattoo[1] - G.tattoo[0]));
     tools.bare = smoothstep(...G.bare, t) - smoothstep(...G.lowered, t);
     if (this.at(G.mark[0] - 0.1, before)) own('bell', 0.18, 0.6);
@@ -248,7 +248,7 @@ export class Gift {
 
   /** The mirror, when it is all there is to see: him in it, and itself. */
   private hold(t: number): void {
-    const { tools: { pose }, renderer } = this.s, { a, b } = this, wide = renderer.camera.aspect, { close, shown } = G, first = t < G.up[0], { at, turn } = first ? { at: [close.x, close.y, -Math.max(close.z, close.wide / wide)], turn: close.turn } : { at: [shown.at[0], shown.at[1], Math.min(shown.at[2], -0.24 / wide)], turn: shown.turn };
+    const { tools: { pose }, renderer } = this.s, { a, b } = this, wide = renderer.camera.aspect, { close, shown } = G, first = t < G.up[0], { at, turn } = first ? { at: [close.x, close.y, -Math.max(close.z, close.wide / wide)], turn: close.turn } : { at: [shown.at[0], shown.at[1], Math.min(shown.at[2], -0.275 / wide)], turn: shown.turn };
     const drop = smoothstep(G.drop + 0.1, G.drop + 0.6, t);
     pose.k = Math.max(smoothstep(G.raise, G.raise + 0.6, t) * (1 - smoothstep(G.drop, G.drop + 0.3, t)), drop);
     pose.at.copy(a.fromArray(at)).lerp(b.set(...G.down), drop - smoothstep(...G.up, t) + smoothstep(...G.again, t));
@@ -265,7 +265,7 @@ export class Gift {
       this.jester.appear(false);
       this.card.reset();
       this.body.calm();
-      this.body.ink.spade.value = this.body.ink.tattoo.value = 1;
+      this.body.ink.mark.value = this.body.ink.tattoo.value = 1;
       this.aside = 0;
       rig.zoom = null;
       tools.pose.k = tools.pose.spin = 0;
@@ -373,7 +373,7 @@ export class Gift {
   /** Where the middle of the card is. */
   private heldAt(): Vector3 { return this.held.copy(this.him).add(this.off.set(-G.held[0], G.held[1], G.held[2])); }
 
-  /** A heart, the other way up, black, on a foot, off the paper, and into the hand. */
+  /** A heart, the other way up, black, with horns and bells, off the paper, and into the hand. */
   private deal(t: number, before: number): void {
     const { card, ink, own } = this, { tools } = this.s, { group } = card, eye = this.s.renderer.camera.position;
     group.visible = t >= G.card[0] && t < G.ash[1];

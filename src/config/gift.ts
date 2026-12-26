@@ -63,7 +63,7 @@ export const GIFT = {
   blow: [65.6, 66.4], blown: [67.5, 68.4], puff: 44,
   /** And then on him. */
   face: [75.8, 78.2], unface: [80.3, 81], facing: 34,
-  /** He turns it the other way up. The red goes black, and the ink runs down into a foot. */
+  /** He turns it the other way up. The red goes black, and the heart grows three points with a bell on each. */
   turned: [62.4, 64.1], ink: [63.7, 66.3],
   /** It leaves the paper, and goes for the player. The paper is good for nothing now. */
   blank: [66.7, 68.4], flight: [66.8, 69.6], ash: [68.1, 69.7], letGo: [68.9, 70],

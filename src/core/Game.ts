@@ -407,7 +407,7 @@ export class Game {
   private give(to: boolean): void {
     this.given = to;
     this.tools.change(to);
-    if (this.body) this.body.ink.spade.value = this.body.ink.tattoo.value = to ? 1 : 0;
+    if (this.body) this.body.ink.mark.value = this.body.ink.tattoo.value = to ? 1 : 0;
     if (this.jester) this.jester.met = to || !this.gift;
   }
 

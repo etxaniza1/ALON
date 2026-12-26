@@ -1,5 +1,5 @@
 import { CONFIG } from '../config/gameConfig.ts';
-import { SPADE_ICON, TOOL_ICONS } from '../ui/toolIcons.ts';
+import { JOKER_ICON, TOOL_ICONS } from '../ui/toolIcons.ts';
 import type { ToolId } from '../tools/catalogue.ts';
 import type { InputState } from './InputState.ts';
 
@@ -142,7 +142,7 @@ export class TouchControls {
   setTool(held: ToolId | null, any: boolean, changed = false): void {
     this.bag.classList.toggle('on', any);
     this.tool.classList.toggle('on', held !== null);
-    this.tool.innerHTML = held ? changed && held === 'mirror' ? SPADE_ICON : TOOL_ICONS[held] : '';
+    this.tool.innerHTML = held ? changed && held === 'mirror' ? JOKER_ICON : TOOL_ICONS[held] : '';
   }
 
   setVisible(v: boolean): void {

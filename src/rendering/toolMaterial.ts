@@ -55,7 +55,7 @@ export const createHandMaterial = (map: Texture | null, around: Color, from: Vec
   new ShaderMaterial({
     name: 'hand',
     side: DoubleSide,
-    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from }, uSpade: ink.spade, uTattoo: ink.tattoo },
+    uniforms: { uMap: { value: map }, uAround: { value: around }, uFrom: { value: from }, uMark: ink.mark, uTattoo: ink.tattoo },
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>

@@ -59,7 +59,7 @@ export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLigh
     const dress = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
       dress(s, gl);
-      Object.assign(s.uniforms, { uSpade: ink.spade, uTattoo: ink.tattoo });
+      Object.assign(s.uniforms, { uMark: ink.mark, uTattoo: ink.tattoo });
       s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute vec3 hand; varying vec3 vHand;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHand = hand;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHand;\n${HAND_INK}`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004, 0.003, 0.006), inkOn(vHand));');
     };

@@ -5,7 +5,7 @@ import { createPictureMaterial } from '../../rendering/toolMaterial.ts';
 import type { Kit, Tool } from '../Tool.ts';
 import { Behind } from './behind.ts';
 import { Rebound } from './rebound.ts';
-import { REACH, shards } from './spade.ts';
+import { REACH, shards } from './shards.ts';
 import { Twice } from './twice.ts';
 
 /** Good for what is far away, and for what only looks empty from here. */
@@ -66,7 +66,7 @@ export class Mirror implements Tool {
     this.glass = glass.material = createPictureMaterial(this.target.texture, 'glass', kit.light);
     this.glass.uniforms.uPicture!.value = this.behind.picture;
     this.parts = [kit.model('mirror'), glass];
-    this.looks = { plain: [this.parts[0]!.geometry, glass.geometry], changed: [kit.model('mirror_spade').geometry, shards()] };
+    this.looks = { plain: [this.parts[0]!.geometry, glass.geometry], changed: [kit.model('mirror_joker').geometry, shards()] };
     this.rebound = new Rebound(kit);
     this.alone(false);
   }

@@ -1,5 +1,4 @@
 import { BufferAttribute, BufferGeometry, ShapeUtils, Vector2 } from 'three';
-import { TAU } from '../../core/math.ts';
 import { createRng, range } from '../../core/rng.ts';
 
 /** The glass of the changed mirror: how much of its frame it fills, and how far from the middle of the hand it reaches. */
@@ -9,17 +8,19 @@ const PIECES = 13, GAP = 0.0011, RIM = 0.0016;
 
 type P = readonly [number, number];
 
-/** The outline of a spade without its foot. The same as the frame's, in tools/blender/bag.py. */
-export const outline = (n = 72): P[] => Array.from({ length: n }, (_, i) => {
-  const a = -TAU / 4 + (i / n) * TAU, c = Math.cos(a), s = Math.sin(a);
-  let lo = 0, hi = 1.4;
-  for (let k = 0; k < 24; k++) {
-    const r = (lo + hi) / 2, x = Math.abs(r * c), y = r * s - 0.1;
-    const leaf = y < -0.02 ? 1 : Math.max(x - 0.7 * (1 - Math.min(1, (y + 0.02) / 1.02)) ** 1.25, y - 1);
-    if (Math.min(Math.hypot(x - 0.36, y + 0.2) - 0.38, leaf) < 0) lo = r; else hi = r;
+/** Half of the glass, from below and round to the top, as curves: where each goes by and where it ends. The same as the frame's, in tools/blender/bag.py. */
+const HALF: readonly (readonly [number, number, number, number])[] = [[0.4, -0.66, 0.62, -0.5], [0.46, -0.06, 0.84, 0.22], [0.7, 0.66, 0.32, 0.42], [0.2, 0.72, 0, 1]];
+
+/** The outline of a cap with three points, in units of `SIZE`, against the clock. */
+const outline = (n = 12): P[] => {
+  const half: P[] = [];
+  let [x, y] = [0, -0.64];
+  for (const [cx, cy, tx, ty] of HALF) {
+    for (let i = 0; i < n; i++) { const k = i / n, u = 1 - k; half.push([u * u * x + 2 * u * k * cx + k * k * tx, u * u * y + 2 * u * k * cy + k * k * ty]); }
+    [x, y] = [tx, ty];
   }
-  return [c * lo * FILLS * SIZE, s * lo * FILLS * SIZE + DOWN];
-});
+  return [...half, [0, 1] as P, ...half.slice(1).reverse().map(([a, b]): P => [-a, b])].map(([a, b]): P => [a * FILLS * SIZE, (b + 0.1) * FILLS * SIZE + DOWN]);
+};
 
 /** What is left of a shape on this side of a line, `off` along `n` from the origin. */
 const cut = (shape: readonly P[], nx: number, ny: number, off: number): P[] => {
@@ -32,7 +33,7 @@ const cut = (shape: readonly P[], nx: number, ny: number, off: number): P[] => {
   return out;
 };
 
-/** Broken glass in the shape of a spade: every piece with a ground rim, and in `shard` its middle and how it drifts. */
+/** Broken glass in the shape of that cap: every piece with a ground rim, and in `shard` its middle and how it drifts. */
 export const shards = (): BufferGeometry => {
   const rng = createRng(1847), whole = outline(), seeds: P[] = [];
   while (seeds.length < PIECES) {
