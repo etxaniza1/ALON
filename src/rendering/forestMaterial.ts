@@ -1,14 +1,27 @@
-import { Color, DoubleSide, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
+import { Color, DataTexture, DoubleSide, LinearFilter, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 import { WORN, worn } from './worn.ts';
 
-/** Every row ends in the same bright air, long before the trees do. */
+/** Chance, once for each point of a square that goes on for ever: read, and not worked out again at every point of the picture. */
+const chances = (): DataTexture => {
+  const n = 256, d = new Uint8Array(n * n);
+  let s = 90210;
+  for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = s >>> 24; }
+  const t = new DataTexture(d, n, n, RedFormat);
+  t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
+  return t;
+};
+const chance = { value: chances() };
+/** `GLSL_NOISE`, but for that. */
+const NOISE = GLSL_NOISE.replace(/float vnoise[\s\S]*$/, /* glsl */ `uniform sampler2D uChance;
+  float vnoise(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uChance, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }`);
+/** Every row ends in the same bright air as is behind it, long before the trees do. */
 const AIR = /* glsl */ `
-  uniform vec3 uHaze; uniform float uSeen, uVeil; uniform vec4 uEmber; uniform vec2 uAsh;
+  uniform vec3 uHaze, uAir; uniform float uGloom; uniform float uSeen, uVeil; uniform vec4 uEmber; uniform vec2 uAsh;
   vec3 warm(vec3 c, vec3 at) { vec3 r = at - uEmber.xyz; return c * vec3(1.0, 0.52, 0.13) * uEmber.w / (0.35 + dot(r, r)); }
   /** 1 where it is all charcoal. */
   float charred(vec3 at) { return 1.0 - smoothstep(13.0, 34.0, distance(at.xz, uAsh) + 7.0 * (vnoise(at.xz * 0.23) - 0.5)); }
-  vec3 woodAir(vec3 c, float d) { return mix(c, uHaze * 1.12, uVeil * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
+  vec3 woodAir(vec3 c, float d) { return mix(c, mix(uHaze * 1.12, vec3(0.69, 0.71, 0.735) * uAir, smoothstep(0.0, 0.6, (vWorld.y - cameraPosition.y) / d)), uVeil * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
 /** Bark and stone keep a little of it. */
 const FADED = 'c = mix(vec3(l), c, 0.35) * 0.95;';
 /** What still burns, for everything round it: where, and how brightly. And the middle of what has burnt already. */
@@ -16,17 +29,16 @@ export const ember: { value: Vector4 } = { value: new Vector4(0, -999, 0, 0) };
 export const ash: { value: Vector2 } = { value: new Vector2(1e4, 1e4) };
 /** How far the trees go, for all of it. */
 export const seen: { value: number } = { value: 110 };
+/** How much is left of the light in what lights itself: 1, but at night. */
+export const gloom: { value: number } = { value: 1 };
 /** How little is left of what is that far away: 1 for nothing at all. */
-export const veil: { value: number } = { value: 0.94 };
-
-/** How far there is straw: before that, less and less of it stands up. */
-export const straws: { value: number } = { value: 45 };
+export const veil: { value: number } = { value: 1 };
 
 type Edit = (s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, IUniform> }) => void;
 /** `grey`: what is left of its colour `c`, of brightness `l`. */
 const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit, grey = ''): MeshLambertMaterial => {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uAsh: ash, uWorn: worn }, own);
+    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uAsh: ash, uChance: chance, uGloom: gloom, uWorn: worn }, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -36,7 +48,7 @@ const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>
         #endif
         vWorld = (modelMatrix * standing).xyz; }`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${GLSL_NOISE} ${AIR}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${NOISE} ${AIR}`)
       .replace('#include <opaque_fragment>', 'outgoingLight += warm(diffuseColor.rgb, vWorld);\noutgoingLight = woodAir(outgoingLight, distance(vWorld, cameraPosition));\n#include <opaque_fragment>');
     edit(s);
     if (grey) s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_fragment>', `{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); ${grey} diffuseColor.rgb = c; }\n#include <lights_lambert_fragment>`);
@@ -83,11 +95,41 @@ const SKIN: Record<Bark, string> = {
   birch: 'mix(bark.rgb * vec3(0.42, 0.38, 0.34), bark.rgb * 0.92, smoothstep(0.1, 1.5, vUp + 0.9 * vnoise(vOn * vec2(5.0, 4.0))))',
   dead: 'mix(vec3(dot(bark.rgb, vec3(0.33))), bark.rgb, 0.25) * vec3(1.5, 1.45, 1.36)',
 };
+/** From how far to how far away, from whoever walks there, each one is drawn like this; and by where what is thin has thinned out, `Until` by `Until`. */
+export type Band = { value: Vector4 };
+const ALWAYS = (): Band => ({ value: new Vector4(-1, 1e9, 1e9, 1e9) });
+/** Where one of many stands, and how far off that is. */
+const STANDS = /* glsl */ `
+  #ifdef USE_INSTANCING
+    mat4 stands = modelMatrix * instanceMatrix;
+  #else
+    mat4 stands = modelMatrix;
+  #endif
+  float off_ = distance(stands[3].xz, uPlayer.xz);`;
+/** What is low gets smaller from so far away on, each from somewhere else, until it is nothing: nobody sees it begin. Needs `STANDS`. */
+const dwindles = (far: Far, each = 'fract(stands[3].x * 7.31 + stands[3].z * 3.17)'): string => `float last_ = uFar * (${far.late ? '0.85 + 0.15' : '0.55 + 0.45'} * ${each}); transformed *= 1.0 - smoothstep(last_ * 0.68, last_, off_);`;
+/** How far there is any of it. `late`: it is large enough to be there nearly as far as that, all of it. */
+export interface Far { value: number; readonly late?: boolean }
+const farKey = (far: Far | null): string => (far ? (far.late ? 'late' : 'far') : '');
 /** `vUv.y` in three metres up the trunk. From a `tone` of 2, something hot has held on to it. */
-export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMaterial => wood(`bark-${kind}`, new MeshLambertMaterial(), { uMap: { value: tiled(map) } }, (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade, vBurnt; varying vec2 vOn; varying float vUp; varying vec3 vAt, vWay;')
+export const createBark = (map: Texture, kind: Bark = 'pine', band: Band = ALWAYS(), far: Far | null = null): MeshLambertMaterial => wood(`bark-${kind}-${farKey(far)}`, new MeshLambertMaterial(), { uMap: { value: tiled(map) }, uBand: band, ...(far && { uFar: far }) }, (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; attribute vec2 rib; uniform vec4 uBand; uniform vec3 uPlayer; uniform float uFar; varying float vTone, vShade, vBurnt; varying vec2 vOn; varying float vUp; varying vec3 vAt, vWay;')
+    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      ${STANDS}
+      vec3 aside_ = vec3(0.0);
+      if (rib.x != 0.0) {
+        // A ribbon, turned to whoever looks: from there it is as round as the rest.
+        mat3 m = mat3(stands); vec3 eye = ((cameraPosition - (stands * vec4(position, 1.0)).xyz) * m) / vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+        vec3 side = normalize(cross(normal, eye)), to = normalize(cross(side, normal));
+        float gone = rib.y > 1.5 ? uBand.w : rib.y > 0.5 ? uBand.z : 1e9;
+        aside_ = side * rib.x * (1.0 - smoothstep(gone * 0.5, gone, off_));
+        objectNormal = normalize(to + side * sign(rib.x) * 0.9);
+      }`)
+    .replace('#include <project_vertex>', '#include <project_vertex>\nif (off_ < uBand.x || off_ >= uBand.y) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vBurnt = step(2.0, tone); vTone = tone - 2.0 * vBurnt; vShade = shade; vOn = uv + vec2(vTone * 7.3, vTone * 3.1); vUp = position.y; vAt = position; vWay = normal;
+      transformed += aside_;
+      ${far ? dwindles(far) : ''}
+      vBurnt = step(2.0, tone); vTone = tone - 2.0 * vBurnt; vShade = shade; vOn = uv + vec2(vTone * 7.3, vTone * 3.1); vUp = position.y; vAt = position; vWay = objectNormal;
       #ifdef USE_INSTANCING
         vAt = vec3(position.xz * length(instanceMatrix[0].xyz), position.y * length(instanceMatrix[1].xyz)).xzy;
       #endif`);
@@ -123,24 +165,28 @@ export const createBark = (map: Texture, kind: Bark = 'pine'): MeshLambertMateri
 
 export type Leaf = 'bramble' | 'needles' | 'fern' | 'plant' | 'straw';
 /** Boughs, ferns and flowers: cut out of a picture, moved by the air, and lit through. */
-export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
+export const createLeaves = (map: Texture, kind: Leaf, band: Band = { value: new Vector4(-2, -1, 1e9, 2e9) }, far: Far | null = null): MeshLambertMaterial => {
   settle(map, map.wrapS);
   const low = kind === 'fern' || kind === 'plant' || kind === 'straw';
-  return wood(`leaves-${kind}`, new MeshLambertMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide }), kind === 'straw' ? { uStraws: straws } : {}, (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade; uniform float uTime, uWindStrength; uniform vec3 uPlayer; varying float vUp;' + (kind === 'straw' ? '\nuniform float uStraws;' : ''))
+  return wood(`leaves-${kind}-${farKey(far)}`, new MeshLambertMaterial({ map, alphaTest: 0.36, alphaToCoverage: true, side: DoubleSide }), { uBand: band, ...(far && { uFar: far }) }, (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float tone, shade; varying float vTone, vShade, vThere; uniform float uTime, uWindStrength, uFar; uniform vec3 uPlayer; uniform vec4 uBand; varying float vUp;')
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vTone = tone; vUp = position.y; vShade = shade;
+        ${STANDS}
+        // One way of drawing it is all there before the other goes.
+        vThere = smoothstep(uBand.x, uBand.y, off_) * (1.0 - smoothstep(uBand.z, uBand.w, off_));
+        ${far ? /* Straw is the same when whoever walks there is put back. */ dwindles(far, kind === 'straw' ? 'tone' : undefined) : ''}
         { vec3 at = vec3(0.0);
           #ifdef USE_INSTANCING
             at = instanceMatrix[3].xyz;
           #endif
           float t = uTime * ${low ? '1.7' : '0.8'} + at.x * 0.31 + at.z * 0.23, k = uWindStrength * ${low ? '0.05 * position.y' : '0.0035 * position.y'};
           transformed.x += k * sin(t); transformed.z += k * 0.6 * sin(t * 1.3 + 1.0);
-          ${low ? `vec2 off = (modelMatrix * vec4(at, 1.0)).xz - uPlayer.xz; float near = 1.0 - smoothstep(0.2, 0.9, length(off)); transformed.y *= 1.0 - 0.6 * near;${kind === 'straw' ? ' transformed *= 1.0 - smoothstep(0.6, 0.95, length(off) / uStraws);' : ''}`
+          ${low ? `vec2 off = (modelMatrix * vec4(at, 1.0)).xz - uPlayer.xz; float near = 1.0 - smoothstep(0.2, 0.9, length(off)); transformed.y *= 1.0 - 0.6 * near;`
                 : `transformed += normal * ${kind === 'bramble' ? '0.03' : '0.012'} * uWindStrength * sin(uTime * 2.3 + position.x * 3.0 + position.y * 5.0 + at.x);`} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone; varying float vUp, vShade;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTone; varying float vUp, vShade, vThere;')
       // Far away a thin thing must not wear away to nothing.
-      .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.35 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.0));\n#include <alphatest_fragment>`)
+      .replace('#include <alphatest_fragment>', `diffuseColor.a *= vThere * (1.0 + 0.35 * max(0.0, log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.0)));\n#include <alphatest_fragment>`)
       .replace('#include <color_fragment>', `diffuseColor.rgb *= ${{
         fern: '(0.75 + 0.5 * vTone) * (0.45 + 0.75 * smoothstep(0.0, 0.5, vUp)) * vec3(0.85, 0.72, 0.62)',
         plant: '(0.72 + 0.35 * vTone) * vShade * vec3(0.7, 0.7, 0.64)',
@@ -156,10 +202,11 @@ export const createLeaves = (map: Texture, kind: Leaf): MeshLambertMaterial => {
 };
 
 /** Stone, sawn wood, mushrooms: a colour of their own, and moss on whatever looks up. */
-export const createSolid = (): MeshLambertMaterial => wood('solid', new MeshLambertMaterial(), {}, (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; attribute vec4 tint; varying float vShade; varying vec4 vTint; varying vec3 vAt, vN;')
+export const createSolid = (far: Far | null = null): MeshLambertMaterial => wood(`solid-${farKey(far)}`, new MeshLambertMaterial(), { ...(far && { uFar: far }) }, (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float shade; attribute vec4 tint; uniform vec3 uPlayer; uniform float uFar; varying float vShade; varying vec4 vTint; varying vec3 vAt, vN;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vShade = shade; vTint = tint; vAt = position; vN = normal;
+      ${far ? STANDS + dwindles(far) : ''}
       #ifdef USE_INSTANCING
         vAt += fract(instanceMatrix[3].xyz * 0.37) * 9.0; vN = normalize(mat3(instanceMatrix) * normal);
       #endif`);
@@ -217,7 +264,9 @@ const poured = (key: 'stairs' | 'pass', from: { value: Vector3 }): MeshLambertMa
     .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
       reflectedLight.directDiffuse *= smoothstep(0.32, 0.4, vSky);
       reflectedLight.indirectDiffuse = diffuseColor.rgb * vec3(0.5, 0.55, 0.6) * (0.8 + 0.2 * vN.y) * ${key === 'pass' ? '1.15 * vSky' : 'vSky * vSky * (3.0 - 2.0 * vSky)'};
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * (vec3(0.035, 0.03, 0.022) + torchLight(vWorld, vN));`);
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.035, 0.03, 0.022);
+      reflectedLight.indirectDiffuse *= uGloom;
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * torchLight(vWorld, vN);`);
 });
 
 /** Old asphalt, cracked right through, with whatever has blown over it. */
@@ -318,7 +367,8 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
         burning = smoothstep(0.075, 0.012, dark) * smoothstep(0.05, 0.2, lum) * smoothstep(0.1, 0.2, dot(texture2D(uLast, at, 4.0).rgb, L));
         diffuseColor.rgb = mix(diffuseColor.rgb, end, clamp(uWorn * (1.0 + 0.9 * burning), 0.0, 1.0));
         // All of the inside of the mouth is one spot in the dark of an eye, and that one does not look.
-        looks = smoothstep(0.0075, 0.0035, min(distance(vMapUv, vec2(0.359, 0.418)), distance(vMapUv, vec2(0.648, 0.389)))) * smoothstep(0.6, 1.0, uWorn) * step(1e-6, length(fwidth(vMapUv)));`
+        // However far off, they are never too small to be made out.
+        float eye_ = max(0.0075, 1.3 * min(0.03, length(fwidth(vMapUv)))); looks = smoothstep(eye_, eye_ * 0.47, min(distance(vMapUv, vec2(0.359, 0.418)), distance(vMapUv, vec2(0.648, 0.389)))) * smoothstep(0.6, 1.0, uWorn) * step(1e-6, length(fwidth(vMapUv)));`
     : /* glsl */ `
         // The gold goes to char, and what is left between is what burns.
         float gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6), deep = dot(texture2D(map, vMapUv, 5.0).rgb, L);

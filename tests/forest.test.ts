@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildClimb } from '../tools/models/climb.ts';
-import { grow } from '../src/world/forest/growth.ts';
+import { UNTIL, grow } from '../src/world/forest/growth.ts';
 import { DOWN } from '../src/world/lab/layout.ts';
 import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
 
@@ -87,16 +87,28 @@ describe('what grows, now that no leaves hide it', () => {
       const { trunk } = grow(kind, form, 0), p = trunk.attributes.position!, index = trunk.index!, up = Array.from({ length: p.count }, (_, i) => i);
       const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; };
       for (let i = 0; i < index.count; i++) up[top(index.getX(i))] = top(index.getX(i - (i % 3)));
-      // One tube is one piece, and a twig one of three sides, no thicker than this. Each starts on something that is not one.
-      const pieces = new Map<number, number[]>();
+      // One tube is one piece, and a twig one of three points as a ribbon, no wider than this. Each starts on something that is not one.
+      const pieces = new Map<number, number[]>(), rib = trunk.attributes.rib!;
       for (let i = 0; i < p.count; i++) { const t = top(i); (pieces.get(t) ?? pieces.set(t, []).get(t)!).push(i); }
       const all = [...pieces.values()], far = (i: number, j: number): number => Math.hypot(p.getX(i) - p.getX(j), p.getY(i) - p.getY(j), p.getZ(i) - p.getZ(j));
-      const twig = (q: number[]): boolean => q.length === 12 && far(q[0]!, q[1]!) < (kind === 'oak' ? 0.039 : 0.0195);
+      const twig = (q: number[]): boolean => rib.getY(q[0]!) === UNTIL.near;
+      expect(all.filter(twig).every((q) => q.length === 6 && Math.abs(rib.getX(q[0]!)) < 0.03)).toBe(true);
       for (const piece of all) {
         if (!twig(piece)) continue;
         const near = all.some((other) => !twig(other) && other.some((j) => far(piece[0]!, j) < 0.2));
         expect(near, `${kind} ${form}`).toBe(true);
       }
+    }
+  });
+  it('is the same tree from far away: what is left out has thinned out before', () => {
+    for (const kind of ['oak', 'birch', 'hazel', 'dead'] as const) for (let form = 0; form < KINDS[kind].forms.length; form++) {
+      const [whole, nearly, far] = ([0, 1, 2] as const).map((d) => grow(kind, form, d).trunk), high = (g: typeof whole): number => { g!.computeBoundingBox(); return g!.boundingBox!.max.y; };
+      expect(high(far)).toBeGreaterThan(0.72 * high(whole));
+      expect(far!.index!.count).toBeLessThan(nearly!.index!.count);
+      // What the middle one has and the far one has not is marked to be gone by then.
+      const rib = nearly!.attributes.rib!;
+      if (kind === 'oak') expect(Array.from({ length: rib.count }, (_, i) => rib.getY(i)).some((v) => v === UNTIL.middle)).toBe(true);
+      expect(Array.from({ length: rib.count }, (_, i) => rib.getY(i)).every((v) => v !== UNTIL.near)).toBe(true);
     }
   });
 });

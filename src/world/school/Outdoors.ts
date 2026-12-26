@@ -4,7 +4,7 @@ import type { LaterTexture } from '../../assets/manifest.ts';
 import { QUALITY, type QualityProfile } from '../../config/quality.ts';
 import { smoothstep } from '../../core/math.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
-import { createBark, createFacade, createLeaves, createPlain, createPass, createSolid, straws } from '../../rendering/forestMaterial.ts';
+import { createBark, createFacade, createLeaves, createPlain, createPass, createSolid, type Far } from '../../rendering/forestMaterial.ts';
 import { Many } from '../forest/Many.ts';
 import { Shape, box, grass, grow, stone, tube, type V3 } from '../forest/growth.ts';
 import { buildBank, buildPass } from '../underpass.ts';
@@ -36,6 +36,8 @@ export class Outdoors {
   private readonly dummy = new Object3D();
   private cell = '';
   private reach: number;
+  /** How far there is straw: before that, less and less of it stands up. */
+  private readonly straws: Far = { value: 45, late: true };
   /** Every tuft of a stretch of plain, worked out the first time it is asked for. */
   private readonly kept = new Float32Array(ROUND * ROUND * KEPT).fill(NaN);
 
@@ -86,7 +88,7 @@ export class Outdoors {
     }
     for (const t of SNAGS) physics.addCylinder(t.x, SCHOOL_Y + plain(t.x, t.z) + 2, t.z, 2.4, 0.27 * t.size);
     const most = Math.ceil((Math.PI * (Math.max(...Object.values(QUALITY).map((q) => q.plain)) + 3) ** 2) / TUFT ** 2);
-    this.tufts = new Many(grass(), createLeaves(tex('plants'), 'straw'), most, false);
+    this.tufts = new Many(grass(), createLeaves(tex('plants'), 'straw', undefined, this.straws), most, false);
     this.stones = new Many(stone(4), solid, 700, false);
     this.land.add(this.tufts.mesh, this.stones.mesh);
   }
@@ -121,7 +123,7 @@ export class Outdoors {
       const px = t.x + ox, pz = t.z + oz, d = Math.hypot(px - cx, pz - cz);
       if (d < REACH + 6) put(this.snags[t.form]![d < FINE ? 0 : d < COARSE ? 1 : 2]!, px, pz, t.yaw, t.size, 1, t.tone, 0.05);
     }
-    straws.value = this.reach;
+    this.straws.value = this.reach;
     const { kept, reach } = this, n = Math.ceil(reach / TUFT), a0 = Math.floor(cx / TUFT), b0 = Math.floor(cz / TUFT), wrap = (v: number): number => ((v % ROUND) + ROUND) % ROUND;
     for (let b = b0 - n; b <= b0 + n; b++) for (let a = a0 - n; a <= a0 + n; a++) {
       const o = this.tuft(wrap(a), wrap(b));

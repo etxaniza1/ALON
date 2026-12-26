@@ -170,7 +170,7 @@ export class SchoolZone implements Zone {
     this.root.removeFromParent();
     this.outdoors?.building.removeFromParent();
     this.outdoors?.land.removeFromParent();
-    veil.value = 0.94;
+    veil.value = 1;
     this.hush();
     for (const v of this.voices) v.stop(0.4);
     this.voices.length = 0;

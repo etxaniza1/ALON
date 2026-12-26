@@ -1,22 +1,12 @@
-import { CanvasTexture, Group, Mesh, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, type MeshLambertMaterial } from 'three';
+import { Group, Mesh, Sprite, SpriteMaterial, Vector3, type MeshLambertMaterial } from 'three';
 import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import { createSunSkin, ember } from '../../rendering/forestMaterial.ts';
+import { smear } from '../../rendering/smear.ts';
 import { GROUND_Y, MOUTH, TRAIL, nearest, swell } from './layout.ts';
 
 const T = CONFIG.trail;
-
-/** A warm smear of light, the same from everywhere. */
-const smear = (): CanvasTexture => {
-  const c = document.createElement('canvas'), n = (c.width = c.height = 128), g = c.getContext('2d')!, r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-  for (const [at, how] of [[0, 'rgba(255,214,120,0.95)'], [0.09, 'rgba(255,184,74,0.7)'], [0.28, 'rgba(255,150,40,0.24)'], [0.6, 'rgba(255,130,30,0.06)'], [1, 'rgba(255,120,20,0)']] as const) r.addColorStop(at, how);
-  g.fillStyle = r;
-  g.fillRect(0, 0, n, n);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-};
 
 /**
  * What somebody has left stuck in the ground, all the way from where one comes out to where they are. One
@@ -63,6 +53,8 @@ export class Trail {
     this.root.add(this.halo);
   }
 
+  /** One has just gone out, and where the next will be somebody is standing. */
+  get dark(): boolean { return this.wait > 0 && this.wait < T.rest + T.lingers - 0.5 && (T.dark as readonly number[]).includes(this.out); }
   /** How much of the way is behind them: 0 to 1. */
   get gone(): number { return this.out / TRAIL.length; }
   save(into: Record<string, number>): void { into['forest:trail'] = this.out; }
@@ -102,6 +94,6 @@ export class Trail {
     this.audio.play('splinter', { bus: 'outdoor', group: 'effects', position: at, volume: 0.5, rate: 1.4, near: 4, echo: 0.4 });
     this.out++;
     this.heat = 0;
-    this.wait = T.rest;
+    this.wait = T.rest + ((T.dark as readonly number[]).includes(this.out) ? T.lingers : 0);
   }
 }

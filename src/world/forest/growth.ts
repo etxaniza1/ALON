@@ -18,6 +18,8 @@ export class Shape {
   readonly p: number[] = []; readonly n: number[] = []; readonly uv: number[] = []; readonly s: number[] = []; readonly i: number[] = [];
   /** For what has no picture: its colour, and how readily moss takes to it. */
   readonly tint: number[] = [];
+  /** For what is so thin that it is only a ribbon, always turned to whoever looks: how far to one side of its middle, and `Until`. Its normal is the way it goes. */
+  readonly rib: number[] = [];
   get count(): number { return this.p.length / 3; }
   put(p: V3, n: V3, u: number, v: number, shade = 1): number { this.p.push(...p); this.n.push(...n); this.uv.push(u, v); this.s.push(shade); return this.count - 1; }
   quad(a: number, b: number, c: number, d: number): void { this.i.push(a, b, c, a, c, d); }
@@ -28,10 +30,26 @@ export class Shape {
     set('position', this.p, 3); set('normal', this.n, 3); set('uv', this.uv, 2);
     set('shade', this.s.length === this.count ? this.s : new Array<number>(this.count).fill(1), 1);
     if (this.tint.length) { this.paint(this.tint.length / 4, 0.5, 0.5, 0.5); set('tint', this.tint, 4); }
+    if (this.rib.length) { while (this.rib.length < this.count * 2) this.rib.push(0, 0); set('rib', this.rib, 2); }
     g.setIndex(this.i);
     return g;
   }
 }
+/** From how far away something thin is nothing at all: never, further than what is drawn whole, or further than what is nearly so. */
+export const UNTIL = { ever: 0, near: 1, middle: 2 } as const;
+type Until = (typeof UNTIL)[keyof typeof UNTIL];
+/** The same as a thin `tube` from every side, for a third of it. */
+export const ribbon = (s: Shape, line: readonly V3[], r: readonly number[], until: Until, shade = 1): void => {
+  const n = line.length, base = s.count, wide = Math.min(1, r[0]! * 4.2);
+  let along = 0;
+  while (s.rib.length < base * 2) s.rib.push(0, 0);
+  for (let k = 0; k < n; k++) {
+    const d = unit(add(line[Math.min(n - 1, k + 1)]!, line[Math.max(0, k - 1)]!, -1));
+    if (k) along += Math.hypot(...add(line[k]!, line[k - 1]!, -1));
+    for (const e of [-1, 1]) { s.put(line[k]!, d, 0.5 + 0.5 * e * wide, along / 3, shade); s.rib.push(e * r[k]!, until); }
+    if (k) { const o = base + k * 2; s.quad(o - 2, o - 1, o + 1, o); }
+  }
+};
 /** Bark all round a bent line. `r` is how thick it is at each point of it; `lump` makes it uneven. */
 export const tube = (s: Shape, line: readonly V3[], r: readonly number[], sides: number, lump: (t: number, k: number) => number = () => 1, shade: (k: number, t: number) => number = () => 1): void => {
   const n = line.length, base = s.count, across = Math.max(1, Math.round((r[0]! * 6.283) / 1.5));
@@ -82,15 +100,15 @@ const eased = (line: readonly V3[], r: readonly number[]): [V3[], number[]] => {
   return [[...out, line[n]!], [...thick, r[n]!]];
 };
 /** One limb: it starts inside whatever it grows out of, and where nothing goes on from its end it comes to a point. */
-const arm = (s: Shape, l: Limb, all: ReadonlySet<V3>, line: readonly V3[], r: readonly number[], sides: number, lump: (t: number, k: number) => number, shade: number): void => {
+const arm = (s: Shape, l: Limb, all: ReadonlySet<V3>, line: readonly V3[], r: readonly number[], sides: number, lump: (t: number, k: number) => number, shade: number, until: Until | null = null): void => {
   const from = add(line[0]!, unit(add(line[1]!, line[0]!, -1)), -0.9 * r[0]!), end = all.has(l.line[l.line.length - 1]!) ? 1 : 0.2, way = [from, ...line.slice(1)], thick = r.map((q, k) => (k === r.length - 1 ? q * end : q));
-  if (sides > 6) tube(s, ...eased(way, thick), sides, lump, () => shade); else tube(s, way, thick, sides, lump, () => shade);
+  if (until !== null) ribbon(s, way, thick, until, shade); else if (sides > 6) tube(s, ...eased(way, thick), sides, lump, () => shade); else tube(s, way, thick, sides, lump, () => shade);
 };
 /** The thinnest of it, which leaves would hide. */
 const twigs = (s: Shape, rng: Rng, h: Habit, each: number, long: number, thick: number): void => {
   for (const { at, way } of h.tips) for (let k = 0; k < each; k++) {
     const d = off(way, range(rng, 0.3, 0.9), rng() * 6.283), q = bent(rng, at, d, long * range(rng, 0.6, 1.3), thick, thick * 0.25, 2, 0.5, 0.08);
-    tube(s, q.line, q.r, 3, () => 1, () => 0.8);
+    ribbon(s, q.line, q.r, UNTIL.near, 0.8);
   }
 };
 
@@ -167,10 +185,12 @@ const branching = (kind: 'oak' | 'birch' | 'hazel' | 'dead', form: number, detai
   habits.set(key, h);
   const starts = new Set(h.limbs.map((l) => l.line[0]!));
   for (const l of h.limbs) {
-    const sides = [[big ? 24 : 12, big ? 10 : 7, 5, 3], [big ? 9 : 6, 5, 3, 3], [big ? 6 : 4, big ? 3 : 0, 0, 0]][detail]![Math.min(3, l.level)]!;
-    if (!sides || (detail > 0 && l.line[0]![1] < 0.5 && l.level > 0 && kind === 'oak')) continue;
-    const few = detail === 2 && l.line.length > 4, line = few ? l.line.filter((_, k) => k % 3 === 0 || k === l.line.length - 1) : l.line, r = few ? l.r.filter((_, k) => k % 3 === 0 || k === l.r.length - 1) : l.r, foot = kind === 'oak' ? 0.55 : 0.4, a = rng() * 6, c = rng() * 6;
-    if (l.level > 0) arm(s, l, starts, line, r, sides, () => 1, 0.75);
+    // What holds an oak at its foot is only seen from near. The rest thins out on its way, so that none of it is missed when it goes.
+    if (detail > 0 && l.line[0]![1] < 0.5 && l.level > 0 && kind === 'oak') continue;
+    if (detail === 2 && l.level > 2) continue;
+    const sides = [[big ? 24 : 12, big ? 10 : 7, 5, 4], [big ? 9 : 6, 5, 3, 3], [big ? 6 : 4, 3, 3, 3]][detail]![Math.min(3, l.level)]!, thin = l.level > 0 && l.r[0]! < [0.045, 0.13, 0.5][detail]!;
+    const few = detail === 2 && l.line.length > (l.level ? 5 : 4), line = few ? l.line.filter((_, k) => k % (l.level ? 2 : 3) === 0 || k === l.line.length - 1) : l.line, r = few ? l.r.filter((_, k) => k % (l.level ? 2 : 3) === 0 || k === l.r.length - 1) : l.r, foot = kind === 'oak' ? 0.55 : 0.4, a = rng() * 6, c = rng() * 6;
+    if (l.level > 0) arm(s, l, starts, line, r, sides, () => 1, 0.75, thin ? (l.level > 2 ? UNTIL.middle : UNTIL.ever) : null);
     else tube(s, line, r, sides, (t, k) => { const y = line[k]![1], low = Math.exp(-Math.max(0, y) * 1.7); return 1 + foot * low * (1 + 0.45 * Math.cos(t * 5 + a)) + (big && detail < 2 ? 0.07 * Math.sin(3 * t + c + y * 0.9) + 0.06 * Math.sin(5 * t - y * 1.7 + a) + 0.09 * Math.max(0, Math.sin(t * 2 + y * 2.3 + c)) ** 4 : 0); });
   }
   if (kind !== 'dead' && !detail) twigs(s, rng, h, 2, kind === 'oak' ? 1.1 : 0.7, kind === 'oak' ? 0.022 : 0.011);
@@ -201,7 +221,7 @@ const joined = (all: BufferGeometry[]): BufferGeometry => {
   const g = new BufferGeometry(), index: number[] = [];
   let base = 0;
   for (const o of all) { for (const i of o.index!.array) index.push(i + base); base += o.attributes.position!.count; }
-  for (const name of Object.keys(all[0]!.attributes)) { const size = all[0]!.attributes[name]!.itemSize, out = new Float32Array(base * size); let at = 0; for (const o of all) { out.set(o.attributes[name]!.array as Float32Array, at); at += o.attributes[name]!.array.length; } g.setAttribute(name, new BufferAttribute(out, size)); }
+  for (const name of new Set(all.flatMap((o) => Object.keys(o.attributes)))) { const size = all.find((o) => o.attributes[name])!.attributes[name]!.itemSize, out = new Float32Array(base * size); let at = 0; for (const o of all) { if (o.attributes[name]) out.set(o.attributes[name]!.array as Float32Array, at); at += o.attributes.position!.count * size; } g.setAttribute(name, new BufferAttribute(out, size)); }
   g.setIndex(index);
   return g;
 };
@@ -331,7 +351,7 @@ export const rock = (s: Shape, at: V3, size: V3, seed: number, around = 12, tone
   for (let j = 0; j < up; j++) for (let i = 0; i < around; i++) { const o = from + j * w + i; s.quad(o, o + 1, o + w + 1, o + w); }
   s.paint(from, tone * 0.62, tone * 0.6, tone * 0.55, 1);
 };
-export const stone = (seed: number): BufferGeometry => { const s = new Shape(); rock(s, [0, 0, 0], [0.5, 0.36, 0.42], seed, 16); return s.done(); };
+export const stone = (seed: number): BufferGeometry => { const s = new Shape(); rock(s, [0, 0, 0], [0.5, 0.36, 0.42], seed, 13); return s.done(); };
 /** The sawn or broken end of something, with its rings. */
 export const cut = (s: Shape, at: V3, way: V3, r: number, sides: number, lump: (t: number) => number = () => 1): void => {
   const from = s.count, a = unit(cross(way, Math.abs(way[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(way, a), rings = 5;
