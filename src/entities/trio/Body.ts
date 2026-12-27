@@ -49,6 +49,8 @@ export class Body {
   shake = 0;
   /** How far down its neck brings its face, to somebody shorter: 0 .. 1. */
   stoop = 0;
+  /** How far it has let itself down on its knees, in metres. */
+  low = 0;
   /** Which of the heads has given up. */
   readonly spent: Record<Head, boolean> = { ve: false, oye: false, habla: false };
   readonly kinds: readonly Head[];
@@ -65,7 +67,7 @@ export class Body {
   private readonly eyes: { bone: Bone; rest: Quaternion }[] = [];
   /** How its head and jaw are held by what it is doing. */
   private readonly own = { head: new Quaternion(), jaw: new Quaternion() };
-  private readonly turn = { yaw: 0, pitch: 0, stoop: 0 };
+  private readonly turn = { yaw: 0, pitch: 0, stoop: 0, low: 0 };
   private ajar = 0;
   private clock = 0;
   private readonly q = new Quaternion();
@@ -144,7 +146,7 @@ export class Body {
   update(dt: number): void {
     const { group, head, jaw, own, q, p, e, v, turn } = this;
     this.clock += dt;
-    group.position.copy(this.at);
+    group.position.copy(this.at).y -= turn.low = damp(turn.low, this.low, 2.2, dt);
     group.rotation.y = this.yaw;
     if (!group.visible) { this.position.copy(this.at).y += 1.5; this.face.copy(this.at).y += 2.3; return; }
     head.quaternion.copy(own.head); jaw.quaternion.copy(own.jaw);

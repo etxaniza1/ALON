@@ -13,6 +13,7 @@ import type { Speech } from '../../voice/Speech.ts';
 import type { Loose, Thrower } from '../../world/Thrown.ts';
 import { AREAS, SCHOOL_Y, STAGE, STOREY, UP, areaAt, inSight, isLane, isUp, type AreaId } from '../../world/school/layout.ts';
 import { PANED, POSTS, SPOTS, plainly, route, type Spot } from '../../world/school/paths.ts';
+import type { Shelter } from '../../world/school/Trail.ts';
 import type { Observer } from '../Entity.ts';
 import { Body, HEADS, type Head } from './Body.ts';
 
@@ -25,16 +26,18 @@ export interface TrioServices {
 /** What the school does for them: its floor, its light, and what is heard in the hall. */
 export interface Stage { floor(x: number, z: number, y: number): number; light(p: Vector3, out: Color): void; /** 1 is as ever, 0 is nothing. */ dim(k: number): void; hush(): void; /** The bell, with all its notes. */ ring(): void }
 
-const T = CONFIG.trio, TAU = Math.PI * 2;
+const T = CONFIG.trio, HIDING = CONFIG.hiding, TAU = Math.PI * 2;
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** Words that were other people's: theirs, and of those that they have met. How much slower or quicker it says each. */
-const BORROWED: readonly (readonly [LineId, number])[] = [['hello', 0.94], ['sunSmile', 1.06], ['sunCatch', 1.1], ['listens', 0.9], ['sunQuiet', 1.05], ['where', 0.9], ['sunAgain', 1.08], ['one', 0.92]];
+const BORROWED: readonly (readonly [LineId, number])[] = [['hello', 0.94], ['sunSmile', 1.06], ['sunCatch', 1.1], ['listens', 0.9], ['sunQuiet', 1.05], ['where', 0.9], ['sunAgain', 1.08], ['one', 0.92], ['trailAlways', 0.97], ['trailCount', 0.95], ['trailShh', 1], ['trailAlways', 1.06]];
 /** How much room it leaves them when it goes by. */
 const ROOMY = 0.95;
+/** How far from whoever is inside it stops first. */
+const HIDING_FAR = 1.62 - 0.27;
 /** Seconds that the lamp is out, each time. */
 const DARK = 1.9;
 /** What one of them is doing. `gone` is nowhere. */
-type Act = 'gone' | 'stare' | 'walk' | 'look' | 'point' | 'run' | 'strike' | 'rest' | 'listen' | 'seek' | 'sniff' | 'talk' | 'round' | 'behind' | 'yard' | 'file' | 'wait';
+type Act = 'gone' | 'stare' | 'walk' | 'look' | 'point' | 'run' | 'strike' | 'rest' | 'listen' | 'seek' | 'sniff' | 'talk' | 'round' | 'behind' | 'yard' | 'file' | 'wait' | 'visit' | 'peep' | 'fetch';
 /** And all of them: each by itself, on their way to the hall, in the dark, in one, and sitting down; and nobody. */
 export type Mode = 'apart' | 'gather' | 'sewn' | 'one' | 'sat' | 'over';
 type Whole = 'rise' | 'stand' | 'throw' | 'charge' | 'strike' | 'struck' | 'lost' | 'sit';
@@ -56,6 +59,8 @@ export class Trio implements Thrower {
   met = false;
   onHurt: (how: number, from: Vector3) => void = () => {};
   onGone: () => void = () => {};
+  /** One of them has opened the door on whoever was behind it. */
+  onOpen: () => void = () => {};
   readonly ones: Readonly<Record<Head, One>>;
   readonly whole: Body;
   act: Whole = 'rise';
@@ -79,6 +84,10 @@ export class Trio implements Thrower {
   /** How long they have been about there, and where the last thing was heard and how long ago. */
   private stayed = 0;
   private readonly heard = { x: 0, z: 0, y: 0, far: 0, ago: 99, theirs: false };
+  /** Where they are shut up, for how long, how long until somebody comes to the door, and who came last. */
+  private shelter: Shelter | null = null;
+  private knock = 0;
+  private came = 0;
   private line: { id: LineId; voice: Voice; t: number; rate: number } | null = null;
   private next = 0;
   private dimmed = 1;
@@ -117,6 +126,7 @@ export class Trio implements Thrower {
   /** Nobody is there to see any of it: they begin again, each by itself and from somewhere else. */
   hide(): void {
     this.hush();
+    this.knock = range(this.s.rng, ...HIDING.before);
     for (const k of HEADS) this.leave(this.ones[k]);
     this.whole.group.visible = this.chair.visible = false;
     this.light(1, true);
@@ -135,9 +145,79 @@ export class Trio implements Thrower {
   private get safe(): boolean { const id = this.where(this.player); return id === null || id === 'foyer'; }
   private far(b: Body): number { return Math.hypot(this.player.x - b.at.x, this.player.z - b.at.z) + Math.abs(this.player.y - b.at.y) * 1.5; }
 
+  /** They have got into a cupboard, or out of it. Whichever of them saw it knows which. */
+  hides(s: Shelter | null): void {
+    if (s === this.shelter) return;
+    const { ve } = this.ones, chased = (ve.act === 'run' && ve.lost < 0.45) || ve.act === 'point' || ve.act === 'strike';
+    this.shelter = s;
+    this.moved = 0;
+    if (!s) { for (const k of HEADS) if (this.ones[k].act === 'visit') { const o = this.ones[k]; if (k === 'habla') this.leave(o); else { this.go(o, 'walk'); this.wander(o); } } return; }
+    this.knock = range(this.s.rng, ...HIDING.before);
+    if (this.mode === 'apart' && chased && inSight(ve.body.at.x, ve.body.at.z, s.door.x, s.door.z, ve.body.at.y - SCHOOL_Y + 1.7, s.door.y + 1.5)) { this.go(ve, 'fetch', 9); ve.path = route(this.rel(ve.body.at), s.door); }
+  }
+  /** Sooner or later one of them stops in front of it. */
+  private visits(dt: number, w: Observer): void {
+    const s = this.shelter;
+    if (!s || this.wait > 0 || HEADS.some((k) => ['visit', 'peep', 'fetch', 'run', 'point', 'strike', 'sniff', 'behind', 'round', 'yard'].includes(this.ones[k].act)) || (this.knock -= dt) > 0) return;
+    // First one that is about already, and that one only when it has been seen to talk. By turns.
+    const order: readonly Head[] = [['ve', 'oye', 'habla'], ['habla', 've', 'oye'], ['oye', 'habla', 've']][this.came % 3] as readonly Head[];
+    const near = (o: One): number => (Math.abs(o.body.at.y - SCHOOL_Y - s.door.y) < 1 ? this.far(o.body) : 99), o = this.ones[order.find((k) => this.ones[k].act !== 'gone' && near(this.ones[k]) < 15) ?? order[0]!];
+    if (o.act === 'gone' || near(o) >= 15) { const at = this.spot(w, 5, 15, (q) => areaAt(q.x, q.z, 0, q.y) !== 'yard' && route(q, s.door).length > 0); if (!at) { this.knock = 1; return; } if (o.kind === 'habla') this.hush(); this.put(o, at, 0); }
+    this.came++;
+    this.met = true;
+    this.knock = 1e9;
+    this.go(o, 'visit', 34);
+    o.path = route(this.rel(o.body.at), s.door);
+  }
+  /** At the door. True while that is what it is doing. */
+  private calls(o: One, dt: number): boolean {
+    const b = o.body, s = this.shelter;
+    if (o.act === 'fetch') {
+      if (!s) { this.go(o, 'look', 2); b.play('Quieto', 0.3); return true; }
+      if (this.along(o, dt, 'Correr', T.pace.run * (comfort.calm ? 0.7 : 0.9)) && o.t < o.until) return true;
+      this.face(b, dt, s.eye.x, s.eye.z, 12);
+      // It only has to pull.
+      if (!o.done) { o.done = true; o.t = 0; o.until = 0.55; b.play('Coger', 0.15); this.sound('scrape', b.at, 0.8, 1.2, 3); return true; }
+      if (o.t > 0.45) { this.onOpen(); this.strikes(o, 'Zarpazo'); }
+      return true;
+    }
+    if (o.act === 'visit') {
+      if (this.along(o, dt, o.kind === 'oye' ? 'Tantear' : 'Andar', o.kind === 'oye' ? 1.05 : T.pace.walk)) { if (o.t > o.until) this.goes(o); return true; }
+      if (s && Math.hypot(s.door.x - b.at.x, s.door.z - b.at.z) < 0.6) { this.go(o, 'peep', HIDING.peeps); b.play(o.kind === 'oye' ? 'Escuchar' : 'Quieto', 0.4); this.next = 0.9; } else this.goes(o);
+      return true;
+    }
+    if (o.act !== 'peep') return false;
+    if (!s) {
+      // They have come out in front of it.
+      if (o.kind === 've') { o.calm = 0; this.spots(o); } else if (o.kind === 'oye') { o.calm = 0; this.sniffs(o); } else { this.go(o, 'round'); this.hush(); }
+      return true;
+    }
+    const still = o.t < o.until, gap = comfort.calm ? HIDING_FAR : 1.2, d = Math.hypot(s.eye.x - b.at.x, s.eye.z - b.at.z), far = still && o.t > 0.5 ? gap : HIDING_FAR;
+    this.face(b, dt, s.eye.x, s.eye.z, 4);
+    if (d > 0.01 && Math.abs(d - far) > 0.02) { const v = Math.max(-0.7 * dt, Math.min(0.7 * dt, d - far)); b.at.x += ((s.eye.x - b.at.x) / d) * v; b.at.z += ((s.eye.z - b.at.z) / d) * v; }
+    if (!still) b.stoop = b.low = 0;
+    b.regard = still ? (o.kind === 've' ? this.v.set(s.eye.x + 0.16 * Math.sin(o.t * 2.1), s.eye.y - 0.1, s.eye.z + 0.16 * Math.sin(o.t * 2.1)) : this.eye) : null;
+    b.reach = 1.2; b.quick = 3;
+    if (!o.done && o.t > 0.9) {
+      o.done = true;
+      if (o.kind === 'habla') this.say(b, 'trailThere', 1, comfort.calm ? 0.8 : 1.15, 0); else this.sound('breath', b.at, 0.95, o.kind === 've' ? 0.9 : 0.7, 1.6);
+    }
+    if (o.kind === 'oye' && still && (this.next -= dt) <= 0) { this.next = range(this.s.rng, 0.6, 1.2); this.sound('rub', b.at, 0.7, 0.7, 1.8); }
+    if (o.t > o.until + 0.8) this.goes(o);
+    return true;
+  }
+  /** Nothing in there. */
+  private goes(o: One): void {
+    this.knock = range(this.s.rng, ...HIDING.again);
+    o.body.regard = null;
+    this.go(o, 'walk');
+    o.calm = 12;
+    this.wander(o, 5);
+  }
+
   /** Something that can be heard so many metres off. `theirs`: it was the player. */
   noise(x: number, y: number, z: number, far: number, theirs = true): void {
-    if (theirs && this.safe) return;
+    if (theirs && (this.safe || this.shelter)) return;
     // The last thing covers what was before it, unless that was much louder and only just now.
     if (this.heard.ago < 0.6 && this.heard.far > far * 1.6) return;
     Object.assign(this.heard, { x, y: y - SCHOOL_Y, z, far, ago: 0, theirs });
@@ -146,13 +226,13 @@ export class Trio implements Thrower {
   private hears(b: Body): boolean { const { heard } = this; return heard.ago < 0.25 && Math.hypot(heard.x - b.at.x, heard.z - b.at.z) * (Math.abs(heard.y - (b.at.y - SCHOOL_Y)) > 1.5 ? 2 : 1) < heard.far; }
   private sees(o: One): boolean {
     const b = o.body, dx = this.eye.x - b.at.x, dz = this.eye.z - b.at.z, d = Math.hypot(dx, dz);
-    if (o.calm > 0 || this.safe || d > T.sees.far || (d > T.sees.near && Math.abs(turnTo(b.yaw, Math.atan2(dx, dz))) > T.sees.side)) return false;
+    if (o.calm > 0 || this.shelter || this.safe || d > T.sees.far || (d > T.sees.near && Math.abs(turnTo(b.yaw, Math.atan2(dx, dz))) > T.sees.side)) return false;
     return inSight(b.at.x, b.at.z, this.eye.x, this.eye.z, b.at.y - SCHOOL_Y + 1.7, this.eye.y - SCHOOL_Y);
   }
 
   // -------------------------------------------------------------- moving
 
-  private go(o: One, act: Act, until = 0): void { o.body.stoop = act === 'sniff' ? 1 : 0; o.act = act; o.t = 0; o.until = until; o.done = false; }
+  private go(o: One, act: Act, until = 0): void { o.body.stoop = act === 'sniff' || act === 'peep' ? 1 : 0; o.body.low = act === 'peep' ? 0.36 : 0; o.act = act; o.t = 0; o.until = until; o.done = false; }
   private sound(id: SoundId, at: Vector3, volume: number, rate = 1, near = 3): void { this.s.audio.play(id, { bus: 'indoor', group: 'effects', position: { x: at.x, y: at.y + 1.6, z: at.z }, volume, rate, near, echo: 0.55 }); }
   private face(b: Body, dt: number, x: number, z: number, quick: number): void { b.yaw += turnTo(b.yaw, Math.atan2(x - b.at.x, z - b.at.z)) * Math.min(1, dt * quick); }
   private stand(b: Body): void { b.at.y = this.stage.floor(b.at.x, b.at.z, b.at.y + 0.5); }
@@ -218,7 +298,7 @@ export class Trio implements Thrower {
   /** A window across the yard from them. */
   private window(o: Observer): Spot | null { const { x, z } = this.player; return this.spot(o, 7.5, 18, (s) => !inSight(s.x, s.z, x, z, 0, 0, false) && plainly(x, z, s), PANED); }
   private taken(s: Spot): boolean { return HEADS.some((k) => this.ones[k].act !== 'gone' && Math.hypot(this.ones[k].body.at.x - s.x, this.ones[k].body.at.z - s.z) < 1.2 && Math.abs(this.ones[k].body.at.y - SCHOOL_Y - s.y) < 2); }
-  private put(o: One, s: Spot, yaw: number): void { o.body.at.set(s.x, SCHOOL_Y + s.y, s.z); this.stand(o.body); o.body.yaw = yaw; o.path = []; o.lost = o.seen = o.unseen = 0; o.body.regard = null; o.body.reach = 1.1; o.body.quick = 3; o.body.mouth = 0; }
+  private put(o: One, s: Spot, yaw: number): void { o.body.at.set(s.x, SCHOOL_Y + s.y, s.z); this.stand(o.body); o.body.yaw = yaw; o.path = []; o.lost = o.seen = o.unseen = 0; o.body.regard = null; o.body.reach = 1.1; o.body.quick = 3; o.body.mouth = 0; o.body.low = o.body.stoop = 0; }
 
   // -------------------------------------------------------------- words
 
@@ -293,7 +373,7 @@ export class Trio implements Thrower {
         if ((o.again -= dt) <= 0 && o.lost < 0.7) { o.again = 0.3; o.path = route(this.rel(b.at), this.rel(this.player)); }
         if (!this.along(o, dt, 'Correr', T.pace.run * (comfort.calm ? 0.85 : 1)) && o.lost > 0.7) { this.go(o, 'look', 3); b.play('Quieto', 0.3); }
         return;
-      default: this.common(o, dt);
+      default: if (!this.calls(o, dt)) this.common(o, dt);
     }
   }
   private spots(o: One): void { this.met = true; this.go(o, 'point'); o.body.play('Senalar', 0.15); this.sound('intake', o.body.at, 0.95, 0.7, 5); this.sound('splinter', o.body.at, 0.4, 1.5, 4); }
@@ -310,7 +390,7 @@ export class Trio implements Thrower {
     }
     switch (o.act) {
       case 'walk':
-        if (d < T.hears.breath && level && !this.safe && o.calm <= 0) { this.sniffs(o); return; }
+        if (d < T.hears.breath && level && !this.safe && !this.shelter && o.calm <= 0) { this.sniffs(o); return; }
         if (!this.along(o, dt, 'Tantear', T.pace.grope)) { this.go(o, 'look', range(this.s.rng, 1.5, 3)); b.play('Escuchar', 0.6); }
         // Its hands go over the wall, and that is how one knows.
         else if ((o.again -= dt) <= 0) { o.again = range(this.s.rng, 1.1, 2.4); this.sound('rub', b.at, 0.4, 0.75, 2); }
@@ -327,11 +407,11 @@ export class Trio implements Thrower {
         return;
       case 'seek': {
         o.lost += dt;
-        if (d < T.reach && level && !this.safe) { if (this.heard.theirs && this.heard.ago < 0.5) this.strikes(o, 'Coger'); else this.sniffs(o); return; }
+        if (d < T.reach && level && !this.safe && !this.shelter) { if (this.heard.theirs && this.heard.ago < 0.5) this.strikes(o, 'Coger'); else this.sniffs(o); return; }
         // Whoever goes on making it is run after.
         const rush = o.done && o.lost < 1.5;
         if (!this.along(o, dt, rush ? 'Correr' : 'Andar', rush ? T.pace.rush : T.pace.seek) || o.t > o.until) {
-          if (d < 2.6 && level && !this.safe) { this.sniffs(o); return; }
+          if (d < 2.6 && level && !this.safe && !this.shelter) { this.sniffs(o); return; }
           this.go(o, 'look', 3.4); b.play('Escuchar', 0.4); this.sound('breath', b.at, 0.6, 0.8);
         }
         return;
@@ -347,7 +427,7 @@ export class Trio implements Thrower {
         if (o.t > T.sniff.lasts) { this.go(o, 'walk'); o.calm = 9; this.wander(o, 6); }
         return;
       }
-      default: this.common(o, dt);
+      default: if (!this.calls(o, dt)) this.common(o, dt);
     }
   }
   private sniffs(o: One): void { this.met = true; this.go(o, 'sniff'); o.body.play('Escuchar', 0.5); }
@@ -368,8 +448,8 @@ export class Trio implements Thrower {
       if (!this.met || this.safe || this.wait > -16 || o.calm > 0) return;
       // In their own voice, from behind them. When they look, there it is.
       const place = this.where(this.player), lane = place === null || isLane(place);
-      if (this.shown.behind < 2 && this.stayed > 5 && !lane && !comfort.calm && this.s.rng() < dt * 0.16) { const s = this.back(w); if (s) { this.put(o, s, Math.atan2(this.player.x - s.x, this.player.z - s.z)); this.go(o, 'behind'); this.shown.behind++; b.play('Quieto', 0); this.say(b, 'trioZen', 1, 1.5, 0); return; } }
-      if (this.stayed < T.talks.after || this.s.rng() > dt * 0.35) return;
+      if (this.shown.behind < 2 && this.stayed > 5 && !lane && !this.shelter && !comfort.calm && this.s.rng() < dt * 0.16) { const s = this.back(w); if (s) { this.put(o, s, Math.atan2(this.player.x - s.x, this.player.z - s.z)); this.go(o, 'behind'); this.shown.behind++; b.play('Quieto', 0); this.say(b, 'trioZen', 1, 1.5, 0); return; } }
+      if (this.shelter || this.stayed < T.talks.after || this.s.rng() > dt * 0.35) return;
       const s = this.spot(w, 6, 17, (q) => areaAt(q.x, q.z, 0, q.y) !== 'yard');
       if (!s) return;
       this.put(o, s, Math.atan2(s.x - this.player.x, s.z - this.player.z));
@@ -399,7 +479,11 @@ export class Trio implements Thrower {
         if (o.done) { b.shake = comfort.calm ? 0 : this.line ? 0.5 : 0; if (!this.line) b.mouth = 0.35; }
         if (o.t > 2.4 && o.unseen > 0.25) { this.hush(); b.shake = 0; this.leave(o); o.calm = 26; this.stayed = 0; }
         return;
-      default:
+      case 'walk':
+        // It has no business of its own.
+        if (!this.along(o, dt, 'Andar', T.pace.walk) || o.unseen > 1.5) { this.leave(o); o.calm = 14; }
+        return;
+      default: this.calls(o, dt);
     }
   }
   /** Right behind them, as far as there is room. */
@@ -430,7 +514,7 @@ export class Trio implements Thrower {
       } else if (habla.act !== 'yard' && oye.act === 'yard' && oye.t > 9 && oye.unseen > 0.5) this.leave(oye);
       return;
     }
-    if (this.shown.yard || this.mode !== 'apart' || (id !== 'long' && id !== 'side') || habla.act !== 'gone' || (oye.act !== 'gone' && oye.act !== 'walk' && oye.act !== 'look') || oye.body.group.visible) return;
+    if (this.shown.yard || this.shelter || this.mode !== 'apart' || (id !== 'long' && id !== 'side') || habla.act !== 'gone' || (oye.act !== 'gone' && oye.act !== 'walk' && oye.act !== 'look') || oye.body.group.visible) return;
     if ((this.up += dt) < 1.5) return;
     const a = { x: -46, z: 53.4, y: 0 }, c = { x: -47.1, z: 54.5, y: 0 };
     if ([a, c].some((s) => w.facing(this.v.set(s.x, SCHOOL_Y + 1.3, s.z)) && inSight(this.eye.x, this.eye.z, s.x, s.z, this.eye.y - SCHOOL_Y, 1.3))) return;
@@ -629,7 +713,8 @@ export class Trio implements Thrower {
 
   update(dt: number, player: Vector3, w: Observer): void {
     this.moved = dt > 0 ? Math.hypot(player.x - this.player.x, player.z - this.player.z) / dt : 0;
-    this.player.copy(player);
+    this.player.copy(this.shelter?.feet ?? player);
+    if (this.shelter) this.moved = 0;
     this.eye.copy(w.eye);
     this.heard.ago += dt;
     if (this.mode === 'over') { if (this.dimmed < 1) this.light(1); return; }
@@ -648,6 +733,7 @@ export class Trio implements Thrower {
     if (this.mode === 'apart') {
       if (this.wait <= 0 && !safe) this.begin(w);
       this.below(w, dt);
+      this.visits(dt, w);
       if (this.said > 0 && (this.said -= dt) <= 0 && this.ones.habla.act === 'behind') this.say(this.ones.habla.body, 'trioZen', 1, 1.5, 0);
       const { ve, oye, habla } = this.ones;
       if (ve.act !== 'gone') this.seer(ve, dt, ve.unseen === 0, w);

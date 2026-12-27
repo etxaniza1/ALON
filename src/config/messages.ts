@@ -14,7 +14,7 @@ export interface MessageSpec {
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'upper' | 'cellar' | 'lab' | 'corridor' | 'school';
+  floor: 'house' | 'upper' | 'cellar' | 'lab' | 'corridor' | 'school' | 'storey';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -57,6 +57,8 @@ export const MESSAGES = {
   yours: { zone: 'school', how: 'torch', says: 'msgYours', from: [-46.4, 74.6], floor: 'school', yaw: 0, y: 0.92, width: 0.9, ink: 'pencil' },
   /** High up, for whoever is on the stage. */
   looking: { zone: 'school', how: 'lens', says: 'msgLooking', then: 'msgTold', from: [-31, 55.8], floor: 'school', yaw: W, y: 3.7, width: 3.2, ink: 'pencil' },
+  /** Where somebody has slept, for whoever looks at it the other way round. */
+  mine: { zone: 'school', how: 'lens', says: 'msgMine', from: [-41.4, 43.2], floor: 'storey', yaw: E, y: 1.62, width: 1.5, ink: 'chalk', mirrored: true },
 } as const satisfies Record<string, MessageSpec>;
 export type MessageId = keyof typeof MESSAGES;
 
