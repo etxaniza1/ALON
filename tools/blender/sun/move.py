@@ -282,7 +282,83 @@ levantarse = (5.8, keyed([
     (5.8, {**STAND, 'kneeI': V(.1, 0, 1), 'kneeD': V(-.1, 0, 1), 'footrI': V(0, 6, 0), 'footrD': V(0, -6, 0), 'jaw': 0, 'spreadI': 0, 'spreadD': 0, 'aimI': NO, 'aimD': NO, 'stir': 1}),
 ], 5.8))
 
-CLIPS = {'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False), 'Sentado': (6., sentado, True), 'Levantarse': (*levantarse, False)}
+# ---------------------------------------------------------------- to begin with, when all it wants is company
+UPR = np.r_[0, 1, .05, 0, 0, 1.]   # an open hand held up to somebody
+KNEES = dict(handI=V(.37, .86, .56), handD=V(-.37, .86, .56), elbowI=V(.75, -1, -.5), elbowD=V(-.75, -1, -.5), aimI=V(-.15, -.35, 1, 0, -1, -.35), aimD=V(.15, -.35, 1, 0, -1, -.35), curlI=V(24, 26, 28, 30, 12), curlD=V(24, 26, 28, 30, 12), spreadI=6, spreadD=6)
+DOWN = dict(hips=V(0, -1.43, -.16), hipr=V(-4, 0, 0), trunk=V(16, 0, 0), neck=V(-6, 0, 0), head=V(0, 0, 9), footI=V(.30, .02, .78), footD=V(-.30, .02, .84), footrI=V(0, 14, 0), footrD=V(0, -14, 0), kneeI=V(.35, 1, .5), kneeD=V(-.35, 1, .5), **KNEES)
+GLAD = dict(hips=V(0, -.05, -.02), hipr=V(3, 0, 0), trunk=V(9, 0, 0), neck=V(2, 0, 0), head=V(8, 0, 9), footI=V(.17, 0, .04), footD=V(-.17, 0, -.02), kneeI=V(.1, 0, 1), kneeD=V(-.1, 0, 1), footrI=V(0, 8, 0), footrD=V(0, -8, 0), handI=V(.17, 1.46, .46), handD=V(-.15, 1.42, .50), elbowI=V(1, -.2, -.4), elbowD=V(-1, -.2, -.4), aimI=V(-1, -.25, .25, 0, .3, -1), aimD=V(1, -.25, .25, 0, .3, -1), curlI=V(26, 30, 32, 34, 14), curlD=V(26, 30, 32, 34, 14), spreadI=0, spreadD=0)
+HIDE = dict(hips=V(0, -1.43, -.16), hipr=V(-2, 0, 0), trunk=V(40, 0, 0), neck=V(10, 0, 0), head=V(44, 0, 0), handI=V(.20, 1.02, .74), handD=V(-.20, 1.02, .74), elbowI=V(.8, -1, .3), elbowD=V(-.8, -1, .3), aimI=V(-.22, 1, .30, 0, .3, -1), aimD=V(.22, 1, .30, 0, .3, -1), curlI=V(10, 10, 12, 14, 6), curlD=V(10, 10, 12, 14, 6), spreadI=10, spreadD=10)
+FEET = {k: DOWN[k] for k in ('footI', 'footD', 'footrI', 'footrD', 'kneeI', 'kneeD')}
+
+
+def pose(d): p = zero(); p.update({k: np.copy(v) for k, v in d.items()}); return p
+
+
+def esperar(t):
+    """On the ground in front of whoever it is, its hands on its knees, no taller than they are."""
+    T = 6.; a = W * t / T; p = pose(DOWN); b = math.sin(2 * a); c = math.sin(a)
+    return add(p, trunk=V(1.2 * b, 2 * c, 2.5 * c), head=V(1.5 * math.sin(2 * a - .8), 3 * math.sin(a - .5), 4 * math.sin(a - .4)), clavI=V(0, 0, 2 * b), clavD=V(0, 0, -2 * b))
+
+
+def contento(t):
+    """On its feet, its hands together, from one foot to the other."""
+    T = 5.; a = W * t / T; p = pose(GLAD); b = math.sin(2 * a); c = math.sin(a)
+    add(p, hips=V(.06 * c, -.012 * (1 + b), 0), hipr=V(0, 5 * c, 2 * c), trunk=V(1.2 * b, 5 * c, -3 * c), head=V(1.5 * b, 0, 7 * math.sin(a - .4)), handI=V(.03 * c, .01 * b, 0), handD=V(.03 * c, .01 * b, 0), clavI=V(0, 0, 2 * b), clavD=V(0, 0, -2 * b))
+    for k in 'ID': p['curl' + k] = p['curl' + k] + V(*[8 * math.sin(2 * a - .8 * i) for i in range(4)], 0)
+    return p
+
+
+def llorar(t):
+    """Its face in its hands."""
+    T = 2.4; a = W * t / T; p = pose({**FEET, **HIDE}); q = abs(math.sin(3 * a)) * (.5 + .5 * math.sin(a))
+    return add(p, trunk=V(2.2 * q + 1.5 * math.sin(a), 0, 0), clavI=V(0, 0, 5 * q), clavD=V(0, 0, -5 * q), handI=V(0, .012 * q, 0), handD=V(0, .012 * q, 0), hips=V(0, .008 * q, 0))
+
+
+wave = lambda x, r: {'handD': V(-.86 + x, 2.02, .42), 'aimD': np.r_[r, 1, .05, 0, 0, 1.]}
+saludar = (3.0, keyed([
+    (0, DOWN), (.45, {**wave(0, 0), 'elbowD': V(-1, -.8, 0), 'curlD': V(2, 0, 0, 4, 0), 'spreadD': 16, 'head': V(-2, 0, 14), 'trunk': V(10, 0, -4), 'jaw': 0}),
+    (.70, wave(-.10, -.35)), (.98, wave(.10, .35)), (1.26, wave(-.10, -.35)), (1.54, wave(.10, .35)), (1.82, wave(-.09, -.3)), (2.1, {**wave(0, 0), 'head': V(-2, 0, 14), 'curlD': V(2, 0, 0, 4, 0), 'spreadD': 16, 'trunk': V(10, 0, -4), 'elbowD': V(-1, -.8, 0)}),
+    (3.0, DOWN),
+], 3.0))
+MID = dict(hips=V(0, -1.05, .10), hipr=V(36, 0, 0), trunk=V(34, 0, 0), neck=V(-12, 0, 0), head=V(10, 0, 4), footI=V(.26, 0, .30), footD=V(-.24, 0, .22), kneeI=V(.5, .3, 1), kneeD=V(-.5, .3, 1), handI=V(.62, .05, .44), handD=V(-.62, .05, .40), aimI=FLAT['I'], aimD=FLAT['D'], curlI=V(6, 4, 4, 6, 0), curlD=V(6, 4, 4, 6, 0), spreadI=12, spreadD=12)
+PUSH = dict(hips=V(0, -1.40, -.12), trunk=V(26, 0, 0), handI=V(.60, .05, .16), handD=V(-.60, .05, .12), aimI=FLAT['I'], aimD=FLAT['D'], elbowI=V(1, .3, -.5), elbowD=V(-1, .3, -.5), curlI=V(6, 4, 4, 6, 0), curlD=V(6, 4, 4, 6, 0), spreadI=12, spreadD=12)
+RISE = dict(hips=V(0, -.40, .06), hipr=V(26, 0, 0), trunk=V(30, 0, 0), neck=V(-6, 0, 0), head=V(12, 0, 4), footI=V(.20, 0, .10), footD=V(-.20, 0, .06), handI=V(.42, .78, .44), handD=V(-.42, .78, .44), aimI=NO, aimD=NO)
+ponerse = (2.8, keyed([(0, DOWN), (.55, PUSH), (1.15, MID), (1.9, RISE), (2.8, GLAD)], 2.8))
+sentarse = (2.6, keyed([(0, GLAD), (.75, RISE), (1.4, MID), (2.0, PUSH), (2.6, DOWN)], 2.6))
+taparse = (1.6, keyed([(0, DOWN), (.5, {'head': V(16, 0, 0), 'trunk': V(22, 0, 0), 'handI': V(.36, 1.0, .72), 'handD': V(-.36, 1.0, .72)}), (1.6, {**FEET, **HIDE})], 1.6))
+# they come down off it slowly, and take their time
+destaparse = (4.4, keyed([
+    (0, {**FEET, **HIDE, 'jaw': 0, 'stir': 1}), (.9, {'trunk': V(26, 0, 0), 'head': V(6, 0, 0), 'neck': V(2, 0, 0), 'handI': V(.19, 1.24, .66), 'handD': V(-.19, 1.24, .66), 'spreadI': 10, 'spreadD': 10}),
+    (1.5, {'trunk': V(24, 0, 0), 'head': V(2, 0, 0), 'handI': V(.20, 1.22, .66), 'handD': V(-.20, 1.22, .66), 'curlI': V(12, 12, 14, 16, 8), 'curlD': V(12, 12, 14, 16, 8), 'spreadI': 22, 'spreadD': 22}),
+    (2.7, {'head': V(-6, 0, -12), 'handI': V(.24, .84, .72), 'handD': V(-.24, .84, .72), 'curlI': V(34, 38, 36, 40, 16), 'curlD': V(34, 38, 36, 40, 16), 'jaw': 0}),
+    (3.1, {'head': V(-6, 0, -34), 'jaw': 9, 'trunk': V(22, 0, 0), 'stir': 1.6}), (3.7, {'head': V(-6, 0, -36), 'handI': V(.44, .30, .60), 'handD': V(-.44, .30, .60), 'jaw': 9, 'aimI': FLAT['I'], 'aimD': FLAT['D']}),
+    (4.4, {**PUSH, 'head': V(4, 0, -20), 'jaw': 0, 'hipr': DOWN['hipr'], 'neck': DOWN['neck'], 'stir': 1}),
+], 4.4))
+# underhand, as to a child
+tirar = (2.6, keyed([
+    (0, GLAD), (.40, {'handD': V(-.60, 2.9, .30), 'elbowD': V(-1, -.4, -.4), 'aimD': NO, 'curlD': V(10, 8, 10, 14, 5), 'spreadD': 10}),
+    (.66, {'handD': V(-.44, 3.24, .22), 'head': V(8, 4, 2), 'curlD': V(10, 8, 10, 14, 5)}), (.80, {'curlD': GRIP, 'spreadD': 0, 'grip': 0, 'torn': 0, 'handD': V(-.44, 3.24, .22)}),
+    (.92, {'handD': V(-.62, 3.02, .28), 'grip': 1, 'torn': 1, 'head': V(8, -4, 12)}), (1.28, {'handD': V(-.50, 1.10, -.42), 'elbowD': V(-.6, 0, -1), 'trunk': V(16, -14, 0), 'hipr': V(6, -10, 0), 'hips': V(0, -.12, -.06), 'footI': V(.18, .10, .24)}),
+    (1.42, {'handD': V(-.42, 1.02, -.20), 'footI': V(.18, 0, .38)}), (FREE, {'handD': V(-.26, 1.62, .98), 'curlD': V(40, 40, 40, 40, 20), 'grip': 1, 'trunk': V(16, 12, 0), 'hipr': V(6, 8, 0), 'hips': V(0, -.12, .12), 'head': V(6, 0, 4)}),
+    (FREE + .034, {'grip': 0, 'curlD': V(8, 8, 10, 12, 4)}), (1.86, {'handD': V(-.20, 2.14, .92), 'head': V(4, 0, 12), 'spreadD': 12}), (2.1, {'torn': 1, 'footI': V(.18, .05, .2)}),
+    (2.6, {**GLAD, 'torn': 0, 'grip': 0}),
+], 2.6))
+CAUGHT = .42   # when it has it
+coger = (2.7, keyed([
+    (0, GLAD), (.22, {'handD': V(-.34, 2.16, .84), 'elbowD': V(-1, -.2, -.3), 'aimD': UPR, 'curlD': V(4, 2, 4, 8, 0), 'spreadD': 18, 'trunk': V(12, 6, 0), 'head': V(6, 0, 4), 'handI': V(.40, 1.80, .80), 'elbowI': V(1, -.2, -.3), 'aimI': UPR, 'curlI': V(4, 2, 4, 8, 0), 'spreadI': 18}),
+    (CAUGHT - .034, {'grip': 0, 'torn': 1, 'handD': V(-.30, 2.10, .92), 'curlD': V(10, 8, 10, 14, 4)}), (CAUGHT, {'grip': 1, 'curlD': GRIP, 'handD': V(-.30, 2.08, .88)}),
+    (.62, {'handD': V(-.24, 1.86, .58), 'hips': V(0, -.16, -.08), 'trunk': V(4, 0, 0), 'head': V(14, 0, 0), 'spreadD': 0}), (.84, {'hips': V(0, .0, 0)}), (1.04, {'hips': V(0, -.12, 0)}), (1.24, {'hips': V(0, .0, 0), 'handD': V(-.20, 1.84, .56), 'aimD': UPR, 'aimI': V(-.4, 1, .1, -.4, 0, -1), 'handI': V(.14, 1.72, .60), 'head': V(18, 0, 16), 'curlI': V(20, 20, 22, 26, 10), 'spreadI': 4}),
+    (1.55, {'handD': V(-.24, 1.90, .56), 'aimD': NO, 'head': V(14, 0, 10)}), (2.0, {'handD': V(-.46, 3.20, .24), 'grip': 1, 'torn': 1, 'elbowD': V(-1, -.4, -.4)}), (2.12, {'grip': 0, 'torn': 0, 'curlD': V(14, 14, 16, 20, 6)}),
+    (2.7, {**GLAD, 'grip': 0, 'torn': 0}),
+], 2.7))
+BATS = .36   # when what comes back to it meets its hand
+rechazar = (1.1, keyed([
+    (0, STAND), (.20, {'handI': V(.98, 2.30, -.10), 'elbowI': V(1, -.2, -.6), 'aimI': V(.4, 1, -.1, -1, .3, .2), 'curlI': V(8, 8, 10, 12, 4), 'spreadI': 16, 'trunk': V(16, 30, 0), 'hipr': V(4, 14, 0), 'head': V(6, 0, -8), 'jaw': 10}),
+    (BATS, {'handI': V(.10, 2.00, 1.12), 'aimI': V(-.4, 1, .2, -.4, 0, 1), 'trunk': V(26, -14, 0), 'hipr': V(10, -8, 0), 'hips': V(0, -.18, .14), 'jaw': 22}),
+    (.52, {'handI': V(-.62, 1.70, .74), 'aimI': V(-1, .5, .3, -.4, 0, 1), 'trunk': V(30, -30, 0), 'head': V(4, 0, 16), 'jaw': 12}), (.75, {'aimI': NO}), (1.1, {**STAND, 'aimI': NO, 'jaw': 0, 'spreadI': 0}),
+], 1.1))
+
+CLIPS = {'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False), 'Sentado': (6., sentado, True), 'Levantarse': (*levantarse, False), 'Esperar': (6., esperar, True), 'Contento': (5., contento, True), 'Llorar': (2.4, llorar, True), 'Saludar': (*saludar, False), 'Ponerse': (*ponerse, False), 'Sentarse': (*sentarse, False), 'Taparse': (*taparse, False), 'Destaparse': (*destaparse, False), 'Tirar': (*tirar, False), 'Coger': (*coger, False), 'Rechazar': (*rechazar, False)}
 TORN = ('Rayo%02d', None)
 
 
@@ -296,7 +372,9 @@ if __name__ == '__main__':
     near = V(-.40, 3.60, 0); torn = min(rays, key=lambda r: np.linalg.norm(lerp(*bones[r + 'a'][1:], .5) - near)); print('tears', torn, bones[torn + 'a'][1])
     order = [b.name for b in arm.bones]; report = {}
     for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+    only = sys.argv[4].split(',') if len(sys.argv) > 4 else None   # a few of them, to look at
     for name, (dur, f, loop) in CLIPS.items():
+        if only and name not in only: continue
         n = int(round(dur * FPS)); act = bpy.data.actions.new(name); act.use_fake_user = True; rig.animation_data_create(); rig.animation_data.action = act; Q, LOC, SC, G = {b: [] for b in order}, [], {torn + 'a': [], 'Agarre': []}, []
         for i in range(n + 1):
             t = (i % n if loop else i) / FPS; p = f(t); R, O, L = solve(p, bones)
@@ -319,6 +397,6 @@ if __name__ == '__main__':
         for b, v in SC.items(): curve(b, 'scale', [(x, x, x) for x in v])
         report[name] = G
     import pickle; pickle.dump({k: [(r, o) for r, o, _ in g] for k, g in report.items()}, open('/tmp/sol/moves.pkl', 'wb'))
-    rig.animation_data.action = bpy.data.actions['Reposo']; bpy.context.scene.render.fps = FPS; bpy.context.scene.frame_start, bpy.context.scene.frame_end = 0, 240
+    rig.animation_data.action = bpy.data.actions[only[0] if only else 'Reposo']; bpy.context.scene.render.fps = FPS; bpy.context.scene.frame_start, bpy.context.scene.frame_end = 0, 240
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
     bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_animation_mode='ACTIONS', export_yup=True, export_force_sampling=False, export_optimize_animation_size=True, export_image_format='AUTO'); print('exported')
