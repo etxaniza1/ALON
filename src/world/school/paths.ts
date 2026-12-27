@@ -1,4 +1,4 @@
-import { AREAS, HILL, PUPILS, SEATS, STAGE, TABLES, UP, areaAt, inSight, isLane, isUp } from './layout.ts';
+import { AREAS, HILL, PANES, PUPILS, SEATS, STAGE, TABLES, UP, WAYS, areaAt, hill, inSight, isLane, isUp } from './layout.ts';
 
 /** Which way somebody else goes about the school. A place on it, `y` over the floor below. */
 export interface Spot { x: number; z: number; y: number }
@@ -71,4 +71,25 @@ export const route = (begin: Spot, end: Spot): Spot[] => {
     for (const e of all[at]!) if (left.has(e.to) && cost[at]! + e.far < cost[e.to]!) { cost[e.to] = cost[at]! + e.far; back[e.to] = at; }
   }
   return [];
+};
+
+const { yard: Y } = AREAS, BACK = 0.8;
+/** Behind the windows of the yard, in the middle of each, near enough to the glass for the day to fall on whoever stands there. */
+export const PANED: readonly Spot[] = [
+  ...PANES.x.flatMap((x) => [{ x, z: Y.z0 - BACK, y: 0 }, ...(x === WAYS.yard.x ? [] : [{ x, z: Y.z1 + BACK, y: 0 }])]),
+  ...PANES.z.flatMap((z) => [{ x: Y.x0 - BACK, z, y: 0 }, { x: Y.x1 + BACK, z, y: 0 }]),
+].filter((s) => areaAt(s.x, s.z, -0.2) !== null && !POSTS.some((p) => !p.up && Math.hypot(p.x - s.x, p.z - s.z) < p.r + 0.2));
+/** Across the yard, can all of whoever stands there be seen from the waist up? Not behind its doors, which are open, or its hill. */
+export const plainly = (x: number, z: number, s: Spot): boolean => {
+  const l = Math.hypot(s.x - x, s.z - z) || 1, ax = (s.z - z) / l, az = (x - s.x) / l;
+  for (const o of [-0.45, -0.2, 0, 0.2, 0.45]) {
+    const tx = s.x + ax * o, tz = s.z + az * o;
+    if (!inSight(x, z, tx, tz)) return false;
+    for (let k = 0.05; k < 1; k += 0.03) {
+      const px = x + (tx - x) * k, pz = z + (tz - z) * k;
+      if (Math.abs(Math.abs(px - WAYS.yard.x) - WAYS.yard.half) < 0.35 && pz > Y.z1 - 1.3 && pz < Y.z1 + 0.2) return false;
+      if (Math.hypot(px - HILL.x, pz - HILL.z) < 0.7 || areaAt(px, pz) === 'yard' && hill(px, pz) > 1.6 + (1.25 - 1.6) * k) return false;
+    }
+  }
+  return true;
 };

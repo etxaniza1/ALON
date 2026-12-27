@@ -38,7 +38,7 @@ Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
 1. The Hills (el despertar, el prado y una sola casa), y las siete herramientas (hecho).
 2. Dos zonas nuevas, por encargo del autor (2026-12-25): un laboratorio abandonado bajo el sótano, tras la puerta azul, y un bosque con alguien dentro, al que se sube desde él (hecho).
-   Y el instituto, solo en medio de un campo seco, por encargo del autor (2026-12-26): se llega a pie desde el bosque, cuando ya no queda nadie en él (hecho).
+   Y el instituto, solo en medio de un campo seco, por encargo del autor (2026-12-26): se llega a pie desde el bosque, cuando ya no queda nadie en él (hecho). Dentro hay alguien de tres cabezas, por encargo del autor (2026-12-27), que no es ninguno de los que escaparon (hecho).
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.
 5. The Inbetween, The Unwritten, The Goodnight y The Broadcast.

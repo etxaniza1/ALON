@@ -12,7 +12,7 @@ import { createToolMaterial } from '../../rendering/toolMaterial.ts';
 import type { Speech } from '../../voice/Speech.ts';
 import type { Loose, Thrower } from '../../world/Thrown.ts';
 import { AREAS, SCHOOL_Y, STAGE, STOREY, UP, areaAt, inSight, isLane, isUp, type AreaId } from '../../world/school/layout.ts';
-import { POSTS, SPOTS, route, type Spot } from '../../world/school/paths.ts';
+import { PANED, POSTS, SPOTS, plainly, route, type Spot } from '../../world/school/paths.ts';
 import type { Observer } from '../Entity.ts';
 import { Body, HEADS, type Head } from './Body.ts';
 
@@ -29,6 +29,8 @@ const T = CONFIG.trio, TAU = Math.PI * 2;
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** Words that were other people's: theirs, and of those that they have met. How much slower or quicker it says each. */
 const BORROWED: readonly (readonly [LineId, number])[] = [['hello', 0.94], ['sunSmile', 1.06], ['sunCatch', 1.1], ['listens', 0.9], ['sunQuiet', 1.05], ['where', 0.9], ['sunAgain', 1.08], ['one', 0.92]];
+/** How much room it leaves them when it goes by. */
+const ROOMY = 0.95;
 /** Seconds that the lamp is out, each time. */
 const DARK = 1.9;
 /** What one of them is doing. `gone` is nowhere. */
@@ -37,7 +39,7 @@ type Act = 'gone' | 'stare' | 'walk' | 'look' | 'point' | 'run' | 'strike' | 're
 export type Mode = 'apart' | 'gather' | 'sewn' | 'one' | 'sat' | 'over';
 type Whole = 'rise' | 'stand' | 'throw' | 'charge' | 'strike' | 'struck' | 'lost' | 'sit';
 
-interface One { readonly kind: Head; readonly body: Body; act: Act; t: number; until: number; path: Spot[]; aim: Spot | null; again: number; /** Seconds without knowing where they are; or for which it has been seen, or has not. */ lost: number; seen: number; unseen: number; done: boolean; step: number; side: number; /** So long it wants nothing of anybody. */ calm: number }
+interface One { readonly kind: Head; readonly body: Body; act: Act; t: number; until: number; path: Spot[]; aim: Spot | null; again: number; /** Seconds without knowing where they are; or for which it has been seen, or has not. */ lost: number; seen: number; unseen: number; done: boolean; step: number; stuck: number; /** So long it wants nothing of anybody. */ calm: number }
 
 /**
  * The three in the school. One has nothing but eyes, one nothing but ears, and one nothing but a mouth, and that
@@ -86,11 +88,11 @@ export class Trio implements Thrower {
   constructor(assets: AssetLoader, s: TrioServices, stage: Stage) {
     this.s = s;
     this.stage = stage;
-    const model = assets.figure('trio'), one = (kind: Head): One => ({ kind, body: new Body(model, kind), act: 'gone', t: 0, until: 0, path: [], aim: null, again: 0, lost: 0, seen: 0, unseen: 0, done: false, step: 0, side: 0, calm: 0 });
+    const model = assets.figure('trio'), one = (kind: Head): One => ({ kind, body: new Body(model, kind), act: 'gone', t: 0, until: 0, path: [], aim: null, again: 0, lost: 0, seen: 0, unseen: 0, done: false, step: 0, stuck: 0, calm: 0 });
     this.ones = { ve: one('ve'), oye: one('oye'), habla: one('habla') };
     this.whole = new Body(model, 'all');
-    this.chair = assets.mesh('bag', 'back_chair').clone();
-    this.chair.material = createToolMaterial(this.shade);
+    this.chair = assets.mesh('bag', 'school_chair').clone();
+    this.chair.material = createToolMaterial(this.shade, undefined, true);
     this.chair.visible = false;
     for (const k of HEADS) this.root.add(this.ones[k].body.group);
     this.root.add(this.whole.group, this.chair);
@@ -162,6 +164,13 @@ export class Trio implements Thrower {
       const dx = b.at.x - p.x, dz = b.at.z - p.z, d = Math.hypot(dx, dz) || 0.01, gap = p.r + 0.14;
       if (d < gap) { b.at.x += (dx / d) * (gap - d); b.at.z += (dz / d) * (gap - d); }
     }
+    // Nor through them.
+    const dx = b.at.x - this.player.x, dz = b.at.z - this.player.z, d = Math.hypot(dx, dz) || 0.01;
+    if (d < ROOMY && Math.abs(this.player.y - b.at.y) < 1.4) {
+      // To one side, too, or it would never be past.
+      const push = (ROOMY - d) * 0.5, x = b.at.x + ((dx - dz * 0.9) / d) * push, z = b.at.z + ((dz + dx * 0.9) / d) * push;
+      if (areaAt(x, z, -0.25, b.at.y - SCHOOL_Y) !== null || areaAt(b.at.x, b.at.z, -0.25, b.at.y - SCHOOL_Y) === null) { b.at.x = x; b.at.z = z; }
+    }
     if (!place) return;
     const a = place in AREAS ? AREAS[place as keyof typeof AREAS] : null;
     if (place === 'hall' && a) b.at.x = Math.min(b.at.x, STAGE.x - 0.45);
@@ -179,6 +188,8 @@ export class Trio implements Thrower {
     // Up or down with the steps, and nowhere else.
     this.stand(b);
     this.apart(b);
+    // If they stand in its way it turns back.
+    if ((o.stuck = Math.hypot(to.x - b.at.x, to.z - b.at.z) > l - v * dt * 0.25 ? o.stuck + dt : 0) > 1.6) { o.stuck = 0; o.path.length = 0; return false; }
     b.play(clip, 0.3, Math.max(0.25, v));
     this.steps(o.body, o, clip === 'Correr' ? 0.95 : 0.5);
     return true;
@@ -197,13 +208,15 @@ export class Trio implements Thrower {
     if (from.length) o.path = route(this.rel(o.body.at), pick(this.s.rng, from));
   }
   /** Somewhere so far from them that they are not looking at, and that they could go to. */
-  private spot(o: Observer, least: number, most: number, more: (s: Spot) => boolean = () => true): Spot | null {
-    const good = SPOTS.filter((s) => {
+  private spot(o: Observer, least: number, most: number, more: (s: Spot) => boolean = () => true, among: readonly Spot[] = SPOTS): Spot | null {
+    const good = among.filter((s) => {
       const d = Math.hypot(s.x - this.player.x, s.z - this.player.z), y = this.player.y - SCHOOL_Y;
       return s.y !== UP / 2 && d > least && d < most && Math.abs(s.y - y) < 1.5 && more(s) && !this.taken(s) && !o.sees(this.v.set(s.x, SCHOOL_Y + s.y + 1, s.z)) && !o.sees(this.v.setY(SCHOOL_Y + s.y + 2.1));
     });
     return good.length ? pick(this.s.rng, good) : null;
   }
+  /** A window across the yard from them. */
+  private window(o: Observer): Spot | null { const { x, z } = this.player; return this.spot(o, 7.5, 18, (s) => !inSight(s.x, s.z, x, z, 0, 0, false) && plainly(x, z, s), PANED); }
   private taken(s: Spot): boolean { return HEADS.some((k) => this.ones[k].act !== 'gone' && Math.hypot(this.ones[k].body.at.x - s.x, this.ones[k].body.at.z - s.z) < 1.2 && Math.abs(this.ones[k].body.at.y - SCHOOL_Y - s.y) < 2); }
   private put(o: One, s: Spot, yaw: number): void { o.body.at.set(s.x, SCHOOL_Y + s.y, s.z); this.stand(o.body); o.body.yaw = yaw; o.path = []; o.lost = o.seen = o.unseen = 0; o.body.regard = null; o.body.reach = 1.1; o.body.quick = 3; o.body.mouth = 0; }
 
@@ -232,19 +245,25 @@ export class Trio implements Thrower {
   private begin(o: Observer): void {
     const { ve, oye } = this.ones;
     if (ve.act === 'gone') {
-      const yard = !this.met && this.player.y - SCHOOL_Y < STOREY && (areaAt(this.player.x, this.player.z) ?? '') in AREAS, across = yard ? this.spot(o, 8, 19, (s) => ['south', 'north', 'west', 'east'].includes(areaAt(s.x, s.z) ?? '') && inSight(s.x, s.z, this.player.x, this.player.z) && !inSight(s.x, s.z, this.player.x, this.player.z, 0, 0, false)) : null, s = across ?? (this.met || this.wait < -25 ? this.spot(o, 9, 40) : null);
-      if (s) { this.put(ve, s, Math.atan2(this.player.x - s.x, this.player.z - s.z)); if (across) { this.go(ve, 'stare', 14); ve.body.play('Quieto', 0); ve.body.regard = this.eye; } else { this.go(ve, 'walk'); this.wander(ve); } }
+      const { player } = this, yard = !this.met && player.y - SCHOOL_Y < STOREY, across = yard ? this.window(o) : null, s = across ?? (this.met || this.wait < -30 ? this.spot(o, 9, 40) : null);
+      if (s) { this.put(ve, s, Math.atan2(this.player.x - s.x, this.player.z - s.z)); if (across) { this.go(ve, 'stare', 40); ve.body.play('Quieto', 0); ve.body.regard = this.eye; } else { this.go(ve, 'walk'); this.wander(ve); } }
     }
     // The other two only once that one has gone about its business.
     if (oye.act === 'gone' && this.met && this.wait < -9) { const s = this.spot(o, 9, 40); if (s) { this.put(oye, s, this.s.rng() * TAU); this.go(oye, 'walk'); this.wander(oye); } }
   }
 
-  private seer(o: One, dt: number, seen: boolean): void {
+  private seer(o: One, dt: number, seen: boolean, w: Observer): void {
     const b = o.body, d = this.far(b), sees = this.sees(o);
     b.regard = sees || o.act === 'stare' ? this.eye : null;
     switch (o.act) {
       case 'stare':
         this.face(b, dt, this.eye.x, this.eye.z, 2);
+        // From where they are now nobody could see it there: then it is at another window, before they look.
+        if (!o.done && !plainly(this.player.x, this.player.z, this.rel(b.at))) {
+          o.seen = 0;
+          const s = o.unseen > 0.3 ? this.window(w) : null;
+          if (s) { this.put(o, s, Math.atan2(this.player.x - s.x, this.player.z - s.z)); b.regard = this.eye; }
+        }
         if (o.seen > 1.3 && !o.done) { o.done = true; o.t = 0; o.until = 2.6; this.met = true; b.play('Senalar', 0.25); this.sound('intake', b.at, 0.5, 0.8, 6); }
         // By then it knows where they are, and it is a long way round.
         if (o.t > o.until || (o.done && !seen && o.t > 1)) { this.go(o, 'walk'); o.calm = 4; o.path = route(this.rel(b.at), this.rel(this.player)); if (!o.path.length) this.wander(o); }
@@ -515,7 +534,7 @@ export class Trio implements Thrower {
           to.y -= T.throw.under;
           // Without eyes or ears it is only guessing, but it is not a large room.
           if (phase === 2 && this.s.rng() < 0.4) { const a = this.s.rng() * TAU; to.x += Math.sin(a) * 1.5; to.z += Math.cos(a) * 1.5; }
-          this.s.toss('back_chair', this.v, to, T.throw.speed[phase]!, this);
+          this.s.toss('hall_chair', this.v, to, T.throw.speed[phase]!, this);
           this.flying = 1.4;
           this.sound('cloth', b.at, 1, 0.5, 5);
         }
@@ -631,7 +650,7 @@ export class Trio implements Thrower {
       this.below(w, dt);
       if (this.said > 0 && (this.said -= dt) <= 0 && this.ones.habla.act === 'behind') this.say(this.ones.habla.body, 'trioZen', 1, 1.5, 0);
       const { ve, oye, habla } = this.ones;
-      if (ve.act !== 'gone') this.seer(ve, dt, ve.unseen === 0);
+      if (ve.act !== 'gone') this.seer(ve, dt, ve.unseen === 0, w);
       if (oye.act !== 'gone' && oye.act !== 'yard') this.hearer(oye, dt);
       if (habla.act !== 'gone' && habla.act !== 'yard') { habla.body.mouth = mouth; this.talker(habla, dt, habla.unseen === 0, w); }
       // They lose interest in whoever has left, and are somewhere else when they come back.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config/gameConfig.ts';
 import { AREAS, PUPILS, STAGE, UP, areaAt, floorOf, isLane } from '../src/world/school/layout.ts';
-import { POSTS, SPOTS, open, route, type Spot } from '../src/world/school/paths.ts';
+import { PANED, POSTS, SPOTS, open, plainly, route, type Spot } from '../src/world/school/paths.ts';
 
 const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -34,6 +34,12 @@ describe('the ways about the school', () => {
     const way = route({ x: -45, z: 47.3, y: 0 }, { x: -45, z: 47.1, y: UP });
     expect(way.some((s) => s.y === UP / 2)).toBe(true);
     for (let i = 1; i < way.length; i++) if (Math.abs(way[i]!.y - way[i - 1]!.y) > 0.4) expect(isLane(areaAt(way[i]!.x, way[i]!.z, 0.1, way[i]!.y))).toBe(true);
+  });
+  it('from most of the gallery there is a window across the yard to be seen at', () => {
+    const at = SPOTS.filter((s) => s.y === 0 && ['south', 'north', 'west', 'east'].includes(areaAt(s.x, s.z) ?? '')), good = at.filter((s) => PANED.some((p) => far(p, s) > 8 && plainly(s.x, s.z, p)));
+    expect(PANED.length).toBeGreaterThan(14);
+    expect(good.length / at.length).toBeGreaterThan(0.6);
+    for (const p of PANED) expect(route({ ...p }, { x: -45, z: 47.3, y: 0 }).length).toBeGreaterThan(0);
   });
   it('knows of every desk', () => { expect(POSTS.length).toBeGreaterThan(PUPILS.length + 20); });
 });
