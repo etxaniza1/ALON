@@ -27,6 +27,7 @@ import type { Station } from '../interactions/Station.ts';
 import { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { Body } from '../player/Body.ts';
 import { CameraRig } from '../player/CameraRig.ts';
+import { Life } from '../player/Life.ts';
 import { Opening, START_YAW } from '../player/Opening.ts';
 import { PlayerController } from '../player/PlayerController.ts';
 import { Messages } from '../messages/Messages.ts';
@@ -336,46 +337,47 @@ export class Game {
     trail.onWarm = () => this.speech.say('trailWarm', 0.8);
   }
 
-  /** How much it hurts still, and how long ago they went down, if they have. */
-  private pain = 0;
+  /** What they can still take, and how much the last blow is still felt. */
+  readonly life = new Life();
   private wince = 0;
-  private down: number | null = null;
+  /** `how` much of their life, from 0 to 1, and where from. */
   private hurt(how: number, from: Vector3): void {
-    if (this.down !== null || this.mode !== 'play') return;
+    if (this.mode !== 'play' || !this.life.take(how)) return;
     const { velocity, feet } = this.player, dx = feet.x - from.x, dz = feet.z - from.z, l = Math.hypot(dx, dz) || 1;
-    this.pain += how;
     this.wince = 1;
     this.rig.land(8);
     velocity.x += (dx / l) * 9 * how; velocity.z += (dz / l) * 9 * how;
     this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.8, rate: 0.5 });
-    if (this.pain >= 1) { this.down = 0; this.audio.play('land', { bus: 'player', volume: 0.9 }); }
+    if (this.life.down !== null) { this.power.fold(); this.audio.play('land', { bus: 'player', volume: 0.9 }); }
   }
-  /** They shut their eyes, and open them where they came out. Nothing they did is undone. */
+  /** With no life left they shut their eyes, and open them where they came into this world, with all of it back. */
   private recover(dt: number): void {
-    this.pain = Math.max(0, this.pain - CONFIG.stalker.hurt.heals * dt);
-    if (this.down === null) {
-      if (this.wince <= 0) return;
-      this.wince = Math.max(0, this.wince - dt / 0.45);
+    const { life } = this, back = life.update(dt), fell = life.down !== null;
+    if (back) this.again();
+    if (fell) {
+      this.input.reset();
+      this.hud.setEyelids(life.lids);
+    } else if (this.wince > 0) {
+      this.wince = life.left === 1 ? 0 : Math.max(0, this.wince - dt / 0.45);
       this.hud.setEyelids(1 - 0.6 * this.wince);
-      return;
+      if (life.left === 1) this.store();
     }
-    const before = this.down;
-    this.down += dt;
-    this.input.reset();
-    if (before < 0.6 && this.down >= 0.6) {
-      this.thrown.clear();
-      this.rise(false);
-      const school = this.world.current.id === 'school', yaw = school ? Math.PI / 2 : Math.PI;
-      if (school) { this.school.trio?.hide(); this.player.teleport(-49.2, SCHOOL_Y + 0.05, 41.4); }
-      else { this.forest.stalker?.hide(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
-      this.player.yaw = yaw;
-      this.rig.face(yaw, 0.05);
-      this.world.update(0, this.player.feet);
-    }
-    this.hud.setEyelids(this.down < 0.6 ? 1 - this.down / 0.6 : Math.min(1, Math.max(0, (this.down - 2) / 1.6)));
-    if (this.down > 3.6) { this.down = null; this.pain = this.wince = 0; this.hud.setEyelids(1); this.store(); }
+    const { id } = this.world.current;
+    this.hud.setLife(life.left < 1 || id === 'forest' || (id === 'school' && this.school.dry) ? life.left : null);
   }
-  private unhurt(): void { this.pain = this.wince = 0; this.down = null; this.hud.setEyelids(1); }
+  /** Where they came in, and whoever put them down does not see it. */
+  private again(): void {
+    this.thrown.clear();
+    this.power.drop();
+    this.rise(false);
+    const school = this.world.current.id === 'school', yaw = school ? Math.PI / 2 : Math.PI;
+    if (school) { this.school.trio?.hide(); this.player.teleport(-49.2, SCHOOL_Y + 0.05, 41.4); }
+    else { this.forest.stalker?.hide(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
+    this.player.yaw = yaw;
+    this.rig.face(yaw, 0.05);
+    this.world.update(0, this.player.feet);
+  }
+  private unhurt(): void { this.life.fill(); this.wince = 0; this.hud.setEyelids(1); this.hud.setLife(null); }
 
   /** Without it the game goes on all the same: nothing but looking down would tell. */
   private async embody(assets: AssetLoader): Promise<void> {

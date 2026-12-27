@@ -114,6 +114,21 @@ kbd { font: inherit; font-size: .85rem; min-width: 1.6rem; padding: 0 .35rem; te
 .caption.him { font-style: italic; color: #f3dcc0; }
 @media (max-aspect-ratio: 1/1) { .caption { max-width: 88vw; bottom: calc(320px + env(safe-area-inset-bottom)); } }
 
+/* What they can still take: cards, that burn from the top. */
+.life { position: fixed; left: calc(20px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 5px; opacity: 0; transition: opacity .6s; pointer-events: none; z-index: 5; }
+.life.live.on { opacity: .95; }
+.life i { position: relative; width: 25px; height: 36px; border-radius: 4px; background: rgb(12 9 8 / 55%); box-shadow: 0 0 0 1px rgb(246 242 232 / 35%), 0 1px 5px rgb(0 0 0 / 55%); transform: rotate(-4deg); }
+.life i:nth-child(even) { transform: rotate(3deg) translateY(1px); }
+.life b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; background: #efe4c8; box-shadow: inset 0 0 0 2px #efe4c8, inset 0 0 0 3px #8c1220; color: #120d10; clip-path: inset(calc((1 - var(--left, 1)) * 100%) 0 0 0); transition: clip-path .35s ease-out; }
+.life svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Where it is burning. */
+.life i::after { content: ''; position: absolute; left: 0; right: 0; top: calc((1 - var(--left, 1)) * 100% - 2px); height: 3px; border-radius: 2px; background: #ff9b2e; box-shadow: 0 0 7px 2px #ff6a13; opacity: 0; transition: opacity .4s, top .35s ease-out; }
+.life i.burning::after { opacity: 1; }
+.life.hit { animation: struck .4s; }
+.life.low { filter: drop-shadow(0 0 6px rgb(255 70 30 / 80%)); }
+@keyframes struck { 20% { transform: translate(-5px, 3px); } 45% { transform: translate(5px, -2px); } 70% { transform: translate(-3px, 1px); } }
+@media (max-width: 560px) { .life { left: calc(16px + env(safe-area-inset-left)); gap: 4px; } .life i { width: 22px; height: 32px; } .life.on ~ .bag { top: calc(62px + env(safe-area-inset-top)); } }
+
 /* What is carried */
 .bag { position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: .5rem; opacity: 0; transition: opacity .5s; pointer-events: none; z-index: 5; color: #fff; }
 .bag.on { opacity: 1; transition-duration: .12s; }
