@@ -100,7 +100,8 @@ El modelo es el del instituto guardado, más abajo, con otro aspecto y otra entr
 - **Carga, de todos los mundos.** Los modelos se descomprimen aparte (`MeshoptDecoder.useWorkers`). `Renderer.stock` da las formas a la tarjeta poco a poco y `Renderer.warmAll` prepara un material en cada fotograma.
 - **Dos pisos.** `layout.ts` tiene los dos: `areaAt`, `floorOf` e `inSight` piden también la altura. Desde el patio y desde abajo se ve el de arriba; sus salas solo se dibujan desde él.
 - **Los tres.** `entities/trio/Trio.ts` es lo que hacen y `Body.ts` el cuerpo, el mismo modelo para uno o para tres cabezas. Van por `school/paths.ts`: puntos unidos si entre ellos no hay pared, cristal ni muebles. Solo se dibuja a quien tiene una línea de vista hasta el jugador. `CONFIG.trio` tiene los números. El instituto les da suelo, luz y oscuridad (`Stage`), y ellos no saben nada más de él. Si `trio.glb` no llega, el instituto está vacío y funciona.
-- `check:play --only=dry,dryresume,upstairs,three,one` lo recorre. `npm run shots -- dry_front` y las demás `dry_*` lo enseñan. Con `?debug`, `await alon.school()` lo trae.
+- **Los armarios.** Cada uno es una `Station` con `within`: el cuerpo del jugador no se dibuja y salir tiene su propio nombre (`leave`). `Trail` da a `Trio` un `Shelter` (ojos, pies y sitio ante la puerta) y no sabe nada de ellos; `Trio.hides` se entera de quién lo ha visto entrar. `hides.ts` son solo datos: los usan el juego y `tools/models/school.ts`, que hace los muebles. Lo leído se guarda en `school:trail`.
+- `check:play --only=dry,dryresume,upstairs,hiding,three,one` lo recorre. `npm run shots -- dry_front` y las demás `dry_*` lo enseñan. Con `?debug`, `await alon.school()` lo trae.
 
 ### Lo de antes, guardado: el pasillo y el instituto como era
 

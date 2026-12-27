@@ -17,6 +17,9 @@ export interface StationOptions {
   pitch?: number;
   /** Vertical field of view, for things that are looked through. */
   zoom?: number;
+  /** What getting out of it is called, if not getting up; and whether they are shut up in it, where nothing can be seen of them. */
+  leave?: StringId;
+  within?: boolean;
   /** False while it cannot be used. */
   free?: () => boolean;
 }

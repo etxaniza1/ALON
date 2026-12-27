@@ -49,6 +49,13 @@ export const LINES = {
   sunThem: { file: 'voice/sun_them.mp3', caption: 'saySunThem' },
   sunWho: { file: 'voice/sun_who.mp3', caption: 'saySunWho' },
   trioZen: { file: 'voice/trio_zen.mp3', caption: 'sayTrioZen', him: true },
+  trailThere: { file: 'voice/trail_there.mp3', caption: 'sayTrailThere', him: true },
+  trailAlways: { file: 'voice/trail_always.mp3', caption: 'sayTrailAlways', him: true },
+  trailShh: { file: 'voice/trail_shh.mp3', caption: 'sayTrailShh', him: true },
+  trailCount: { file: 'voice/trail_count.mp3', caption: 'sayTrailCount', him: true },
+  trailHum: { file: 'voice/trail_hum.mp3', caption: 'sayTrailHum', him: true },
+  trailWho: { file: 'voice/trail_who.mp3', caption: 'sayTrailWho' },
+  trailWarm: { file: 'voice/trail_warm.mp3', caption: 'sayTrailWarm' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;

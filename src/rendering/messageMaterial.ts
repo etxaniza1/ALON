@@ -6,6 +6,18 @@ const W = 1024, H = 256;
 /** Always the same wobble for the same writing. */
 const wobble = (seed: number) => (): number => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };
 
+/** Gone over twice, and not quite closed. */
+const heart = (g: CanvasRenderingContext2D, x: number, y: number, size: number, r: () => number): void => {
+  g.lineWidth = Math.max(3, size * 0.075);
+  for (let i = 0; i < 2; i++) {
+    const a = size / 2, o = (): number => r() * size * 0.07;
+    g.beginPath();
+    g.moveTo(x + o(), y - a * 0.45 + o());
+    g.bezierCurveTo(x - a * 0.5 + o(), y - a * 1.15 + o(), x - a * 1.35 + o(), y - a * 0.3 + o(), x + o(), y + a * 0.95 + o());
+    g.bezierCurveTo(x + a * 1.35 + o(), y - a * 0.35 + o(), x + a * 0.55 + o(), y - a * 1.1 + o(), x + o(), y - a * 0.42 + o());
+    g.stroke();
+  }
+};
 /** Written by hand: every letter a little off. A number is that many strokes, every fifth across the four before. */
 export const createWriting = (what: string | number, seed: number, mirrored = false): CanvasTexture => {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, r = wobble(seed * 7919 + 13);
@@ -22,19 +34,26 @@ export const createWriting = (what: string | number, seed: number, mirrored = fa
       if (i % 5 === 4) { g.moveTo(x - step * 4.6, 168 + r() * 16); g.lineTo(x + step * 0.1, 84 + r() * 16); x += step; } else { g.moveTo(x + r() * 6, 66 + r() * 14); g.lineTo(x + r() * 8, 186 + r() * 14); x += step; }
       g.stroke();
     }
-  } else {
-    let size = 104;
+  } else if (what === '♥') heart(g, W / 2, H / 2, 150, r);
+  else {
+    const lines = what.split('\n'), row = (H - 10) / lines.length;
+    let size = lines.length > 1 ? row * 0.92 : 104;
     g.textBaseline = 'middle';
-    const wide = (): number => { g.font = `${size}px Andika, sans-serif`; return g.measureText(what).width * 1.03; };
-    while (wide() > W - 70) size -= 4;
-    let x = (W - wide()) / 2;
-    for (const ch of what) {
-      g.save();
-      g.translate(x, H / 2 + r() * size * 0.12 + (x / W - 0.5) * -14);
-      g.rotate(r() * 0.12);
-      g.fillText(ch, 0, 0);
-      g.restore();
-      x += g.measureText(ch).width * 1.03 + r() * 3;
+    // No letter for that one: it is drawn.
+    const each = (ch: string): number => (ch === '♥' ? size * 0.72 : g.measureText(ch).width);
+    const wide = (line: string): number => { g.font = `${size}px Andika, sans-serif`; return [...line].reduce((n, ch) => n + each(ch), 0) * 1.03; };
+    while (lines.some((line) => wide(line) > W - 70)) size -= 4;
+    for (const [i, line] of lines.entries()) {
+      let x = (W - wide(line)) / 2;
+      const y = H / 2 + (i - (lines.length - 1) / 2) * row;
+      for (const ch of line) {
+        g.save();
+        g.translate(x, y + r() * size * 0.12 + (x / W - 0.5) * -14);
+        g.rotate(r() * 0.12);
+        if (ch === '♥') heart(g, size * 0.36, 0, size * 0.62, r); else g.fillText(ch, 0, 0);
+        g.restore();
+        x += each(ch) * 1.03 + r() * 3;
+      }
     }
   }
   const t = new CanvasTexture(c);

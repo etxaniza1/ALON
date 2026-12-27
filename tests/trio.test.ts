@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config/gameConfig.ts';
 import { AREAS, PUPILS, STAGE, UP, areaAt, floorOf, isLane } from '../src/world/school/layout.ts';
+import { CAME, HIDE, HIDES, NEST, WENT, from } from '../src/world/school/hides.ts';
 import { PANED, POSTS, SPOTS, open, plainly, route, type Spot } from '../src/world/school/paths.ts';
 
 const far = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -55,5 +56,24 @@ describe('how the three of them are', () => {
   it('one blow never puts anybody down, and all of the heads give up at the last', () => {
     expect(Math.max(T.hurt.hand, T.hurt.chair)).toBeLessThan(1);
     expect(T.hits).toBe(T.each * 3);
+  });
+});
+
+describe('the cupboards somebody has hidden in', () => {
+  it('stand against a wall, in a room, with room to step out and to stand at the door', () => {
+    for (const h of HIDES) {
+      const back = from(h, -0.1), y = h.y;
+      expect(areaAt(back.x, back.z, 0, y), `${h.x} ${h.z}`).toBeNull();
+      for (const out of [HIDE.eye.z, HIDE.out, HIDE.near]) { const p = from(h, out); expect(areaAt(p.x, p.z, 0.1, y), `${h.x} ${h.z} ${out}`).not.toBeNull(); }
+      for (const q of POSTS) if ((q.up ?? false) === h.y > 0) expect(far({ ...q, y: 0 }, { ...from(h, HIDE.out), y: 0 }), `${h.x} ${h.z}`).toBeGreaterThan(q.r);
+    }
+  });
+  it('can be come to by any of them from anywhere, and from none of them is another in reach', () => {
+    for (const h of HIDES) for (const s of SPOTS) expect(route(s, { ...from(h, HIDE.near), y: h.y }).length, `${s.x} ${s.z} to ${h.x} ${h.z}`).toBeGreaterThan(0);
+    for (const a of HIDES) for (const b of HIDES) if (a !== b && a.y === b.y) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(7);
+  });
+  it('and every step of whoever it was is on a floor', () => {
+    for (const p of [...CAME, ...WENT]) { /* Or on a threshold. */ expect([-0.2, 0, 0.2].some((d) => areaAt(p.x, p.z + d, 0, p.y)), `${p.x} ${p.z} ${p.y}`).toBe(true); expect(Math.abs(floorOf(p.x, p.z, p.y + 0.3) - p.y), `${p.x} ${p.z} ${p.y}`).toBeLessThan(0.02); }
+    expect(areaAt(NEST.x, NEST.z, 0.5, NEST.y)).toBe('store');
   });
 });

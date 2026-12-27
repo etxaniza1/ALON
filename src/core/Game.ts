@@ -53,7 +53,7 @@ import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
 import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
-import { SCHOOL_Y, areaAt } from '../world/school/layout.ts';
+import { SCHOOL_Y, UP as STOREY_UP, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
@@ -230,7 +230,7 @@ export class Game {
     this.messages = new Messages({
       physics: p.physics,
       root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
-      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y })[of],
+      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y, storey: CORRIDOR_Y + STOREY_UP })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
@@ -323,6 +323,17 @@ export class Game {
     if (!trio) return;
     trio.onHurt = (how, from) => this.hurt(how, from);
     trio.onSat = trio.onGone = () => this.store();
+    const { trail } = this.school;
+    if (!trail) return;
+    // Dragged out of it.
+    this.school.onDragged = () => this.rise();
+    trail.onRead = (words, index) => {
+      if (translated() && this.settings.subtitles) this.speech.translate(words);
+      if (index === 0) this.speech.say('trailWho', translated() ? 4.4 : 1.6);
+      const f = this.player.feet;
+      this.save.recordEvent({ runId: this.runId, type: `trail:${index}`, time: this.time, zone: 'school', x: f.x, y: f.y, z: f.z, witnessed: true });
+    };
+    trail.onWarm = () => this.speech.say('trailWarm', 0.8);
   }
 
   /** How much it hurts still, and how long ago they went down, if they have. */
@@ -446,7 +457,7 @@ export class Game {
     body.update(dt, {
       player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0, lips: this.speech.own,
       holding: this.tools.inHand(),
-      shown: this.mode !== 'title' && (!station || seat !== null) && (rig.zoom === null || this.mode === 'cinema'),
+      shown: this.mode !== 'title' && !station?.o.within && (!station || seat !== null) && (rig.zoom === null || this.mode === 'cinema'),
     });
   }
 
@@ -1039,7 +1050,7 @@ export class Game {
     const focus = this.mode !== 'play' ? null : this.station && (inUse || !this.interactions.focus) ? null : (this.interactions.focus?.label() ?? null);
     if (this.mode === 'play') {
       this.hud.setFocus(focus);
-      this.touch.setAction(focus ? t(focus) : this.station ? t('stand') : null);
+      this.touch.setAction(focus ? t(focus) : this.station ? t(this.station.o.leave ?? 'stand') : null);
       const primary = input.takePrimary(), wield = input.takeUse(), able = this.station?.o.zoom === undefined;
       if (input.takePower() && able) this.power.press();
       if (input.takeInteract() || (primary && focus)) { if (this.station && !focus) this.rise(); else this.interactions.use(); }

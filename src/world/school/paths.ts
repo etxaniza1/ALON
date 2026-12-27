@@ -1,5 +1,7 @@
 import { AREAS, HILL, PANES, PUPILS, SEATS, STAGE, TABLES, UP, WAYS, areaAt, hill, inSight, isLane, isUp } from './layout.ts';
 
+import { HIDES, NEST, from } from './hides.ts';
+
 /** Which way somebody else goes about the school. A place on it, `y` over the floor below. */
 export interface Spot { x: number; z: number; y: number }
 /** What is walked round. */
@@ -22,6 +24,7 @@ export const POSTS: readonly Post[] = [
   ...PUPILS.map((p) => ({ x: p.x, z: p.z + 0.12, r: 0.5 })), ...TABLES.flatMap((t) => [-0.7, 0, 0.7].map((d) => ({ x: t.x + d, z: t.z, r: 0.5 }))), ...SEATS.map((s) => ({ x: s.x, z: s.z, r: 0.3 })),
   { x: HILL.x, z: HILL.z, r: 0.75 }, { x: -39.4, z: 51.6, r: 0.8 }, { x: -50.9, z: 52.2, r: 0.7 }, { x: -62.4, z: 48.3, r: 0.8 }, { x: -42.6, z: 46.9, r: 0.45 }, { x: -54.6, z: 58.2, r: 0.45 }, { x: -36.1, z: 62.2, r: 0.45 },
   ...Array.from({ length: 9 }, (_, i) => ({ x: -63.4 + (i % 3) * 2.05, z: 49.85 + Math.floor(i / 3) * 1.75, r: 0.6, up: true })), { x: -57.6, z: 49.2, r: 0.85, up: true }, { x: -45.2, z: 42.4, r: 0.95, up: true },
+  ...HIDES.map((h) => ({ ...from(h, 0.4), r: 0.5, up: h.y > 0 })), { x: NEST.x, z: NEST.z, r: 1.5, up: true },
 ];
 /** What stands in the way between two places that are otherwise open to each other. */
 const between = (a: Spot, b: Spot): boolean => {

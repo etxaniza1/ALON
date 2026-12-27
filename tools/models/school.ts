@@ -1,4 +1,5 @@
 import { ABOVE, ALONE, AREAS, COATS, COLD, HILL, LAMPS, LANES, MAIN, OVER, PANES, PUPILS, SEATS, RISERS, SLITS, SPARE, STAGE, STAIRS, STEPS, TABLES, TUBES, UP, VIEWS, WAYS, WAYS_UP, YOURS, hill, stepAt, type Area } from '../../src/world/school/layout.ts';
+import { HIDE, HIDES, NEST, from } from '../../src/world/school/hides.ts';
 import type { BakeLight } from './bake.ts';
 import { coat, paneSheet } from './corridor.ts';
 import type { GlbNode } from './glb.ts';
@@ -6,7 +7,7 @@ import { Lot, set } from './kit.ts';
 import { dummy, machine, thread } from './sewing.ts';
 import { emptyMesh, linear, merge, type Look, type Mesh } from './mesher.ts';
 import * as T from './schoolThings.ts';
-import { brick, pipe, roll, sheetY, shift, wallFace, type Hole } from './solid.ts';
+import { brick, pipe, roll, sheetY, shift, spin, wallFace, type Hole } from './solid.ts';
 
 /** Behind the last doors: a school round a yard, and in the yard a hill. */
 
@@ -165,6 +166,43 @@ const curtain = (wide: number, tall: number, color: string): Mesh => {
   for (let j = 0; j <= 8; j++) for (let i = 0; i <= n; i++) { const u = (i / n - 0.5) * wide, f = u * 21, y = (j / 8) * tall, w = 0.05 * (1.1 - 0.5 * (j / 8)); m.position.push(u, y, w * Math.sin(f) + 0.012 * Math.sin(f * 0.37 + y)); const g = -Math.cos(f) * w * 21, l = Math.hypot(g, 1); m.normal.push(g / l, 0, 1 / l); m.color.push(...col); m.misc.push(0, 0, 0, 0.1); if (i < n && j < 8) { const a = j * (n + 1) + i; m.index.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1); } }
   return m;
 };
+// ---------------------------------------------------------------- where somebody has hidden
+
+const TIN: Look = { color: '#7b958a', gloss: 0.4 }, TIN_IN: Look = { color: '#4b5a54', gloss: 0.12 };
+/** A cupboard that one can stand in, its back at z = 0, without its door. */
+const cupboard = (): Mesh => {
+  const { half: w, deep: d, tall: h, door } = HIDE, t = 0.02;
+  return merge(
+    brick(-w, w, 0, 0.08, 0.01, d - 0.02, TIN, 0.004, 0.3), brick(-w, w, h - t, h, 0, d, TIN, 0.004, 0.3), brick(-w, w, 0.08, h - t, 0, 0.012, TIN_IN, 0, 0.25),
+    ...[-1, 1].flatMap((s) => [brick(s < 0 ? -w : w - t, s < 0 ? -w + t : w, 0.08, h - t, 0.012, d, TIN, 0.003, 0.25), brick(s < 0 ? -w + t : w - t - 0.03, s < 0 ? -w + t + 0.03 : w - t, 0.08, h - t, door - 0.03, door - 0.004, TIN_IN, 0.002, 0.3)]),
+    // A rail, and a hook that has nothing on it.
+    pipe([[-w + t, 1.83, 0.3], [w - t, 1.83, 0.3]], 0.011, { color: '#8a8f90', pattern: 18, gloss: 0.6 }, 8),
+  );
+};
+/** Its door, with what one looks out through. */
+const cupboardDoor = (): Mesh => {
+  const { leaf: w, door: z0, thick, tall, slot: { half, y0, y1, bars } } = HIDE, z1 = z0 + thick, low = 0.09, high = tall - 0.03, pitchOf = (y1 - y0) / bars;
+  return merge(
+    brick(-w, w, low, y0, z0, z1, TIN, 0.003, 0.2), brick(-w, w, y1, high, z0, z1, TIN, 0.003, 0.2), brick(-w, -half, y0, y1, z0, z1, TIN, 0, 0.2), brick(half, w, y0, y1, z0, z1, TIN, 0, 0.2),
+    ...Array.from({ length: bars - 1 }, (_, i) => { const y = y0 + pitchOf * (i + 1); return brick(-half, half, y - 0.0115, y + 0.0115, z0 - 0.004, z1 + 0.004, TIN, 0.003, 0.2); }),
+    brick(w - 0.075, w - 0.045, 0.98, 1.12, z1, z1 + 0.026, { color: '#c4cacd', pattern: 18, gloss: 0.55 }, 0.006),
+  );
+};
+/** What somebody lay down on, and under, thrown back. */
+const quilt = (x0: number, x1: number, z0: number, z1: number, high: number, look: Look, seed: number): Mesh => {
+  const m = emptyMesh(), nx = Math.ceil((x1 - x0) / 0.045), nz = Math.ceil((z1 - z0) / 0.045), col = linear(look.color);
+  const at = (i: number, j: number): number => { const u = i / nx, v = j / nz, rim = Math.min(1, Math.min(u, 1 - u, v, 1 - v) * 9); return 0.004 + high * Math.sqrt(rim) * (0.62 + 0.2 * Math.sin(u * 9 + seed + 2.2 * Math.sin(v * 5)) + 0.13 * Math.sin(v * 17 + u * 6 + seed * 3) + 0.05 * Math.sin(u * 31 - v * 12)); };
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+    const e = 0.5, dx = (at(Math.min(nx, i + e), j) - at(Math.max(0, i - e), j)) / 0.045, dz = (at(i, Math.min(nz, j + e)) - at(i, Math.max(0, j - e))) / 0.045, l = Math.hypot(dx, 1, dz), out = 0.03 * Math.sin(i * 0.9 + j * 0.7 + seed);
+    m.position.push(x0 + ((x1 - x0) * i) / nx + (j === 0 || j === nz ? 0 : out * 0.3), at(i, j), z0 + ((z1 - z0) * j) / nz + (i === 0 || i === nx ? 0 : out * 0.3)); m.normal.push(-dx / l, 1 / l, -dz / l); m.color.push(...col); m.misc.push(0, 0, (look.pattern ?? 0) / 255, look.gloss ?? 0);
+    if (i < nx && j < nz) { const a = j * (nx + 1) + i; m.index.push(a, a + nx + 1, a + nx + 2, a, a + nx + 2, a + 1); }
+  }
+  return m;
+};
+const mug = (): Mesh => merge(spin([[0, 0.004], [0.034, 0.004], [0.037, 0.012], [0.038, 0.088], [0.035, 0.088], [0.034, 0.07], [0, 0.07]], { color: '#dcdad2', gloss: 0.9 }, 22), pipe([[0.036, 0.07, 0], [0.062, 0.064, 0], [0.064, 0.036, 0], [0.036, 0.024, 0]], 0.0055, { color: '#dcdad2', gloss: 0.9 }, 7));
+/** A small lamp that stands on the floor, alight or not. */
+const nightLight = (on: boolean): Mesh => merge(spin([[0, 0], [0.062, 0], [0.062, 0.016], [0.03, 0.028], [0.026, 0.05], [0, 0.05]], { color: '#5d4c3a', gloss: 0.4 }, 20), spin([[0, 0.05], [0.036, 0.052], [0.06, 0.082], [0.063, 0.115], [0.046, 0.155], [0.02, 0.172], [0, 0.174]], on ? { color: '#ffd9a0', lampGlow: 1 } : { color: '#8d8371', gloss: 0.6 }, 22));
+
 // ---------------------------------------------------------------- where it all goes
 
 export interface SchoolParts { statics: GlbNode[]; moving: GlbNode[]; solids: GlbNode[]; lights: BakeLight[] }
@@ -276,6 +314,13 @@ export const buildSchool = (): SchoolParts => {
   for (const [k, a] of [0.4, 2.5, 4.6].entries()) store.add(T.chair, -45.2 + Math.sin(a) * 0.62, 42.4 + Math.cos(a) * 0.62, a + N + (k - 1) * 0.06, UP);
   store.add(T.blackboard, -48.6, M.z1, N, UP).add(T.speaker, -42, M.z1, N, UP + 2.6, false);
   for (const which of ['south', 'west'] as const) stairs.add(flights(which, false), 0, 0, 0, 0, false).solid.push(flights(which, true));
+  // Where somebody has slept, behind the coats that are missing downstairs.
+  const [[lx, lz], [mx, mz]] = NEST.line, across = Math.atan2(lx - mx, lz - mz) - Math.PI / 2;
+  store.add(pipe([[lx, UP + 1.78, lz], [(lx + mx) / 2, UP + 1.72, (lz + mz) / 2], [mx, UP + 1.78, mz]], 0.006, { color: '#d8d0ba' }, 6), 0, 0, 0, 0, false);
+  NEST.coats.forEach((k, i) => store.add(coat, lx + (mx - lx) * k, lz + (mz - lz) * k, across + Math.PI + 0.12 * Math.sin(i * 2.9), UP + 0.42, false));
+  store.add(quilt(-41.75, -39.75, 43.72, 44.92, 0.075, { color: '#f2e8d2', pattern: 17 }, 1), 0, 0, 0, UP, false).add(quilt(-41.7, -40.72, 43.62, 44.98, 0.2, { color: '#d8694e', pattern: 17 }, 4), 0, 0, 0, UP + 0.03, false)
+    .add(T.satchel('olive'), -39.98, 44.3, -Math.PI / 2, UP + 0.06, false).add(T.shoes('grey'), -41.95, 43.72, 2.2, UP, false).add(mug(), -40.42, 43.36, 0.7, UP, false).add(T.paper(0.2), -40.9, 43.4, 0.4, UP, false).add(T.paper(-0.4), -40.62, 43.58, 2.4, UP + 0.002, false);
+  for (const h of HIDES) (h.y ? above : gallery).add(cupboard(), h.x, h.z, h.yaw, h.y);
   // A rail along the outer wall of each flight.
   for (const [id, x0, z0, x1, z1] of [['south', LANES.south_first.x1 - 0.07, STAIRS.south.foot, LANES.south_first.x1 - 0.07, STAIRS.south.turn], ['south', LANES.south_last.x0 + 0.07, STAIRS.south.turn, LANES.south_last.x0 + 0.07, STAIRS.south.foot], ['west', STAIRS.west.foot, LANES.west_first.z1 - 0.07, STAIRS.west.turn, LANES.west_first.z1 - 0.07], ['west', STAIRS.west.turn, LANES.west_last.z0 + 0.07, STAIRS.west.foot, LANES.west_last.z0 + 0.07]] as const) { const last = (id === 'south' ? z1 === STAIRS.south.foot : x1 === STAIRS.west.foot), y = last ? UP / 2 : 0; stairs.add(pipe([[x0, y + 0.9, z0], [(x0 + x1) / 2, y + 0.9 + UP / 4, (z0 + z1) / 2], [x1, y + 0.9 + UP / 2, z1]], 0.022, { color: '#6b4a2e', gloss: 0.35 }, 8), 0, 0, 0, 0, false); }
   // One thread, from where they were made to where they are wanted.
@@ -314,6 +359,8 @@ export const buildSchool = (): SchoolParts => {
   return {
     statics, lights: LIGHTS,
     moving: [{ name: 'seats_turned', mesh: merge(...away.seen), error: FAIR }, ...coats, { name: 'grass', mesh: grass }, { name: 'flowers', mesh: flowers }, { name: 'crept', mesh: crept }, { name: 'glass', mesh: glass },
+      ...HIDES.map((h, i): GlbNode => { const p = from(h, HIDE.door + HIDE.thick / 2, -HIDE.leaf); return { name: `hide_${i}${h.y ? '_above' : ''}`, mesh: set(cupboardDoor(), h.x, h.z, h.yaw, h.y), pivot: [p.x, h.y, p.z] }; }),
+      ...[true, false].map((on): GlbNode => ({ name: `lamp_${on ? 'on' : 'off'}_store`, mesh: set(nightLight(on), NEST.lamp.x, NEST.lamp.z, 0, UP) })),
       { name: 'main_left', mesh: way(doors.left), pivot: [F.x0 - 0.1, 0, MAIN.z + 0.905] }, { name: 'main_right', mesh: way(doors.right), pivot: [F.x0 - 0.1, 0, MAIN.z - 0.905] }, { name: 'main_chain', mesh: way(doors.chain) }, { name: 'strewn', mesh: merge(...strewn.seen), error: FAIR }],
     solids: [{ name: 'shell', mesh: merge(...names.map((n) => coarse[n])) }, { name: 'ground', mesh: ground(0.4) }, { name: 'set', mesh: merge(glass, ...all.flatMap((l) => l.solid)) }, { name: 'seats', mesh: merge(...facing.solid) }, { name: 'main', mesh: way(brick(-0.91, 0.91, 0, 2.16, -0.06, 0.06, frost, 0, 9)) }, { name: 'strewn', mesh: merge(...strewn.solid) }],
   };

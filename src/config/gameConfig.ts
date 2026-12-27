@@ -156,6 +156,21 @@ export const CONFIG = {
     hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
   },
   /** The three in the school. Metres and seconds. */
+  hiding: {
+    /** Seconds until the door is shut behind them, and until they have read what is on it. */
+    shuts: 0.55,
+    reads: 1.5,
+    /** How long somebody has to have been in there before one of them comes to the door, and before the next one does. */
+    before: [3.6, 6.4] as const,
+    again: [15, 26] as const,
+    /** How long it stands there. */
+    peeps: 4.6,
+    /** From how far off the singing is heard, how loud it is, how long between once and again, and how long it is quiet after somebody has come up. */
+    heard: 19,
+    hums: 0.75,
+    pause: 14,
+    quiet: 60,
+  },
   trio: {
     /** Of their model. In a corridor three metres high they still have to stoop. */
     size: 0.82,

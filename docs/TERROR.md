@@ -218,6 +218,19 @@ Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/T
 - Si el jugador se va del salón, vuelven a ser tres, y conserva las cabezas que ha perdido. Si lo derriban, despierta en el vestíbulo sin perder nada.
 - Con «Evitar momentos visuales intensos» se acercan menos, no se hace la oscuridad del todo, no aparece nadie pegado al jugador ni a su espalda.
 
+### Alguien pasó por aquí
+
+Elegido por el autor (2026-12-27): antes que el jugador hubo alguien más, que se escondió de los tres. **Nunca se le ve ni se dice quién es**, y tampoco lo sabe el protagonista. Está en `school/Trail.ts`, con los sitios en `hides.ts` y los números en `CONFIG.hiding`.
+
+- Hay cinco armarios con un ♥ de tiza, y huellas descalzas que van hacia ellos y no vuelven. En ellos se puede entrar («Esconderse»). Por dentro hay algo escrito, distinto en cada uno.
+- **Dentro nadie ve, oye ni huele al jugador.** Al rato viene uno de los tres, se agacha y mira por las rendijas; después se va. No pasa nada si uno se queda. Si se sale con él delante, sí.
+- Si el que ve lo está persiguiendo y ve en qué armario se mete, abre y lo saca. Un armario no sirve para huir de él en el último momento.
+- El que habla repite también frases de quien se escondía.
+- Arriba, en el almacén de sillas, tras cuatro impermeables, está donde dormía: una manta, una lámpara encendida, unos zapatos. A veces se oye a alguien tararear desde allí, y se calla en cuanto el jugador se acerca. Nunca hay nadie.
+- Cuando ya no quedan los tres, la lámpara está apagada, hay una frase más en la pared y unas huellas salen por la puerta principal. La manta sigue caliente.
+- Quien no encuentre nada de esto puede acabar el instituto igual.
+- Con «Evitar momentos visuales intensos» los que se asoman se quedan más lejos y el que saca al jugador va más despacio.
+
 ### Lo que cambia solo
 
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
