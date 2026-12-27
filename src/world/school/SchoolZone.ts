@@ -10,12 +10,15 @@ import type { EventBus } from '../../core/EventBus.ts';
 import { clamp01, smoothstep } from '../../core/math.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import { seat, type Station } from '../../interactions/Station.ts';
+import type { Rng } from '../../core/rng.ts';
+import { Trio, type TrioServices } from '../../entities/trio/Trio.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { ash, put, seen, veil } from '../../rendering/forestMaterial.ts';
 import { SchoolLighting, createCorridorMaterial } from '../../rendering/corridorMaterial.ts';
 import { createPaneMaterial } from '../../rendering/paneMaterial.ts';
 import { END } from '../corridor/layout.ts';
 import { Door } from '../hills/Door.ts';
+import type { Observer } from '../../entities/Entity.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
 import { inPass, underneath } from '../passage.ts';
@@ -24,12 +27,14 @@ import { EXIT, HUB, REACH, SPAN, clearBetween, foldX, foldZ, fromRoad, fromSchoo
 import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, WAYS, STOREY, areaAt, floorOf, hill, inSight, into, isLane, isUp, placeOf, round, type AreaId, type RoomId } from './layout.ts';
 import { OUTDOOR_LOOKS, Outdoors } from './Outdoors.ts';
 
-export interface SchoolServices { scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
+export interface SchoolServices extends TrioServices { rng: Rng; scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; quality: QualityProfile }
 
 /** The one chair on the stage. */
 export const ON_STAGE = 'stage';
 /** Seconds of sitting up there before they begin. */
 const PATIENCE = 3.2;
+/** And of that, before anybody else hears it. */
+const CLAPS = 2.4;
 /** How much of a lap there has to be before there can be one coat fewer. */
 const LAP = 0.5;
 
@@ -51,6 +56,8 @@ export class SchoolZone implements Zone {
   /** Which of the two it is. */
   dry = false;
   outdoors: Outdoors | null = null;
+  /** Who is in the one that is dry, if they could be fetched. */
+  trio: Trio | null = null;
   /** The two leaves of the way in, once there is no chain on them. */
   private leaves: { left: Door; right: Door } | null = null;
   private readonly aged: Mesh[] = [];
@@ -109,12 +116,29 @@ export class SchoolZone implements Zone {
         this.root.updateMatrixWorld(true);
       }
     }
+    // Without them there is still a school, and nobody in it.
+    if (dry && !this.trio) try { await assets.fetch('trio'); this.gather(); } catch (e) { console.info('Nobody is in the school:', e); }
     await this.onBuilt();
     return (this.ready = true);
   }
 
+  private gather(): void {
+    const { assets, events, audio } = this.s, { hears } = CONFIG.trio, near = new Vector3();
+    const trio = (this.trio = new Trio(assets, this.s, {
+      floor: (x, z, y) => this.floorAt(x, z, y),
+      light: (p, out) => { this.lightAt(p, out); },
+      dim: (k) => { this.light.hall.value = k; },
+      hush: () => this.hush(),
+      ring: () => { for (const [k, rate] of [[0, 1], [0.9, 0.84], [1.8, 1.12], [2.7, 0.75]] as const) audio.play('chime', { bus: 'indoor', group: 'effects', position: { x: -45, y: SCHOOL_Y + 5, z: 55.8 }, volume: 0.9, near: 14, rate, delay: k, echo: 0.7 }); },
+    }));
+    const here = (): boolean => this.trio !== null && this.root.parent !== null;
+    // One of them hears whatever they do.
+    events.on('player:step', ({ running, crouching, x, y, z }) => { near.set(x, y, z); if (here()) trio.noise(x, y, z, running ? hears.run : crouching ? hears.crouch : hears.walk); });
+    events.on('player:land', () => { if (here()) trio.noise(near.x, near.y, near.z, hears.land); });
+  }
+
   /** All that is drawn of it, whether it is there now or not. */
-  get parts(): Group[] { return this.outdoors ? [this.root, this.outdoors.building, this.outdoors.land] : [this.root]; }
+  get parts(): Group[] { return this.outdoors ? [this.root, this.outdoors.building, this.outdoors.land, ...(this.trio ? [this.trio.root] : [])] : [this.root]; }
 
   private build(): void {
     const { assets, events, interactions } = this.s, at = new Vector3(0, SCHOOL_Y, 0), material = createCorridorMaterial(this.light, at, 'school');
@@ -159,6 +183,7 @@ export class SchoolZone implements Zone {
 
   enter(): void {
     this.s.scene.add(this.root);
+    if (this.trio) this.s.scene.add(this.trio.root);
     if (this.dry) { seen.value = REACH; veil.value = 1; ash.value.set(1e4, 1e4); this.outdoors?.stale(); this.bell = Math.max(this.bell, 6); }
     const add = (id: 'hum' | 'birds' | 'wind', x: number, y: number, z: number, volume: number, rate: number, near: number): void => { this.voices.push(this.s.audio.play(id, { bus: 'indoor', group: 'ambience', loop: true, position: { x, y: SCHOOL_Y + y, z }, volume, near, rate })); };
     if (this.dry) add('hum', ALONE.x, 4.1, ALONE.z, 0.16, 1.5, 1.4);
@@ -168,6 +193,8 @@ export class SchoolZone implements Zone {
   }
   exit(): void {
     this.root.removeFromParent();
+    this.trio?.hide();
+    this.trio?.root.removeFromParent();
     this.outdoors?.building.removeFromParent();
     this.outdoors?.land.removeFromParent();
     veil.value = 1;
@@ -185,8 +212,10 @@ export class SchoolZone implements Zone {
   /** Can nothing of what is there be seen from here? */
   private unseen(sight: HorrorSight, x: number, y: number, z: number): boolean { return !sight.facing(this.probe.set(x, SCHOOL_Y + y, z)) || !inSight(sight.eye.x, sight.eye.z, x, z, sight.eye.y - SCHOOL_Y, y); }
 
-  attend(dt: number, player: Vector3, station: string | null, sight: HorrorSight): void {
+  attend(dt: number, player: Vector3, station: string | null, sight: HorrorSight & Observer): void {
     if (this.dry) this.ring(dt, player);
+    const { trio } = this;
+    trio?.update(dt, player, sight);
     // Round and round the gallery, there are always fewer.
     const now = player.y - SCHOOL_Y > STOREY ? null : round(player.x, player.z);
     if (now !== null) {
@@ -199,10 +228,12 @@ export class SchoolZone implements Zone {
     }
     // Whoever has been in the hall and comes back finds that they are not looking at the stage any more.
     const place = this.in(player);
-    if (this.clapped && !this.turned && place && placeOf(place) === 'gallery' && SEATS.every((c) => this.unseen(sight, c.x, 0.7, c.z))) this.turn(true);
+    if (this.clapped && !this.turned && (!trio || trio.over) && place && placeOf(place) === 'gallery' && SEATS.every((c) => this.unseen(sight, c.x, 0.7, c.z))) this.turn(true);
     if (station !== ON_STAGE) { if (this.seated) this.hush(); return; }
-    if (this.turned) return;
+    // They clap for whoever sits there until somebody comes, and then nobody does.
+    if (this.turned || (trio && !trio.over && trio.mode !== 'apart' && trio.mode !== 'gather')) return;
     this.seated += dt;
+    if (this.seated > PATIENCE + CLAPS && trio?.willing) trio.call(sight);
     if (this.seated > PATIENCE && !this.applause) {
       this.clapped = true;
       this.applause = this.s.audio.play('applause', { bus: 'indoor', group: 'effects', loop: true, position: { x: -28.4, y: SCHOOL_Y + 1, z: 55.8 }, volume: 0.85, near: 6, echo: 0.8 });
@@ -224,7 +255,7 @@ export class SchoolZone implements Zone {
     if (this.crept && this.spreading !== t.flowers > 1 && (!sight || areaAt(sight.eye.x, sight.eye.z) !== 'north' && !inSight(sight.eye.x, sight.eye.z, -45, 64))) this.crept.visible = this.spreading = t.flowers > 1;
   }
 
-  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': [...this.taken].reduce((n, i) => n + 2 ** i, 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); if (this.dry) Object.assign(into, { 'school:left': this.leaves?.left.state ?? 0, 'school:right': this.leaves?.right.state ?? 0, 'school:entered': this.entered ? 1 : 0 }); }
+  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': [...this.taken].reduce((n, i) => n + 2 ** i, 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); if (this.dry) Object.assign(into, { 'school:left': this.leaves?.left.state ?? 0, 'school:right': this.leaves?.right.state ?? 0, 'school:entered': this.entered ? 1 : 0 }); this.trio?.save(into); }
   restore(from: Readonly<Record<string, number>>): void {
     this.reset();
     const gone = from['school:gone'] ?? 0;
@@ -234,9 +265,11 @@ export class SchoolZone implements Zone {
     this.leaves?.left.set(from['school:left'] ?? 0);
     this.leaves?.right.set(from['school:right'] ?? 0);
     this.entered = from['school:entered'] === 1;
+    this.trio?.restore(from);
   }
   reset(): void {
     this.hush();
+    this.trio?.reset();
     this.gone = this.lapped = 0;
     this.last = null;
     this.clapped = this.entered = false;
@@ -316,7 +349,7 @@ export class SchoolZone implements Zone {
     const id = this.in(p, 0.3), white = (k: number): Color => out.setRGB(k, k * 0.985, k * 0.95);
     if (id === null) return white(1.04 - 0.72 * this.cover(p));
     if (id === 'yard') return white(1);
-    if (id === 'hall') { const k = 0.9 * Math.max(0, 1 - Math.hypot(p.x - ALONE.x, p.z - ALONE.z) / 2.2); return out.setRGB(0.3 + k * 1.08, 0.3 + k * 0.95, 0.28 + k * 0.75); }
+    if (id === 'hall') { const k = 0.9 * Math.max(0, 1 - Math.hypot(p.x - ALONE.x, p.z - ALONE.z) / 2.2); return out.setRGB(0.3 + k * 1.08, 0.3 + k * 0.95, 0.28 + k * 0.75).multiplyScalar(this.light.hall.value); }
     return white(id === 'class' || id === 'sewing' ? 0.4 + 0.5 * clamp01((-60 - p.x) / 5) : isLane(id) ? 0.34 : id === 'store' ? 0.36 : id === 'foyer' ? 0.45 + 0.4 * clamp01((-46 - p.x) / 4) : 0.5);
   }
   /** Under the bank, the same again with every stretch of plain. */

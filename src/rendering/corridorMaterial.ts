@@ -30,6 +30,8 @@ export class SchoolLighting extends CorridorLighting {
   /** How long nobody has been there: 0 not at all, 1 for years. And whether it is looked at from inside. */
   readonly dry = { value: 0 };
   readonly within = { value: 1 };
+  /** How much is left of the light in the hall. */
+  readonly hall = { value: 1 };
   /** Nothing is lit but by the day, and that is white; and one lamp, over the stage. */
   age(dry: boolean): void {
     this.dry.value = dry ? 1 : 0;
@@ -42,7 +44,7 @@ const { yard: Y } = AREAS;
 const { class: ROOM_, foyer: IN, hall: HALL, south: SO, north: NO } = AREAS;
 /** What years without anybody do to a place: the colour goes, the paint comes off, and the plain gets in. */
 const YEARS = /* glsl */ `${WORN}
-  uniform float uDry, uWithin;
+  uniform float uDry, uWithin, uHall;
   float shed(vec2 q) { return cloudy(q * 0.9 + 13.0); }
   // Dead leaves, one by one, thicker where \`much\` is more.
   vec4 fallen(vec2 q, float much) {
@@ -175,7 +177,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     name: place,
     ...(school ? { defines: { SCHOOL: '' } } : lab ? { defines: { LAB: '' } } : {}),
     uniforms: {
-      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within, uWorn: worn }),
+      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within, uHall: light.hall, uWorn: worn }),
     },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
@@ -337,7 +339,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
           if (kind == 3) discard;
           albedo = years(albedo, p, n, kind, gloss);
           // Of all the lamps, one.
-          on = step(${f(HALL.x0)}, p.x);
+          on = step(${f(HALL.x0)}, p.x) * uHall;
         }
         #endif
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
@@ -346,7 +348,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         #endif
         #ifdef SCHOOL
         // An even grey day: nothing burns out by the windows, and it gets to every corner.
-        if (uDry > 0.5) { light += 0.045; light /= 1.0 + 0.45 * max(0.0, dot(light, vec3(0.3, 0.6, 0.1)) - 0.7); }
+        if (uDry > 0.5) { light += 0.045; light /= 1.0 + 0.45 * max(0.0, dot(light, vec3(0.3, 0.6, 0.1)) - 0.7); light *= mix(1.0, max(uHall, 0.3 * smoothstep(${f(HALL.x0 + 5)}, ${f(HALL.x0)}, p.x)), step(${f(HALL.x0 - 0.05)}, p.x)); }
         #endif
         light += torchLight(vWorld, n);
         vec3 color = albedo * light;

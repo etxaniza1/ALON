@@ -159,6 +159,31 @@ export const CONFIG = {
   trio: {
     /** Of their model. In a corridor three metres high they still have to stoop. */
     size: 0.82,
+    /** How long somebody has to have been in the school before there is anybody in it, and again once they have been put down or have come back. */
+    grace: 38,
+    again: 22,
+    /** How fast they go: one looking round, one feeling its way, that one when it has heard something, and running. Whoever runs from them gets away. */
+    pace: { walk: 0.95, grope: 0.62, seek: 1.45, rush: 3.7, run: 4.35 },
+    /** The one that sees: how far, how far to each side in radians, from how near all round, and how long until it has lost them. */
+    sees: { far: 17, side: 0.95, near: 1.6, lose: 2.8, /** How long it points at them before it runs. */ points: 1.7 },
+    /** The one that hears: from how far each thing. On another floor half as far. */
+    hears: { crouch: 0.9, walk: 4.6, run: 11, land: 11, door: 13, voice: 22, /** How near it is before it knows that somebody is breathing there. */ breath: 1.45 },
+    /** With its ear to them, how near it stands and for how long. */
+    sniff: { near: 1.12, lasts: 3.4 },
+    /** The one that talks: how long they stay somewhere before it begins, how often it says something, and how near one gets before it looks round. */
+    talks: { after: 19, every: [4.2, 7.5] as const, near: 3 },
+    /** How near for a blow, when each lands, how far it reaches, and what each does. */
+    reach: 1.45,
+    blow: { swipe: 0.74, grab: 0.62, far: 2.05 },
+    hurt: { hand: 0.52, chair: 0.36 },
+    /** Together: how many times it has to get back what it throws, and after how many of those one of the heads gives up. */
+    hits: 6,
+    each: 2,
+    /** When it has a chair in its hand and when it lets go, how fast that goes in each part, and how long it waits. */
+    throw: { takes: 0.66, at: 1.7, under: 0.3, speed: [10.5, 12, 13], wait: [[1.1, 2], [0.9, 1.6], [0.35, 0.9]] as const },
+    /** How long it is dark while they do it, and how long they stay one with nobody there. */
+    sewn: 4.2,
+    parts: 14,
   },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {

@@ -11,7 +11,7 @@ export const loudspeaker: HorrorEvent = {
   limit: 2,
   cooldown: 140,
   rarity: 'uncommon',
-  weight: (c) => { const id = areaAt(c.player.x, c.player.z, 0, c.player.y - SCHOOL_Y); return id && id in SPEAKERS && c.time > 60 ? 2 : 0; },
+  weight: (c) => { if (c.school.trio?.busy) return 0; const id = areaAt(c.player.x, c.player.z, 0, c.player.y - SCHOOL_Y); return id && id in SPEAKERS && c.time > 60 ? 2 : 0; },
   begin: (c) => {
     const id = areaAt(c.player.x, c.player.z, 0, c.player.y - SCHOOL_Y);
     if (!id || !(id in SPEAKERS)) return null;

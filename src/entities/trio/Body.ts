@@ -47,6 +47,8 @@ export class Body {
   /** How far open its mouth is, and how much its neck shakes. */
   mouth = 0;
   shake = 0;
+  /** How far down its neck brings its face, to somebody shorter: 0 .. 1. */
+  stoop = 0;
   /** Which of the heads has given up. */
   readonly spent: Record<Head, boolean> = { ve: false, oye: false, habla: false };
   readonly kinds: readonly Head[];
@@ -63,7 +65,7 @@ export class Body {
   private readonly eyes: { bone: Bone; rest: Quaternion }[] = [];
   /** How its head and jaw are held by what it is doing. */
   private readonly own = { head: new Quaternion(), jaw: new Quaternion() };
-  private readonly turn = { yaw: 0, pitch: 0 };
+  private readonly turn = { yaw: 0, pitch: 0, stoop: 0 };
   private ajar = 0;
   private clock = 0;
   private readonly q = new Quaternion();
@@ -158,15 +160,15 @@ export class Body {
       if (Math.abs(yaw) > this.reach + 0.9) yaw = pitch = 0;
       yaw = Math.max(-this.reach, Math.min(this.reach, yaw)); pitch = Math.max(-0.5, Math.min(0.75, pitch));
     }
-    turn.yaw = damp(turn.yaw, yaw, this.quick, dt); turn.pitch = damp(turn.pitch, pitch, this.quick, dt);
-    if (Math.abs(turn.yaw) + Math.abs(turn.pitch) > 0.002 || this.shake > 0) {
+    turn.yaw = damp(turn.yaw, yaw, this.quick, dt); turn.stoop = damp(turn.stoop, this.stoop, 2.2, dt); turn.pitch = damp(turn.pitch, pitch, this.quick, dt);
+    if (Math.abs(turn.yaw) + Math.abs(turn.pitch) + turn.stoop > 0.002 || this.shake > 0) {
       const bones = [...this.necks.map((n) => n.bone), head], s = this.shake, c = this.clock;
       group.updateMatrixWorld(true);
       for (const [i, b] of bones.entries()) {
         const k = i === 3 ? 0.4 : 0.2;
         b.parent!.getWorldQuaternion(p);
         // About what is up and about what is across it, whichever way it is bent.
-        q.setFromEuler(e.set(turn.pitch * k + s * 0.09 * Math.sin(c * 31 + i), 0, s * 0.12 * Math.sin(c * 37 + i * 2)));
+        q.setFromEuler(e.set(turn.pitch * k + turn.stoop * (i === 3 ? -1.25 : 0.5) + s * 0.09 * Math.sin(c * 31 + i), 0, s * 0.12 * Math.sin(c * 37 + i * 2)));
         const world = this.yaw; q.premultiply(Y.setFromAxisAngle(UP, world + turn.yaw * k)).multiply(Y.setFromAxisAngle(UP, -world));
         b.quaternion.premultiply(p).premultiply(q).premultiply(p.invert());
         b.updateWorldMatrix(false, false);

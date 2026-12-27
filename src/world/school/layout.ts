@@ -144,14 +144,14 @@ const glassUp = (x: number, z: number): boolean => { const { yard } = AREAS; ret
 /** The gallery is one room with four sides. */
 export const placeOf = (id: AreaId): string => (id === 'south' || id === 'north' || id === 'west' || id === 'east' ? 'gallery' : id === 'long' || id === 'side' ? 'above' : isLane(id) ? 'stairs' : id);
 
-/** Nothing but air, or glass, between two points? `ay` and `by`: how high they are, over the floor below. */
-export const inSight = (ax: number, az: number, bx: number, bz: number, ay = 0, by = 0): boolean => {
+/** Nothing but air, or glass, between two points? `ay` and `by`: how high they are, over the floor below; not `glazed`, for whoever wants to walk it. */
+export const inSight = (ax: number, az: number, bx: number, bz: number, ay = 0, by = 0, glazed = true): boolean => {
   const n = Math.max(1, Math.ceil(Math.max(Math.hypot(bx - ax, bz - az) / 0.12, Math.abs(by - ay) / 0.3)));
   for (let i = 0; i <= n; i++) {
     const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
     const y = ay + ((by - ay) * i) / n, up = y > STOREY, id = areaAt(x, z, 0, y);
     // Between the floors there is something, but on the stairs, over the yard and in the hall.
-    if (id ? y > 3.3 && y < UP && !isLane(id) && id !== 'yard' && id !== 'hall' : !(up ? HIGH : BELOW).some((w) => inWay(w, x, z)) && !TURNS.some((w) => inWay(w, x, z)) && !(up ? glassUp(x, z) : glass(x, z))) return false;
+    if (id ? y > 3.3 && y < UP && !isLane(id) && id !== 'yard' && id !== 'hall' : !(up ? HIGH : BELOW).some((w) => inWay(w, x, z)) && !TURNS.some((w) => inWay(w, x, z)) && !(glazed && (up ? glassUp(x, z) : glass(x, z)))) return false;
   }
   return true;
 };

@@ -3,7 +3,7 @@ import type { StringId } from './strings.ts';
 /**
  * What the player's own character says aloud, always in English, and its caption. Only questions and
  * what anybody would see: nothing here knows more than the player does. The lines with `him` are said
- * by somebody else: the one in the bathroom, or the one in the wood, which says what it has seen and never
+ * by somebody else: the one in the bathroom, the one in the school that only has other people's words, or the one in the wood, which says what it has seen and never
  * who. `near`: from how far off it is heard as if it were beside them.
  */
 export interface Line { file: string; caption: StringId; him?: true; near?: number }
@@ -48,6 +48,8 @@ export const LINES = {
   sunWhat: { file: 'voice/sun_what.mp3', caption: 'saySunWhat' },
   sunThem: { file: 'voice/sun_them.mp3', caption: 'saySunThem' },
   sunWho: { file: 'voice/sun_who.mp3', caption: 'saySunWho' },
+  trioZen: { file: 'voice/trio_zen.mp3', caption: 'sayTrioZen', him: true },
+  trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
 
