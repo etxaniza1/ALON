@@ -22,6 +22,8 @@ const hold = async (page: Page, keys: string[], seconds: number): Promise<void> 
 };
 /** On foot through some points, in the laboratory and the wood: how high the highest step was, and where it stopped if it did. */
 const WALK = `window.path = (points) => { let jump = 0, ly = f.y, stuck = null; g.input.moveY = 1; for (const [x, z] of points) { let i = 0; for (; i < 600; i++) { const dx = x - f.x, dz = z - f.z; if (Math.hypot(dx, dz) < 0.2) break; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 60); jump = Math.max(jump, Math.abs(f.y - ly)); ly = f.y; } if (i === 600) { stuck = [x, z, f.x, f.z]; break; } } g.input.reset(); alon.run(0.2); return { zone: g.world.current.id, place: g.world.placeAt(f), x: f.x, y: f.y, z: f.z, jump, stuck }; };`;
+/** So many of what was sewn on them, as if it had always been so. */
+const HAVING = 'window.having = (n = 3) => { g.school.thread.pieces = n; g.school.thread.settle(n); g.school.trio.wanted(n, true); };';
 
 /** Unless `lively`, nothing happens on its own: the check decides. They have already met him, and only the scene about that says otherwise. */
 const start = (page: Page, lively = false): Promise<void> => run(page, `g.save.openingSeen = false; g.begin(); alon.run(0.2); g.opening?.skip(); alon.run(0.3); g.director.stop(g.context); g.director.quietUntil = ${lively ? 100 : 1e9}; g.given = g.jester.met = true;`);
@@ -329,7 +331,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   async dry(page) {
     await start(page);
     await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
-    const shut = await run<Record<string, unknown>>(page, `await g.lab.onward(); alon.at('forest', -58, -104.5, -Math.PI / 2); alon.run(1); const P = g.forest.places, was = P.way; ${WALK} const r = path([[-52, -104.5], [-46, -104.5]]); return { was, asked: performance.getEntriesByType('resource').filter((e) => /school/.test(e.name)).length, x: r.x, stuck: r.stuck !== null }`);
+    const shut = await run<Record<string, unknown>>(page, `await g.lab.onward(); g.learn(true); alon.at('forest', -58, -104.5, -Math.PI / 2); alon.run(1); const P = g.forest.places, was = P.way; ${WALK} const r = path([[-52, -104.5], [-46, -104.5]]); return { was, asked: performance.getEntriesByType('resource').filter((e) => /school/.test(e.name)).length, x: r.x, stuck: r.stuck !== null }`);
     check('while there is somebody in the wood there are bars across the way under the bank', shut.was === false && shut.stuck === true && (shut.x as number) < -48.5 && shut.asked === 0, shut);
     const open = await run<Record<string, unknown>>(page, `const heard = [], play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id); return play(id, o); }; window.through = (yaw, to) => { g.rig.face(yaw, 0); g.input.moveY = 1; let t = 0; for (; t < 3 && g.world.current.id !== to; t += 1 / 60) alon.run(1 / 60); g.input.reset(); return t; }; const S = g.forest.stalker; g.forest.restore({ 'forest:over': 1 }); alon.at('forest', -56, -104.5, -Math.PI / 2); alon.run(0.5); for (let i = 0; i < 400 && !g.school.ready; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 50)); alon.run(3); const looked = g.forest.places.way; g.rig.face(Math.PI / 2, 0); alon.run(1); const after = g.forest.places.way; alon.at('forest', -20, 60, 0); alon.run(12); g.audio.play = play; return { over: S.over, ready: g.school.ready, dry: g.school.dry, looked, after, bell: heard.filter((h) => h === 'chime').length }`);
     check('afterwards they are open, though nobody sees it, and a bell is heard from there', open.over === true && open.ready === true && open.dry === true && open.looked === false && open.after === true && open.bell === 1, open);
@@ -369,7 +371,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   /** What there is of whoever hid there before: where they got in, what they wrote, and where they slept. */
   async hiding(page) {
     await start(page);
-    await run(page, `await alon.school(); ${WALK} window.T = g.school.trio; window.R = g.school.trail; window.anew = () => { g.input.moveY = 1; alon.run(0.1); g.input.reset(); T.reset(); T.met = true; T.wait = 1e9; g.life.fill(); alon.run(0.6); };
+    await run(page, `await alon.school(); ${WALK} window.T = g.school.trio; ${HAVING} window.R = g.school.trail; window.anew = () => { g.input.moveY = 1; alon.run(0.1); g.input.reset(); T.reset(); having(); T.met = true; T.wait = 1e9; g.life.fill(); alon.run(0.6); };
       window.into = (i) => { const h = R.shelters[i], y = h.door.y; alon.at('school', h.door.x, h.door.z, h.yaw, -0.1, y); alon.run(0.6); g.interactions.focus?.use?.(); const word = g.interactions.focus?.label ?? null; g.school.station('hide:' + i).use(); return word; };
       window.lone = (k) => { for (const q of ['ve', 'oye', 'habla']) { T.leave(T.ones[q]); T.ones[q].calm = q === k ? 0 : 1e9; } };`);
     const all = await run<Record<string, unknown>>(page, `const out = []; for (let i = 0; i < R.shelters.length; i++) { anew(); into(i); alon.run(2.6); const e = g.renderer.camera.position, h = R.shelters[i]; out.push([g.station?.o.id, e.distanceTo(h.eye) < 0.06, g.zen?.group?.visible ?? false].join()); g.input.moveY = 1; alon.run(0.2); g.input.reset(); alon.run(0.6); out.push(g.station === null && g.world.placeAt(f)?.startsWith('school:') && Math.hypot(f.x - h.door.x, f.z - h.door.z) < 1.2); } const c = {}; g.school.save(c); return { out, read: c['school:trail'] }`);
@@ -385,14 +387,43 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const kept = await run<Record<string, unknown>>(page, `g.school.reset(); anew(); into(1); alon.run(2.5); g.save.saveCheckpoint(g.save.resumable); await new Promise((r) => setTimeout(r, 200)); await g.resume(); alon.run(0.5); return { mode: g.mode, place: g.world.placeAt(f), station: g.station?.o.id ?? null, free: (() => { const x = f.x, z = f.z; g.input.moveY = 1; alon.run(1.2); g.input.reset(); g.rig.face(g.rig.yaw + 1.6, 0); g.input.moveY = 1; alon.run(1.2); g.input.reset(); return Math.hypot(f.x - x, f.z - z); })() }`);
     check('whoever leaves the game in there comes back to the school, and can walk', String(kept.place).startsWith('school:') && (kept.free as number) > 0.5, kept);
   },
+  /** Nobody stays where they have sat down, or hidden: from every place there is one can walk away. */
+  async leaving(page) {
+    await start(page);
+    await run(page, `window.probe = (ids) => { const stuck = []; for (const id of ids) { const st = g.world.current.station(id); let best = 0; for (let k = 0; k < 8 && best < 1; k++) { g.input.reset(); g.rise(false); st.use(); alon.run(0.6, 1 / 30); g.rig.face(k * Math.PI / 4, 0); g.input.moveY = 1; alon.run(0.1); g.input.reset(); alon.run(0.3, 1 / 30); const x = f.x, z = f.z; g.rig.face(k * Math.PI / 4, 0); g.input.moveY = 1; alon.run(1.2, 1 / 30); g.input.reset(); best = Math.max(best, Math.hypot(f.x - x, f.z - z)); } if (best < 1) stuck.push(id); } return ids.length + ' ' + stuck.join(); };`);
+    const r = await run<Record<string, string>>(page, `const out = {}; out.house = probe([...g.hills.house.stations.keys()]); await alon.school(); g.school.trio.wait = 1e9; alon.at('school', -45, 47, 0); alon.run(0.3); out.school = probe([...g.school.stations.keys(), ...g.school.trail.stations.keys()]); alon.at('forest', 0, 0, 0); alon.run(0.5); out.wood = probe([...g.forest.places.stations.keys()]); alon.at('lab', -12, 5, 0); alon.run(0.5); out.lab = probe([...g.lab.stations.keys()]); return out`);
+    check('whoever sits down anywhere can get up and walk off', Object.values(r).every((v) => /^[1-9]\d* $/.test(v)), r);
+  },
+  /** The thread: on foot along all of it, with what lies at the end of each stretch, and who comes for that. */
+  async thread(page) {
+    await start(page);
+    await run(page, `g.give(true); await alon.school(); ${WALK} window.T = g.school.trio; ${HAVING} window.H = g.school.thread; T.wait = 1e9; T.shown.yard = true;
+      window.follow = (i) => { const q = H.strands[i], pts = [], v = f.clone(); let last = null; for (let s = 0; s < q.long; s += 0.7) { q.tip(s, v); if (i > 0 && s < 2.4) continue; if (i < 3 && s > q.long - 1.6) break; if (g.player.fits(v.x, v.y - 199.95, v.z)) pts.push([v.x, v.z]); } return path(pts); };
+      window.about = (sec) => { const seen = new Set(); for (let t = 0; t < sec; t += 0.1) { alon.run(0.1, 1 / 20); for (const k of ['ve', 'oye', 'habla']) if (T.ones[k].act !== 'gone') seen.add(k); } return [...seen].join(); };
+      window.take = (i) => { const at = H.hoops[i].group.position, e = g.renderer.camera.position; g.rig.face(Math.atan2(-(at.x - e.x), -(at.z - e.z)), Math.atan2(at.y - 200 - e.y, Math.hypot(at.x - e.x, at.z - e.z))); alon.run(0.3); const label = g.interactions.focus?.label() ?? null; g.input.pressInteract(); alon.run(0.3); const mode = g.mode; g.input.pressInteract(); alon.run(0.5); return [label, mode, g.mode, H.pieces].join(); };`);
+    const says = ['class', 'canteen', 'sewing'];
+    await run(page, `alon.at('school', -49.8, 41.3, -Math.PI / 2); alon.run(0.5)`);
+    for (const [i, room] of says.entries()) {
+      const r = await run<Record<string, unknown>>(page, `T.onHurt = () => {}; T.wait = 1e9; const w = follow(${i}), got = take(${i}); return { w, got }`), w = r.w as { stuck: unknown; place: string };
+      check(`along the thread to the ${room}, and there it is`, w.stuck === null && w.place === `school:${room}` && r.got === `take,reading,play,${i + 1}`, r);
+      const who = await run<string>(page, `const y = f.y, x = f.x, z = f.z; ${i === 2 ? "alon.at('school', -47, 47.1, 1.57, 0, 4.65)" : "alon.at('school', -54.4, 57, -1.57)"}; const n = about(${i === 1 ? 26 : 20}); for (const k of ['ve', 'oye', 'habla']) T.leave(T.ones[k]); T.hush(); T.wait = 1e9; alon.at('school', x, z, 0, 0, y + 200.05); alon.run(0.2); return n`);
+      check('and the one that it belongs to comes, and nobody else', who === ['ve', 'oye', 'habla'][i], who);
+    }
+    const last = await run<Record<string, unknown>>(page, `T.wait = 1e9; const w = follow(3); return { w, high: f.y + 200, x: f.x }`), w = last.w as { stuck: unknown; place: string };
+    check('and from there to the one chair on the stage', w.stuck === null && w.place === 'school:hall' && (last.high as number) > 0.75 && (last.x as number) > -21.8, last);
+    const kept = await run<Record<string, unknown>>(page, `const c = {}; g.school.save(c); g.school.reset(); alon.run(0.2); const none = H.pieces, on = () => H.strands.map((q) => (q.mesh.visible ? 1 : 0)).join(''), first = on(); g.school.restore(c); alon.run(0.2); const again = H.pieces, there = on(); T.mode = 'over'; alon.run(12, 1 / 20); const after = on(); g.school.reset(); having(2); alon.at('school', -21.6, 55.8, 0, 0, -199.1); g.school.station('stage').use(); alon.run(12, 1 / 20); const alone = T.mode, claps = g.school.applause !== null; g.input.moveY = 1; alon.run(0.2); g.input.reset(); g.school.reset(); return { none, first, again, there, after, alone, claps }`);
+    check('it is kept, it goes on to where somebody slept, and without all three things nobody comes to who sits there', JSON.stringify(kept) === '{"none":0,"first":"10000","again":3,"there":"00010","after":"00001","alone":"apart","claps":true}', kept);
+    const cut = await run<Record<string, unknown>>(page, `having(); T.met = true; T.wait = 1e9; alon.at('school', -45, 47.1, 1.57); const o = T.ones.ve; T.put(o, { x: -46.4, z: 47.1, y: 0 }, -1.57); T.go(o, 'run'); const near = g.world.current.reachable(), hit = near[0].cut(1, f), act = o.act, twice = g.world.current.reachable()[0].cut(1, f); T.leave(o); T.mode = 'one'; T.whole.at.set(-25, -200, 55.8); T.does('stand', 1e9); const W = () => g.world.current.reachable()[0].cut(1, f), idle = W(); T.struck(); const open = W(), again = W(), hits = T.hits; g.school.reset(); return { n: near.length, hit, act, twice, idle, open, again, hits }`);
+    check('by hand one of them is only put off; all together they are open to it once, while they reel', JSON.stringify(cut) === '{"n":1,"hit":true,"act":"rest","twice":false,"idle":false,"open":true,"again":false,"hits":2}', cut);
+  },
   /** The three of them, each by itself: one that sees, one that hears, one that talks. */
   async three(page) {
     await start(page);
-    await run(page, `await alon.school(); ${WALK} window.T = g.school.trio; window.put = (k, x, z, yaw, act, y = 0) => { const o = T.ones[k]; T.put(o, { x, z, y }, yaw); T.go(o, act); return o; }; window.anew = () => { T.reset(); T.met = true; T.wait = 1e9; g.life.fill(); };`);
+    await run(page, `await alon.school(); ${WALK} window.T = g.school.trio; ${HAVING} window.put = (k, x, z, yaw, act, y = 0) => { const o = T.ones[k]; T.put(o, { x, z, y }, yaw); T.go(o, act); return o; }; window.anew = () => { T.reset(); having(); T.met = true; T.wait = 1e9; g.life.fill(); };`);
     const there = await run<boolean>(page, 'return !!T');
     check('there is somebody in the school', there);
-    const first = await run<Record<string, unknown>>(page, `T.reset(); alon.at('school', -49, 41.4, -1.57); alon.run(90, 1 / 10); const door = ['ve', 'oye', 'habla'].map((k) => T.ones[k].act).join(); alon.at('school', -54.4, 55, -1.57); let t = 0; for (; t < 70 && T.ones.ve.act === 'gone'; t += 0.1) alon.run(0.1, 1 / 20); const act = T.ones.ve.act, glass = T.ones.ve.body.at.distanceTo(f); return { door, t, act, glass }`);
-    check('nobody by the door; further in, after a while, somebody', first.door === 'gone,gone,gone' && (first.t as number) > 20 && (first.t as number) < 69 && ['stare', 'walk', 'point'].includes(first.act as string) && (first.glass as number) > 7, first);
+    const first = await run<Record<string, unknown>>(page, `T.reset(); having(0); alon.at('school', -49, 41.4, -1.57); alon.run(90, 1 / 10); alon.at('school', -54.4, 55, -1.57); alon.run(70, 1 / 10); const none = ['ve', 'oye', 'habla'].map((k) => T.ones[k].act).join(); g.school.thread.pieces = 1; let t = 0; for (; t < 40 && T.ones.ve.act === 'gone'; t += 0.1) alon.run(0.1, 1 / 20); const act = T.ones.ve.act, glass = T.ones.ve.body.at.distanceTo(f); return { none, t, act, glass }`);
+    check('nobody at all, until somebody has what one of them wants; and then that one', first.none === 'gone,gone,gone' && (first.t as number) > 1.5 && (first.t as number) < 39 && ['stare', 'walk', 'point'].includes(first.act as string) && (first.glass as number) > 7, first);
     const see = await run<Record<string, unknown>>(page, `anew(); alon.at('school', -45, 47.1, 1.57); const o = put('ve', -54.4, 47.1, 1.57, 'walk'), acts = []; let hurt = 0; const was = T.onHurt; T.onHurt = () => hurt++; for (let i = 0; i < 90; i++) { alon.run(0.1); if (acts.at(-1) !== o.act) acts.push(o.act); } anew(); alon.at('school', -45, 47.1, 1.57); const q = put('ve', -54.4, 47.1, -1.57, 'look'); q.until = 99; T.noise(f.x, f.y, f.z, 20); alon.run(2); T.onHurt = was; return { acts, hurt, deaf: q.act }`);
     check('the one that sees points, runs and hits, and hears nothing', JSON.stringify((see.acts as string[]).slice(0, 4)) === '["point","run","strike","rest"]' && see.hurt === 1 && see.deaf === 'look', see);
     const run_ = await run<Record<string, unknown>>(page, `anew(); alon.at('school', -45, 47.1, 1.57); const o = put('ve', -52, 47.1, 1.57, 'walk'); let hurt = 0; const was = T.onHurt; T.onHurt = () => hurt++; alon.run(0.8); g.input.run = true; g.rig.face(Math.PI, 0); const r = (window.sprint = (pts) => { g.input.moveY = 1; g.input.run = true; for (const [x, z] of pts) for (let i = 0; i < 400; i++) { const dx = x - f.x, dz = z - f.z; if (Math.hypot(dx, dz) < 0.4) break; g.rig.face(Math.atan2(-dx, -dz), 0); alon.run(1 / 60); } g.input.reset(); g.input.run = false; })([[-45, 43], [-48, 41]]); alon.run(9); T.onHurt = was; return { hurt, place: g.world.placeAt(f), act: o.act, near: T.far(o.body) }`);
@@ -414,7 +445,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   /** And in one: they come when somebody sits there, it throws, and it gets it back. */
   async one(page) {
     await start(page);
-    await run(page, `g.give(true); await alon.school(); ${WALK} window.T = g.school.trio; T.reset(); T.met = true;`);
+    await run(page, `g.give(true); await alon.school(); ${WALK} window.T = g.school.trio; ${HAVING} T.reset(); having(); T.met = true;`);
     const come = await run<Record<string, unknown>>(page, `const st = g.school.station('stage'); alon.at('school', st.o.exit.x, st.o.exit.z, 0, 0, st.o.exit.y + 200.05); alon.run(0.3); st.use(); const modes = [], dark = []; let t = 0, clapped = false; for (; t < 45 && T.mode !== 'one'; t += 0.1) { alon.run(0.1, 1 / 30); if (modes.at(-1) !== T.mode) modes.push(T.mode); if (g.school.applause) clapped = true; if (T.mode === 'sewn') dark.push(g.school.light.hall.value); } const quiet = g.school.applause === null; alon.run(6); return { modes, t, clapped, quiet, dark: Math.min(...dark), light: g.school.light.hall.value, act: T.act, drawn: T.whole.group.visible && !T.ones.ve.body.group.visible }`);
     check('they clap, all three come in, it goes dark, and there is one', JSON.stringify(come.modes) === '["apart","gather","sewn","one"]' && come.clapped === true && come.quiet === true && (come.dark as number) < 0.1 && (come.light as number) > 0.95 && come.drawn === true, come);
     const kept = await run<Record<string, unknown>>(page, `const c = {}; g.school.save(c); return { trio: c['school:trio'], hits: c['school:hits'] }`);
@@ -425,16 +456,16 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('what it throws goes back to it, six times, and each two a head gives up', fight.mode === 'sat' && fight.hits === 6 && JSON.stringify(fight.phases) === '[0,1,2]' && (fight.jump as number) < 2.6, fight);
     const end = await run<Record<string, unknown>>(page, `const heard = [], play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id); return play(id, o); }; const c = {}; g.school.save(c); let look = (k) => { const w = T.whole.position, e = g.renderer.camera.position; g.rig.face(Math.atan2(-(w.x - e.x), -(w.z - e.z)) + k, 0); }; look(0); alon.run(14); const seen = T.mode, clip = T.whole.clip; look(Math.PI); alon.run(1.5); g.audio.play = play; alon.at('school', -54.4, 55, 0); alon.run(80, 1 / 10); return { saved: c['school:trio'], seen, clip, then: T.mode, bell: heard.filter((h) => h === 'chime').length, after: ['ve', 'oye', 'habla'].map((k) => T.ones[k].act).join(), drawn: T.whole.group.visible, kept: g.save.resumable.changes['school:trio'] }`);
     check('it sits down, and when nobody looks it is not there; the bell rings, and there is nobody any more', end.saved === 2 && end.seen === 'sat' && end.clip === 'Sentado' && end.then === 'over' && end.bell === 4 && end.after === 'gone,gone,gone' && end.drawn === false && end.kept === 2, end);
-    const left = await run<Record<string, unknown>>(page, `T.reset(); T.met = true; T.hits = 3; T.mode = 'one'; T.does('stand', 1e9); T.whole.at.set(-25, -200, 55.8); alon.at('school', -54.4, 55, 0); alon.run(16, 1 / 30); const r = { mode: T.mode, hits: T.hits, light: g.school.light.hall.value }; T.reset(); return r`);
+    const left = await run<Record<string, unknown>>(page, `T.reset(); having(); T.met = true; T.hits = 3; T.mode = 'one'; T.does('stand', 1e9); T.whole.at.set(-25, -200, 55.8); alon.at('school', -54.4, 55, 0); alon.run(16, 1 / 30); const r = { mode: T.mode, hits: T.hits, light: g.school.light.hall.value }; T.reset(); return r`);
     check('left there alone it comes apart, and keeps what it has lost', left.mode === 'apart' && left.hits === 2 && left.light === 1, left);
-    const calm = await run<Record<string, unknown>>(page, `g.settings.calmVisuals = true; g.applySettings(); T.reset(); T.met = true; T.hits = 2; T.mode = 'one'; T.whole.at.set(-27, -200, 53); T.does('lost', 3.4); alon.at('school', -24, 58, 0); let dark = 9; for (let i = 0; i < 30; i++) { alon.run(0.1); dark = Math.min(dark, g.school.light.hall.value); } const d = Math.hypot(T.whole.at.x - f.x, T.whole.at.z - f.z); g.settings.calmVisuals = false; g.applySettings(); T.reset(); return { dark, d }`);
+    const calm = await run<Record<string, unknown>>(page, `g.settings.calmVisuals = true; g.applySettings(); T.reset(); having(); T.met = true; T.hits = 2; T.mode = 'one'; T.whole.at.set(-27, -200, 53); T.does('lost', 3.4); alon.at('school', -24, 58, 0); let dark = 9; for (let i = 0; i < 30; i++) { alon.run(0.1); dark = Math.min(dark, g.school.light.hall.value); } const d = Math.hypot(T.whole.at.x - f.x, T.whole.at.z - f.z); g.settings.calmVisuals = false; g.applySettings(); T.reset(); return { dark, d }`);
     check('for whoever has asked for less of it, it is not dark and it does not jump', (calm.dark as number) > 0.4 && (calm.d as number) > 4, calm);
   },
 
   /** A game left in the school is gone on with from a page that has loaded none of it. */
   async dryresume(page) {
     await start(page);
-    await run(page, `await alon.school(); g.forest.restore({ 'forest:over': 1 }); alon.at('school', -100, 41.4, -Math.PI / 2); alon.run(0.5); g.store(); await new Promise((r) => setTimeout(r, 600));`);
+    await run(page, `await alon.school(); g.learn(true); g.forest.restore({ 'forest:over': 1 }); alon.at('school', -100, 41.4, -Math.PI / 2); alon.run(0.5); g.store(); await new Promise((r) => setTimeout(r, 600));`);
     await page.reload();
     await page.waitForFunction('window.alon && alon.game.save.resumable', undefined, { timeout: 60_000 });
     const r = await run<Record<string, unknown>>(page, `await g.resume(); alon.run(0.5); alon.draw(); return { zone: g.world.current.id, place: g.world.placeAt(f), x: f.x, wood: g.forest.ready, white: g.sky.white, over: g.forest.stalker.over }`);
@@ -675,11 +706,11 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await run(page, 'g.save.openingSeen = false; g.begin(); alon.run(12.5)');
     check('not a word before sitting up', await run(page, 'return heard.length === 0 && caption() === null'));
     const a = await run<unknown[]>(page, 'alon.run(1.5); const one = caption(); alon.run(3.6); const gone = caption(); alon.run(2); return [one, gone, caption(), heard.join()]');
-    check('asks where it is, then finds nothing to remember', a[0] === 'Where... where am I?' && a[1] === null && a[2] === "I can't... I can't remember anything." && a[3] === 'where,remember', a);
+    check('asks where it is, then finds nothing to remember', a[0] === 'Hm. Where is this?' && a[1] === null && a[2] === "I don't remember any of it. That's odd." && a[3] === 'where,remember', a);
     const c = await run<unknown[]>(page, `alon.run(4); g.hills.letter.use(); alon.run(1.5); const one = caption(); g.input.pressInteract(); alon.run(6); g.hills.letter.use(); alon.run(3); g.input.pressInteract(); alon.run(1); return [one, heard.join()]`);
-    check('reads the letter aloud, once', c[0] === 'Population... one. Me?' && c[1] === 'where,remember,one', c);
+    check('reads the letter aloud, once', c[0] === 'Population: one. Is that me?' && c[1] === 'where,remember,one', c);
     const d = await run<unknown[]>(page, `alon.go(-0.6, 1.8, 0, 0, 6.25); alon.run(1.8); const hall = caption(); alon.run(5); alon.go(2.9, -2.9, 0, -0.02, 9.15); for (let i = 0; i < 90; i++) alon.draw(); return [hall, caption(), heard.join()]`);
-    check('calls out on coming in, and wonders at the glass', d[0] === 'Hello? Is anybody home?' && d[1] === 'Is that... me?' && d[2] === 'where,remember,one,hello,me', d);
+    check('calls out on coming in, and wonders at the glass', d[0] === 'Hello? Anybody home?' && d[1] === "So that's me." && d[2] === 'where,remember,one,hello,me', d);
     await page.evaluate('alon.beyond()');
     const e = await run<unknown[]>(page, `alon.run(4); alon.in(33); alon.run(3.2); return [caption(), heard.join(), g.context.place]`);
     check('and at the rooms below', e[0] === 'What is this place?' && e[1] === 'where,remember,one,hello,me,place', e);
@@ -691,7 +722,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await page.getByRole('radio', { name: 'Español' }).click();
     const m = await run<unknown[]>(page, `const back = [...document.querySelectorAll('.menu .item')].map((i) => i.textContent); g.menu.actions.resume(); g.speech.reset(); g.speech.say('where'); alon.run(0.5); const said = caption(); alon.run(5);
       const words = g.messages.words({ spec: { says: 'msgNobody' }, stage: 0 }); g.messages.onRead('stairs', 'msgNobody'); return [back.join(), said, words, caption()]`);
-    check('another language changes the captions and not the world', (m[0] as string).includes('Volver') && m[1] === '¿Dónde... dónde estoy?' && m[2] === 'Do not look for anyone.' && m[3] === 'No busques a nadie.', m);
+    check('another language changes the captions and not the world', (m[0] as string).includes('Volver') && m[1] === 'Mm. ¿Dónde es esto?' && m[2] === 'Do not look for anyone.' && m[3] === 'No busques a nadie.', m);
     const off = await run<unknown>(page, `g.settings.subtitles = false; g.applySettings(); g.speech.reset(); g.speech.say('where'); alon.run(0.5); return [caption(), heard.length]`);
     check('captions can be turned off, and it is still said', JSON.stringify(off) === '[null,8]', off);
   },
@@ -1027,6 +1058,40 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('it is kept, and an older game that is already past the door is not shut out', JSON.stringify(saved) === '{"none":[0,false],"got":[1,true,true],"old":[false,true]}', saved);
     const skip = await run<Record<string, unknown>>(page, `g.save.memory.witnessed.gift = 1; g.give(false); g.jester.reset(); g.tools.hold('mirror'); alon.run(1); g.tools.mirror.lift(false); alon.run(1); const mode = meet(); alon.run(1.5); g.input.pressAny(); alon.run(0.1); return { mode, then: g.mode, given: g.given, mark: g.body.ink.mark.value, x: f.x }`);
     check('in a later run it can be skipped, and gives the same', skip.mode === 'cinema' && skip.then === 'play' && skip.given === true && skip.mark === 1 && Math.abs((skip.x as number) - 3.35) < 0.05, skip);
+  },
+
+  /** By hand, and who tells them that they can. */
+  async cut(page) {
+    await start(page);
+    await run(page, `await alon.school(); g.give(true); g.learn(true); g.forest.stalker.act = 'gone'; alon.at('school', -100, 42, 0); alon.run(0.5); window.V = f.constructor; window.dummy = []; const own = g.school.reachable; g.school.reachable = () => dummy;
+      window.put = (ahead, aside, r = 0.35, up = 0) => { const e = g.renderer.camera.position, y = g.rig.yaw, d = { hits: [], r, at: new V(e.x - Math.sin(y) * ahead + Math.cos(y) * aside, e.y - 0.4 + up, e.z - Math.cos(y) * ahead - Math.sin(y) * aside), cut: (how) => { d.hits.push(how); return true; } }; dummy.push(d); return d; };
+      window.free = () => { g.power.drop(); g.power.press(); alon.run(0.6, 1 / 60); dummy.length = 0; };`);
+    const one = await run<Record<string, unknown>>(page, `free(); const d = put(1.5, 0); let done = 0; g.power.onCut = () => done++; g.input.pressPower(); const guards = []; for (let i = 0; i < 48; i++) { alon.run(1 / 60, 1 / 60); guards.push(g.power.guards); } alon.run(0.3, 1 / 60); return { hits: d.hits.join(), done, during: guards.slice(1, 40).some(Boolean), after: g.power.guards, up: g.power.busy }`);
+    check('with the finger up the other button cuts, once, and gives nothing back meanwhile', one.hits === '1' && one.done === 1 && !one.during && one.after === true && one.up === true, one);
+    const row = await run<Record<string, unknown>>(page, `free(); const d = put(1.5, 0); for (let i = 0; i < 3; i++) { g.input.pressPower(); alon.run(0.36, 1 / 60); } alon.run(1, 1 / 60); return { hits: d.hits.join(), idle: !g.power.cutting }`);
+    check('one after another, each does a little more', row.hits === '1,1.25,1.5' && row.idle === true, row);
+    const miss = await run<Record<string, unknown>>(page, `const out = {}; for (const [k, a, b, up] of [['far', 3.2, 0, 0], ['behind', -1.5, 0, 0], ['side', 0.2, 1.5, 0], ['tall', 1.7, 0, 1.2]]) { free(); const d = put(a, b, 0.3, up); g.input.pressPower(); alon.run(0.9, 1 / 60); out[k] = d.hits.length; } return out`);
+    check('not from afar, nor behind them, nor beside; whoever is taller, yes', JSON.stringify(miss) === '{"far":0,"behind":0,"side":0,"tall":1}', miss);
+    const not = await run<Record<string, unknown>>(page, `free(); g.learn(false); const d = put(1.5, 0); g.input.pressPower(); alon.run(1.2, 1 / 60); const r = { hits: d.hits.length, up: g.power.busy }; g.learn(true); return r`);
+    check('whoever has not been told how only lowers it', not.hits === 0 && not.up === false, not);
+  },
+
+  async lesson(page) {
+    await start(page);
+    await run(page, `await alon.school(); g.give(true); window.at = (dz) => { alon.at('forest', -49, 30, 0); alon.run(0.1); const w = g.forest.wayAt(f, f.clone()); alon.at('forest', w.x, w.z + dz, Math.PI); return w; };`);
+    const before = await run<string>(page, `at(-1); alon.run(0.5); const m = g.mode; g.forest.stalker.act = 'gone'; g.give(false); alon.run(0.3); const n = g.mode; g.give(true); return m + n`);
+    check('nobody in the passage while the sun is down here, nor for whoever has not met him', before === 'playplay', before);
+    const r = await run<Record<string, unknown>>(page, `at(-3.6); g.tools.take('torch'); alon.run(0.6); const first = g.mode; g.input.moveY = 1; for (let i = 0; i < 90 && g.mode === 'play'; i++) alon.run(1 / 30, 1 / 30); const L = g.lesson, j = g.jester, said = [], asks = []; let dark = 0, jaw = 0, k = 0;
+      const mode = g.mode, held = () => g.tools.held; for (; k < 1500 && g.mode === 'cinema'; k++) { alon.run(1 / 30, 1 / 30); const w = g.speech.now; if (w && said.at(-1) !== w) said.push(w); if (asks.at(-1) !== L.asks) asks.push(L.asks); if (g.renderer.empty) dark += 1 / 30; jaw = Math.max(jaw, j.acting.lips[0]);
+      } return { first, mode, held: held(), secs: k / 30, said: said.join(), asks: asks.join(), dark, jaw, cuts: g.power.cuts, then: g.mode, empty: g.renderer.empty, there: j.group.visible, zoom: g.rig.zoom, zone: g.world.current.id, saved: g.save.resumable.changes.cut }`);
+    check('in the turn, with the sun gone, he is there; and if they do nothing their hand does it', r.first === 'play' && r.mode === 'cinema' && r.held === null && r.said === 'again,things,closer,sharp' && r.asks === ',raise,cut,' && (r.secs as number) > 22 && (r.secs as number) < 30, r);
+    check('then all is as it was, but for what they know, and it is kept', r.cuts === true && r.then === 'play' && !r.empty && !r.there && r.zoom === null && r.saved === 1 && (r.dark as number) > 12 && (r.jaw as number) > 0.3, r);
+    const own = await run<Record<string, unknown>>(page, `g.learn(false); g.save.memory.witnessed = {}; at(-1); alon.run(0.2); const L = g.lesson; g.input.pressAny(); alon.run(2); const kept = g.mode; g.pause(); const p = g.mode, t = L.time; alon.run(1); const still = L.time === t; g.unpause(); while (!L.asks) alon.run(1 / 30, 1 / 30); alon.run(1); g.input.pressPrimary(); alon.run(0.8, 1 / 60); const up = g.power.busy && L.after < 0; g.input.pressPrimary(); alon.run(0.2, 1 / 60); const stays = g.power.busy; g.input.pressPower(); alon.run(0.5, 1 / 60); const cut = L.after > 0; alon.run(6, 1 / 30); return { kept, p, still, up, stays, cut, then: g.mode, cuts: g.power.cuts }`);
+    check('one button raises it and the other cuts; it can be paused, and not skipped the first time', JSON.stringify(own) === '{"kept":"cinema","p":"paused","still":true,"up":true,"stays":true,"cut":true,"then":"play","cuts":true}', own);
+    const old = await run<Record<string, unknown>>(page, `alon.at('school', -60, 44, 0); g.store(); const c = JSON.parse(JSON.stringify(g.save.resumable)); g.restore(c, 'school'); const same = [Math.round(f.x), g.power.cuts]; delete c.changes.cut; g.restore(c, 'school'); g.mode = 'play'; alon.run(0.3); const met = g.mode, id = g.world.current.id; g.save.memory.witnessed.lesson = 1; alon.run(1.2); g.input.pressAny(); alon.run(0.1); return { same, met, id, skipped: g.mode, cuts: g.power.cuts }`);
+    check('an older game that was already past it meets him on going on; and seen once, it can be skipped', JSON.stringify(old) === '{"same":[-60,true],"met":"cinema","id":"school","skipped":"play","cuts":true}', old);
+    const leave = await run<Record<string, unknown>>(page, `g.learn(false); at(-1); alon.run(6); const m = g.mode; g.pause(); g.menu.actions.leave(); return { m, then: g.mode, empty: g.renderer.empty, on: g.lesson.on, there: g.jester.group.visible }`);
+    check('leaving in the middle of it leaves nothing behind', leave.m === 'cinema' && leave.then === 'title' && !leave.empty && !leave.on && !leave.there, leave);
   },
 
   async calm(page) {

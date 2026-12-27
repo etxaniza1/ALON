@@ -50,9 +50,12 @@ export class Toolbox {
   bare = 0;
   /** The same hand with its first finger up, 0 .. 1. */
   point = 0;
+  /** Where that hand is in the middle of a cut, how it is turned, and how much of it is there and not where it was. */
+  readonly cut = { at: new Vector3(), turn: new Quaternion(), k: 0 };
   private readonly nothing = new Object3D();
   private readonly palm = new Quaternion();
   private readonly posed = new Quaternion();
+  private readonly posedAt = new Vector3();
   /** They want their hands for something else. */
   onDrop: () => void = () => {};
   private raise = 0;
@@ -179,7 +182,7 @@ export class Toolbox {
   private bear(dt: number, active: boolean, thing: Mesh): void {
     const { rig, renderer } = this.kit, { at, turn } = BURDEN.hold, { at: from, elbow } = SHOULDER, step = rig.sway;
     this.out = damp(this.out, active ? 1 : 0, 7, dt);
-    renderer.near.visible = active && (rig.zoom === null || this.pose.k > 0);
+    renderer.near.visible = active && (rig.zoom === null || this.pose.k > 0 || this.point > 0);
     thing.position.set(at[0] + step * 0.3, at[1] + Math.sin(this.time * 1.3) * 0.003 - Math.abs(step) * 0.4 - (1 - this.out) * 0.4, at[2]);
     thing.rotation.set(turn[0], turn[1], turn[2] + step * 0.3);
     if (!this.arms) return;
@@ -266,7 +269,7 @@ export class Toolbox {
         this.raise = this.out = 0;
       }
     } else this.out = damp(this.out, this.next && active ? 1 : 0, 9, dt);
-    renderer.near.visible = active && (inHand !== null || this.point > 0) && (rig.zoom === null || this.pose.k > 0);
+    renderer.near.visible = active && (inHand !== null || this.point > 0) && (rig.zoom === null || this.pose.k > 0 || this.point > 0);
     const side = Math.min(1, renderer.camera.aspect * 0.95);
     if (this.point > 0) { this.hand.visible = false; this.look(side, POINT, this.point); return; }
     if (!inHand) { if (this.arms) this.arms.right.root.visible = false; return; }
@@ -298,12 +301,18 @@ export class Toolbox {
     const { right, left } = this.arms, { at, turn, from, turned } = how, { elbow } = SHOULDER;
     this.probe.set(lerp(from[0], at[0], k) * narrow, lerp(from[1], at[1], k) + Math.sin(this.time * 1.3) * 0.002, lerp(from[2], at[2], k) - (1 - narrow) * 0.13);
     this.palm.setFromEuler(new Euler(lerp(turned[0], turn[0], k), lerp(turned[1], turn[1], k) + Math.sin(this.time * 0.9) * 0.03, lerp(turned[2], turn[2], k)));
+    if (this.cut.k > 0) { const { cut } = this; this.probe.lerp(this.posedAt.set(cut.at.x * narrow, cut.at.y, cut.at.z - (1 - narrow) * 0.13), cut.k); this.palm.slerp(cut.turn, cut.k); }
     right.root.visible = true;
     left.root.visible = false;
     right.arm.hold(how.grip, this.probe, this.palm, new Vector3(SHOULDER.at[0] * narrow, SHOULDER.at[1] - 0.06, SHOULDER.at[2]), new Vector3(...elbow));
     right.root.children[0]!.position.copy(right.arm.origin);
     right.root.updateMatrixWorld(true);
   }
+
+  /** Where the middle of that hand is, */
+  get palmAt(): Vector3 { return this.probe; }
+  /** How the pointing hand is turned at this moment. */
+  get pointing(): Quaternion { return this.palm; }
 
   /** Where the first knuckle of that hand is, seen from the eye. */
   knuckle(out: Vector3): Vector3 { return this.arms ? this.arms.right.arm.knuckle(out) : out.set(0, -0.1, -0.3); }

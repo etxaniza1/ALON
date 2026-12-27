@@ -31,6 +31,10 @@ export const LINES = {
   done: { file: 'voice/gift_done.mp3', caption: 'sayDone' },
   give: { file: 'voice/gift_give.mp3', caption: 'sayGive', him: true },
   wake: { file: 'voice/gift_wake.mp3', caption: 'sayWake', him: true },
+  again: { file: 'voice/gift_again.mp3', caption: 'sayAgain' },
+  things: { file: 'voice/gift_things.mp3', caption: 'sayThings', him: true },
+  closer: { file: 'voice/gift_closer.mp3', caption: 'sayCloser', him: true },
+  sharp: { file: 'voice/gift_sharp.mp3', caption: 'saySharp', him: true },
   sunOh: { file: 'voice/sun_oh.mp3', caption: 'saySunOh', him: true, near: 8 },
   sunDrew: { file: 'voice/sun_drew.mp3', caption: 'saySunDrew', him: true, near: 8 },
   sunGoing: { file: 'voice/sun_going.mp3', caption: 'saySunGoing', him: true, near: 8 },
@@ -72,6 +76,11 @@ export const LINES = {
   trailHum: { file: 'voice/trail_hum.mp3', caption: 'sayTrailHum', him: true },
   trailWho: { file: 'voice/trail_who.mp3', caption: 'sayTrailWho' },
   trailWarm: { file: 'voice/trail_warm.mp3', caption: 'sayTrailWarm' },
+  threadLeft: { file: 'voice/thread_left.mp3', caption: 'sayThreadLeft' },
+  threadEye: { file: 'voice/thread_eye.mp3', caption: 'sayThreadEye' },
+  threadEar: { file: 'voice/thread_ear.mp3', caption: 'sayThreadEar' },
+  threadMouth: { file: 'voice/thread_mouth.mp3', caption: 'sayThreadMouth' },
+  threadChair: { file: 'voice/thread_chair.mp3', caption: 'sayThreadChair' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;

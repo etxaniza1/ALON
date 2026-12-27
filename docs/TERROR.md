@@ -104,6 +104,23 @@ El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). 
 - Vuelve más deprisa de lo que vino, y del revés, como un naipe al que se da la vuelta.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
 - Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
+- **De cerca, corta** (encargo del autor, 2026-12-27), pero solo después de la escena del paso. Con el índice en alto, clic derecho o R: la rueda se cierra a lo largo del dedo en una guadaña de trece naipes y cruza de lado a lado. En el móvil, el mismo botón: la primera vez levanta el índice y las siguientes cortan. Se puede encadenar, cada vez hacia el otro lado y con algo más de fuerza. Mientras corta no devuelve nada: hay que elegir. Números en `CUT`.
+- Quien se deje cortar lo dice con `Zone.reachable()` y decide qué le pasa (`Near.cut`). Hace falta estar a menos de unos dos metros, tenerlo delante y que no haya una pared en medio.
+
+## La escena del paso (`src/cinema/Lesson.ts`, `src/config/lesson.ts`)
+
+Encargo del autor (2026-12-27): vencido el sol, el bufón vuelve en el giro del paso bajo el terraplén. No explica nada: dice un par de palabras, en su mundo negro.
+
+1. De repente, sin nadie a la vista, un chasquido de dedos y todo se queda negro. Un instante después, él está ahí, de pie (encargo del autor, 2026-12-28: nada de verlo antes). El protagonista lo reconoce, sin miedo ni entusiasmo.
+2. «Not all of them... throw things.» Se acerca, saca un naipe y lo sostiene delante. «Closer.»
+3. Y espera. Se ve qué botón hay que pulsar (el lado del ratón que se ilumina; en el móvil, solo ese botón, que late), sin una palabra de para qué. Si no se hace nada, a los siete segundos el índice sube solo, y poco después corta solo: la escena nunca se atasca.
+4. El naipe queda en dos mitades. Él se echa atrás, encantado: «Ooh... sharp.» Se lleva un dedo a los labios, otro chasquido, y el paso está vacío.
+
+La primera vez no se puede saltar; en otra partida, sí.
+
+## La vida (`src/player/Life.ts`, `src/config/life.ts`)
+
+Encargo del autor (2026-12-27). Cinco naipes arriba a la izquierda, a la vista donde hay quien puede hacer daño, que se queman de arriba abajo con cada golpe. Sin golpes un rato, se curan solos. Si no queda ninguno, los ojos se cierran y se abren donde se entró a ese mundo: el pie de la escalera en el bosque, el vestíbulo en el instituto. No se pierde nada de lo que se lleva ni de lo que se sabe.
 
 ## El laboratorio (`src/world/lab/`)
 
@@ -209,11 +226,24 @@ Está solo, en un campo seco que se repite, bajo el mismo cielo blanco del bosqu
 - De todas las lámparas, solo da luz la del escenario.
 - Tiene un piso de arriba, con dos escaleras: dos pasillos que dan al patio, un almacén de sillas y una sala de costura.
 
+### El hilo
+
+Encargo del autor (2026-12-27): tiene que saberse o sentirse qué hay que hacer, adónde ir y cómo se vence a los tres, y su aparición tiene que tener sentido. Se hace sin flechas ni objetivos, con lo que dejó quien pasó antes (`school/Thread.ts`, los dibujos en `needlework.ts`, números en `CONFIG.thread`).
+
+- **Un hilo rojo va por el suelo desde la puerta principal.** De vez en cuando alguien tira de él y el tirón corre hacia donde lleva.
+- Lleva, uno detrás de otro, a tres bordados en su bastidor: un ojo en el aula, una oreja en el comedor y una boca en la sala de costura, arriba. Es lo que le falta a cada uno de los tres. Al coger uno se ve de cerca, lo andado se recoge y el tramo siguiente sale corriendo por el suelo.
+- **Antes de coger nada no hay nadie.** Con el ojo viene el que ve; con la oreja, el que oye, y el anterior se va cuando nadie lo mira; con la boca, el que habla, y después pueden estar los tres. Cada uno viene a por lo suyo.
+- Junto a cada bordado hay una frase que dice cómo es ese y cómo tratarlo.
+- Con los tres, el hilo sube al escenario y acaba en la silla encendida. **Sin los tres, quien se sienta solo recibe el aplauso.**
+- Cómo se les vence se dice tres veces: en cuatro dibujos del vestíbulo, a los lados de la vitrina, que se ven al entrar (los tres, alguien sentado bajo la luz, uno con tres cabezas, un dedo y una silla que vuelve); en el frente del escenario; y ellos mismos, ya juntos, repiten lo que dijo el bufón. Lo repiten otra vez cada dos golpes que reciba el jugador.
+- Cuando ya no están, el hilo va del escenario a donde dormía alguien.
+- Lo cogido se guarda y no se pierde al caer.
+
 ### Los tres
 
-Encargo del autor (2026-12-27): alguien de tres cabezas. **No es ninguno de los que escaparon del laboratorio.** Una solo ve, otra solo oye y otra solo habla y ríe. Lo demás se eligió al hacerlo: a ninguno lo terminó nadie, y se han cosido entre sí. No se explica, y sus nombres no salen nunca. Un hilo negro va por el suelo desde la sala de costura hasta la silla encendida del escenario: es la única señal de adónde hay que ir.
+Encargo del autor (2026-12-27): alguien de tres cabezas. **No es ninguno de los que escaparon del laboratorio.** Una solo ve, otra solo oye y otra solo habla y ríe. Lo demás se eligió al hacerlo: a ninguno lo terminó nadie, y se han cosido entre sí. No se explica, y sus nombres no salen nunca.
 
-Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/Trio.ts`, números en `CONFIG.trio`). Con cada uno hay que portarse de otra manera, y a ninguno se le puede hacer nada.
+Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/Trio.ts`, números en `CONFIG.trio`). Con cada uno hay que portarse de otra manera. A ninguno se le vence por separado: con el golpe de cerca solo se echa atrás un momento.
 
 | Quién | Qué hace | Cómo se libra uno |
 |---|---|---|
@@ -222,10 +252,10 @@ Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/T
 | El que habla | Repite, cambiadas, frases que se oyeron en otros sitios, y así llama al que oye. Si alguien se acerca, vuelve la cabeza, ríe y deja de estar | No hace daño por sí mismo |
 
 - Sin contar eso, dos cosas más: desde arriba se ven dos en el patio, y al volver a mirar hay uno; y alguien dice «Zen?» a la espalda del jugador, como mucho dos veces.
-- No salen hasta que pasa un rato dentro. En el vestíbulo y fuera no entran nunca.
-- **Se juntan** cuando alguien se sienta en la silla del escenario hasta que le aplauden. Entran los tres por la puerta, se apaga la lámpara y, al encenderse, son uno.
-- Ese lanza sillas, que se le pueden devolver con el dedo, y pega de cerca, que no. Cada dos que recibe, una cabeza deja de servir y se va la luz: primero ya no ve y tira a lo que oye; después tampoco oye, y tira a bulto. A las seis se sienta, vuelve a levantar las tres cabezas y, cuando nadie mira, ya no está. Suena el timbre entero.
-- Si el jugador se va del salón, vuelven a ser tres, y conserva las cabezas que ha perdido. Si lo derriban, despierta en el vestíbulo sin perder nada.
+- Cada uno sale cuando alguien tiene su bordado. En el vestíbulo y fuera no entran nunca.
+- **Se juntan** cuando alguien con los tres bordados se sienta en la silla del escenario hasta que le aplauden. Entran los tres por la puerta, se apaga la lámpara y, al encenderse, son uno.
+- Ese lanza sillas, que se le pueden devolver con el dedo, y pega de cerca, que no. El golpe de cerca del jugador resbala, salvo justo después de devolverle una silla o de que falle: entonces cuenta como otra, una vez. Cada dos que recibe, una cabeza deja de servir y se va la luz: primero ya no ve y tira a lo que oye; después tampoco oye, y tira a bulto. A las seis se sienta, vuelve a levantar las tres cabezas y, cuando nadie mira, ya no está. Suena el timbre entero.
+- Si el jugador se va del salón, vuelven a ser tres, y conserva las cabezas que ha perdido. Si al jugador se le acaba la vida, despierta en el vestíbulo sin perder lo que llevaba.
 - Con «Evitar momentos visuales intensos» se acercan menos, no se hace la oscuridad del todo, no aparece nadie pegado al jugador ni a su espalda.
 
 ### Alguien pasó por aquí
@@ -238,7 +268,7 @@ Elegido por el autor (2026-12-27): antes que el jugador hubo alguien más, que s
 - El que habla repite también frases de quien se escondía.
 - Arriba, en el almacén de sillas, tras cuatro impermeables, está donde dormía: una manta, una lámpara encendida, unos zapatos. A veces se oye a alguien tararear desde allí, y se calla en cuanto el jugador se acerca. Nunca hay nadie.
 - Cuando ya no quedan los tres, la lámpara está apagada, hay una frase más en la pared y unas huellas salen por la puerta principal. La manta sigue caliente.
-- Quien no encuentre nada de esto puede acabar el instituto igual.
+- Quien no encuentre nada de esto puede acabar el instituto igual. El hilo rojo, en cambio, es suyo también, y ese sí se sigue.
 - Con «Evitar momentos visuales intensos» los que se asoman se quedan más lejos y el que saca al jugador va más despacio.
 
 ### Lo que cambia solo
@@ -246,5 +276,5 @@ Elegido por el autor (2026-12-27): antes que el jugador hubo alguien más, que s
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
 
 - En la galería hay doce abrigos iguales. Cada media vuelta falta uno. Siempre queda alguno.
-- En el salón de actos, quien se sienta en la silla del escenario recibe un aplauso que se corta al levantarse. Mientras los tres sigan ahí, los trae. Cuando ya no están, desde la galería, las sillas del público dan la espalda al escenario.
+- En el salón de actos, quien se sienta en la silla del escenario recibe un aplauso que se corta al levantarse. Mientras los tres sigan ahí y se tengan los tres bordados, los trae. Cuando ya no están, desde la galería, las sillas del público dan la espalda al escenario.
 - Quien ha pasado bastante por el prado encuentra hierba dentro, junto a la puerta del patio.

@@ -167,6 +167,8 @@ export const CONFIG = {
     /** How much of their life each takes. */
     hurt: { ray: 0.26, hand: 0.3, fire: 0.08 },
   },
+  /** The thread through the school: half as wide, the hoops, how fast it runs out and how fast it goes, how often it is pulled at and how fast that travels. */
+  thread: { half: 0.011, hoop: 0.17, runs: 9, goes: 15, every: 3.4, quick: 7 },
   /** The three in the school. Metres and seconds. */
   hiding: {
     /** Seconds until the door is shut behind them, and until they have read what is on it. */
@@ -189,6 +191,13 @@ export const CONFIG = {
     /** How long somebody has to have been in the school before there is anybody in it, and again once they have been put down or have come back. */
     grace: 38,
     again: 22,
+    /** How soon each comes for what it has not got, once somebody has it; and after the last of them how long until the others are about again. */
+    comes: { ve: 2, oye: 3, habla: 3 },
+    others: 16,
+    /** How long the first of them waits to be seen across the yard before it is met some other way. */
+    across: 13,
+    /** Seconds that one of them draws back for when it is cut. */
+    recoils: 2.2,
     /** How fast they go: one looking round, one feeling its way, that one when it has heard something, and running. Whoever runs from them gets away. */
     pace: { walk: 0.95, grope: 0.62, seek: 1.45, rush: 3.7, run: 4.35 },
     /** The one that sees: how far, how far to each side in radians, from how near all round, and how long until it has lost them. */

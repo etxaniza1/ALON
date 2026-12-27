@@ -1,6 +1,6 @@
-import { Color, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, Color, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from 'three';
 import { NOISE } from '../cinema/ink.ts';
-import { POWER as P } from '../config/power.ts';
+import { CUT as C, POWER as P } from '../config/power.ts';
 import { clamp01, lerp, smoothstep, TAU } from '../core/math.ts';
 import { CARD_BACK, CARD_HALF } from '../rendering/cardBack.ts';
 import { JOKER } from '../rendering/joker.ts';
@@ -61,11 +61,34 @@ const stampMaterial = (at: { value: number }, strength: { value: number }): Shad
     }`,
 });
 
+/** What is left in the air for a moment where the horn has been. */
+const trailMaterial = (strength: { value: number }): ShaderMaterial => new ShaderMaterial({
+  name: 'trail', transparent: true, depthWrite: false, side: DoubleSide,
+  uniforms: { uStrength: strength },
+  vertexShader: 'varying vec2 vP; void main() { vP = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */ `
+    uniform float uStrength; varying vec2 vP;
+    ${NOISE}
+    void main() {
+      float late = vP.x, along = vP.y, fade = pow(1.0 - late, 1.6) * smoothstep(0.0, 0.35, along), torn = smoothstep(late * 0.9, late * 0.9 + 0.25, cloud(vec2(along * 9.0, late * 2.0)) + 0.25);
+      float rim = smoothstep(0.78, 0.98, along);
+      vec3 c = mix(vec3(0.45, 0.03, 0.03), vec3(1.0, 0.62, 0.22), clamp(rim + pow(1.0 - late, 3.0) * 0.7, 0.0, 1.0));
+      gl_FragColor = vec4(c, clamp(fade * torn * (0.75 + 0.25 * rim), 0.0, 1.0) * uStrength);
+      #include <colorspace_fragment>
+    }`,
+});
+const STEPS = 20;
+
+/** How the horn is held: where the finger ends, how the hand is turned, and how much of it is a horn yet. `was` says where it stood a while before. */
+export interface Horn { k: number; tip: Vector3; turn: Quaternion; trail: number; /** Which way it goes: 1 to the left. It curves that way. */ side: number; was(ago: number, tip: Vector3, turn: Quaternion): void }
+
 /** Thirteen cards out of the tip of a finger. They stand in a wheel in front of the player, and what is thrown at it goes back. */
 export class Wheel {
   readonly group = new Group();
   private readonly cards: InstancedMesh;
   private readonly stamp: Mesh;
+  private readonly trail: Mesh;
+  private readonly left = { value: 0 };
   private readonly glow = { value: 1 };
   private readonly stampAt = { value: 1 };
   private readonly strength = { value: 1 };
@@ -81,6 +104,8 @@ export class Wheel {
   private readonly own = new Quaternion();
   private readonly p = new Vector3();
   private readonly hub = new Vector3();
+  private readonly set = new Vector3();
+  private readonly lay = new Quaternion();
   private readonly size = new Vector3();
 
   constructor(light: Color) {
@@ -92,7 +117,12 @@ export class Wheel {
     this.stamp = new Mesh(new PlaneGeometry(1, 1), stampMaterial(this.stampAt, this.strength));
     this.stamp.renderOrder = 2;
     this.cards.frustumCulled = this.stamp.frustumCulled = false;
-    this.group.add(this.cards, this.stamp);
+    const ribbon = new PlaneGeometry(1, 1, STEPS, 6);
+    (ribbon.attributes.position as BufferAttribute).setUsage(DynamicDrawUsage);
+    this.trail = new Mesh(ribbon, trailMaterial(this.left));
+    this.trail.renderOrder = 1;
+    this.trail.frustumCulled = false;
+    this.group.add(this.cards, this.stamp, this.trail);
     this.group.visible = false;
   }
 
@@ -104,13 +134,37 @@ export class Wheel {
     this.strength.value = strength;
   }
 
+  /** They all burn along their edges, without turning over: it has cut. */
+  flare(strength: number): void { this.flared = strength; }
+  private flared = 0;
+
+  /** A place along the horn, `u` from the finger to the point, and which way it runs there. */
+  private along(u: number, side: number, tip: Vector3, turn: Quaternion, out: Vector3): number {
+    const bend = (Math.PI / 2) * u;
+    out.set(-side * C.curve * (1 - Math.cos(bend)), C.long * Math.sin(bend) * 0.8 + C.long * 0.2 * u, 0).applyQuaternion(turn).add(tip);
+    return side * Math.atan2(C.curve * Math.sin(bend), C.long * (0.8 * Math.cos(bend) + 0.2));
+  }
+
+  private sweep(horn: Horn): void {
+    const { trail, p, q } = this, at = trail.geometry.attributes.position as BufferAttribute;
+    trail.visible = (this.left.value = horn.trail) > 0.01;
+    if (!trail.visible) return;
+    for (let i = 0; i <= STEPS; i++) {
+      horn.was((i / STEPS) * C.trail, this.hub, q);
+      // As the plane is made: from left to right, and from the top down.
+      for (let j = 0; j <= 6; j++) { this.along(1 - (j / 6) * 0.85, horn.side, this.hub, q, p); at.setXYZ(j * (STEPS + 1) + i, p.x, p.y, p.z); }
+    }
+    at.needsUpdate = true;
+  }
+
   clear(): void { this.group.visible = false; this.since = 1e3; this.overs = 0; this.speed = P.turns; }
 
   /** `t` seconds since they began to come, `gone` 0 .. 1 while they go back, `tip` the end of the finger, `wide` the shape of the screen. */
-  update(dt: number, t: number, gone: number, tip: Vector3, wide: number): void {
+  update(dt: number, t: number, gone: number, tip: Vector3, wide: number, horn: Horn): void {
     const { cards, stamp, m, q, own, p, hub, size } = this, S = P.struck, s = (this.since += dt);
     this.group.visible = t > P.first && gone < 1;
     if (!this.group.visible) return;
+    this.flared *= Math.exp(-6 * dt);
     this.speed += (P.turns - this.speed) * (1 - Math.exp(-3.2 * dt));
     this.angle += this.speed * dt;
     // On an upright phone, further away, so that all of it is there.
@@ -127,13 +181,26 @@ export class Wheel {
       p.z += 0.05 * Math.sin(Math.PI * out);
       own.setFromAxisAngle(Z, way - Math.PI / 2);
       own.multiply(q.setFromAxisAngle(Y, turned * Math.PI + P.blade + (1 - out) * 5));
-      cards.setMatrixAt(i, m.compose(p, own, size.setScalar(P.size * lerp(0.12, 1, Math.min(1, out * 1.6)) * (out > 0.001 ? 1 : 0))));
-      this.heat.setX(i, Math.exp(-Math.max(0, s - later) * 5) * (s < 3 ? 1 : 0) * this.strength.value);
+      let large = P.size * lerp(0.12, 1, Math.min(1, out * 1.6)) * (out > 0.001 ? 1 : 0);
+      // One behind another along the finger, each a little smaller than the last.
+      const u = i / (P.cards - 1), k = smoothstep(0, 1, clamp01(horn.k * 1.35 - u * 0.35));
+      if (k > 0) {
+        const lies = this.along(u, horn.side, horn.tip, horn.turn, this.set);
+        p.lerp(this.set, k);
+        this.lay.copy(horn.turn).multiply(q.setFromAxisAngle(Z, lies + horn.side * C.lean * (1 - 0.35 * u))).multiply(q.setFromAxisAngle(Y, 0.24));
+        own.slerp(this.lay, k);
+        p.addScaledVector(Z, 0.0016 * i * k);
+        large = lerp(large, lerp(C.size[0], C.size[1], u), k);
+      }
+      cards.setMatrixAt(i, m.compose(p, own, size.setScalar(large)));
+      this.heat.setX(i, Math.exp(-Math.max(0, s - later) * 5) * (s < 3 ? 1 : 0) * this.strength.value + 0.3 * k + this.flared * k);
     }
+    this.sweep(horn);
     cards.instanceMatrix.needsUpdate = this.heat.needsUpdate = true;
     this.glow.value = 0.75 + 0.25 * Math.sin(t * 3.1);
     const at = (this.stampAt.value = clamp01(s / S.stamp));
     stamp.visible = at < 1;
+    hub.set(P.at[0] * far, P.at[1], P.at[2] * far);
     stamp.position.copy(hub).setZ(hub.z + 0.02);
     stamp.scale.setScalar(lerp(0.13, 0.25, 1 - (1 - at) ** 3));
   }

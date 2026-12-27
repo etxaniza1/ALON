@@ -24,6 +24,7 @@ export class Menu {
   touch: boolean;
   /** There is one more key worth telling of. */
   power = false;
+  cuts = false;
   private page: Page = 'main';
   private paused = false;
   private canResume = false;
@@ -80,7 +81,7 @@ export class Menu {
     }
     if (canFullscreen()) nav.append(this.item(isFullscreen() ? 'leaveFullscreen' : 'fullscreen', () => this.actions.fullscreen(!isFullscreen())));
     const keys = t('keys').replace('{crouch}', shortcutsHeld() ? t('crouchKeys') : 'C');
-    nav.append(h('p', { class: 'hint' }, this.touch ? (this.paused ? t('thumbs') : `${t('headphones')}. ${t('thumbs')}`) : this.paused ? (this.power ? `${keys} · ${t('powerKeys')}` : keys) : `${t('headphones')}. ${keys}`));
+    nav.append(h('p', { class: 'hint' }, this.touch ? (this.paused ? t('thumbs') : `${t('headphones')}. ${t('thumbs')}`) : this.paused ? (this.power ? `${keys} · ${t('powerKeys')}${this.cuts ? ` · ${t('cutKeys')}` : ''}` : keys) : `${t('headphones')}. ${keys}`));
     if (!this.paused) nav.append(h('p', { class: 'hint credits' }, t('credits')));
     return nav;
   }

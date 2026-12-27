@@ -149,6 +149,13 @@ export class TouchControls {
   /** What their own hand can do has a button of its own, and the others make room for it. */
   setPower(has: boolean): void { this.root.classList.toggle('able', has); }
 
+  /** Nothing but that button, and it asks to be pressed. */
+  setAlone(v: boolean): void {
+    const was = this.root.classList.contains('alone');
+    if (v || was) this.setVisible(v);
+    if (v !== was) this.root.classList.toggle('alone', v);
+  }
+
   setVisible(v: boolean): void {
     this.shown = v;
     this.show();

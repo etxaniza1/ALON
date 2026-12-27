@@ -4,7 +4,7 @@ import type { BakeLight } from './bake.ts';
 import { coat, paneSheet } from './corridor.ts';
 import type { GlbNode } from './glb.ts';
 import { Lot, set } from './kit.ts';
-import { dummy, machine, thread } from './sewing.ts';
+import { dummy, machine } from './sewing.ts';
 import { emptyMesh, linear, merge, type Look, type Mesh } from './mesher.ts';
 import * as T from './schoolThings.ts';
 import { brick, pipe, roll, sheetY, shift, spin, wallFace, type Hole } from './solid.ts';
@@ -323,11 +323,6 @@ export const buildSchool = (): SchoolParts => {
   for (const h of HIDES) (h.y ? above : gallery).add(cupboard(), h.x, h.z, h.yaw, h.y);
   // A rail along the outer wall of each flight.
   for (const [id, x0, z0, x1, z1] of [['south', LANES.south_first.x1 - 0.07, STAIRS.south.foot, LANES.south_first.x1 - 0.07, STAIRS.south.turn], ['south', LANES.south_last.x0 + 0.07, STAIRS.south.turn, LANES.south_last.x0 + 0.07, STAIRS.south.foot], ['west', STAIRS.west.foot, LANES.west_first.z1 - 0.07, STAIRS.west.turn, LANES.west_first.z1 - 0.07], ['west', STAIRS.west.turn, LANES.west_last.z0 + 0.07, STAIRS.west.foot, LANES.west_last.z0 + 0.07]] as const) { const last = (id === 'south' ? z1 === STAIRS.south.foot : x1 === STAIRS.west.foot), y = last ? UP / 2 : 0; stairs.add(pipe([[x0, y + 0.9, z0], [(x0 + x1) / 2, y + 0.9 + UP / 4, (z0 + z1) / 2], [x1, y + 0.9 + UP / 2, z1]], 0.022, { color: '#6b4a2e', gloss: 0.35 }, 8), 0, 0, 0, 0, false); }
-  // One thread, from where they were made to where they are wanted.
-  above.add(thread([[-57.6, UP, 49.2], [-57.1, UP, 51.6], [-56.1, UP, 52.05], [-55.1, UP, 51.6], [-54.6, UP, 49], [-53.2, UP, 47.4], [-48, UP, 46.7], [-43, UP, 47.5], [-39, UP, 47.2], [-37.3, UP, 46.4], [-37.15, UP, 45.2]]), 0, 0, 0, 0, false);
-  stairs.add(thread([[-37.15, UP, 45.2], [-37.2, UP, 44.45], ...Array.from({ length: RISERS + 1 }, (_, i): [number, number, number] => { const z = 44.4 - (3.8 * i) / RISERS; return [-37.15 + 0.07 * Math.sin(i * 1.7), Math.max(UP / 2, UP - (UP / 2 / RISERS) * i) + 0.012, z - 0.02]; }), [-36.9, UP / 2, 39.8], [-35.6, UP / 2, 39.6], [-35.2, UP / 2, 40.5], ...Array.from({ length: RISERS + 1 }, (_, i): [number, number, number] => { const z = 40.6 + (3.8 * i) / RISERS; return [-35.2 + 0.06 * Math.sin(i * 1.3), (UP / 2 / RISERS) * (RISERS - i) + 0.012, z + 0.02]; }), [-35.3, 0, 45.4]]), 0, 0, 0, 0, false);
-  gallery.add(thread([[-35.3, 0, 45.4], [-35.5, 0, 46.6], [-35.1, 0, 49], [-35.7, 0, 52], [-35.2, 0, 55], [-34.6, 0, 55.7], [-33.9, 0, 55.8]]), 0, 0, 0, 0, false);
-  hall.add(thread([[-33.9, 0, 55.8], [-31, 0, 55.6], [-28, 0, 56.1], [-25.6, 0, 55.7], [STAGE.x - 0.03, 0, 55.7]]), 0, 0, 0, 0, false).add(thread([[STAGE.x - 0.03, 0.02, 55.7], [STAGE.x - 0.03, STAGE.y, 55.72], [STAGE.x + 0.6, STAGE.y, 55.9], [ALONE.x - 0.5, STAGE.y, ALONE.z + 0.1], [ALONE.x, STAGE.y, ALONE.z]]), 0, 0, 0, 0, false);
 
   const seats = (turned: boolean): Lot => { const l = new Lot(); SEATS.forEach((s, i) => l.add(T.chair, s.x + Math.sin(i * 2.7) * 0.02, s.z, (turned ? W : E) + Math.sin(i * 1.9) * 0.04)); return l; };
   const facing = seats(false), away = seats(true);
