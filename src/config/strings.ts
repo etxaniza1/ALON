@@ -17,7 +17,7 @@ const es = {
   // Said aloud, always in English: these are the captions.
   sayWhere: 'Mm. ¿Dónde es esto?', sayRemember: 'No me acuerdo de nada. Qué raro.', sayOne: 'Población: uno. ¿Ese soy yo?', sayHello: '¿Hola? ¿Hay alguien en casa?', sayMe: 'Así que ese soy yo.', sayPlace: '¿Qué es este sitio?',
   sayNobody: 'Había alguien ahí.', sayWho: '¿Y tú quién eres?', sayTwice: 'Has mirado dos veces. Nadie mira dos veces.', sayDark: '¿Dónde se ha ido todo?', sayListens: 'Shh. Ahí fuera todo escucha. Aquí no.', sayWhy: '¿Y por qué estoy aquí?', sayCalled: '¿Crees que te perdiste? No. Alguien dijo tu nombre.', sayCaller: '¿Quién? ¿Quién me llamó?', sayWants: 'Algo que quiere lo que tienes.', sayEmpty: 'Pero si yo no tengo nada.', sayOthers: 'Eso dijeron los otros. Antes que tú.', sayCard: 'Dime... ¿es esta tu carta?', sayForgot: 'No sabría decirte. No me acuerdo.', sayOther: 'Entonces mírala del revés.', sayDone: '¿Qué has hecho?', sayGive: 'Te lancen lo que te lancen... devuélvelo.', sayWake: 'Ahora abre los ojos. Ha oscurecido sin ti.',
-  sayAgain: 'Ah... otra vez tú.', sayThings: 'No todos... lanzan cosas.', sayCloser: 'Más cerca.', saySharp: 'Uuh... cómo corta.',
+  sayAgain: 'Otra vez tú.', sayThings: 'No todos... lanzan cosas.', sayCloser: 'Más cerca.', saySharp: 'Uuh... cómo corta.',
   sayTrioZen: '¿Zen?', sayTrioLaugh: '(risas)',
   hide: 'Esconderse', comeOut: 'Salir',
   trailHeart: '♥', trailLooks: 'Uno mira.\nOtro solo escucha.\nAquí dentro, quieto ♥', trailVoice: 'Usó tu voz.\nCasi abro ♥', trailUp: 'Si lees esto, estoy arriba.\nDetrás de lo amarillo ♥', trailCoats: 'Se llevaron los abrigos.\nYo los recuperé ♥', trailHundred: 'He contado hasta cien.\nTú nunca llegabas tarde ♥',
@@ -50,7 +50,7 @@ const en: Record<StringId, string> = {
   // Said aloud, always in English: these are the captions.
   sayWhere: 'Hm. Where is this?', sayRemember: "I don't remember any of it. That's odd.", sayOne: 'Population: one. Is that me?', sayHello: 'Hello? Anybody home?', sayMe: "So that's me.", sayPlace: 'What is this place?',
   sayNobody: 'There was somebody there.', sayWho: 'And who are you?', sayTwice: 'You looked twice. Nobody looks twice.', sayDark: 'Where did everything go?', sayListens: 'Shh. Out there, everything listens. Not in here.', sayWhy: 'So why am I here?', sayCalled: 'You think you got lost? No. Somebody called your name.', sayCaller: 'Who? Who called me?', sayWants: 'Something that wants what you have.', sayEmpty: "But I don't have anything.", sayOthers: 'That is what the others said. Before you.', sayCard: 'Tell me... is this your card?', sayForgot: "I couldn't tell you. I don't remember.", sayOther: 'Then look at the other side.', sayDone: 'What did you do?', sayGive: 'Whatever they throw at you... give it back.', sayWake: 'Now open your eyes. It got dark without you.',
-  sayAgain: 'Oh... you again.', sayThings: 'Not all of them... throw things.', sayCloser: 'Closer.', saySharp: 'Ooh... sharp.',
+  sayAgain: 'You again.', sayThings: 'Not all of them... throw things.', sayCloser: 'Closer.', saySharp: 'Ooh... sharp.',
   sayTrioZen: 'Zen?', sayTrioLaugh: '(laughter)',
   hide: 'Hide', comeOut: 'Come out',
   trailHeart: '♥', trailLooks: 'One of them looks.\nOne only listens.\nIn here, keep still ♥', trailVoice: 'It used your voice.\nI almost opened ♥', trailUp: 'If you read this, I am upstairs.\nBehind the yellow ♥', trailCoats: 'They took all the coats.\nI took them back ♥', trailHundred: 'I counted to a hundred.\nYou were never late before ♥',
