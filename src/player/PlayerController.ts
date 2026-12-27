@@ -62,6 +62,9 @@ export class PlayerController {
     this.sync();
   }
 
+  /** Whether they would fit there, standing, on a floor at `y`. */
+  fits(x: number, y: number, z: number): boolean { return this.physics.fits(x, y, z, P.standHeight, P.radius + 0.03, this.collider); }
+
   /** Move without breaking interpolation or momentum. */
   shift(dx: number, dz: number, dy = 0): void {
     for (const v of [this.feet, this.previous, this.position]) { v.x += dx; v.y += dy; v.z += dz; }

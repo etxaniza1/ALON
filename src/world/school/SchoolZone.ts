@@ -22,8 +22,10 @@ import type { Observer } from '../../entities/Entity.ts';
 import type { HorrorSight } from '../hills/places/sight.ts';
 import type { Television } from '../hills/Television.ts';
 import { inPass, underneath } from '../passage.ts';
+import type { Near } from '../Near.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { EXIT, HUB, REACH, SPAN, clearBetween, foldX, foldZ, fromRoad, fromSchool, onSlab, outside, plain } from './grounds.ts';
+import { Thread } from './Thread.ts';
 import { Trail } from './Trail.ts';
 import { ALONE, AREAS, COATS, MAIN, SCHOOL_Y, SEATS, SPARE, STAGE, TABLES, TUBES, YOURS, ROOMS, WAYS, STOREY, areaAt, floorOf, hill, inSight, into, isLane, isUp, placeOf, round, type AreaId, type RoomId } from './layout.ts';
 import { OUTDOOR_LOOKS, Outdoors } from './Outdoors.ts';
@@ -61,6 +63,8 @@ export class SchoolZone implements Zone {
   trio: Trio | null = null;
   /** What there is of whoever was there before. */
   trail: Trail | null = null;
+  /** And what they laid behind them. */
+  thread: Thread | null = null;
   /** They have been pulled out of where they were hiding. */
   onDragged: () => void = () => {};
   /** The two leaves of the way in, once there is no chain on them. */
@@ -170,7 +174,7 @@ export class SchoolZone implements Zone {
     sit('yours', YOURS.x, 0.45, YOURS.z + 0.45, 0);
     sit('foyer', AREAS.foyer.x1 - 0.24, 0.44, 44, Math.PI / 2, 0.55);
     for (const z of [52.1, 58.7]) sit(`pegs_${z}`, AREAS.west.x0 + 0.24, 0.44, z, -Math.PI / 2, 0.55);
-    if (this.dry) { this.root.updateMatrixWorld(true); this.trail = new Trail({ audio: this.s.audio, events, interactions }, part); this.root.add(this.trail.root); }
+    if (this.dry) { this.root.updateMatrixWorld(true); this.trail = new Trail({ audio: this.s.audio, events, interactions }, part); this.root.add(this.trail.root); this.thread = new Thread({ audio: this.s.audio, events, interactions }, { floor: (x, z, y) => this.floorAt(x, z, y), light: (p, out) => { this.greyAt(p, out); } }); this.root.add(this.thread.root); }
     else part('lamp_on_store').visible = false;
     this.light.age(this.dry);
     for (const m of this.aged) m.visible = this.dry;
@@ -227,6 +231,8 @@ export class SchoolZone implements Zone {
     if (this.dry) this.ring(dt, player);
     const { trio } = this;
     this.sheltered = station;
+    this.thread?.update(dt, player, sight, trio?.over ?? false);
+    trio?.wanted(this.thread?.pieces ?? 0);
     trio?.hides(this.trail?.within(station) ?? null);
     trio?.update(dt, player, sight);
     this.trail?.update(dt, player, this.sheltered, sight, trio?.over ?? false, trio?.busy ?? false);
@@ -269,7 +275,7 @@ export class SchoolZone implements Zone {
     if (this.crept && this.spreading !== t.flowers > 1 && (!sight || areaAt(sight.eye.x, sight.eye.z) !== 'north' && !inSight(sight.eye.x, sight.eye.z, -45, 64))) this.crept.visible = this.spreading = t.flowers > 1;
   }
 
-  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': [...this.taken].reduce((n, i) => n + 2 ** i, 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); if (this.dry) Object.assign(into, { 'school:left': this.leaves?.left.state ?? 0, 'school:right': this.leaves?.right.state ?? 0, 'school:entered': this.entered ? 1 : 0 }); this.trio?.save(into); this.trail?.save(into); }
+  save(into: Record<string, number>): void { Object.assign(into, { 'school:gone': [...this.taken].reduce((n, i) => n + 2 ** i, 0), 'school:turned': this.turned ? 1 : 0, 'school:clapped': this.clapped ? 1 : 0 }); if (this.dry) Object.assign(into, { 'school:left': this.leaves?.left.state ?? 0, 'school:right': this.leaves?.right.state ?? 0, 'school:entered': this.entered ? 1 : 0 }); this.trio?.save(into); this.trail?.save(into); this.thread?.save(into); }
   restore(from: Readonly<Record<string, number>>): void {
     this.reset();
     const gone = from['school:gone'] ?? 0;
@@ -281,11 +287,14 @@ export class SchoolZone implements Zone {
     this.entered = from['school:entered'] === 1;
     this.trio?.restore(from);
     this.trail?.restore(from, this.trio?.over ?? false);
+    this.thread?.restore(from, this.trio?.over ?? false);
+    this.trio?.wanted(this.thread?.pieces ?? 0, true);
   }
   reset(): void {
     this.hush();
     this.trio?.reset();
     this.trail?.reset();
+    this.thread?.reset();
     this.gone = this.lapped = 0;
     this.last = null;
     this.clapped = this.entered = false;
@@ -400,8 +409,9 @@ export class SchoolZone implements Zone {
     const p = a.y - SCHOOL_Y, q = b.y - SCHOOL_Y;
     return this.dry && (outside(a.x, a.z) || outside(b.x, b.z) || this.ajar) && Math.max(p, q) < STOREY ? clearBetween(a.x, a.z, b.x, b.z, this.ajar) : inSight(a.x, a.z, b.x, b.z, p, q);
   }
+  reachable(): readonly Near[] { return this.trio?.reachable() ?? []; }
   station(id: string): Station | null { return this.stations.get(id) ?? this.trail?.station(id) ?? null; }
-  picture(): HTMLCanvasElement | null { return null; }
+  picture(index: number): HTMLCanvasElement | null { return this.thread?.picture(index) ?? null; }
   /** Whoever walks away from it for long enough is on their way to it. */
   wrap(p: Vector3): { dx: number; dz: number } | null {
     if (!this.dry) return null;

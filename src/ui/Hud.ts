@@ -139,10 +139,12 @@ export class Hud {
     this.letter.classList.add('on');
   }
 
-  showPicture(source: HTMLCanvasElement): void {
+  /** `bare`: a thing with a shape of its own, and not a sheet. */
+  showPicture(source: HTMLCanvasElement, bare = false): void {
     this.picture.width = source.width;
     this.picture.height = source.height;
     this.picture.getContext('2d')?.drawImage(source, 0, 0);
+    this.letter.classList.toggle('bare', bare);
     this.letter.classList.add('photo', 'on');
   }
 

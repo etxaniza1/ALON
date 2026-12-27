@@ -17,5 +17,5 @@ describe('lips', () => {
       a.forEach((v, k) => expect(Math.abs(v - b[k]!)).toBeLessThan(0.25));
     }
   });
-  it('is shut between "Who..." and "who are you?"', () => expect(at('who', 1.3)).toEqual([0, 0, 0, 0, 0]));
+  it('is shut between "Who?" and "Who called me?"', () => expect(at('caller', 0.6)).toEqual([0, 0, 0, 0, 0]));
 });

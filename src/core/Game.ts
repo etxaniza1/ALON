@@ -25,6 +25,7 @@ import { InputState } from '../input/InputState.ts';
 import { KeyboardMouse } from '../input/KeyboardMouse.ts';
 import { TouchControls } from '../input/TouchControls.ts';
 import { InteractionSystem } from '../interactions/InteractionSystem.ts';
+import { wayOut } from '../interactions/wayOut.ts';
 import type { Station } from '../interactions/Station.ts';
 import { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { Body } from '../player/Body.ts';
@@ -343,6 +344,16 @@ export class Game {
       this.save.recordEvent({ runId: this.runId, type: `trail:${index}`, time: this.time, zone: 'school', x: f.x, y: f.y, z: f.z, witnessed: true });
     };
     trail.onWarm = () => this.speech.say('trailWarm', 0.8);
+    const { thread } = this.school;
+    if (!thread) return;
+    thread.onRead = (words, index) => {
+      if (translated() && this.settings.subtitles) this.speech.translate(words);
+      const f = this.player.feet;
+      this.save.recordEvent({ runId: this.runId, type: `thread:${index}`, time: this.time, zone: 'school', x: f.x, y: f.y, z: f.z, witnessed: true });
+    };
+    thread.onFound = () => this.speech.say('threadLeft', 0.6);
+    thread.onTake = (piece) => { this.speech.say((['threadEye', 'threadEar', 'threadMouth'] as const)[piece]!, 0.7); this.store(); };
+    thread.onEnd = () => this.speech.say('threadChair', 0.8);
   }
 
   /** What they can still take, and how much the last blow is still felt. */
@@ -513,7 +524,7 @@ export class Game {
     this.events.on('picture:looked', ({ index }) => {
       const picture = this.world.current.picture(index);
       if (!picture) return;
-      this.hud.showPicture(picture);
+      this.hud.showPicture(picture, this.world.current.id === 'school');
       this.hold();
     });
     this.events.on('station:taken', ({ id }) => {
@@ -660,7 +671,14 @@ export class Game {
   /** Back on their feet. `moved` is false when they are about to be somewhere else anyway. */
   private rise(moved = true): void {
     if (!this.station) return;
+    const { exit, target } = this.station.o;
     this.station = null;
+    if (moved) {
+      // Not every seat leaves room where one's feet would go.
+      const eye = new Vector3(target.x, exit.y + 1.25, target.z), there = new Vector3();
+      const to = wayOut(exit, (x, z) => this.player.fits(x, exit.y, z), (x, z) => this.physics.clear(eye, there.set(x, eye.y, z), 0));
+      if (to) this.player.teleport(to.x, exit.y + 0.03, to.z);
+    }
     if (moved) this.rig.glide();
     this.rig.held = null;
     this.rig.zoom = null;
