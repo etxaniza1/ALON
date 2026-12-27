@@ -105,16 +105,28 @@ export const CONFIG = {
   /** Who is in it. Metres and seconds. */
   stalker: {
     /**
-     * What there is of it, one after the other, and how many of its own it has to get back in each. `worn`: how
-     * far its face has burnt out, `burn` how much still burns under it, `glow` what it gives, `day` how much of the
-     * light is left and `air` what colour that leaves the sky, `tall` how much longer it is, `rate` how much quicker.
+     * What there is of it once it is angry, one after the other, and how many of its own it has to get back in each.
+     * `worn`: how far its face has burnt out, `burn` how much still burns under it, `glow` what it gives, `day` how
+     * much of the light is left and `air` what colour that leaves the sky, `tall` how much longer it is, `rate` how
+     * much quicker. `twice`: how often it does the same again at once, `holds` how many seconds it keeps one back at
+     * the most while they have their finger up, `bats` how often it sends back what comes back to it and `rallies` how
+     * many times running, `fan` how often it throws three.
      */
-    each: 2,
+    each: 3,
     phases: [
-      { worn: 0, burn: 0, glow: 0.55, day: 1, air: [1, 1, 1], tall: 1, rate: 1, speed: 10, wait: [1.5, 2.6], runs: false, twice: 0 },
-      { worn: 0.62, burn: 1, glow: 0.5, day: 0.62, air: [0.72, 0.5, 0.31], tall: 1.05, rate: 1.12, speed: 12.5, wait: [0.8, 1.7], runs: true, twice: 0 },
-      { worn: 1, burn: 0, glow: 0.5, day: 0.015, air: [0.0095, 0.0102, 0.0125], tall: 1.16, rate: 1.3, speed: 13.5, wait: [0.3, 0.9], runs: true, twice: 0.35 },
+      { worn: 0.34, burn: 0.7, glow: 0.52, day: 0.8, air: [0.95, 0.82, 0.64], tall: 1, rate: 1.05, speed: 12, wait: [0.7, 1.5], twice: 0.2, holds: 2, bats: 0, rallies: 0, fan: 0 },
+      { worn: 0.66, burn: 1, glow: 0.5, day: 0.56, air: [0.72, 0.5, 0.31], tall: 1.06, rate: 1.2, speed: 13.5, wait: [0.4, 1.1], twice: 0.35, holds: 3, bats: 0.5, rallies: 1, fan: 0.35 },
+      { worn: 1, burn: 0, glow: 0.5, day: 0.015, air: [0.0095, 0.0102, 0.0125], tall: 1.16, rate: 1.35, speed: 14.5, wait: [0.3, 0.9], twice: 0.45, holds: 3, bats: 0.6, rallies: 2, fan: 0.3 },
     ],
+    /**
+     * While it only wants company. From how far off it waves; how long into saying hello it gets up; how near it
+     * comes to talk, and for how long it waits for room to throw anything; how fast it throws then, how many it wants to have caught, and how many it throws at the most; how near it sits down; from
+     * how far off they are leaving, and for how long until that is a no. Then how long it hides its face, from when on
+     * it is not that face any more, and how much of the light goes with it.
+     */
+    kind: { waves: 26, stands: 3.4, near: 6.4, bored: 7, speed: 6, plays: 2, tries: 5, by: 4.2, far: 15, leaves: 6, hides: 5.6, turns: 2.4, dims: 0.4 },
+    /** Where one comes down: how many can burn at once, how wide and tall, how long that takes and lasts, how often it hurts, and how far it gives light. */
+    fires: { most: 5, wide: 0.95, tall: 1.5, takes: 0.5, lasts: 7, every: 0.7, reach: 2.6 },
     /**
      * The last of them puts everything out. How many seconds that takes, and how dark it is for whoever has asked for
      * less; how long it is nowhere, how long it is only two eyes once it has been seen and at the most, and how often it
@@ -122,9 +134,7 @@ export const CONFIG = {
      * looking about, for `stays` seconds. How bright that face is, what it throws, the smear round it and how far that
      * reaches, how far off it stands otherwise, and how long at the most one is in the air.
      */
-    dark: { comes: 2.6, calm: 0.7, out: [1.5, 2.6] as const, looms: [0.45, 1.1] as const, waits: 4, runs: 0.25, close: [2, 5, 9], face_: [1.75, 2.1] as const, stoops: 4.68, stays: 0.95, face: 1.1, ray: 2.4, halo: 1.5, reach: 5, far: [6.5, 11] as const, flight: 2.6 },
-    /** While it sits: from how near its head comes round to them, by how much each time they look away, how far, and from how near while they look. */
-    stares: { from: 26, step: 0.95, round: 2.55, now: 13 },
+    dark: { comes: 2.6, calm: 0.7, out: [1.5, 2.6] as const, looms: [0.45, 1.1] as const, waits: 4, runs: 0.25, close: [2, 5, 9], face_: [1.75, 2.1] as const, stoops: 4.68, stays: 0.95, face: 1.1, ray: 2.4, halo: 1.5, reach: 5, far: [6.5, 11] as const, flight: 2.6, /** And how long it goes on looking for somewhere to be. */ nowhere: 5 },
     /** Before that: no nearer than this is anybody seen where the next will burn. */
     glimpse: 15,
     /** How far it raises its head to them while it is down. The last of them moves so many times a second and no more, and is this much quicker while nobody looks. */
@@ -132,7 +142,7 @@ export const CONFIG = {
     /** How near one gets before it hears them. */
     wakes: 9.5,
     /** Once it is up, how long it is away for when it has lost them, and from how far off it comes back. */
-    again: [24, 45] as const,
+    again: [16, 28] as const,
     near: 16,
     /** Where the tree is that it comes from behind, from its feet. */
     tree: { x: 0.33, z: 0.62 },
@@ -142,18 +152,18 @@ export const CONFIG = {
     wide: 0.55,
     /** It stops this far off to be heard. */
     roar: 13,
-    /** From how near and how far it throws, when it lets go, how fast, and how far under the eyes it aims. */
-    throw: { near: 5, far: 22, at: 1.62, under: 0.25 },
+    /** From how near and how far it throws, when it lets go and from when on it can wait with it, how far under the eyes it aims, and how far to each side the others go. */
+    throw: { near: 5, far: 22, at: 1.62, holds: 1.3, under: 0.25, apart: 2.1 },
     /** How long it runs after them, how near it has to get, when the hand comes down and how far it reaches. */
     charge: 4.5,
     reach: 2.3,
-    swipe: { at: 0.74, reach: 2.9 },
+    swipe: { at: 0.74, reach: 2.9, /** How fast it comes after it, how long before that it has settled where, and how far to each side its hand gets. */ lunge: 4.2, sure: 0.26, wide: 1 },
     /** From the middle of a ray to its tip. */
     ray: 0.42,
     /** How many of its own it can take. */
-    hits: 6,
+    hits: 9,
     /** How much of their life each takes. */
-    hurt: { ray: 0.36, hand: 0.55 },
+    hurt: { ray: 0.26, hand: 0.3, fire: 0.08 },
   },
   /** The three in the school. Metres and seconds. */
   hiding: {

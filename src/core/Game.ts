@@ -314,6 +314,7 @@ export class Game {
     const { stalker } = this.forest;
     if (!stalker) return;
     stalker.onHurt = (how, from) => this.hurt(how, from);
+    stalker.guarded = () => this.power.guards;
     // Then there is a sun again, where there ought to be one.
     stalker.onGone = () => { this.sky.hang(null); this.store(); };
     this.renderer.warm(stalker.group);
@@ -372,7 +373,7 @@ export class Game {
     this.rise(false);
     const school = this.world.current.id === 'school', yaw = school ? Math.PI / 2 : Math.PI;
     if (school) { this.school.trio?.hide(); this.player.teleport(-49.2, SCHOOL_Y + 0.05, 41.4); }
-    else { this.forest.stalker?.hide(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
+    else { this.forest.stalker?.hide(); this.forest.stalker?.beaten(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
     this.player.yaw = yaw;
     this.rig.face(yaw, 0.05);
     this.world.update(0, this.player.feet);

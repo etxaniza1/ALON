@@ -24,7 +24,7 @@ La que queda (`public/models/creatures/`), que hoy no está puesta en ningún si
 
 ## Quien hay en el bosque
 
-Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las doce animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills, y la de la última fase (`public/textures/forest/worn.webp`), otra generada a partir de esa y llevada a los mismos ojos, boca y rayos.
+Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` las veintitrés animaciones, y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la del sol de The Hills, y otras dos generadas a partir de esa y llevadas a los mismos ojos, boca y rayos: la del principio, amable (`public/textures/forest/kind.webp`), y la de la última fase (`worn.webp`).
 
 Los tres del instituto se hacen igual, con `tools/blender/three/`: `heads.py` las cabezas, `body.py` el cuerpo, `build.py` los huesos, la piel y las texturas, y `moves.py` las catorce animaciones; `sun/pack.mjs` saca `trio.glb`. Diseño propio, sin Tripo. Las cabezas están a distinta altura para que juntas no parezcan un trébol.
 
