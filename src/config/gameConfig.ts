@@ -155,6 +155,11 @@ export const CONFIG = {
     /** What each does to them: at 1 they go down. So much of it heals every second. */
     hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
   },
+  /** The three in the school. Metres and seconds. */
+  trio: {
+    /** Of their model. In a corridor three metres high they still have to stoop. */
+    size: 0.82,
+  },
   /** The glass above the basin, seen over the shoulder in the hand mirror, and who is in it. */
   twice: {
     /** How far from the glass its reflection still counts. */

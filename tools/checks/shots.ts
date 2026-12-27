@@ -14,6 +14,8 @@ const facing = (zone: 'corridor' | 'school', x: number, z: number, yaw: number, 
 const hung = (s: number, side: 1 | -1, d: number, pitch: number, low = false): string => { const w = wall(s, side); return facing('corridor', w.x, w.z, w.yaw, d, pitch, low); };
 /** The school as it is in the game: from where, and which way. */
 const dry = (zone: 'school' | 'forest', x: number, z: number, tx: number, tz: number, pitch = 0, more = ''): string => `${begin} await alon.school(); alon.game.forest.stalker.act = 'gone'; alon.game.forest.arrive(); alon.at('${zone}', ${x}, ${z}, Math.atan2(${x - tx}, ${z - tz}), ${pitch}); alon.game.director.quietUntil = 1e9; ${more} alon.run(0.6)`;
+/** The same, on the floor above it or on the way there. */
+const up = (x: number, z: number, tx: number, tz: number, pitch = 0, y = 4.65): string => `${dry('school', x, z, tx, tz, pitch)}; alon.at('school', ${x}, ${z}, Math.atan2(${x} - ${tx}, ${z} - ${tz}), ${pitch}, ${y}); alon.run(0.3)`;
 const doors = 'alon.game.school.leaves.left.set(-1); alon.game.school.leaves.right.set(-1);';
 const SHOTS: Record<string, string> = {
   // The way there: the bank in the wood, through it, and what is at the other end.
@@ -23,6 +25,9 @@ const SHOTS: Record<string, string> = {
   // Where what can be looked into opens up, from close to.
   dry_near: `${dry('school', -96, 44, -62, 47, 0.02)}; alon.game.renderer.camera.fov = 24; alon.game.renderer.camera.updateProjectionMatrix()`, dry_nearer: `${dry('school', -87, 44, -62, 47, 0.02)}; alon.game.renderer.camera.fov = 24; alon.game.renderer.camera.updateProjectionMatrix()`,
   dry_side: dry('school', -78, 66, -58, 54, 0.1), dry_rear: dry('school', -30, 92, -42, 66, 0.08), dry_hall: dry('school', -8, 34, -26, 50, 0.1), dry_far: dry('school', 60, 150, -40, 60, 0.02), dry_goals: dry('school', -100, 88, -110, 70, 0), dry_none: dry('school', 100, 200, 160, 260, 0),
+  // The floor above, and the ways up to it.
+  up_foot: dry('school', -35.3, 47.3, -35.25, 42, 0), up_first: dry('school', -35.2, 45, -35.3, 39, 0.3), up_turn: up(-35.3, 39.6, -37.2, 41.5, 0.25, 2.3), up_out: up(-37.15, 43, -37.15, 48, 0.0), up_long: up(-36, 47.1, -54, 47.2, -0.03), up_side: up(-54.6, 46.4, -54.4, 64, -0.05), up_down: up(-41.8, 48, -45, 55, -0.35),
+  up_sewing: up(-56.8, 52, -62, 50.4, -0.1), up_dummies: up(-59.4, 51.3, -57.6, 49.2, -0.05), up_machine: up(-61.3, 50.4, -61.4, 49.6, -0.75), up_store: up(-45, 44.9, -45, 40, -0.12), up_west: up(-57, 63.05, -61.5, 63.05, -0.35), up_foot2: dry('school', -55.4, 65, -60, 65, 0.1), up_seen: dry('school', -45, 58, -46, 47, 0.32),
   dry_foyer: dry('school', -45, 38.2, -45, 50, 0), dry_entry: dry('school', -43, 43.5, -51, 40.5, -0.05, doors), dry_shut: dry('school', -46, 43.8, -44, 37.4, 0), dry_gallery: dry('school', -36, 47.1, -56, 47.3, -0.05), dry_north: dry('school', -52, 64.5, -34, 64.5, -0.05), dry_yard: dry('school', -45, 62.4, -46.4, 50, 0.05),
   dry_class: dry('school', -57.2, 54, -64, 49, -0.05), dry_window: dry('school', -62.6, 51.9, -66, 51.3, 0), dry_canteen: dry('school', -45, 66.8, -42, 75, -0.08), dry_stage: dry('school', -33, 55.8, -20, 55.8, 0), dry_floor: dry('school', -46.5, 43, -48, 40, -0.8),
   title: `alon.run(2)`,

@@ -1,4 +1,5 @@
 import { CORRIDOR_Y, at } from '../world/corridor/layout.ts';
+import { SCHOOL_Y } from '../world/school/layout.ts';
 import type { Game } from './Game.ts';
 
 /** Only loaded with `?debug`. Lets the automated checks step time and set up situations. */
@@ -31,7 +32,7 @@ export const expose = (game: Game): void => {
       /** Anywhere behind the blue door, by where it is. */
       at(zone: 'lab' | 'forest' | 'corridor' | 'school', x: number, z: number, yaw: number, pitch = 0, y = 0.05): void {
         (game as unknown as { travel(to: string): void }).travel(zone);
-        game.player.teleport(x, (zone === 'corridor' ? CORRIDOR_Y : game[zone].floorAt(x, z)) + y, z);
+        game.player.teleport(x, zone === 'corridor' ? CORRIDOR_Y + y : zone === 'school' && y > 2 ? game.school.floorAt(x, z, SCHOOL_Y + y) + 0.05 : game[zone].floorAt(x, z) + y, z);
         game.player.yaw = yaw;
         game.rig.face(yaw, pitch);
       },

@@ -11,9 +11,9 @@ export const loudspeaker: HorrorEvent = {
   limit: 2,
   cooldown: 140,
   rarity: 'uncommon',
-  weight: (c) => { const id = areaAt(c.player.x, c.player.z); return id && id in SPEAKERS && c.time > 60 ? 2 : 0; },
+  weight: (c) => { const id = areaAt(c.player.x, c.player.z, 0, c.player.y - SCHOOL_Y); return id && id in SPEAKERS && c.time > 60 ? 2 : 0; },
   begin: (c) => {
-    const id = areaAt(c.player.x, c.player.z);
+    const id = areaAt(c.player.x, c.player.z, 0, c.player.y - SCHOOL_Y);
     if (!id || !(id in SPEAKERS)) return null;
     const [x, z, h] = SPEAKERS[id as keyof typeof SPEAKERS], position = { x, y: SCHOOL_Y + h, z }, say = (sound: 'switch' | 'breath', volume: number, rate: number): void => { c.audio.play(sound, { bus: 'indoor', group: 'effects', position, volume, near: 3, rate, lowpass: 2400, echo: 0.6 }); };
     let t = 0, step = 0;

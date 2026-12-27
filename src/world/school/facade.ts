@@ -2,10 +2,10 @@ import type { BufferGeometry } from 'three';
 import { WALL } from '../../rendering/forestMaterial.ts';
 import { Cast, type Hole } from '../Cast.ts';
 import { BLOCKS, COURT, LOW, SLAB } from './grounds.ts';
-import { AREAS, COLD, MAIN, SLITS, VIEWS } from './layout.ts';
+import { AREAS, COLD, MAIN, OVER, SLITS, UP, VIEWS } from './layout.ts';
 
-/** The school from outside: two floors over the way in and the class, one over the rest. Nobody gets to the upper one. */
-const { foyer: F, body: B, class: K, canteen: D, hall: H } = BLOCKS, Y = AREAS.yard;
+/** The school from outside: two floors over the way in and the class, one over the rest. */
+const { foyer: F, body: B, class: K, canteen: D, hall: H, south: P, west: Q } = BLOCKS, Y = AREAS.yard;
 const TOP = 8.3, ROOF = 7.9, ONE = 4, FOOT = LOW - 0.6;
 const PLASTER: [number, number, number] = [0.76, 0.72, 0.62], CONCRETE: [number, number, number] = [0.6, 0.58, 0.54], IRON: [number, number, number] = [0.4, 0.33, 0.27], WOOD: [number, number, number] = [0.52, 0.45, 0.36], TAR: [number, number, number] = [0.36, 0.34, 0.32];
 type Side = 1 | -1;
@@ -13,14 +13,18 @@ type Side = 1 | -1;
 interface Stretch { along: 'x' | 'z'; at: number; to: Side; a: number; b: number; y0: number; y1: number; holes?: Hole[]; /** Middles of the windows of the upper floor, and of the ones downstairs that somebody bricked up. */ up?: number[]; blind?: number[] }
 const every = (a: number, b: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + ((b - a) * (i + 0.5)) / n);
 const gaps = (at: readonly number[], { half, y0, y1 }: { half: number; y0: number; y1: number }): Hole[] => at.map((v) => ({ a0: v - half, a1: v + half, y0, y1 }));
+/** Those that can be looked out of. */
+const HIGH = { half: OVER.half, y0: UP + OVER.y0, y1: UP + OVER.y1 };
 const door: Hole = { a0: MAIN.z - MAIN.half, a1: MAIN.z + MAIN.half, y0: 0, y1: MAIN.h };
 
 const WALLS: readonly Stretch[] = [
   { along: 'z', at: F.x0, to: -1, a: F.z0, b: B.z0, y0: FOOT, y1: TOP, holes: [door], up: [38.5, 41.4, 44.2] },
   { along: 'x', at: F.z0, to: -1, a: F.x0, b: F.x1, y0: FOOT, y1: TOP, up: every(F.x0, F.x1, 4), blind: [-48.9, -41.1] },
-  { along: 'z', at: F.x1, to: 1, a: F.z0, b: B.z0, y0: FOOT, y1: TOP, up: [39.4, 42.8], blind: [41.2] },
+  { along: 'z', at: F.x1, to: 1, a: F.z0, b: P.z0, y0: FOOT, y1: TOP },
+  { along: 'x', at: P.z0, to: -1, a: P.x0, b: P.x1, y0: FOOT, y1: TOP, up: [-37.6, -35.7], blind: [-36.6] },
+  { along: 'z', at: P.x1, to: 1, a: P.z0, b: B.z0, y0: FOOT, y1: TOP, up: [41.8], blind: [41.8] },
   { along: 'x', at: B.z0, to: -1, a: B.x0, b: F.x0, y0: FOOT, y1: TOP, up: [-53.6], blind: [-53.6] },
-  { along: 'x', at: B.z0, to: -1, a: F.x1, b: B.x1, y0: FOOT, y1: TOP, up: [-36.5], blind: [-36.5] },
+  { along: 'x', at: B.z0, to: -1, a: P.x1, b: B.x1, y0: FOOT, y1: TOP },
   { along: 'z', at: B.x1, to: 1, a: B.z0, b: H.z0, y0: FOOT, y1: TOP },
   { along: 'z', at: B.x1, to: 1, a: H.z0, b: 48.72, y0: 6, y1: TOP },
   { along: 'z', at: B.x1, to: 1, a: H.z1, b: B.z1, y0: FOOT, y1: ONE },
@@ -28,13 +32,16 @@ const WALLS: readonly Stretch[] = [
   { along: 'x', at: B.z1, to: 1, a: B.x0, b: D.x0, y0: FOOT, y1: TOP, blind: [-54.8] },
   { along: 'x', at: B.z1, to: 1, a: D.x0, b: -52.88, y0: 3, y1: TOP },
   { along: 'z', at: B.x0, to: -1, a: B.z0, b: K.z0, y0: FOOT, y1: TOP },
-  { along: 'z', at: B.x0, to: -1, a: K.z1, b: B.z1, y0: FOOT, y1: TOP, up: every(K.z1, B.z1, 3), blind: every(K.z1, B.z1, 3) },
+  { along: 'z', at: B.x0, to: -1, a: K.z1, b: Q.z0, y0: FOOT, y1: TOP, up: every(K.z1, Q.z0, 2), blind: every(K.z1, Q.z0, 2) },
+  { along: 'x', at: Q.z0, to: -1, a: Q.x0, b: B.x0, y0: FOOT, y1: TOP, up: [-59.7], blind: [-59.7] },
+  { along: 'z', at: Q.x0, to: -1, a: Q.z0, b: Q.z1, y0: FOOT, y1: TOP, up: [64], blind: [64] },
+  { along: 'x', at: Q.z1, to: 1, a: Q.x0, b: B.x0, y0: FOOT, y1: TOP, up: [-61.4, -58] },
   { along: 'x', at: K.z0, to: -1, a: K.x0, b: B.x0, y0: FOOT, y1: TOP, up: every(K.x0, B.x0, 3), blind: every(K.x0, B.x0, 3) },
   { along: 'z', at: K.x0, to: -1, a: K.z0, b: K.z1, y0: FOOT, y1: TOP, holes: gaps(VIEWS.z, VIEWS), up: [...VIEWS.z] },
   { along: 'x', at: K.z1, to: 1, a: K.x0, b: B.x0, y0: FOOT, y1: TOP, up: every(K.x0, B.x0, 3) },
   // What looks at the yard from over it.
-  { along: 'x', at: 48.72, to: 1, a: -52.88, b: B.x1, y0: ONE, y1: TOP, up: every(-52.88, B.x1, 6) },
-  { along: 'z', at: -52.88, to: 1, a: 48.72, b: B.z1, y0: ONE, y1: TOP, up: every(48.72, B.z1, 5) },
+  { along: 'x', at: 48.72, to: 1, a: -52.88, b: B.x1, y0: ONE, y1: TOP, holes: gaps(OVER.x, HIGH), up: [-35.3] },
+  { along: 'z', at: -52.88, to: 1, a: 48.72, b: B.z1, y0: ONE, y1: TOP, holes: gaps(OVER.z, HIGH), up: [64.5] },
   { along: 'z', at: D.x0, to: -1, a: B.z1, b: D.z1, y0: FOOT, y1: 4.3, blind: [68.6, 72.4] },
   { along: 'z', at: D.x1, to: 1, a: B.z1, b: D.z1, y0: FOOT, y1: 4.3 },
   { along: 'x', at: D.z1, to: 1, a: D.x0, b: D.x1, y0: FOOT, y1: 4.3, holes: gaps(COLD.x, COLD) },
@@ -86,7 +93,11 @@ export const buildFacade = (): { seen: BufferGeometry; points: Float32Array; cor
     blind.forEach((h) => { as(WALL.bricks, PLASTER); c.wall(w.along, w.at - w.to * 0.1, w.to, h.a0, h.a1, h.y0, h.y1); as(WALL.plaster, CONCRETE); on(w, h.a0 - 0.08, h.a1 + 0.08, h.y0 - 0.09, h.y0, -0.1, 0.07); });
     for (const h of w.holes ?? []) if (h !== door) {
       // Dark, from out here. Those of the class are the only ones that can be looked through.
-      if (w.at !== K.x0) { as(WALL.glass, PLASTER, 0.93); c.wall(w.along, w.at - w.to * 0.19, w.to, h.a0, h.a1, h.y0, h.y1); }
+      if (h.y0 === HIGH.y0) {
+        as(WALL.frame, WOOD);
+        for (const a of [h.a0 + 0.035, (h.a0 + h.a1) / 2, h.a1 - 0.035]) on(w, a - 0.035, a + 0.035, h.y0, h.y1, -0.19, -0.12);
+        for (const y of [h.y0 + 0.035, h.y0 + 1.15, h.y1 - 0.035]) on(w, h.a0, h.a1, y - 0.03, y + 0.03, -0.19, -0.125);
+      } else if (w.at !== K.x0) { as(WALL.glass, PLASTER, 0.93); c.wall(w.along, w.at - w.to * 0.19, w.to, h.a0, h.a1, h.y0, h.y1); }
       as(WALL.plaster, CONCRETE); on(w, h.a0 - 0.08, h.a1 + 0.08, h.y0 - 0.1, h.y0 - 0.005, -0.2, 0.08); }
     // Along the top, along the foot, and between the floors.
     as(WALL.plaster, CONCRETE);
@@ -96,7 +107,7 @@ export const buildFacade = (): { seen: BufferGeometry; points: Float32Array; cor
   });
   // Roofs.
   as(WALL.roof, TAR);
-  c.flat(F.x0, F.x1, F.z0, B.z0, ROOF); c.flat(B.x0, B.x1, B.z0, 48.72, ROOF); c.flat(B.x0, -52.88, 48.72, B.z1, ROOF); c.flat(K.x0, B.x0, K.z0, K.z1, ROOF);
+  c.flat(F.x0, F.x1, F.z0, B.z0, ROOF); c.flat(B.x0, B.x1, B.z0, 48.72, ROOF); c.flat(B.x0, -52.88, 48.72, B.z1, ROOF); c.flat(K.x0, B.x0, K.z0, K.z1, ROOF); c.flat(P.x0, P.x1, P.z0, B.z0, ROOF); c.flat(Q.x0, B.x0, Q.z0, Q.z1, ROOF);
   c.flat(-52.88, B.x1, Y.z1 + 0.1, B.z1, 3.85); c.flat(Y.x1 + 0.1, B.x1, 48.72, Y.z1 + 0.1, 3.85); c.flat(D.x0, D.x1, B.z1, D.z1, 4); c.flat(B.x1, H.x1, H.z0, H.z1, 6.2);
   // Over the way in, on two posts, and the step up to it.
   as(WALL.roof, CONCRETE);

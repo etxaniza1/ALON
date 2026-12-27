@@ -1,16 +1,17 @@
-import { ALONE, AREAS, COATS, COLD, HILL, LAMPS, MAIN, PANES, PUPILS, SEATS, SLITS, SPARE, STAGE, STEPS, TABLES, TUBES, VIEWS, WAYS, YOURS, hill, type Area } from '../../src/world/school/layout.ts';
+import { ABOVE, ALONE, AREAS, COATS, COLD, HILL, LAMPS, LANES, MAIN, OVER, PANES, PUPILS, SEATS, RISERS, SLITS, SPARE, STAGE, STAIRS, STEPS, TABLES, TUBES, UP, VIEWS, WAYS, WAYS_UP, YOURS, hill, stepAt, type Area } from '../../src/world/school/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { coat, paneSheet } from './corridor.ts';
 import type { GlbNode } from './glb.ts';
 import { Lot, set } from './kit.ts';
+import { dummy, machine, thread } from './sewing.ts';
 import { emptyMesh, linear, merge, type Look, type Mesh } from './mesher.ts';
 import * as T from './schoolThings.ts';
-import { brick, roll, sheetY, shift, wallFace, type Hole } from './solid.ts';
+import { brick, pipe, roll, sheetY, shift, wallFace, type Hole } from './solid.ts';
 
 /** Behind the last doors: a school round a yard, and in the yard a hill. */
 
 const PAINT: Look = { color: '#ffffff', pattern: 1 }, PARQUET: Look = { color: '#ffffff', pattern: 2 }, TILED: Look = { color: '#ffffff', pattern: 4 }, RENDER: Look = { color: '#b3a583', pattern: 5 };
-const wood: Look = { color: '#bb8450', pattern: 16, gloss: 0.35 }, front: Look = { color: '#a8743f', pattern: 19, gloss: 0.35 }, tread: Look = { color: '#b07c48', pattern: 20, gloss: 0.35 }, dark: Look = { color: '#6b4a2e', pattern: 20, gloss: 0.4 }, frost: Look = { color: '#f2f5f2', dayGlow: 1, pattern: 12 };
+const wood: Look = { color: '#bb8450', pattern: 16, gloss: 0.35 }, front: Look = { color: '#a8743f', pattern: 19, gloss: 0.35 }, tread: Look = { color: '#b07c48', pattern: 20, gloss: 0.35 }, dark: Look = { color: '#6b4a2e', pattern: 20, gloss: 0.4 }, STONE: Look = { color: '#a39c8c' }, STEP: Look = { color: '#8f887a', gloss: 0.1 }, IRON: Look = { color: '#4a4640', gloss: 0.3 }, frost: Look = { color: '#f2f5f2', dayGlow: 1, pattern: 12 };
 
 /** How far a surface may be moved to save triangles, in metres. */
 const FAIR = 0.001;
@@ -30,16 +31,67 @@ const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Side, Hol
   return out;
 };
 const gap = (at: number, half: number, y1: number, y0 = 0): Hole => ({ a0: at - half, a1: at + half, y0, y1 });
+/** The windows of the floor above that nothing is seen through: on which wall of what, and where along it. */
+const DIM: readonly (readonly [keyof typeof ABOVE | 'south' | 'west', 'x' | 'z', number, 1 | -1, readonly number[]])[] = [
+  ['sewing', 'z', ABOVE.sewing.x0, 1, VIEWS.z], ['store', 'z', ABOVE.store.x0, 1, [38.5, 41.4, 44.2]], ['store', 'x', ABOVE.store.z0, 1, [-49.125, -46.375, -43.625, -40.875]],
+  ['south', 'x', LANES.south_first.z0, 1, [-37.2, -35.2]], ['west', 'z', LANES.west_first.x0, 1, [64]], ['west', 'x', LANES.west_first.z1, -1, [-61.4, -58]],
+];
+const dim = (id: string, axis: 'x' | 'z', up = 0): Hole[] => DIM.filter((d) => d[0] === id && d[1] === axis).flatMap((d) => d[4].map((v) => gap(v, OVER.half, up + OVER.y1, up + OVER.y0)));
+/** What the stairs go up in, and the wall they go round. */
+const shaft = (which: 'south' | 'west', step: number): Mesh => {
+  const a = LANES[`${which}_first`], b = LANES[`${which}_last`], W = WAYS_UP, top = a.h, x0 = Math.min(a.x0, b.x0), x1 = Math.max(a.x1, b.x1), z0 = Math.min(a.z0, b.z0), z1 = Math.max(a.z1, b.z1), into = W[`${which}_in`], out = W[`${which}_out`], along = into.across === 'z' ? into.x : into.z, across = into.across === 'z' ? out.x : out.z;
+  const doors = [gap(along, into.half, into.h), gap(across, out.half, UP + out.h, UP)], glass = (axis: 'x' | 'z'): Hole[] => dim(which, axis, UP), south = which === 'south', turn = STAIRS[which].turn;
+  return merge(
+    wallFace('x', z0, 1, x0, x1, 0, top, PAINT, south ? glass('x') : [], step), wallFace('x', z1, -1, x0, x1, 0, top, PAINT, south ? doors : glass('x'), step),
+    wallFace('z', x0, 1, z0, z1, 0, top, PAINT, south ? [] : glass('z'), step), wallFace('z', x1, -1, z0, z1, 0, top, PAINT, south ? [] : doors, step), sheetY(x0, x1, z0, z1, top, -1, PAINT, step),
+    south ? merge(wallFace('z', a.x0, 1, turn, z1, 0, top, PAINT, [], step), wallFace('z', b.x1, -1, turn, z1, 0, top, PAINT, [], step), wallFace('x', turn, -1, b.x1, a.x0, 0, top, PAINT, [], step))
+      : merge(wallFace('x', a.z0, 1, turn, x1, 0, top, PAINT, [], step), wallFace('x', b.z1, -1, turn, x1, 0, top, PAINT, [], step), wallFace('z', turn, -1, b.z1, a.z0, 0, top, PAINT, [], step)),
+  );
+};
+/** Every step of both flights, and the flat of the turn; or, to be walked on, a slope. */
+const flights = (which: 'south' | 'west', smooth: boolean): Mesh => {
+  const { along, foot, turn } = STAIRS[which], a = LANES[`${which}_first`], b = LANES[`${which}_last`], sign = Math.sign(turn - foot), out: Mesh[] = [], z = along === 'z', deep = Math.abs(turn - foot) / RISERS;
+  const far = z ? a.z0 : a.x0, near = z ? a.z1 : a.x1, flat = (l: Area, from: number, to: number, y: number): Mesh => (z ? sheetY(l.x0, l.x1, Math.min(from, to), Math.max(from, to), y, 1, PAINT, 0.4) : sheetY(Math.min(from, to), Math.max(from, to), l.z0, l.z1, y, 1, PAINT, 0.4));
+  const both = { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1), h: 0 };
+  out.push(flat(a, foot, near, 0), flat(both, far, turn, UP / 2), flat(b, foot, near, UP));
+  for (const [l, first] of [[a, true], [b, false]] as const) {
+    if (smooth) {
+      const m = emptyMesh(), id = `${which}_${first ? 'first' : 'last'}` as const;
+      for (const v of [foot, turn]) for (const w of z ? [l.x0, l.x1] : [l.z0, l.z1]) { const x = z ? w : v, q = z ? v : w; m.position.push(x, stepAt(id, x, q), q); m.normal.push(0, 1, 0); m.color.push(1, 1, 1); m.misc.push(0, 0, 0, 0); }
+      m.index.push(0, 1, 2, 2, 1, 3, 0, 2, 1, 2, 3, 1);
+      out.push(m);
+      continue;
+    }
+    for (let i = 0; i < RISERS; i++) {
+      // The first goes up to the turn, and the other comes back from it.
+      const s = first ? foot + sign * deep * i : turn - sign * deep * i, e = s + (first ? 1 : -1) * sign * deep, y = (first ? 0 : UP / 2) + ((i + 1) * UP) / 2 / RISERS, r = UP / 2 / RISERS, lo = Math.min(s, e), hi = Math.max(s, e), nose = (e > s ? -1 : 1) * 0.022;
+      const slab = (p: number, q: number, y0: number, y1: number, look: Look, bevel: number): Mesh => (z ? brick(l.x0, l.x1, y0, y1, Math.min(p, q), Math.max(p, q), look, bevel, 0.45) : brick(Math.min(p, q), Math.max(p, q), y0, y1, l.z0, l.z1, look, bevel, 0.45));
+      out.push(slab(lo, hi, y - r - 0.002, y - 0.03, STONE, 0), slab(s + nose, e, y - 0.034, y, STEP, 0.006), slab(s + nose - nose * 0.2, s - nose * 1.6, y - 0.001, y + 0.003, IRON, 0.001));
+    }
+  }
+  return merge(...out);
+};
+const upstairs = (step: number): Record<'above' | 'sewing' | 'store', Mesh> => {
+  const { long, side, sewing, store } = ABOVE, W = WAYS_UP, g = PAINT, raise = (...m: Mesh[]): Mesh => shift(merge(...m), 0, UP, 0), over = (at: readonly number[]): Hole[] => at.map((v) => gap(v, OVER.half, OVER.y1, OVER.y0));
+  return {
+    above: raise(
+      ...room(long, g, g, { x0: null, z1: null, z0: [gap(W.south_out.x, W.south_out.half, W.south_out.h), gap(W.store.x, W.store.half, W.store.h)] }, step), ...room(side, g, g, { x0: null, x1: null, z0: null }, step),
+      wallFace('x', long.z1, -1, side.x1, long.x1, 0, long.h, g, over(OVER.x), step), wallFace('z', side.x1, -1, side.z0, side.z1, 0, side.h, g, over(OVER.z), step),
+      wallFace('z', side.x0, 1, long.z0, side.z1, 0, side.h, g, [gap(W.sewing.z, W.sewing.half, W.sewing.h), gap(W.west_out.z, W.west_out.half, W.west_out.h)], step)),
+    sewing: raise(...room(sewing, g, g, { x1: [gap(W.sewing.z, W.sewing.half, W.sewing.h)], x0: dim('sewing', 'z') }, step)),
+    store: raise(...room(store, g, g, { z1: [gap(W.store.x, W.store.half, W.store.h)], x0: dim('store', 'z'), z0: dim('store', 'x') }, step)),
+  };
+};
 const shells = (step: number): Record<'foyer' | 'gallery' | 'yard' | 'class' | 'canteen' | 'hall', Mesh> => {
   const { foyer, south, north, west, east, yard, canteen, hall } = AREAS, W = WAYS, panes = (at: readonly number[]): Hole[] => at.map((v) => gap(v, PANES.half, PANES.y1, PANES.y0));
   const across = panes(PANES.x), along = panes(PANES.z), door = [...panes(PANES.x.filter((x) => x !== W.yard.x)), gap(W.yard.x, W.yard.half, W.yard.h)], g = PAINT;
   return {
     foyer: merge(...room(foyer, g, g, { z0: [gap(W.last.x, W.last.half + 0.1, W.last.h + 0.62)], z1: [gap(W.foyer.x, W.foyer.half, W.foyer.h)], x0: [gap(MAIN.z, MAIN.half, MAIN.h)] }, step)),
     gallery: merge(
-      ...room(south, g, g, { z0: [gap(W.foyer.x, W.foyer.half, W.foyer.h)], z1: null, x0: null, x1: null }, step), ...room(north, g, g, { z0: null, z1: [gap(W.canteen.x, W.canteen.half, W.canteen.h)], x0: null, x1: null }, step),
+      ...room(south, g, g, { z0: [gap(W.foyer.x, W.foyer.half, W.foyer.h), gap(WAYS_UP.south_in.x, WAYS_UP.south_in.half, WAYS_UP.south_in.h)], z1: null, x0: null, x1: null }, step), ...room(north, g, g, { z0: null, z1: [gap(W.canteen.x, W.canteen.half, W.canteen.h)], x0: null, x1: null }, step),
       ...room(west, g, g, { z0: null, z1: null, x0: null, x1: along }, step), ...room(east, g, g, { z0: null, z1: null, x1: null, x0: along }, step),
       wallFace('x', south.z1, -1, west.x1, east.x0, 0, south.h, g, across, step), wallFace('x', north.z0, 1, west.x1, east.x0, 0, north.h, g, door, step),
-      wallFace('z', west.x0, 1, south.z0, north.z1, 0, south.h, g, [gap(W.class.z, W.class.half, W.class.h)], step), wallFace('z', east.x1, -1, south.z0, north.z1, 0, south.h, g, [gap(W.hall.z, W.hall.half, W.hall.h)], step)),
+      wallFace('z', west.x0, 1, south.z0, north.z1, 0, south.h, g, [gap(W.class.z, W.class.half, W.class.h), gap(WAYS_UP.west_in.z, WAYS_UP.west_in.half, WAYS_UP.west_in.h)], step), wallFace('z', east.x1, -1, south.z0, north.z1, 0, south.h, g, [gap(W.hall.z, W.hall.half, W.hall.h)], step)),
     yard: merge(...room(yard, RENDER, RENDER, { z0: across, z1: door, x0: along, x1: along }, step, false).slice(1)),
     class: merge(...room(AREAS.class, g, g, { x1: [gap(W.class.z, W.class.half, W.class.h)], x0: VIEWS.z.map((z) => gap(z, VIEWS.half, VIEWS.y1, VIEWS.y0)) }, step)),
     canteen: merge(...room(canteen, TILED, TILED, { z0: [gap(W.canteen.x, W.canteen.half, W.canteen.h)], z1: COLD.x.map((x) => gap(x, COLD.half, COLD.y1, COLD.y0)) }, step)),
@@ -118,7 +170,7 @@ const curtain = (wide: number, tall: number, color: string): Mesh => {
 export interface SchoolParts { statics: GlbNode[]; moving: GlbNode[]; solids: GlbNode[]; lights: BakeLight[] }
 
 export const buildSchool = (): SchoolParts => {
-  const A = AREAS, seen = shells(0.4), lots = { foyer: new Lot(), gallery: new Lot(), yard: new Lot(), class: new Lot(), canteen: new Lot(), hall: new Lot() }, { foyer, gallery, yard, class: lesson, canteen, hall } = lots;
+  const A = AREAS, lots = { foyer: new Lot(), gallery: new Lot(), yard: new Lot(), class: new Lot(), canteen: new Lot(), hall: new Lot(), above: new Lot(), sewing: new Lot(), store: new Lot(), stairs: new Lot() }, { above, sewing, store, stairs, foyer, gallery, yard, class: lesson, canteen, hall } = lots;
   const S = 0, N = Math.PI, E = Math.PI / 2, W = -E; // The way a thing faces: from the south wall (low z) into the room, and so on.
   /** What lines a way through a wall between two rooms, `at` its middle. */
   const lined = (lot: Lot, w: { x: number; z: number; across: 'x' | 'z' }, which: 'yard' | 'way' | 'class' | 'foyer' | 'last'): void => { lot.add(T.made(`lining_${which}`), w.x, w.z, w.across === 'z' ? 0 : E, 0, 'exact'); };
@@ -195,6 +247,43 @@ export const buildSchool = (): SchoolParts => {
   hall.add(T.made('stage_lamp'), ALONE.x, ALONE.z, 0, 4.2, false);
   shine(ALONE.x, 4.1, ALONE.z, 0.1, 9, 0);
 
+  // --- the floor above
+  /** What goes round a way through a wall that has no door. */
+  const cased = (lot: Lot, w: { x: number; z: number; across: string; half: number; h: number }, y: number): void => { const o = 0.05; lot.add(merge(...[-1, 1].map((k) => brick(Math.min(k * (w.half - 0.03), k * (w.half + o)), Math.max(k * (w.half - 0.03), k * (w.half + o)), 0, w.h + o, -0.125, 0.125, dark, 0.006, 0.4)), brick(-w.half + 0.03, w.half - 0.03, w.h - 0.03, w.h + o, -0.125, 0.125, dark, 0.006, 0.4), brick(-w.half, w.half, -0.06, 0.004, -0.115, 0.115, { ...dark, pattern: w.across === 'z' ? 16 : 20 }, 0.002, 0.4)), w.x, w.z, w.across === 'z' ? 0 : E, y, 'exact'); };
+  cased(stairs, WAYS_UP.south_in, 0); cased(stairs, WAYS_UP.west_in, 0); cased(stairs, WAYS_UP.south_out, UP); cased(stairs, WAYS_UP.west_out, UP); cased(above, WAYS_UP.sewing, UP); cased(above, WAYS_UP.store, UP);
+  for (const [id, axis, at, dir, all] of DIM) for (const v of all) {
+    const lot = id === 'south' || id === 'west' ? stairs : lots[id as 'sewing' | 'store'], x = axis === 'x' ? v : at, z = axis === 'x' ? at : v, yaw = axis === 'x' ? (dir > 0 ? S : N) : dir > 0 ? E : W, h = OVER.half, off = -dir * 0.1;
+    const bar = (a: number, b: number, y0: number, y1: number): Mesh => brick(a, b, y0, y1, -0.05, 0.02, { color: '#8d8371', pattern: 16, gloss: 0.1 }, 0.006, 0.4);
+    lot.add(merge(brick(-h - 0.02, h + 0.02, OVER.y0 - 0.02, OVER.y1 + 0.02, -0.055, -0.045, frost, 0, 0.3), bar(-h - 0.05, -h + 0.05, OVER.y0 - 0.05, OVER.y1 + 0.05), bar(h - 0.05, h + 0.05, OVER.y0 - 0.05, OVER.y1 + 0.05), bar(-0.03, 0.03, OVER.y0, OVER.y1), bar(-h, h, OVER.y0 - 0.05, OVER.y0 + 0.05), bar(-h, h, OVER.y1 - 0.05, OVER.y1 + 0.05), bar(-h, h, OVER.y0 + 1.12, OVER.y0 + 1.18)), axis === 'x' ? x : x + off, axis === 'x' ? z + off : z, yaw, UP, false);
+    for (const d of [-0.42, 0.42]) shine(axis === 'x' ? x + d : x + dir * 0.12, UP + 1.45, axis === 'x' ? z + dir * 0.12 : z + d, 0.4, id === 'sewing' ? 4.2 : id === 'store' ? 2.2 : 3, 2);
+  }
+  const G = ABOVE, L = G.long, V = G.side;
+  for (const x of OVER.x) shine(x, UP + 1.45, L.z1 - 0.14, 0.4, 2.4, 2); for (const z of OVER.z) shine(V.x1 - 0.14, UP + 1.45, z, 0.4, 2.4, 2);
+  for (const [x, z, yaw] of [[-49, 47.1, 0], [-41, 47.1, 0], [-54.5, 53, E], [-54.5, 60, E]] as const) above.add(T.tubeLamp, x, z, yaw, UP + L.h, false);
+  above.add(T.classDoor, -52.9, L.z0, S, UP).add(T.classDoor, -40.4, L.z0, S, UP).add(T.classDoor, V.x0, 58.2, E, UP).add(T.classDoor, L.x1, 47.1, W, UP).add(T.board, -49, L.z0, S, UP + 1.55).add(T.drawings, V.x0, 55.6, E, UP + 1.5).add(T.hooks, V.x0, 48.9, E, UP).add(T.speaker, -47.6, L.z0, S, UP + 2.6, false).add(T.speaker, V.x0, 60.4, E, UP + 2.6, false).add(T.clock, -54.5, V.z1, N, UP + 2.4, false).add(T.radiator, -46.5, L.z1 - 0.11, N, UP).add(T.radiator, V.x1 - 0.11, 55.7, W, UP).add(T.fountain, -54.5, V.z1, N, UP).add(T.lockers(), -47.4, L.z0 + 0.21, S, UP).add(T.lockers(2), L.x1 - 0.21, 46.3 + 1.9, W, UP, false);
+  // Where they learnt to sew. Nobody has put away what they were doing.
+  const C = G.sewing;
+  for (let i = 0; i < 9; i++) { const x = -63.4 + (i % 3) * 2.05, z = 49.6 + Math.floor(i / 3) * 1.75; sewing.add(T.desk, x, z, N + Math.sin(i * 4.3) * 0.05, UP).add(machine, x - 0.02, z, N + Math.sin(i * 4.3) * 0.05, UP + 0.76); if (i !== 4 && i !== 8) sewing.add(T.chair, x + Math.sin(i * 3.1) * 0.05, z + 0.52, N + Math.sin(i * 1.7) * 0.25, UP); }
+  sewing.add(roll(T.chair, 0), -59.1, 54.2, 0.6, UP).add(T.blackboard, -60.8, C.z0, S, UP).add(T.teacherDesk, -62.6, C.z0 + 1.1, S, UP).add(T.shelves(1), -57.6, C.z1, N, UP).add(T.shelves(4), -58.85, C.z1, N, UP).add(T.clock, -58, C.z0, S, UP + 2.4, false).add(T.speaker, -64, C.z0, S, UP + 2.6, false);
+  // Three of them, together, and turned to one another.
+  for (const [k, a] of [0.2, 2.35, 4.4].entries()) sewing.add(dummy(k), -57.6 + Math.sin(a) * 0.42, 49.2 + Math.cos(a) * 0.42, a + N, UP);
+  // Where what was not wanted has been put, all but three chairs.
+  const M = G.store, turnover = (m: Mesh): Mesh => { const r = roll(m, Math.PI), low = Math.min(...r.position.filter((_, i) => i % 3 === 1)); return shift(r, 0, -low, 0); }, upsideDown = turnover(T.desk), chairDown = turnover(T.chair);
+  for (let i = 0; i < 22; i++) {
+    const wall = i < 8 ? 0 : i < 15 ? 1 : 2, k = wall === 0 ? i : wall === 1 ? i - 8 : i - 15, x = wall === 0 ? M.x1 - 0.5 - (k % 2) * 0.72 : wall === 1 ? M.x0 + 1.4 + k * 1.25 : M.x0 + 0.55 + (k % 2) * 0.75, z = wall === 0 ? M.z0 + 0.6 + Math.floor(k / 2) * 1.35 : wall === 1 ? M.z0 + 0.5 : M.z0 + 1.7 + Math.floor(k / 2) * 1.3, a = Math.sin(i * 5.1) * 0.16 + (wall === 1 ? 0 : E);
+    store.add(T.desk, x, z, a, UP).add(i % 3 ? upsideDown : chairDown, x + 0.03 * Math.sin(i), z, a + Math.sin(i * 2.9) * 0.2, UP + 0.76); if (i % 4 === 1 && i % 3) store.add(chairDown, x, z, a + 1, UP + 1.5);
+  }
+  for (const [k, a] of [0.4, 2.5, 4.6].entries()) store.add(T.chair, -45.2 + Math.sin(a) * 0.62, 42.4 + Math.cos(a) * 0.62, a + N + (k - 1) * 0.06, UP);
+  store.add(T.blackboard, -48.6, M.z1, N, UP).add(T.speaker, -42, M.z1, N, UP + 2.6, false);
+  for (const which of ['south', 'west'] as const) stairs.add(flights(which, false), 0, 0, 0, 0, false).solid.push(flights(which, true));
+  // A rail along the outer wall of each flight.
+  for (const [id, x0, z0, x1, z1] of [['south', LANES.south_first.x1 - 0.07, STAIRS.south.foot, LANES.south_first.x1 - 0.07, STAIRS.south.turn], ['south', LANES.south_last.x0 + 0.07, STAIRS.south.turn, LANES.south_last.x0 + 0.07, STAIRS.south.foot], ['west', STAIRS.west.foot, LANES.west_first.z1 - 0.07, STAIRS.west.turn, LANES.west_first.z1 - 0.07], ['west', STAIRS.west.turn, LANES.west_last.z0 + 0.07, STAIRS.west.foot, LANES.west_last.z0 + 0.07]] as const) { const last = (id === 'south' ? z1 === STAIRS.south.foot : x1 === STAIRS.west.foot), y = last ? UP / 2 : 0; stairs.add(pipe([[x0, y + 0.9, z0], [(x0 + x1) / 2, y + 0.9 + UP / 4, (z0 + z1) / 2], [x1, y + 0.9 + UP / 2, z1]], 0.022, { color: '#6b4a2e', gloss: 0.35 }, 8), 0, 0, 0, 0, false); }
+  // One thread, from where they were made to where they are wanted.
+  above.add(thread([[-57.6, UP, 49.2], [-57.1, UP, 51.6], [-56.1, UP, 52.05], [-55.1, UP, 51.6], [-54.6, UP, 49], [-53.2, UP, 47.4], [-48, UP, 46.7], [-43, UP, 47.5], [-39, UP, 47.2], [-37.3, UP, 46.4], [-37.15, UP, 45.2]]), 0, 0, 0, 0, false);
+  stairs.add(thread([[-37.15, UP, 45.2], [-37.2, UP, 44.45], ...Array.from({ length: RISERS + 1 }, (_, i): [number, number, number] => { const z = 44.4 - (3.8 * i) / RISERS; return [-37.15 + 0.07 * Math.sin(i * 1.7), Math.max(UP / 2, UP - (UP / 2 / RISERS) * i) + 0.012, z - 0.02]; }), [-36.9, UP / 2, 39.8], [-35.6, UP / 2, 39.6], [-35.2, UP / 2, 40.5], ...Array.from({ length: RISERS + 1 }, (_, i): [number, number, number] => { const z = 40.6 + (3.8 * i) / RISERS; return [-35.2 + 0.06 * Math.sin(i * 1.3), (UP / 2 / RISERS) * (RISERS - i) + 0.012, z + 0.02]; }), [-35.3, 0, 45.4]]), 0, 0, 0, 0, false);
+  gallery.add(thread([[-35.3, 0, 45.4], [-35.5, 0, 46.6], [-35.1, 0, 49], [-35.7, 0, 52], [-35.2, 0, 55], [-34.6, 0, 55.7], [-33.9, 0, 55.8]]), 0, 0, 0, 0, false);
+  hall.add(thread([[-33.9, 0, 55.8], [-31, 0, 55.6], [-28, 0, 56.1], [-25.6, 0, 55.7], [STAGE.x - 0.03, 0, 55.7]]), 0, 0, 0, 0, false).add(thread([[STAGE.x - 0.03, 0.02, 55.7], [STAGE.x - 0.03, STAGE.y, 55.72], [STAGE.x + 0.6, STAGE.y, 55.9], [ALONE.x - 0.5, STAGE.y, ALONE.z + 0.1], [ALONE.x, STAGE.y, ALONE.z]]), 0, 0, 0, 0, false);
+
   const seats = (turned: boolean): Lot => { const l = new Lot(); SEATS.forEach((s, i) => l.add(T.chair, s.x + Math.sin(i * 2.7) * 0.02, s.z, (turned ? W : E) + Math.sin(i * 1.9) * 0.04)); return l; };
   const facing = seats(false), away = seats(true);
 
@@ -216,9 +305,10 @@ export const buildSchool = (): SchoolParts => {
   const pane = (x: number, z: number, along: boolean): Mesh => (along ? brick(x - PANES.half, x + PANES.half, PANES.y0, PANES.y1, z - 0.002, z + 0.002, { color: '#ffffff', pattern: 15 }, 0) : brick(x - 0.002, x + 0.002, PANES.y0, PANES.y1, z - PANES.half, z + PANES.half, { color: '#ffffff', pattern: 15 }, 0));
   const glass = merge(...PANES.x.flatMap((x) => [pane(x, 48.77, true), ...(x === WAYS.yard.x ? [] : [pane(x, 62.83, true)])]), ...PANES.z.flatMap((z) => [pane(-52.83, z, false), pane(-37.17, z, false)]));
 
+
   // The gallery side by side: of its four, hardly ever more than two are looked at.
   const side = (x: number, z: number): string => (z < A.south.z1 + 0.3 ? 'south' : z > A.north.z0 - 0.3 ? 'north' : x < -45 ? 'west' : 'east');
-  const names = ['foyer', 'gallery', 'yard', 'class', 'canteen', 'hall'] as const, coarse = shells(50), all = names.map((n) => lots[n]);
+  const names = ['foyer', 'gallery', 'yard', 'class', 'canteen', 'hall', 'above', 'sewing', 'store', 'stairs'] as const, whole = (step: number): Record<(typeof names)[number], Mesh> => ({ ...shells(step), ...upstairs(step), stairs: merge(shaft('south', step), shaft('west', step)) }), seen = whole(0.4), coarse = whole(50), all = names.map((n) => lots[n]);
   const statics: GlbNode[] = [...names.map((n) => ({ name: `shell_${n}`, mesh: seen[n] })), { name: 'ground', mesh: ground(0.3) }, ...names.flatMap((n) => lots[n].split((x, z) => `set_${n === 'gallery' ? side(x, z) : n}`, FAIR)), { name: 'seats', mesh: merge(...facing.seen), error: FAIR }];
   const coats = COATS.map((c, i) => { const p: [number, number, number] = [c.x, 0.33, c.z]; return { name: `coat_${i}`, mesh: set(coat, c.x, c.z, c.yaw, 0.33), pivot: p, error: 0.002 }; });
   return {

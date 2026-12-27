@@ -53,7 +53,7 @@ import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
 import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
-import { areaAt } from '../world/school/layout.ts';
+import { SCHOOL_Y, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
@@ -634,7 +634,7 @@ export class Game {
   private beside(): void {
     const { corridor, school, world: { current: { id } }, renderer: { scene }, player: { feet } } = this;
     const put = (root: Group, on: boolean): void => { if (on && !root.parent) scene.add(root); else if (!on && root.parent) root.removeFromParent(); }, show = (zone: CorridorZone | SchoolZone, on: boolean): void => put(zone.root, on);
-    const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
+    const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3, feet.y - SCHOOL_Y) : null;
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
     show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && !school.dry && room !== 'class' && room !== 'hall'));
     // The same on the stairs: from the landing one sees both ways.
