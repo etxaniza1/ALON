@@ -104,6 +104,23 @@ El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). 
 - Vuelve más deprisa de lo que vino, y del revés, como un naipe al que se da la vuelta.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
 - Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
+- **De cerca, corta** (encargo del autor, 2026-12-27), pero solo después de la escena del paso. Con el índice en alto, clic derecho o R: la rueda se cierra a lo largo del dedo en una guadaña de trece naipes y cruza de lado a lado. En el móvil, el mismo botón: la primera vez levanta el índice y las siguientes cortan. Se puede encadenar, cada vez hacia el otro lado y con algo más de fuerza. Mientras corta no devuelve nada: hay que elegir. Números en `CUT`.
+- Quien se deje cortar lo dice con `Zone.reachable()` y decide qué le pasa (`Near.cut`). Hace falta estar a menos de unos dos metros, tenerlo delante y que no haya una pared en medio.
+
+## La escena del paso (`src/cinema/Lesson.ts`, `src/config/lesson.ts`)
+
+Encargo del autor (2026-12-27): vencido el sol, el bufón vuelve a salir en el giro del paso bajo el terraplén. No explica nada: dice un par de palabras, en su mundo negro.
+
+1. Está colgado del techo, cabeza abajo, y saluda. El protagonista lo reconoce, con curiosidad y sin miedo. Un chasquido y no queda nada más que ellos dos.
+2. «Not all of them... throw things.» Se acerca, saca un naipe y lo sostiene delante. «Closer.»
+3. Y espera. Se ve qué botón hay que pulsar (el lado del ratón que se ilumina; en el móvil, solo ese botón, que late), sin una palabra de para qué. Si no se hace nada, a los siete segundos el índice sube solo, y poco después corta solo: la escena nunca se atasca.
+4. El naipe queda en dos mitades. Él se echa atrás, encantado: «Ooh... sharp.» Se lleva un dedo a los labios, otro chasquido, y el paso está vacío.
+
+La primera vez no se puede saltar; en otra partida, sí.
+
+## La vida (`src/player/Life.ts`, `src/config/life.ts`)
+
+Encargo del autor (2026-12-27). Cinco naipes arriba a la izquierda, a la vista donde hay quien puede hacer daño, que se queman de arriba abajo con cada golpe. Sin golpes un rato, se curan solos. Si no queda ninguno, los ojos se cierran y se abren donde se entró a ese mundo: el pie de la escalera en el bosque, el vestíbulo en el instituto. No se pierde nada de lo que se lleva ni de lo que se sabe.
 
 ## El laboratorio (`src/world/lab/`)
 

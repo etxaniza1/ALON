@@ -329,7 +329,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   async dry(page) {
     await start(page);
     await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
-    const shut = await run<Record<string, unknown>>(page, `await g.lab.onward(); alon.at('forest', -58, -104.5, -Math.PI / 2); alon.run(1); const P = g.forest.places, was = P.way; ${WALK} const r = path([[-52, -104.5], [-46, -104.5]]); return { was, asked: performance.getEntriesByType('resource').filter((e) => /school/.test(e.name)).length, x: r.x, stuck: r.stuck !== null }`);
+    const shut = await run<Record<string, unknown>>(page, `await g.lab.onward(); g.learn(true); alon.at('forest', -58, -104.5, -Math.PI / 2); alon.run(1); const P = g.forest.places, was = P.way; ${WALK} const r = path([[-52, -104.5], [-46, -104.5]]); return { was, asked: performance.getEntriesByType('resource').filter((e) => /school/.test(e.name)).length, x: r.x, stuck: r.stuck !== null }`);
     check('while there is somebody in the wood there are bars across the way under the bank', shut.was === false && shut.stuck === true && (shut.x as number) < -48.5 && shut.asked === 0, shut);
     const open = await run<Record<string, unknown>>(page, `const heard = [], play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id); return play(id, o); }; window.through = (yaw, to) => { g.rig.face(yaw, 0); g.input.moveY = 1; let t = 0; for (; t < 3 && g.world.current.id !== to; t += 1 / 60) alon.run(1 / 60); g.input.reset(); return t; }; const S = g.forest.stalker; g.forest.restore({ 'forest:over': 1 }); alon.at('forest', -56, -104.5, -Math.PI / 2); alon.run(0.5); for (let i = 0; i < 400 && !g.school.ready; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 50)); alon.run(3); const looked = g.forest.places.way; g.rig.face(Math.PI / 2, 0); alon.run(1); const after = g.forest.places.way; alon.at('forest', -20, 60, 0); alon.run(12); g.audio.play = play; return { over: S.over, ready: g.school.ready, dry: g.school.dry, looked, after, bell: heard.filter((h) => h === 'chime').length }`);
     check('afterwards they are open, though nobody sees it, and a bell is heard from there', open.over === true && open.ready === true && open.dry === true && open.looked === false && open.after === true && open.bell === 1, open);
@@ -434,7 +434,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   /** A game left in the school is gone on with from a page that has loaded none of it. */
   async dryresume(page) {
     await start(page);
-    await run(page, `await alon.school(); g.forest.restore({ 'forest:over': 1 }); alon.at('school', -100, 41.4, -Math.PI / 2); alon.run(0.5); g.store(); await new Promise((r) => setTimeout(r, 600));`);
+    await run(page, `await alon.school(); g.learn(true); g.forest.restore({ 'forest:over': 1 }); alon.at('school', -100, 41.4, -Math.PI / 2); alon.run(0.5); g.store(); await new Promise((r) => setTimeout(r, 600));`);
     await page.reload();
     await page.waitForFunction('window.alon && alon.game.save.resumable', undefined, { timeout: 60_000 });
     const r = await run<Record<string, unknown>>(page, `await g.resume(); alon.run(0.5); alon.draw(); return { zone: g.world.current.id, place: g.world.placeAt(f), x: f.x, wood: g.forest.ready, white: g.sky.white, over: g.forest.stalker.over }`);
@@ -998,6 +998,40 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('it is kept, and an older game that is already past the door is not shut out', JSON.stringify(saved) === '{"none":[0,false],"got":[1,true,true],"old":[false,true]}', saved);
     const skip = await run<Record<string, unknown>>(page, `g.save.memory.witnessed.gift = 1; g.give(false); g.jester.reset(); g.tools.hold('mirror'); alon.run(1); g.tools.mirror.lift(false); alon.run(1); const mode = meet(); alon.run(1.5); g.input.pressAny(); alon.run(0.1); return { mode, then: g.mode, given: g.given, mark: g.body.ink.mark.value, x: f.x }`);
     check('in a later run it can be skipped, and gives the same', skip.mode === 'cinema' && skip.then === 'play' && skip.given === true && skip.mark === 1 && Math.abs((skip.x as number) - 3.35) < 0.05, skip);
+  },
+
+  /** By hand, and who tells them that they can. */
+  async cut(page) {
+    await start(page);
+    await run(page, `await alon.school(); g.give(true); g.learn(true); g.forest.stalker.act = 'gone'; alon.at('school', -100, 42, 0); alon.run(0.5); window.V = f.constructor; window.dummy = []; const own = g.school.reachable; g.school.reachable = () => dummy;
+      window.put = (ahead, aside, r = 0.35, up = 0) => { const e = g.renderer.camera.position, y = g.rig.yaw, d = { hits: [], r, at: new V(e.x - Math.sin(y) * ahead + Math.cos(y) * aside, e.y - 0.4 + up, e.z - Math.cos(y) * ahead - Math.sin(y) * aside), cut: (how) => { d.hits.push(how); return true; } }; dummy.push(d); return d; };
+      window.free = () => { g.power.drop(); g.power.press(); alon.run(0.6, 1 / 60); dummy.length = 0; };`);
+    const one = await run<Record<string, unknown>>(page, `free(); const d = put(1.5, 0); let done = 0; g.power.onCut = () => done++; g.input.pressPower(); const guards = []; for (let i = 0; i < 48; i++) { alon.run(1 / 60, 1 / 60); guards.push(g.power.guards); } alon.run(0.3, 1 / 60); return { hits: d.hits.join(), done, during: guards.slice(1, 40).some(Boolean), after: g.power.guards, up: g.power.busy }`);
+    check('with the finger up the other button cuts, once, and gives nothing back meanwhile', one.hits === '1' && one.done === 1 && !one.during && one.after === true && one.up === true, one);
+    const row = await run<Record<string, unknown>>(page, `free(); const d = put(1.5, 0); for (let i = 0; i < 3; i++) { g.input.pressPower(); alon.run(0.36, 1 / 60); } alon.run(1, 1 / 60); return { hits: d.hits.join(), idle: !g.power.cutting }`);
+    check('one after another, each does a little more', row.hits === '1,1.25,1.5' && row.idle === true, row);
+    const miss = await run<Record<string, unknown>>(page, `const out = {}; for (const [k, a, b, up] of [['far', 3.2, 0, 0], ['behind', -1.5, 0, 0], ['side', 0.2, 1.5, 0], ['tall', 1.7, 0, 1.2]]) { free(); const d = put(a, b, 0.3, up); g.input.pressPower(); alon.run(0.9, 1 / 60); out[k] = d.hits.length; } return out`);
+    check('not from afar, nor behind them, nor beside; whoever is taller, yes', JSON.stringify(miss) === '{"far":0,"behind":0,"side":0,"tall":1}', miss);
+    const not = await run<Record<string, unknown>>(page, `free(); g.learn(false); const d = put(1.5, 0); g.input.pressPower(); alon.run(1.2, 1 / 60); const r = { hits: d.hits.length, up: g.power.busy }; g.learn(true); return r`);
+    check('whoever has not been told how only lowers it', not.hits === 0 && not.up === false, not);
+  },
+
+  async lesson(page) {
+    await start(page);
+    await run(page, `await alon.school(); g.give(true); window.at = (dz) => { alon.at('forest', -49, 30, 0); alon.run(0.1); const w = g.forest.wayAt(f, f.clone()); alon.at('forest', w.x, w.z + dz, Math.PI); return w; };`);
+    const before = await run<string>(page, `at(-1); alon.run(0.5); const m = g.mode; g.forest.stalker.act = 'gone'; g.give(false); alon.run(0.3); const n = g.mode; g.give(true); return m + n`);
+    check('nobody in the passage while the sun is down here, nor for whoever has not met him', before === 'playplay', before);
+    const r = await run<Record<string, unknown>>(page, `at(-3.6); g.tools.take('torch'); alon.run(0.6); const first = g.mode; g.input.moveY = 1; for (let i = 0; i < 90 && g.mode === 'play'; i++) alon.run(1 / 30, 1 / 30); const L = g.lesson, j = g.jester, said = [], asks = []; let dark = 0, jaw = 0, k = 0;
+      const mode = g.mode, held = () => g.tools.held; for (; k < 1500 && g.mode === 'cinema'; k++) { alon.run(1 / 30, 1 / 30); const w = g.speech.now; if (w && said.at(-1) !== w) said.push(w); if (asks.at(-1) !== L.asks) asks.push(L.asks); if (g.renderer.empty) dark += 1 / 30; jaw = Math.max(jaw, j.acting.lips[0]);
+      } return { first, mode, held: held(), secs: k / 30, said: said.join(), asks: asks.join(), dark, jaw, cuts: g.power.cuts, then: g.mode, empty: g.renderer.empty, there: j.group.visible, zoom: g.rig.zoom, zone: g.world.current.id, saved: g.save.resumable.changes.cut }`);
+    check('in the turn, with the sun gone, he is there; and if they do nothing their hand does it', r.first === 'play' && r.mode === 'cinema' && r.held === null && r.said === 'again,things,closer,sharp' && r.asks === ',raise,cut,' && (r.secs as number) > 25 && (r.secs as number) < 32, r);
+    check('then all is as it was, but for what they know, and it is kept', r.cuts === true && r.then === 'play' && !r.empty && !r.there && r.zoom === null && r.saved === 1 && (r.dark as number) > 12 && (r.jaw as number) > 0.3, r);
+    const own = await run<Record<string, unknown>>(page, `g.learn(false); g.save.memory.witnessed = {}; at(-1); alon.run(0.2); const L = g.lesson; g.input.pressAny(); alon.run(2); const kept = g.mode; g.pause(); const p = g.mode, t = L.time; alon.run(1); const still = L.time === t; g.unpause(); while (!L.asks) alon.run(1 / 30, 1 / 30); alon.run(1); g.input.pressPrimary(); alon.run(0.8, 1 / 60); const up = g.power.busy && L.after < 0; g.input.pressPrimary(); alon.run(0.2, 1 / 60); const stays = g.power.busy; g.input.pressPower(); alon.run(0.5, 1 / 60); const cut = L.after > 0; alon.run(6, 1 / 30); return { kept, p, still, up, stays, cut, then: g.mode, cuts: g.power.cuts }`);
+    check('one button raises it and the other cuts; it can be paused, and not skipped the first time', JSON.stringify(own) === '{"kept":"cinema","p":"paused","still":true,"up":true,"stays":true,"cut":true,"then":"play","cuts":true}', own);
+    const old = await run<Record<string, unknown>>(page, `alon.at('school', -60, 44, 0); g.store(); const c = JSON.parse(JSON.stringify(g.save.resumable)); g.restore(c, 'school'); const same = [Math.round(f.x), g.power.cuts]; delete c.changes.cut; g.restore(c, 'school'); g.mode = 'play'; alon.run(0.3); const met = g.mode, id = g.world.current.id; g.save.memory.witnessed.lesson = 1; alon.run(1.2); g.input.pressAny(); alon.run(0.1); return { same, met, id, skipped: g.mode, cuts: g.power.cuts }`);
+    check('an older game that was already past it meets him on going on; and seen once, it can be skipped', JSON.stringify(old) === '{"same":[-60,true],"met":"cinema","id":"school","skipped":"play","cuts":true}', old);
+    const leave = await run<Record<string, unknown>>(page, `g.learn(false); at(-1); alon.run(6); const m = g.mode; g.pause(); g.menu.actions.leave(); return { m, then: g.mode, empty: g.renderer.empty, on: g.lesson.on, there: g.jester.group.visible }`);
+    check('leaving in the middle of it leaves nothing behind', leave.m === 'cinema' && leave.then === 'title' && !leave.empty && !leave.on && !leave.there, leave);
   },
 
   async calm(page) {

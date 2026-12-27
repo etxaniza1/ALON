@@ -151,7 +151,7 @@ export class Lesson {
   }
 
   private scene(dt: number, before: number): void {
-    const { time: t, after, way, him, a, b, jester, own } = this, { player, rig, renderer, speech, power } = this.s, { position: eye } = renderer.camera, still = comfort.stillCamera, dark = t >= L.snap && (after < 0 || after < L.cut.snap);
+    const { time: t, after, way, him, a, b, jester, own } = this, { player, rig, renderer, speech } = this.s, { position: eye } = renderer.camera, still = comfort.stillCamera, dark = t >= L.snap && (after < 0 || after < L.cut.snap);
     for (const [id, when] of L.says) if (this.at(when, before)) speech.say(id);
 
     // In the middle of the passage, on their feet, looking along it.
@@ -179,8 +179,6 @@ export class Lesson {
     if (this.at(L.card[0], before)) own('paper', 0.4, 1.35);
     if (t >= L.there) this.perform(dt, over, eye, dark);
     this.deal(eye);
-    // Whoever is only waiting for them does not take the light of the wheel for his own.
-    if (after >= 0 && power.busy === false) for (const c of this.halves) c.light.value.setScalar(0.95);
   }
 
   private perform(dt: number, over: number, eye: Vector3, dark: boolean): void {

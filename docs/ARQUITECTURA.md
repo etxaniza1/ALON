@@ -11,7 +11,7 @@
 | `player` | Movimiento, cámara, secuencia inicial y el cuerpo del jugador |
 | `world` | Zonas. `hills/` contiene el terreno, la hierba, los objetos y la vivienda; `lab/`, el laboratorio, y `forest/`, el bosque; `school/`, el instituto y el campo que tiene alrededor; `corridor/`, el pasillo, guardado; `passage` y `underpass`, el paso por el que se va de uno a otro; `WayOn`, la puerta azul, su llave y el paso que hay detrás |
 | `entities` | Contrato `Entity`, su gestor y cada presencia en su carpeta |
-| `power` | Lo que el protagonista hace con el índice: cuándo está en alto (`Power`) y los naipes que salen de él (`Wheel`) |
+| `power` | Lo que el protagonista hace con el índice: cuándo está en alto (`Power`) y los naipes que salen de él (`Wheel`). También corta: pregunta a la zona quién está cerca (`Zone.reachable()`, interfaz `Near`) y cada cual decide si le hace algo |
 | `tools` | Las siete herramientas (solo el espejo está en el juego, ver `IN_PLAY`): dónde están, cuál se lleva en la mano y qué hace cada una |
 | `horror` | Director y acontecimientos |
 | `audio` | Síntesis, grafo de Web Audio, ambiente y pasos |
@@ -38,6 +38,8 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 - Las manos doblan por donde dobla una mano: cada nudillo está a la altura del hueso, dentro de la palma, y no en la membrana entre los dedos; el pulgar gira desde su base, junto a la muñeca. El eje de cada articulación va escrito en el propio `zen.glb` (`extras` de cada hueso: `hinge`, `swing`, `fingers`, `palm`) y `Arm` lo lee de ahí. La última falange se dobla siempre con la del medio, y `tests/hands.test.ts` vigila que ningún agarre pida algo que una mano no pueda hacer.
 - Con algo en la mano hay dos brazos derechos: uno suelto, que se dibuja con la herramienta por delante de todo y es el que ve el jugador, y el del cuerpo, que en ese momento solo ven los espejos, con una copia de lo que sujeta. El izquierdo suelto solo sale para la foto de la cámara.
 - `Reflection` dibuja el espejo del baño, solo con alguien delante. El de mano es un espejo plano (`tools/uses/behind.ts`): dibuja lo que vería el ojo del jugador reflejado al otro lado del cristal, por una ventana de su tamaño exacto. Si en él cae el cristal del baño (`Twice`), `Reflection.lend` lo vuelve a dibujar para él, con lo que solo existe ahí.
+- La vida (`src/player/Life.ts`, números en `config/life.ts`) es una fracción de 0 a 1 que `Hud.setLife` pinta como cinco naipes. Todo golpe pasa por `Game.hurt(parte, desde)`; si se acaba, `Game.again()` devuelve al punto de aparición de esa zona.
+- `Lesson` (`src/cinema/`) es la segunda escena del bufón. `Game.turn()` la empieza en el centro del paso y al acabar `Game.learn(true)` deja cortar; se guarda en `changes.cut`. Una partida anterior a la escena que ya estuviera en el instituto continúa desde el paso.
 - `Body.ink` (tres valores, de 0 a 1) pinta en el dorso de la mano derecha la marca del nudillo, el dibujo del centro y lo que trepa por el índice (`src/rendering/handInk.ts`); sitios y tamaños, en `HAND`. Lo llevan el cuerpo y la mano que se ve en primera persona. `Toolbox.bare` levanta esa mano sin nada en ella.
 - `zen.glb` llega mientras se ve el título. Si no llega, se juega igual, con la sombra sencilla de antes.
 
