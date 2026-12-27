@@ -268,7 +268,10 @@ export class Game {
       world: this.world, hills: this.hills, reflection: this.reflection, keep: (c) => this.keepPhoto(c, 'print'), interrupt: () => this.interrupt(),
       arranging: () => this.director.current,
     });
-    const power = (this.power = new Power({ renderer: this.renderer, audio: p.audio, tools: this.tools }));
+    const power = (this.power = new Power({
+      renderer: this.renderer, audio: p.audio, tools: this.tools, about: () => this.world.current.reachable?.() ?? [],
+      clear: (from, to) => this.world.current.clear(from, to), shake: (how) => this.rig.land(how),
+    }));
     this.guard = { get up() { return power.guards; }, eye: camera.position, forward: this.rig.forward, meet: () => power.meet() };
     this.corridor.onCarry = (thing) => this.tools.carry(thing);
     this.tools.onDrop = () => this.corridor.room?.setDown();
@@ -1054,7 +1057,7 @@ export class Game {
       this.hud.setFocus(focus);
       this.touch.setAction(focus ? t(focus) : this.station ? t(this.station.o.leave ?? 'stand') : null);
       const primary = input.takePrimary(), wield = input.takeUse(), able = this.station?.o.zoom === undefined;
-      if (input.takePower() && able) this.power.press();
+      if (input.takePower() && able) this.power.strike();
       if (input.takeInteract() || (primary && focus)) { if (this.station && !focus) this.rise(); else this.interactions.use(); }
       else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
