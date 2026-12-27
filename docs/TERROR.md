@@ -109,9 +109,9 @@ El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). 
 
 ## La escena del paso (`src/cinema/Lesson.ts`, `src/config/lesson.ts`)
 
-Encargo del autor (2026-12-27): vencido el sol, el bufón vuelve a salir en el giro del paso bajo el terraplén. No explica nada: dice un par de palabras, en su mundo negro.
+Encargo del autor (2026-12-27): vencido el sol, el bufón vuelve en el giro del paso bajo el terraplén. No explica nada: dice un par de palabras, en su mundo negro.
 
-1. Está colgado del techo, cabeza abajo, y saluda. El protagonista lo reconoce, con curiosidad y sin miedo. Un chasquido y no queda nada más que ellos dos.
+1. De repente, sin nadie a la vista, un chasquido de dedos y todo se queda negro. Un instante después, él está ahí, de pie (encargo del autor, 2026-12-28: nada de verlo antes). El protagonista lo reconoce, sin miedo ni entusiasmo.
 2. «Not all of them... throw things.» Se acerca, saca un naipe y lo sostiene delante. «Closer.»
 3. Y espera. Se ve qué botón hay que pulsar (el lado del ratón que se ilumina; en el móvil, solo ese botón, que late), sin una palabra de para qué. Si no se hace nada, a los siete segundos el índice sube solo, y poco después corta solo: la escena nunca se atasca.
 4. El naipe queda en dos mitades. Él se echa atrás, encantado: «Ooh... sharp.» Se lleva un dedo a los labios, otro chasquido, y el paso está vacío.

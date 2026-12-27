@@ -16,7 +16,7 @@ const latest = <T extends readonly [number, ...unknown[]]>(of: readonly T[], t: 
 export type Asked = 'raise' | 'cut' | null;
 
 /**
- * He is there again, out of the roof of the passage. A snap, and there is nothing but the two of them. He says
+ * Somebody snaps their fingers, all of a sudden, and there is nothing any more; and then there he is. He says
  * hardly anything: he holds a card up, near enough, and waits. What there is to do they find out with their own hand,
  * and if they do not, the hand does.
  */
@@ -44,7 +44,6 @@ export class Lesson {
   private readonly b = new Vector3();
   private readonly face = new Quaternion();
   private readonly q = new Quaternion();
-  private readonly room = new Color();
 
   constructor(s: GiftServices, jester: Jester, body: Body) {
     this.s = s;
@@ -71,6 +70,7 @@ export class Lesson {
     tools.hold(null);
     power.fold();
     power.onCut = () => this.split();
+    speech.hush();
     speech.again([...L.says.map(([id]) => id), 'sharp']);
     speech.him.at = this.mouth;
     this.jester.lit = -this.way;
@@ -116,7 +116,7 @@ export class Lesson {
   }
 
   private at(t: number, before: number): boolean { return before < t && this.time >= t; }
-  private readonly own = (id: 'bell' | 'cloth' | 'paper' | 'land' | 'intake' | 'breath', volume: number, rate = 1): void => { this.s.audio.play(id, { bus: 'player', group: 'effects', volume, rate, echo: 0.25 }); };
+  private readonly own = (id: 'bell' | 'cloth' | 'paper' | 'snap', volume: number, rate = 1): void => { this.s.audio.play(id, { bus: 'player', group: 'effects', volume, rate, echo: 0.25 }); };
 
   update(dt: number): void {
     const { power, speech } = this.s, before = this.time, was = this.after;
@@ -144,58 +144,49 @@ export class Lesson {
   private snap(away: boolean): void {
     this.s.renderer.empty = away;
     this.s.tools.mirror.alone(away);
-    this.jester.appear(away);
+    if (!away) this.jester.appear(false);
     if (!away) { for (const c of this.halves) c.reset(); this.s.rig.zoom = null; this.s.audio.hush(1); }
-    this.own('land', 0.8, 0.6);
-    this.own('bell', 0.4, away ? 0.8 : 1.2);
+    this.own('snap', 1);
+    if (!away) this.own('bell', 0.3, 1.2);
   }
 
   private scene(dt: number, before: number): void {
     const { time: t, after, way, him, a, b, jester, own } = this, { player, rig, renderer, speech } = this.s, { position: eye } = renderer.camera, still = comfort.stillCamera, dark = t >= L.snap && (after < 0 || after < L.cut.snap);
     for (const [id, when] of L.says) if (this.at(when, before)) speech.say(id);
 
-    // In the middle of the passage, on their feet, looking along it.
-    const step = smoothstep(0, 1, t);
+    // To the middle of the passage, on their feet, looking along it: while there is nothing to see it by.
+    const step = smoothstep(L.snap, L.there, t);
     player.shift(lerp(this.from.x, this.middle, step) - player.feet.x, this.from.z - player.feet.z);
     player.interpolate(1);
     player.height = damp(player.height, CONFIG.player.standHeight - 0.005, 4, dt);
     const near = smoothstep(...L.comes, t), flinch = after < 0 ? 0 : smoothstep(0, 0.12, after) * (1 - 0.6 * smoothstep(0.5, 1.6, after));
-    him.set(this.middle, player.feet.y, player.feet.z + way * (lerp(t < L.snap ? L.far[0] : L.far[1], L.far[2], near) + L.cut.back * flinch));
-    const over = t < L.snap ? 0 : still ? Number(t >= L.over[0]) : smoothstep(...L.over, t), shows = smoothstep(...L.hand, t) * (after < 0 ? 0.42 : 0.42 * (1 - smoothstep(0.7, 1.3, after)));
-    a.copy(him).setY(him.y + 1.72 - 0.1 * (1 - over)).lerp(b.copy(this.heldAt()), shows);
-    const seen = still ? Number(t > 0.35) : smoothstep(...L.sees, t);
-    rig.yaw = this.from.yaw + angleDelta(this.from.yaw, Math.atan2(eye.x - a.x, eye.z - a.z)) * seen;
-    rig.pitch = lerp(this.from.pitch, Math.atan2(a.y - eye.y, Math.hypot(a.x - eye.x, a.z - eye.z)), seen) + (still ? 0 : Math.sin((t + this.idle) * 1.4) * 0.004);
+    him.set(this.middle, player.feet.y, player.feet.z + way * (lerp(...L.far, near) + L.cut.back * flinch));
+    const shows = smoothstep(...L.hand, t) * (after < 0 ? 0.42 : 0.42 * (1 - smoothstep(0.7, 1.3, after)));
+    a.copy(him).setY(him.y + 1.72).lerp(b.copy(this.heldAt()), shows);
+    rig.yaw = this.from.yaw + angleDelta(this.from.yaw, Math.atan2(eye.x - a.x, eye.z - a.z)) * step;
+    rig.pitch = lerp(this.from.pitch, Math.atan2(a.y - eye.y, Math.hypot(a.x - eye.x, a.z - eye.z)), step) + (still ? 0 : Math.sin((t + this.idle) * 1.4) * 0.004);
     player.yaw = rig.yaw;
     if (t < L.snap) this.fov = renderer.camera.fov;
-    if (dark) rig.zoom = Math.max(1, Math.min(1.4, 0.62 / renderer.camera.aspect)) * lerp(L.talking[0], L.talking[1], smoothstep(L.snap, L.comes[0], t)) * (1 - near) + near * lerp(this.fov, L.talking[0], 0.6);
+    if (dark) rig.zoom = Math.max(1, Math.min(1.4, 0.62 / renderer.camera.aspect)) * lerp(L.talking[0], L.talking[1], smoothstep(L.there, L.comes[0], t)) * (1 - near) + near * lerp(this.fov, L.talking[0], 0.6);
 
-    if (this.at(0.05, before)) { own('bell', 0.5); own('intake', 0.3, 1.2); }
-    if (this.at(L.there, before)) { jester.play('Reposo'); jester.act('greeting', 'curious'); jester.show(true); jester.appear(true); }
-    if (this.at(2.9, before)) own('cloth', 0.3, 1.1);
-    if (this.at(L.snap, before)) this.snap(true);
-    if (this.at(L.over[0], before)) { own('bell', 0.4, 0.95); own('cloth', 0.4, 0.9); }
+    if (this.at(L.snap, before)) { this.snap(true); jester.play('Reposo'); jester.show(true); }
+    if (this.at(L.there, before)) { jester.appear(true); own('bell', 0.4); }
     if (this.at(L.comes[0], before)) own('bell', 0.25, 0.9);
     if (this.at(L.card[0], before)) own('paper', 0.4, 1.35);
-    if (t >= L.there) this.perform(dt, over, eye, dark);
+    if (t >= L.snap) this.perform(dt, eye);
     this.deal(eye);
   }
 
-  private perform(dt: number, over: number, eye: Vector3, dark: boolean): void {
+  private perform(dt: number, eye: Vector3): void {
     const { jester, him, a, b, after, time: t } = this, { acting } = jester, { speech } = this.s, C = L.cut, now = t + this.idle;
-    const light = this.room;
-    if (dark) light.copy(VOID).multiplyScalar(smoothstep(...L.lit, t));
-    else { this.s.zone().lightAt(b.copy(him).setY(him.y + 1.2), light); light.setRGB(Math.max(light.r, L.dim), Math.max(light.g, L.dim * 0.96), Math.max(light.b, L.dim * 0.92)); }
-    const loose = comfort.stillCamera ? 0 : 0.05 * Math.sin(now * 1.3) * (1 - over);
-    jester.place(him, b.set(eye.x, him.y, eye.z), light, 0, Math.PI * (1 - over) + loose);
+    jester.place(him, b.set(eye.x, him.y, eye.z), VOID);
     this.mouth.copy(him).setY(him.y + 1.7);
     acting.look.copy(eye);
     acting.eyes = 1;
     const [, pose, look] = after < 0 ? latest(L.acts, t) : latest(C.acts, after);
     jester.act(pose, look);
     acting.sway = 0.02 * Math.sin(now * 0.9);
-    acting.shake = after < 0 ? 0.12 * Math.sin((t - 6.9) * 6) * smoothstep(6.9, 7.2, t) * (1 - smoothstep(8, 8.5, t)) : 0;
-    acting.wave = smoothstep(0.6, 0.8, t) * (1 - smoothstep(2.6, 2.9, t));
+    acting.shake = after < 0 ? 0.12 * Math.sin((t - L.no[0]) * 6) * smoothstep(L.no[0], L.no[0] + 0.3, t) * (1 - smoothstep(L.no[1] - 0.5, L.no[1], t)) : 0;
     acting.blink = after < 0 ? Math.max(L.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(t - when) / 0.1), 0), t >= L.asks ? Math.max(0, 1 - Math.abs((this.idle % 3.7) - 1.9) / 0.1) : 0) : C.blinks.reduce((shut, when) => Math.max(shut, 1 - Math.abs(after - when) / 0.1), 0);
     acting.lips = speech.his;
     const talks = speech.his.some((v) => v > 0);

@@ -127,6 +127,8 @@ kbd { font: inherit; font-size: .85rem; min-width: 1.6rem; padding: 0 .35rem; te
 .touch.alone .power { animation: alone 1.5s ease-in-out infinite; }
 @keyframes alone { 50% { transform: scale(1.16); background: var(--paper); color: var(--ink); } }
 .life { position: fixed; left: calc(20px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 5px; opacity: 0; transition: opacity .6s; pointer-events: none; z-index: 5; }
+/* It comes little by little, and goes with everything else. */
+.life:not(.live), .dot:not(.live) { transition: none; }
 .life.live.on { opacity: .95; }
 .life i { position: relative; width: 25px; height: 36px; border-radius: 4px; background: rgb(12 9 8 / 55%); box-shadow: 0 0 0 1px rgb(246 242 232 / 35%), 0 1px 5px rgb(0 0 0 / 55%); transform: rotate(-4deg); }
 .life i:nth-child(even) { transform: rotate(3deg) translateY(1px); }
