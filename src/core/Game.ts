@@ -10,6 +10,8 @@ import { isTouchDevice, type QualityLevel, type Settings } from '../config/setti
 import { LETTERS, setLanguage, t, translated, type LetterId } from '../config/strings.ts';
 import { LINES, VOICE, type LineId } from '../config/voice.ts';
 import { Gift } from '../cinema/Gift.ts';
+import { Lesson, type Asked } from '../cinema/Lesson.ts';
+import { LESSON } from '../config/lesson.ts';
 import { Power } from '../power/Power.ts';
 import { Contamination } from '../contamination/Contamination.ts';
 import { EntityManager } from '../entities/Entity.ts';
@@ -119,6 +121,9 @@ export class Game {
   jester: Jester | null = null;
   /** What he does the first time, and whether he has. */
   gift: Gift | null = null;
+  /** What he does the second time, under the bank; and whether he has come, or will not. */
+  lesson: Lesson | null = null;
+  private expected = true;
   readonly power: Power;
   given = false;
   readonly thrown: Thrown;
@@ -290,7 +295,7 @@ export class Game {
     window.addEventListener('pointerdown', (e) => this.setFingers(e.pointerType !== 'mouse'), true);
     // Phones have keys too: volume, back.
     window.addEventListener('keydown', (e) => { if (/^(Key|Arrow|Space|Shift|Control|Enter|Tab)/.test(e.code)) this.setFingers(false); }, true);
-    const show = (): void => this.hud.showBag(this.tools.owned, this.tools.held, this.way.key === 1, this.given);
+    const show = (): void => { if (this.mode !== 'cinema') this.hud.showBag(this.tools.owned, this.tools.held, this.way.key === 1, this.given); };
     this.way.onKey = () => { if (this.mode === 'play') show(); };
     this.tools.onChange = () => {
       show();
@@ -396,16 +401,18 @@ export class Game {
   }
 
   private async invite(assets: AssetLoader): Promise<void> {
-    try { await assets.fetch('jester'); } catch { return; }
+    try { await assets.fetch('jester'); } catch { this.expected = false; return; }
     this.jester = new Jester(assets.figure('jester'));
     this.renderer.scene.add(this.jester.group);
     this.jester.warm(this.renderer);
     // Without a body of their own to give it to, there is nothing to give.
-    if (!this.body) { this.jester.met = true; return; }
-    this.gift = new Gift({
+    if (!this.body) { this.jester.met = true; this.expected = false; return; }
+    const services = {
       scene: this.renderer.scene, renderer: this.renderer, audio: this.audio, ambience: this.ambience, speech: this.speech, rig: this.rig, player: this.player, tools: this.tools, power: this.power,
-      zone: () => this.world.current, lids: (open) => this.hud.setEyelids(open), done: () => this.receive(),
-    }, this.jester, this.body);
+      zone: () => this.world.current, lids: (open: number) => this.hud.setEyelids(open),
+    };
+    this.gift = new Gift({ ...services, done: () => this.receive() }, this.jester, this.body);
+    this.lesson = new Lesson({ ...services, done: () => this.learnt() }, this.jester, this.body);
     this.jester.onMet = () => this.meet();
     // They may have gone on from where they were before he got here.
     this.give(this.given);
@@ -414,14 +421,44 @@ export class Game {
   /** He has been seen, and nothing else happens until it is over. */
   private meet(): void {
     if (this.mode !== 'play' || this.station || !this.gift) return;
+    this.watch();
+    this.gift.begin();
+  }
+  private watch(): void {
     this.director.stop(this.context);
     this.speech.hush();
     this.mode = 'cinema';
     this.input.reset();
     this.hud.setVisible(false);
     this.touch.setVisible(false);
-    this.gift.begin();
   }
+
+  /** With the wood behind them, in the middle of the way to what comes next: there he is again. */
+  private turn(): void {
+    const { id } = this.world.current, { feet } = this.player;
+    if (this.power.cuts || !this.given || !this.forest.stalker?.over || this.mode !== 'play' || this.station || this.life.down !== null) return;
+    if (id === 'forest') this.forest.wayAt(feet, this.pass); else if (id === 'school' && this.school.dry) this.school.wayAt(this.pass); else return;
+    const { across, along } = LESSON.turn;
+    if (Math.abs(feet.x - this.pass.x) > across || Math.abs(feet.z - this.pass.z) > along || Math.abs(feet.y - this.pass.y) > 1.5) return;
+    // With nobody to tell them, they know.
+    if (!this.lesson) { if (!this.expected) this.learn(true); return; }
+    this.thrown.clear();
+    this.watch();
+    this.lesson.begin(this.pass.x);
+  }
+  private readonly pass = new Vector3();
+  private learnt(): void {
+    this.learn(true);
+    this.mode = 'play';
+    this.ask(null);
+    this.enterPlay();
+    const f = this.player.feet;
+    this.save.recordEvent({ runId: this.runId, type: 'lesson', time: this.time, zone: this.world.current.id, x: f.x, y: f.y, z: f.z, witnessed: true });
+    this.store();
+  }
+  private learn(to: boolean): void { this.power.cuts = this.menu.cuts = to; }
+  /** Which button of the mouse, or that one button of theirs. */
+  private ask(what: Asked): void { this.hud.setAsked(this.fingers ? null : what); this.touch.setAlone(what !== null && this.fingers); }
 
   private receive(): void {
     this.give(true);
@@ -773,9 +810,12 @@ export class Game {
     this.speech.reset();
     this.facing = 0;
     this.gift?.stop();
+    this.lesson?.stop();
+    this.ask(null);
     this.power.drop();
     this.jester?.reset();
     this.give(false);
+    this.learn(false);
     this.thrown.clear();
     this.messages.reset(this.save.memory.witnessed);
     this.lastEntity = -1e4;
@@ -845,6 +885,14 @@ export class Game {
     this.school.restore(c.changes);
     this.tools.restore(c.changes);
     this.give(c.changes.gift === 1);
+    this.learn(c.changes.cut === 1);
+    // Whoever went through before he was there for the second time stands in the passage again, and meets him.
+    if (this.given && !this.power.cuts && below === 'school' && !lost && this.school.dry && this.forest.stalker?.over) {
+      this.school.wayAt(this.pass);
+      this.player.teleport(this.pass.x, this.pass.y + 0.05, this.pass.z + 1);
+      this.player.yaw = Math.PI;
+      this.rig.face(Math.PI, 0);
+    }
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
     b.bedroomDoor.set(c.changes.bedroomDoor ?? 0.3);
@@ -910,6 +958,8 @@ export class Game {
   private leave(): void {
     this.store();
     this.gift?.stop();
+    this.lesson?.stop();
+    this.ask(null);
     this.power.drop();
     this.speech.hush();
     this.tools.rest();
@@ -953,7 +1003,7 @@ export class Game {
     this.forest.save(changes);
     this.corridor.save(changes);
     this.school.save(changes);
-    Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state, gift: this.given ? 1 : 0 });
+    Object.assign(changes, { key: this.way.key, keySpot: this.way.spot, gate: this.way.gate.state, gift: this.given ? 1 : 0, cut: this.power.cuts ? 1 : 0 });
     for (const v of this.visited) changes[`visited:${v}`] = 1;
     void this.save.saveCheckpoint({
       runId: this.runId, time: this.time, zone: this.world.current.id, x: p.x, y: p.y, z: p.z, yaw: this.rig.yaw, pitch: this.rig.pitch,
@@ -1019,7 +1069,13 @@ export class Game {
     }
     if (this.mode === 'cinema') {
       // Whoever has seen it in an earlier run need not again.
-      if (input.takeAny() && this.gift!.time > 1 && this.save.memory.witnessed.gift) this.gift!.skip(); else this.gift!.update(dt);
+      const { lesson } = this, seen = this.save.memory.witnessed, any = input.takeAny();
+      if (lesson?.on) {
+        const cut = input.takePower(), raise = input.takePrimary() || input.takeUse();
+        if (lesson.asks) { if (cut || raise) lesson.press(cut ? 'cut' : 'raise'); } else if (any && lesson.time > 1 && lesson.after < 0 && lesson.time < LESSON.asks && seen.lesson) { lesson.skip(); return; }
+        lesson.update(dt);
+        this.ask(lesson.asks);
+      } else if (any && this.gift!.time > 1 && seen.gift) this.gift!.skip(); else this.gift!.update(dt);
       input.reset();
       this.world.update(dt, player.feet);
       this.physics.step(dt || STEP);
@@ -1062,6 +1118,7 @@ export class Game {
       else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
       this.direct(dt);
+      this.turn();
     }
   }
 

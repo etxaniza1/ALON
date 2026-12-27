@@ -39,7 +39,9 @@ const flat = (p: Pose): number[] => [p.lean, p.side, p.twist, p.nod, p.turn, p.t
  */
 export class Jester {
   readonly group = new Group();
-  private readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 1 } };
+  private readonly light = { around: { value: new Color(1, 1, 1) }, indoors: { value: 1 }, lamp: { value: new Vector3(-0.35, 0.85, 0.4) } } satisfies BodyLighting;
+  /** The light on him comes from in front of him when he faces this way along Z: 1, or -1. */
+  set lit(way: number) { this.light.lamp.value.set(-0.35 * way, 0.85, 0.4 * way); }
   private readonly mixer: AnimationMixer;
   private readonly at = new Vector3();
   /** How much of the double reflection there was a moment ago. */

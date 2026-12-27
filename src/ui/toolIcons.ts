@@ -17,3 +17,5 @@ export const TOOL_ICONS: Record<ToolId, string> = {
 export const JOKER_ICON = svg('<path d="M7.500 13.500c-.8-2 .3-3.500-1.500-3.500-1.300 0-1.800 1-1.900 2.200M16.500 13.500c.8-2-.3-3.500 1.500-3.500 1.300 0 1.800 1 1.900 2.200M4.100 12.200C3.500 8.500 5 6 7.500 6c1.300 0 2.300.5 3 1.300L12 4.500l1.500 2.800c.7-.8 1.700-1.300 3-1.300 2.500 0 4 2.500 3.400 6.200M7.500 13.500c2.800 1 6.200 1 9 0M7.500 17l1.500 3 1.500-2.500L12 20.500l1.500-3L15 20l1.500-3c-2.800 1-6.200 1-9 0z"/><circle cx="12" cy="3.300" r="1.100"/><circle cx="4" cy="13.500" r="1.200"/><circle cx="20" cy="13.500" r="1.200"/>');
 
 export const KEY_ICON = svg('<circle cx="7.500" cy="12" r="4"/><path d="M11.500 12H21M17 12v3.500M20 12v2.500"/>');
+/** Its two buttons, either of which can be lit. */
+export const MOUSE_ICON = '<svg viewBox="0 0 24 32" aria-hidden="true"><path class="l" d="M11.300 2.500v10.700H3V11a8.500 8.500 0 0 1 8.300-8.500Z"/><path class="r" d="M12.700 2.500v10.700H21V11a8.500 8.500 0 0 0-8.300-8.500Z"/><path d="M3 14.600h18V21a9 9 0 0 1-18 0Z"/></svg>';

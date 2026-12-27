@@ -1,4 +1,4 @@
-import { DoubleSide, MeshLambertMaterial, type Color, type Vector3, type MeshStandardMaterial } from 'three';
+import { DoubleSide, MeshLambertMaterial, Vector3, type Color, type MeshStandardMaterial } from 'three';
 import { BODY } from '../config/body.ts';
 import { HAND_INK, type HandInk } from './handInk.ts';
 import { GLSL_AIR, GLSL_TORCH, shared } from './shared.ts';
@@ -8,7 +8,10 @@ export interface BodyLighting {
   around: { value: Color };
   /** 0 under the open sky, 1 under a roof. */
   indoors: { value: number };
+  /** From where that light comes, mostly, for whoever is lit otherwise than everybody. */
+  lamp?: { value: Vector3 };
 }
+const LAMP = { value: new Vector3(-0.35, 0.85, 0.4) };
 
 /** What the player's brows do: up, their inner ends more, and together. The rest of their face is in the shapes of the model. */
 export interface Face { brows: { value: Vector3 }; /** How many of its own units go into a metre. */ units: { value: number } }
@@ -28,7 +31,7 @@ const BROWS = /* glsl */ `
 export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLighting, face: Face | null = null, ink: HandInk | null = null): MeshLambertMaterial => {
   const m = new MeshLambertMaterial({ map: source.map, color: source.color, side: DoubleSide });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uAround: light.around, uIndoors: light.indoors }, face && { uBrows: face.brows, uUnits: face.units });
+    Object.assign(s.uniforms, shared, { uAround: light.around, uIndoors: light.indoors, uLamp: light.lamp ?? LAMP }, face && { uBrows: face.brows, uUnits: face.units });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; uniform vec3 uSunDirection;')
       // Seen from this near, the shadow map is far too coarse for a sleeve on a chest. What is asked
@@ -39,10 +42,10 @@ export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLigh
           worldPosition.xyz += uSunDirection * 1.4;
         #endif`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld; uniform vec3 uAround; uniform float uIndoors;\n${GLSL_AIR} ${GLSL_TORCH}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorld; uniform vec3 uAround, uLamp; uniform float uIndoors;\n${GLSL_AIR} ${GLSL_TORCH}`)
       .replace('#include <opaque_fragment>', `
         vec3 nWorld = inverseTransformDirection(normal, viewMatrix);
-        vec3 roomLight = uAround * (0.6 + 0.2 * nWorld.y + 0.55 * max(0.0, dot(nWorld, normalize(vec3(-0.35, 0.85, 0.4)))));
+        vec3 roomLight = uAround * (0.6 + 0.2 * nWorld.y + 0.55 * max(0.0, dot(nWorld, normalize(uLamp))));
         outgoingLight = mix(outgoingLight, diffuseColor.rgb * roomLight, uIndoors) + diffuseColor.rgb * torchLight(vWorld, nWorld);
         outgoingLight = applyAir(outgoingLight, distance(vWorld, cameraPosition));
         #include <opaque_fragment>`);

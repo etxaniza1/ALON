@@ -2,7 +2,7 @@ import { LIFE } from '../config/life.ts';
 import { t, type StringId } from '../config/strings.ts';
 import type { ToolId } from '../tools/catalogue.ts';
 import { h } from './dom.ts';
-import { KEY_ICON, JOKER_ICON, TOOL_ICONS } from './toolIcons.ts';
+import { KEY_ICON, JOKER_ICON, MOUSE_ICON, TOOL_ICONS } from './toolIcons.ts';
 
 /** What is drawn over the game while playing: almost nothing. */
 export class Hud {
@@ -18,6 +18,7 @@ export class Hud {
   private readonly flash: HTMLElement;
   private readonly words: HTMLElement;
   private readonly life: HTMLElement;
+  private readonly asked: HTMLElement;
   private left: number | null = null;
   private notice: HTMLElement | null = null;
   private readonly host: HTMLElement;
@@ -44,7 +45,9 @@ export class Hud {
     this.words = h('div', { class: 'caption' });
     this.life = h('div', { class: 'life' }, ...Array.from({ length: LIFE.cards }, () => h('i', {}, h('b', {}))));
     for (const b of this.life.querySelectorAll('b')) b.innerHTML = JOKER_ICON;
-    host.append(this.life, this.words, this.glass, this.flash, this.bag, this.dot, this.verb, this.lids, this.fade, this.letter);
+    this.asked = h('div', { class: 'asked' });
+    this.asked.innerHTML = MOUSE_ICON;
+    host.append(this.asked, this.life, this.words, this.glass, this.flash, this.bag, this.dot, this.verb, this.lids, this.fade, this.letter);
   }
 
   /** Name the thing being looked at. Touch players get a button instead of this. */
@@ -92,6 +95,12 @@ export class Hud {
   setCaption(id: StringId | null, him = false): void {
     if (id) { this.words.textContent = t(id); this.words.classList.toggle('him', him); }
     this.words.classList.toggle('on', id !== null);
+  }
+
+  /** Which side of the mouse there is to press, with nothing said about what for. */
+  setAsked(what: 'raise' | 'cut' | null): void {
+    this.asked.classList.toggle('on', what !== null);
+    if (what) this.asked.classList.toggle('right', what === 'cut');
   }
 
   /** The bulb of the camera. */

@@ -182,7 +182,7 @@ export class Toolbox {
   private bear(dt: number, active: boolean, thing: Mesh): void {
     const { rig, renderer } = this.kit, { at, turn } = BURDEN.hold, { at: from, elbow } = SHOULDER, step = rig.sway;
     this.out = damp(this.out, active ? 1 : 0, 7, dt);
-    renderer.near.visible = active && (rig.zoom === null || this.pose.k > 0);
+    renderer.near.visible = active && (rig.zoom === null || this.pose.k > 0 || this.point > 0);
     thing.position.set(at[0] + step * 0.3, at[1] + Math.sin(this.time * 1.3) * 0.003 - Math.abs(step) * 0.4 - (1 - this.out) * 0.4, at[2]);
     thing.rotation.set(turn[0], turn[1], turn[2] + step * 0.3);
     if (!this.arms) return;
@@ -269,7 +269,7 @@ export class Toolbox {
         this.raise = this.out = 0;
       }
     } else this.out = damp(this.out, this.next && active ? 1 : 0, 9, dt);
-    renderer.near.visible = active && (inHand !== null || this.point > 0) && (rig.zoom === null || this.pose.k > 0);
+    renderer.near.visible = active && (inHand !== null || this.point > 0) && (rig.zoom === null || this.pose.k > 0 || this.point > 0);
     const side = Math.min(1, renderer.camera.aspect * 0.95);
     if (this.point > 0) { this.hand.visible = false; this.look(side, POINT, this.point); return; }
     if (!inHand) { if (this.arms) this.arms.right.root.visible = false; return; }

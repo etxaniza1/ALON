@@ -58,11 +58,14 @@ export class Card {
   readonly blank = { value: 0 };
   readonly ash = { value: 0 };
   readonly bend = { value: 0 };
+  /** Which half of it this is once it is not whole: 1 above the cut, -1 below. */
+  readonly part = { value: 1 };
+  readonly whole = { value: 1 };
 
   constructor() {
     const m = new ShaderMaterial({
       name: 'card', transparent: true, side: DoubleSide,
-      uniforms: { uLight: this.light, uInk: this.ink, uBlank: this.blank, uAsh: this.ash, uBend: this.bend, uPrint: { value: print() } },
+      uniforms: { uLight: this.light, uInk: this.ink, uBlank: this.blank, uAsh: this.ash, uBend: this.bend, uPart: this.part, uWhole: this.whole, uPrint: { value: print() } },
       vertexShader: /* glsl */ `
         uniform float uBend; varying vec2 vP; varying vec3 vN, vV;
         void main() {
@@ -74,11 +77,12 @@ export class Card {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uLight; uniform float uInk, uBlank, uAsh; uniform sampler2D uPrint; varying vec2 vP; varying vec3 vN, vV;
+        uniform vec3 uLight; uniform float uInk, uBlank, uAsh, uPart, uWhole; uniform sampler2D uPrint; varying vec2 vP; varying vec3 vN, vV;
         ${JOKER} ${NOISE} ${CARD_BACK}
         float heart(vec2 p) { p = -p; p.x = abs(p.x); float a = clamp((p.y + 0.02) / 1.02, 0.0, 1.0); return min(min(length(p - vec2(0.36, -0.2)) - 0.38, length(p - vec2(0.0, 0.0)) - 0.12), max(p.y < -0.02 ? 1.0 : p.x - 0.7 * pow(1.0 - a, 1.25), p.y - 1.0)); }
         void main() {
           vec2 p = vP;
+          if (uWhole < 0.5 && (p.y - 0.28 * p.x - 0.06) * uPart < 0.0) discard;
           float edge = cardEdge(p), w = fwidth(p.y) * 1.2, shape = 1.0 - smoothstep(-w, w * 0.3, edge);
           float n = cloud(p * 5.0 + 2.0);
           float burnt = uAsh * 1.35 - 0.15 - (n * 0.75 + 0.25 * (p.y * 0.5 + 0.5));
@@ -135,6 +139,7 @@ export class Card {
   reset(): void {
     this.group.visible = false;
     this.ink.value = this.blank.value = this.ash.value = this.bend.value = 0;
+    this.whole.value = 1;
   }
 }
 

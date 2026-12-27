@@ -115,6 +115,16 @@ kbd { font: inherit; font-size: .85rem; min-width: 1.6rem; padding: 0 .35rem; te
 @media (max-aspect-ratio: 1/1) { .caption { max-width: 88vw; bottom: calc(320px + env(safe-area-inset-bottom)); } }
 
 /* What they can still take: cards, that burn from the top. */
+.asked { position: fixed; left: 50%; bottom: calc(15vh + env(safe-area-inset-bottom)); width: 34px; transform: translateX(-50%); opacity: 0; transition: opacity .5s; pointer-events: none; z-index: 5; }
+.asked.on { opacity: .85; transition-delay: .5s; }
+.asked svg { display: block; width: 100%; fill: rgb(12 9 8 / 45%); stroke: var(--paper); stroke-width: 1.1; }
+.asked .l { animation: asked 1.5s ease-in-out infinite; }
+.asked.right .l { animation: none; }
+.asked.right .r { animation: asked 1.5s ease-in-out infinite; }
+@keyframes asked { 50% { fill: var(--paper); } }
+.touch.alone > :not(.power) { display: none; }
+.touch.alone .power { animation: alone 1.5s ease-in-out infinite; }
+@keyframes alone { 50% { transform: scale(1.16); background: var(--paper); color: var(--ink); } }
 .life { position: fixed; left: calc(20px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 5px; opacity: 0; transition: opacity .6s; pointer-events: none; z-index: 5; }
 .life.live.on { opacity: .95; }
 .life i { position: relative; width: 25px; height: 36px; border-radius: 4px; background: rgb(12 9 8 / 55%); box-shadow: 0 0 0 1px rgb(246 242 232 / 35%), 0 1px 5px rgb(0 0 0 / 55%); transform: rotate(-4deg); }
