@@ -681,7 +681,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const c = await run<unknown[]>(page, `alon.run(4); g.hills.letter.use(); alon.run(1.5); const one = caption(); g.input.pressInteract(); alon.run(6); g.hills.letter.use(); alon.run(3); g.input.pressInteract(); alon.run(1); return [one, heard.join()]`);
     check('reads the letter aloud, once', c[0] === 'Population: one. Is that me?' && c[1] === 'where,remember,one', c);
     const d = await run<unknown[]>(page, `alon.go(-0.6, 1.8, 0, 0, 6.25); alon.run(1.8); const hall = caption(); alon.run(5); alon.go(2.9, -2.9, 0, -0.02, 9.15); for (let i = 0; i < 90; i++) alon.draw(); return [hall, caption(), heard.join()]`);
-    check('calls out on coming in, and wonders at the glass', d[0] === 'Hello? Anybody home?' && d[1] === "Huh. So that's me?" && d[2] === 'where,remember,one,hello,me', d);
+    check('calls out on coming in, and wonders at the glass', d[0] === 'Hello? Anybody home?' && d[1] === "So that's me." && d[2] === 'where,remember,one,hello,me', d);
     await page.evaluate('alon.beyond()');
     const e = await run<unknown[]>(page, `alon.run(4); alon.in(33); alon.run(3.2); return [caption(), heard.join(), g.context.place]`);
     check('and at the rooms below', e[0] === 'What is this place?' && e[1] === 'where,remember,one,hello,me,place', e);
