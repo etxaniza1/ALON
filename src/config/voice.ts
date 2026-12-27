@@ -60,6 +60,11 @@ export const LINES = {
   trailHum: { file: 'voice/trail_hum.mp3', caption: 'sayTrailHum', him: true },
   trailWho: { file: 'voice/trail_who.mp3', caption: 'sayTrailWho' },
   trailWarm: { file: 'voice/trail_warm.mp3', caption: 'sayTrailWarm' },
+  threadLeft: { file: 'voice/thread_left.mp3', caption: 'sayThreadLeft' },
+  threadEye: { file: 'voice/thread_eye.mp3', caption: 'sayThreadEye' },
+  threadEar: { file: 'voice/thread_ear.mp3', caption: 'sayThreadEar' },
+  threadMouth: { file: 'voice/thread_mouth.mp3', caption: 'sayThreadMouth' },
+  threadChair: { file: 'voice/thread_chair.mp3', caption: 'sayThreadChair' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;

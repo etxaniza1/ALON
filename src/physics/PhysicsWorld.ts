@@ -101,6 +101,14 @@ export class PhysicsWorld {
     return c;
   }
 
+  /** Whether somebody upright fits there, over a floor at `y`: what is lower than a step does not count, nor what is loose. */
+  fits(x: number, y: number, z: number, height: number, radius: number, self: Collider): boolean {
+    const from = 0.32, half = (height - from) / 2 - radius;
+    if (this.world.intersectionWithShape({ x, y: y + from + half + radius, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(half, radius), RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, self)) return false;
+    const under = this.world.castRay(new RAPIER.Ray({ x, y: y + 0.4, z }, { x: 0, y: -1, z: 0 }), 0.8, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, self);
+    return !!under;
+  }
+
   /** How far a ball could fall before it lies on something, up to `reach`. */
   footing(x: number, y: number, z: number, radius: number, reach: number, exclude: Collider): number {
     return this.world.castShape({ x, y, z }, { x: 0, y: 0, z: 0, w: 1 }, { x: 0, y: -1, z: 0 }, new RAPIER.Ball(radius), 0, reach, true, undefined, undefined, exclude)?.time_of_impact ?? reach;
