@@ -41,6 +41,8 @@ export const POSES = {
   upright: pose({ lean: -0.05, tilt: -0.08, shrug: -0.05 }),
   /** Out of the glass, all of him behind his hands. */
   lunging: pose({ nod: -0.3, lean: -0.1, r: { at: [0.25, 2.14, 0.3], palm: [-0.2, 1, 0.1], fingers: [0.35, 0.25, -1], curl: CLAW }, l: { at: [0.2, 2.2, 0.36], palm: [-0.2, 1, 0.1], fingers: [0.35, 0.25, -1], curl: CLAW } }),
+  /** Just after: the thumb off the middle finger, up beside his face. */
+  snapping: pose({ lean: 0.04, side: -0.04, tilt: 0.16, twist: 0.06, r: { at: [0.29, 1.56, 0.32], palm: [-0.75, 0.1, 0.65], fingers: [0.05, 1, 0.12], curl: ONE } }),
   /** A finger on his lips. */
   hushing: pose({ lean: 0.08, nod: 0.06, tilt: 0.1, r: { at: [-0.02, 1.525, 0.43], palm: [-0.85, 0, -0.5], fingers: [-0.02, 1, 0.05], curl: ONE } }),
   /** Two fingers: twice. */

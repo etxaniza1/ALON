@@ -387,6 +387,14 @@ const RECIPES = {
     mixInto(out, ring(0.9, rate, [{ f: 1870, decay: 0.2, gain: 0.3 }, { f: 2810, decay: 0.13, gain: 0.22 }, { f: 4990, decay: 0.05, gain: 0.15 }]), 0.004, 0.5, rate);
     return tidy(normalise(out, 0.65), rate, 0.1);
   }),
+  /** A thumb and a finger: the slide, the crack of it on the palm, and the hollow of the hand. */
+  snap: (rate, rng) => takes(2, () => {
+    const out = silence(0.4, rate), k = range(rng, 0.96, 1.05), at = 0.028;
+    mixInto(out, shape(filter(whiteNoise(Math.floor(at * rate), rng), rate, 'band', 3400, 0.9), rate, (t) => (t / at) ** 2), 0, 0.12, rate);
+    mixInto(out, shape(filter(whiteNoise(Math.floor(0.06 * rate), rng), rate, 'band', 2500 * k, 0.9), rate, strike(0.0004, 0.006)), at, 1.6, rate);
+    mixInto(out, ring(0.2, rate, [{ f: 1420 * k, decay: 0.014, gain: 0.8 }, { f: 2260 * k, decay: 0.01, gain: 0.6 }, { f: 3650 * k, decay: 0.006, gain: 0.35 }, { f: 520 * k, decay: 0.012, gain: 0.3 }]), at, 0.8, rate);
+    return tidy(normalise(out, 0.85), rate, 0.05);
+  }),
   /** Something wooden that hits something else. */
   clatter: (rate, rng) => takes(5, () => {
     const out = silence(0.6, rate), k = range(rng, 0.88, 1.14);
