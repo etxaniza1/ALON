@@ -352,19 +352,23 @@ export const createFacade = (through = false): MeshLambertMaterial => wood('faca
 
 /** Its own skin, and what little of its own light it has left: in its face, and in what has cracked. */
 /** What has become of it: how far it has burnt out, how much burns under the skin meanwhile, and its face at the end; and to begin with, how much of that is still there, and its face then. */
-export interface Worn { worn: { value: number }; burn: { value: number }; map: Texture | null; kind: { value: number }; first: Texture | null }
-const WHOLE: Worn = { worn: { value: 0 }, burn: { value: 0 }, map: null, kind: { value: 0 }, first: null };
+export interface Worn { worn: { value: number }; burn: { value: number }; map: Texture | null; kind: { value: number }; /** How far its eyes have opened, and its nose come out. */ eyes: { value: number }; first: Texture | null }
+const WHOLE: Worn = { worn: { value: 0 }, burn: { value: 0 }, map: null, kind: { value: 0 }, eyes: { value: 1 }, first: null };
 export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial, glow: { value: number }, face: boolean, state = WHOLE): MeshLambertMaterial => {
   const map = source.map!, last = face ? state.map : null, first = face ? state.first : null; map.anisotropy = 4;
   if (last) { last.colorSpace = SRGBColorSpace; last.anisotropy = 4; }
   if (first) { first.colorSpace = SRGBColorSpace; first.anisotropy = 4; }
-  return wood(`sun-${face}-${last !== null}-${first !== null}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) }, uWorn: state.worn, uBurn: state.burn, ...(last && { uLast: { value: last } }), ...(first && { uFirst: { value: first }, uKind: state.kind }) }, (s) => {
+  return wood(`sun-${face}-${last !== null}-${first !== null}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) }, uWorn: state.worn, uBurn: state.burn, ...(last && { uLast: { value: last } }), ...(first && { uFirst: { value: first }, uKind: state.kind, uEyes: state.eyes }) }, (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-      float burning = 0.0, looks = 0.0;
+      float burning = 0.0, looks = 0.0, plain = 0.0;
       { const vec3 L = vec3(0.3, 0.6, 0.1); float lum = dot(diffuseColor.rgb, L);
       ${last ? /* glsl */ `
         // Spot for spot the same painting: where the last one is dark and this is not, it has cracked, and that goes first.
-        vec2 at = vec2(vMapUv.x, 1.0 - vMapUv.y); ${first ? 'diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uFirst, at).rgb, uKind); lum = dot(diffuseColor.rgb, L);' : ''} vec3 end = texture2D(uLast, at).rgb; float dark = dot(end, L);
+        vec2 at = vec2(vMapUv.x, 1.0 - vMapUv.y); vec3 end = texture2D(uLast, at).rgb;
+        ${first ? /* glsl */ `// To begin with there is nothing on it but a mouth. Then two slits, that go round, and a nose between them.
+        vec3 none = texture2D(uFirst, at).rgb; vec2 e1 = vMapUv - vec2(0.359, 0.418), e2 = vMapUv - vec2(0.648, 0.389), wide = vec2(1.0, mix(4.5, 1.0, smoothstep(0.15, 0.75, uEyes)));
+        float there = smoothstep(0.36, 0.3, distance(vMapUv, vec2(0.5, 0.42))), blank = uEyes >= 1.0 ? 0.0 : (1.0 - smoothstep(0.75, 1.0, uEyes)) * (1.0 - smoothstep(-0.02, 0.0, uEyes * 0.17 - 0.012 - min(length(e1 * wide), length(e2 * wide))) * step(1e-4, uEyes)) * there; plain = max(blank, uKind * there);
+        diffuseColor.rgb = mix(diffuseColor.rgb, none, max(uKind, blank)); lum = dot(diffuseColor.rgb, L); end = mix(end, none * vec3(0.62, 0.58, 0.55), blank);` : ''} float dark = dot(end, L);
         burning = smoothstep(0.075, 0.012, dark) * smoothstep(0.05, 0.2, lum) * smoothstep(0.1, 0.2, dot(texture2D(uLast, at, 4.0).rgb, L));
         diffuseColor.rgb = mix(diffuseColor.rgb, end, clamp(uWorn * (1.0 + 0.9 * burning), 0.0, 1.0));
         // All of the inside of the mouth is one spot in the dark of an eye, and that one does not look.
@@ -375,7 +379,17 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
         float gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6), deep = dot(texture2D(map, vMapUv, 5.0).rgb, L);
         burning = gold * smoothstep(0.0, -0.09, lum - deep) * 0.8;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012) + vec3(0.36, 0.33, 0.31) * lum * smoothstep(0.02, 0.5, lum), clamp(uWorn * 1.6, 0.0, 0.94));`} }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uWorn, uBurn, uTime; uniform vec3 uGold; ${last ? 'uniform sampler2D uLast;' : ''} ${first ? 'uniform sampler2D uFirst; uniform float uKind;' : ''}`).replace('outgoingLight = woodAir(', /* glsl */ `
+    // What is modelled of them is not to be seen either: there it is only round.
+    if (first) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRound;').replace('#include <skinnormal_vertex>', /* glsl */ `#include <skinnormal_vertex>
+        { vec3 dome = vec3((vMapUv.x - 0.5) * 1.3, (0.42 - vMapUv.y) * 1.3, 1.0);
+        #ifdef USE_SKINNING
+          dome = (skinMatrix * vec4(dome, 0.0)).xyz;
+        #endif
+        vRound = normalMatrix * dome; }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(mix(normal, normalize(vRound), plain));');
+    }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uWorn, uBurn, uTime; uniform vec3 uGold; ${last ? 'uniform sampler2D uLast;' : ''} ${first ? 'varying vec3 vRound; uniform sampler2D uFirst; uniform float uKind, uEyes;' : ''}`).replace('outgoingLight = woodAir(', /* glsl */ `
       { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6);
         // What it gives it gives forwards: the light behind it is only how it reaches everything else.
         vec3 n = inverseTransformDirection(normal, viewMatrix), toEye = normalize(cameraPosition - vWorld);

@@ -286,7 +286,7 @@ levantarse = (5.8, keyed([
 UPR = np.r_[0, 1, .05, 0, 0, 1.]   # an open hand held up to somebody
 KNEES = dict(handI=V(.37, .86, .56), handD=V(-.37, .86, .56), elbowI=V(.75, -1, -.5), elbowD=V(-.75, -1, -.5), aimI=V(-.15, -.35, 1, 0, -1, -.35), aimD=V(.15, -.35, 1, 0, -1, -.35), curlI=V(24, 26, 28, 30, 12), curlD=V(24, 26, 28, 30, 12), spreadI=6, spreadD=6)
 DOWN = dict(hips=V(0, -1.43, -.16), hipr=V(-4, 0, 0), trunk=V(16, 0, 0), neck=V(-6, 0, 0), head=V(0, 0, 9), footI=V(.30, .02, .78), footD=V(-.30, .02, .84), footrI=V(0, 14, 0), footrD=V(0, -14, 0), kneeI=V(.35, 1, .5), kneeD=V(-.35, 1, .5), **KNEES)
-GLAD = dict(hips=V(0, -.05, -.02), hipr=V(3, 0, 0), trunk=V(9, 0, 0), neck=V(2, 0, 0), head=V(8, 0, 9), footI=V(.17, 0, .04), footD=V(-.17, 0, -.02), kneeI=V(.1, 0, 1), kneeD=V(-.1, 0, 1), footrI=V(0, 8, 0), footrD=V(0, -8, 0), handI=V(.17, 1.46, .46), handD=V(-.15, 1.42, .50), elbowI=V(1, -.2, -.4), elbowD=V(-1, -.2, -.4), aimI=V(-1, -.25, .25, 0, .3, -1), aimD=V(1, -.25, .25, 0, .3, -1), curlI=V(26, 30, 32, 34, 14), curlD=V(26, 30, 32, 34, 14), spreadI=0, spreadD=0)
+GLAD = dict(hips=V(0, -.05, -.02), hipr=V(3, 0, 0), trunk=V(9, 0, 0), neck=V(2, 0, 0), head=V(8, 0, 9), footI=V(.17, 0, .04), footD=V(-.17, 0, -.02), kneeI=V(.1, 0, 1), kneeD=V(-.1, 0, 1), footrI=V(0, 8, 0), footrD=V(0, -8, 0), handI=V(.15, 2.06, .48), handD=V(-.15, 2.02, .49), elbowI=V(1, -.2, -.4), elbowD=V(-1, -.2, -.4), aimI=V(-1, -.25, .25, 0, .3, -1), aimD=V(1, -.25, .25, 0, .3, -1), curlI=V(26, 30, 32, 34, 14), curlD=V(26, 30, 32, 34, 14), spreadI=0, spreadD=0)
 HIDE = dict(hips=V(0, -1.43, -.16), hipr=V(-2, 0, 0), trunk=V(40, 0, 0), neck=V(10, 0, 0), head=V(44, 0, 0), handI=V(.20, 1.02, .74), handD=V(-.20, 1.02, .74), elbowI=V(.8, -1, .3), elbowD=V(-.8, -1, .3), aimI=V(-.22, 1, .30, 0, .3, -1), aimD=V(.22, 1, .30, 0, .3, -1), curlI=V(10, 10, 12, 14, 6), curlD=V(10, 10, 12, 14, 6), spreadI=10, spreadD=10)
 FEET = {k: DOWN[k] for k in ('footI', 'footD', 'footrI', 'footrD', 'kneeI', 'kneeD')}
 
@@ -358,7 +358,19 @@ rechazar = (1.1, keyed([
     (.52, {'handI': V(-.62, 1.70, .74), 'aimI': V(-1, .5, .3, -.4, 0, 1), 'trunk': V(30, -30, 0), 'head': V(4, 0, 16), 'jaw': 12}), (.75, {'aimI': NO}), (1.1, {**STAND, 'aimI': NO, 'jaw': 0, 'spreadI': 0}),
 ], 1.1))
 
-CLIPS = {'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False), 'Sentado': (6., sentado, True), 'Levantarse': (*levantarse, False), 'Esperar': (6., esperar, True), 'Contento': (5., contento, True), 'Llorar': (2.4, llorar, True), 'Saludar': (*saludar, False), 'Ponerse': (*ponerse, False), 'Sentarse': (*sentarse, False), 'Taparse': (*taparse, False), 'Destaparse': (*destaparse, False), 'Tirar': (*tirar, False), 'Coger': (*coger, False), 'Rechazar': (*rechazar, False)}
+LADO = dict(T=.72, v=1.6)
+
+
+def lado(t):
+    """To its left with its face to whoever it is, and the other way when it is played backwards: one foot out and the other after it, never across. Only the hips and what is under them are used."""
+    T, v = LADO['T'], LADO['v']; f = t / T; a = W * f; p = stand(); L = v * T
+    p['hips'] = V(.05 * math.cos(a - .4), -.17 + .045 * math.cos(2 * a - .9), 0); p['hipr'] = V(9, 0, -4 * math.sin(a - .3)); p['trunk'] = V(20, 0, 5 * math.sin(a - .6))
+    for k, m, o in (('I', 1, 0), ('D', -1, .5)):
+        x, y, u = pace(f + o, .56, L, .15); p['foot' + k] = V(.36 * m + x, y, .02 * m); p['footr' + k] = V(12 * math.sin(math.pi * max(0, u)), 12 * m, 0); p['knee' + k] = V(.35 * m, 0, 1); p['toe' + k] = 0.
+    return p
+
+
+CLIPS = {'Lado': (LADO['T'], lado, True), 'Reposo': (8., reposo, True), 'Asomarse': (*asomarse, False), 'Andar': (ANDAR['T'], andar, True), 'Correr': (CORRER['T'], correr, True), 'Buscar': (*buscar, False), 'Rugir': (*rugir, False), 'Lanzar': (*lanzar, False), 'Zarpazo': (*zarpazo, False), 'Encajar': (*encajar, False), 'Caer': (*caer, False), 'Sentado': (6., sentado, True), 'Levantarse': (*levantarse, False), 'Esperar': (6., esperar, True), 'Contento': (5., contento, True), 'Llorar': (2.4, llorar, True), 'Saludar': (*saludar, False), 'Ponerse': (*ponerse, False), 'Sentarse': (*sentarse, False), 'Taparse': (*taparse, False), 'Destaparse': (*destaparse, False), 'Tirar': (*tirar, False), 'Coger': (*coger, False), 'Rechazar': (*rechazar, False)}
 TORN = ('Rayo%02d', None)
 
 

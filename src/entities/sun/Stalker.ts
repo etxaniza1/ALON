@@ -33,6 +33,8 @@ const SAYS = [['sunKeep'], ['sunFour', 'sunThem', 'sunRan'], ['sunWindow', 'sunM
 /** And in between, each time it gets one back. */
 const STUNG: Readonly<Record<number, readonly LineId[]>> = { 2: ['sunName', 'sunWho'], 4: ['sunAgain'], 7: ['sunSmile'] };
 const ALL: readonly LineId[] = [...Object.values(KIND).flat(), ...SAYS.flat(), ...Object.values(STUNG).flat(), 'sunCatch', 'sunGive', 'sunWhere', 'sunCrying'];
+/** The one it has under it while it goes from side to side: hips and legs, and the rest goes on with what it is doing. */
+const SIDE = { clip: 'Lado', pace: 1.6, bones: /^(Cadera|Muslo|Pierna|Pie_|Dedos_)/ } as const;
 type Clip = 'Esperar' | 'Contento' | 'Llorar' | 'Saludar' | 'Ponerse' | 'Sentarse' | 'Taparse' | 'Destaparse' | 'Tirar' | 'Coger' | 'Rechazar' | 'Asomarse' | 'Sentado' | 'Levantarse' | 'Reposo' | 'Andar' | 'Correr' | 'Buscar' | 'Rugir' | 'Lanzar' | 'Zarpazo' | 'Encajar' | 'Caer';
 /** From here on there is no going back to how it was. */
 const ANGERED: ReadonlySet<string> = new Set(['hide', 'show']);
@@ -59,6 +61,7 @@ const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - fr
  * Every so many that it gets back it goes down, and what gets up is worse.
  */
 export class Stalker implements Thrower {
+  readonly moves = true;
   readonly group = new Group();
   /** The middle of its chest. */
   readonly position = new Vector3(MOUTH.x, GROUND_Y + 2, MOUTH.z + 60);
@@ -112,9 +115,11 @@ export class Stalker implements Thrower {
   /** How long they have been going away while it was talking to them. */
   private leaving = 0;
   private waved = false;
+  /** Whether it has said that it wants it back. */
+  private asked = false;
   /** For how long it has been saying hello. */
   private saying = 0;
-  private readonly skin = { worn: { value: 0 }, burn: { value: 0 }, kind: { value: 1 } };
+  private readonly skin = { worn: { value: 0 }, burn: { value: 0 }, kind: { value: 1 }, eyes: { value: 0 } };
   private readonly neck: Object3D;
   private readonly jaw: Object3D;
   /** How those two are held by what it is doing, before what it says and how it looks at them. */
@@ -131,6 +136,12 @@ export class Stalker implements Thrower {
   /** Seconds that it has not been seen to move. */
   private frozen = 0;
   private again = false;
+  /** Which way it is going, for how much longer, how fast that is by now, to its left, and whether it has been at it since the last time. */
+  private side = 1;
+  private sideFor = 0;
+  private slide = 0;
+  private swaying = false;
+  private legs: AnimationAction | null = null;
   /** How many times it has found nowhere to come from. */
   private lost = 0;
   /** How many it has thrown without anything coming of it. */
@@ -174,6 +185,11 @@ export class Stalker implements Thrower {
     this.held.jaw.copy(this.jaw.quaternion);
     this.mixer = new AnimationMixer(figure);
     for (const c of figure.animations as AnimationClip[]) {
+      if (c.name === SIDE.clip) {
+        c.tracks = c.tracks.filter((t) => SIDE.bones.test(t.name));
+        this.legs = this.mixer.clipAction(c).setEffectiveWeight(0).play();
+        continue;
+      }
       const name = c.name as Clip, a = this.mixer.clipAction(c);
       if (!LOOPS.has(name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; }
       this.actions[name] = a;
@@ -221,15 +237,21 @@ export class Stalker implements Thrower {
   /** They have gone down: all that it had got back of this one is to be done again, and it does not keep them waiting. */
   beaten(): void { if (!this.up || this.over) return; this.hits = this.phase * S.each; this.become(); this.until = S.again[0] * 0.3; }
   /** Nobody is there to see any of it. */
-  hide(): void { if (ANGERED.has(this.act)) this.up = true; this.fires.clear(); this.rally = this.due = this.leaving = 0; this.waved = false; this.group.visible = this.halo.visible = false; this.flying = null; ember.value.w = 0; this.s.voice().keep(ALL); if (this.act !== 'gone') this.go('away', this.up && this.act !== 'fall' ? S.again[0] : 0); }
+  hide(): void { if (ANGERED.has(this.act)) this.up = true; this.fires.clear(); this.rally = this.due = this.leaving = 0; this.waved = this.asked = false; this.group.visible = this.halo.visible = false; this.flying = null; ember.value.w = 0; this.s.voice().keep(ALL); if (this.act !== 'gone') this.go('away', this.up && this.act !== 'fall' ? S.again[0] : 0); }
   /** Which of the three it is. */
   get phase(): number { return Math.min(S.phases.length - 1, Math.floor(this.hits / S.each)); }
   private get is(): (typeof S.phases)[number] { return S.phases[this.phase]!; }
   /** That one, all at once: nobody has seen it get there. */
   private become(): void {
     const p = this.is, over = this.act === 'gone';
-    this.night = this.dark; this.skin.worn.value = this.up ? this.worst(p.worn) : 0; this.skin.burn.value = this.up ? p.burn : 0; this.tall = this.up ? p.tall : 1; this.skin.kind.value = this.up ? 0 : 1;
+    this.night = this.dark; this.skin.worn.value = this.up ? this.worst(p.worn) : 0; this.skin.burn.value = this.up ? p.burn : 0; this.tall = this.up ? p.tall : 1; this.skin.kind.value = this.up ? 0 : 1; this.skin.eyes.value = this.up || over ? 1 : 0;
     if (over || !this.up) this.air.setRGB(1, 1, 1); else this.air.fromArray(p.air);
+  }
+  /** Where whoever is with it cannot help looking: its face, while it is there to be seen and once it has been. */
+  get eyed(): Vector3 | null {
+    const { act } = this;
+    if (!this.group.visible || act === 'sit' || act === 'glimpse' || act === 'out' || act === 'fall' || act === 'back' || (act === 'loom' && this.watched < 0.15) || this.unwatched > 0.8 || this.far() > CONFIG.camera.follows.far) return null;
+    return this.mouth;
   }
   /** What gives off the light in its hand, for the scene. */
   get flare(): Object3D { return this.halo; }
@@ -292,7 +314,29 @@ export class Stalker implements Thrower {
     this.play(clip);
     return l;
   }
+  /** From side to side, with its face to them, about so far away. Not through a tree, nor behind one. */
+  private sways(dt: number, fast: number, near: number): void {
+    const { at, player } = this, d = this.far() || 0.01, x = Math.cos(this.yaw), z = -Math.sin(this.yaw);
+    this.swaying = true;
+    if ((this.sideFor -= dt) <= 0) this.sways_();
+    this.slide = damp(this.slide, this.side * fast, 5, dt);
+    const go = Math.max(-1, Math.min(1, (d - near) * 0.6)) * Math.min(1, fast) * dt, nx = at.x + x * this.slide * dt + ((player.x - at.x) / d) * go, nz = at.z + z * this.slide * dt + ((player.z - at.z) / d) * go;
+    if (inSight(nx, nz, player.x, player.z) && !inStairs(nx, nz, 1.5) && this.around(3).every((t) => Math.hypot(nx - t.x, nz - t.z) > t.r + S.sways.room)) { at.x = nx; at.z = nz; return; }
+    // Something in the way: the other way, then.
+    if (this.slide * this.side > 0) { this.sways_(); this.slide = 0; }
+  }
+  private sways_(): void { this.side = -this.side; const [least, most] = this.up ? S.sways.angry : S.sways.glad; this.sideFor = range(this.s.rng, least, most); }
+  /** What is under it goes with it. */
+  private treads(dt: number): void {
+    if (!this.swaying) this.slide = damp(this.slide, 0, 9, dt);
+    this.swaying = false;
+    // Next to that, what its legs were doing weighs nothing.
+    const how = Math.min(0.97, Math.abs(this.slide) / 0.6);
+    this.legs?.setEffectiveWeight(how < 0.05 ? 0 : how / (1 - how)).setEffectiveTimeScale(this.slide / SIDE.pace);
+  }
+
   private steps(): void {
+    if (this.legs && Math.abs(this.slide) > 0.5) { const k = Math.floor((this.legs.time / this.legs.getClip().duration) * 2); if (k !== this.step) { this.step = k; this.sound('step_grass', 0.5, 0.75, 4); } return; }
     if (this.clip !== 'Andar' && this.clip !== 'Correr') return;
     const k = Math.floor((this.playing!.time / this.length[this.clip]) * 2);
     if (k === this.step) return;
@@ -416,6 +460,7 @@ export class Stalker implements Thrower {
     this.eye.copy(o.eye);
     this.t += this.holding(dt) ? 0 : dt * (this.act === 'throw' || this.act === 'swipe' ? this.is.rate : 1);
     if (this.act !== 'gone') this.behave(dt, o);
+    this.treads(dt);
     const burnt = this.fires.update(dt, player);
     if (burnt && this.act !== 'fall' && this.act !== 'gone') this.onHurt(S.hurt.fire, burnt);
     const { group, at } = this;
@@ -470,6 +515,8 @@ export class Stalker implements Thrower {
     // It changes while it is down, no faster than it can be watched. And at the end there is something of the first left.
     skin.worn.value = damp(skin.worn.value, down || !angry ? 0 : this.worst(p.worn), 0.42, dt);
     skin.kind.value = damp(skin.kind.value, down || !angry ? 1 : 0, down ? 0.5 : 2.2, dt);
+    // Its eyes come last, and once they are there they stay.
+    if (this.up) skin.eyes.value = 1; else if (act === 'show') skin.eyes.value = Math.min(1, skin.eyes.value + (this.t > S.kind.opens || this.clip !== 'Destaparse' ? dt / S.kind.eyes : 0)); else skin.eyes.value = 0;
     skin.burn.value = damp(skin.burn.value, down || !angry ? 0 : p.burn, 0.8, dt);
     if (angry) air.setRGB(damp(air.r, r, 0.5, dt), damp(air.g, g, 0.5, dt), damp(air.b, b, 0.5, dt)); else air.setRGB(1, 1, 1);
     if (down || act === 'out' || act === 'loom') return;
@@ -647,6 +694,7 @@ export class Stalker implements Thrower {
         if (this.clip === 'Saludar') this.then('Esperar');
         if (this.clip !== 'Ponerse' && this.clip !== 'Contento') { if (voice.saying === 'sunHello' ? (this.saying += dt) > S.kind.stands : this.t > 1.5 && voice.quiet) { this.saying = 0; this.t = 0; this.play('Ponerse', 0.4); } return; }
         this.then('Contento');
+        if (this.clip === 'Contento') { this.face(dt, player.x, player.z, 4); this.sways(dt, S.kind.side, Math.max(S.kind.near, d)); }
         if (this.clip === 'Contento' && voice.quiet) { if (this.met > 1) this.go('follow'); else this.chats(); }
         return;
       }
@@ -656,11 +704,13 @@ export class Stalker implements Thrower {
         // A little nearer, meanwhile: far enough to throw something.
         if (d > S.kind.near || !this.open()) { this.walk(dt, player, 'Andar'); return; }
         this.play('Contento', 0.5);
+        this.sways(dt, S.kind.side, S.kind.near);
         if (this.t < 1 || !this.s.voice().quiet) return;
         if (d > S.throw.near * 0.6) this.plays(); else if (this.t > S.kind.bored) { this.met = 2; this.go('follow'); }
         return;
       case 'toss': {
-        if (this.t < S.throw.at) this.face(dt, this.eye.x, this.eye.z, 6);
+        this.face(dt, this.eye.x, this.eye.z, 6);
+        this.sways(dt, S.kind.side, S.kind.near);
         if (!this.done && this.t >= S.throw.at) {
           this.done = true;
           this.tries++;
@@ -673,12 +723,13 @@ export class Stalker implements Thrower {
         if (!this.done || this.flying || this.t < this.until) return;
         // They have let it go by. It explains, as one does to a child.
         if (this.tries >= S.kind.tries) { this.met = 2; this.go('follow'); return; }
-        if (this.clip !== 'Esperar') { this.play('Esperar', 0.4); this.tell(['sunGive']); this.t = this.until; return; }
+        if (this.clip === 'Contento' && this.playing!.time >= 0 && !this.asked) { this.asked = true; this.tell(['sunGive']); return; }
         if (this.s.voice().quiet) this.again_(d);
         return;
       }
       case 'catch':
         this.face(dt, player.x, player.z, 5);
+        this.sways(dt, S.kind.side, S.kind.near);
         // Its hands are there when that is.
         if (this.due > 0) { this.due -= dt; if (this.due <= CAUGHT && this.clip !== 'Coger') this.play('Coger', 0.12, CAUGHT - Math.max(0, this.due)); if (this.due <= -0.6) { this.due = 0; this.flying = null; } this.t = 0; return; }
         if (!this.done) { this.done = true; this.sound('cloth', 0.8, 1.1, 5); this.tell([KIND.back[Math.min(this.caught, 2) - 1] ?? 'sunBack'], 0.5); }
@@ -688,23 +739,24 @@ export class Stalker implements Thrower {
         if (this.caught >= S.kind.plays) { this.met = 2; this.go('follow'); } else this.again_(d);
         return;
       case 'follow':
-        // It wants to sit with them, and not so far away.
+        // It wants to be with them, and not so far away.
         if (this.left(dt, d)) return;
         if (d > S.kind.by && this.t < 12) { this.walk(dt, player, 'Andar'); return; }
-        this.go('settle');
-        this.play('Sentarse', 0.4);
-        return;
-      case 'settle':
-        if (this.t < 0.5) this.face(dt, player.x, player.z, 5);
-        this.then('Esperar');
-        if (this.clip !== 'Esperar') return;
         this.go('ask');
+        this.play('Contento', 0.4);
         this.tell(KIND.asks, 0.4);
         return;
       case 'ask':
         if (this.left(dt, d)) return;
-        this.face(dt, player.x, player.z, 0.8);
+        // Round and about them all the while, until it has heard what they say.
+        this.face(dt, player.x, player.z, 4);
+        if (this.s.voice().saying !== 'sunMustgo' && this.s.voice().saying !== 'sunSmall') this.sways(dt, S.kind.side, S.kind.by);
         if (this.t < 1 || !this.s.voice().quiet) return;
+        this.go('settle');
+        this.play('Sentarse', 0.4);
+        return;
+      case 'settle':
+        if (this.t < this.length.Sentarse - 0.2) return;
         this.go('hide');
         this.play('Taparse', 0.3);
         this.sound('breath', 0.9, 1.1, 6);
@@ -717,9 +769,11 @@ export class Stalker implements Thrower {
         this.go('show');
         this.play('Destaparse', 0.4);
         this.sound('splinter', 0.8, 0.5, 8);
-        this.tell(KIND.leaves, 1.7);
+        this.tell(KIND.leaves, 3.1);
         return;
       case 'show':
+        // There was nothing there, and now it looks at them.
+        if (this.clip === 'Destaparse' && this.t > S.kind.opens && !this.done) { this.done = true; this.sound('splinter', 1, 0.8, 6); this.sound('intake', 0.8, 0.7, 5); }
         if (this.clip === 'Destaparse' && this.t >= this.length.Destaparse - 0.3 && this.s.voice().quiet) { this.t = 0; this.play('Ponerse', 0.4); this.playing!.setEffectiveTimeScale(1.5); this.sound('far_thud', 0.8, 1, 8); }
         if (this.clip === 'Ponerse' && this.t > this.length.Ponerse / 1.5 - 0.3) this.angers();
         return;
@@ -750,12 +804,15 @@ export class Stalker implements Thrower {
         return;
       case 'stand':
         this.face(dt, player.x, player.z, 5);
+        this.sways(dt, this.is.side, Math.min(11, Math.max(7, d)));
         // Not before what it threw has come down, or come back.
         if (this.phase === 2 && !comfort.calm) { if (this.t >= this.until && !this.flying) this.vanish(); return; }
         if (this.t >= this.until || d < 3) this.next();
         return;
       case 'throw':
-        if (this.t < S.throw.at + 0.05) this.face(dt, this.eye.x, this.eye.z, 7);
+        this.face(dt, this.eye.x, this.eye.z, 7);
+        // Nor does it stand there to be thrown at, but for a moment as it lets go.
+        this.sways(dt, this.is.side * (this.done || this.t < S.throw.holds + 0.02 ? 1 : 0.35), Math.min(11, Math.max(7, d)));
         if (!this.done && this.t >= S.throw.at) {
           this.done = true;
           this.tries++;
@@ -793,6 +850,7 @@ export class Stalker implements Thrower {
         return;
       case 'bat':
         this.face(dt, player.x, player.z, 7);
+        this.sways(dt, this.is.side * 0.6, Math.min(11, Math.max(7, d)));
         if (this.due > 0 && (this.due -= dt) <= BATS / this.is.rate && this.clip !== 'Rechazar') this.play('Rechazar', 0.1, Math.max(0, BATS - this.due * this.is.rate));
         if (this.t >= this.until) this.waits(0.3);
         return;

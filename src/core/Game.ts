@@ -3,7 +3,7 @@ import { AssetLoader, fetchFile } from '../assets/AssetLoader.ts';
 import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
 import { connectFootsteps } from '../audio/Footsteps.ts';
-import { setComfort } from '../config/comfort.ts';
+import { comfort, setComfort } from '../config/comfort.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { QUALITY } from '../config/quality.ts';
 import { isTouchDevice, type QualityLevel, type Settings } from '../config/settings.ts';
@@ -1035,6 +1035,8 @@ export class Game {
     } else {
       const [lx, ly] = input.takeLook();
       rig.look(lx, ly, this.settings);
+      const seen = this.mode === 'play' && !this.station && this.world.current.id === 'forest' ? this.forest.stalker?.eyed : null;
+      if (seen) rig.follow(dt, seen.x, seen.y, seen.z, comfort.stillCamera ? 0.5 : 1);
       player.yaw = rig.yaw;
       if (this.station) {
         const leaving = Math.hypot(input.moveX, input.moveY) > 0.3 || input.takeJump();
