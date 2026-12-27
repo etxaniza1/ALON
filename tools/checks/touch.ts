@@ -78,6 +78,12 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   await s.page.locator('.touch-button.power').tap();
   check(`${label}: and another the finger`, await run('alon.run(1); alon.draw(); return g.power.guards && g.tools.held === null'));
   await shot('raised');
+  await run('g.learn(true); let n = 0; g.power.onCut = () => (window.cuts = ++n); return true');
+  await s.page.locator('.touch-button.power').tap();
+  check(`${label}: and once they know how, the same one cuts`, await run('alon.run(0.9, 1 / 60); return window.cuts === 1 && g.power.busy'));
+  await run('g.touch.setAlone(true); alon.draw()');
+  check(`${label}: when he asks for it there is nothing but that one`, await s.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.touch > *')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.className).join() === 'touch-button power'));
+  await run('g.touch.setAlone(false); g.touch.setVisible(true)');
   await s.page.locator('.touch-button.pause').tap();
   await run('alon.draw()');
   check(`${label}: pause`, await s.page.getByRole('button', { name: 'Settings' }).isVisible());

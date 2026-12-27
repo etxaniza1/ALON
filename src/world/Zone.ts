@@ -1,5 +1,6 @@
 import type { Color, PerspectiveCamera, Vector3 } from 'three';
 import type { Station } from '../interactions/Station.ts';
+import type { Near } from './Near.ts';
 import type { Television } from './hills/Television.ts';
 
 export type Surface = 'grass' | 'wood' | 'carpet' | 'tile' | 'stone' | 'sand' | 'water';
@@ -36,6 +37,8 @@ export interface Zone {
   /** Something hung up to be looked at. */
   picture(index: number): HTMLCanvasElement | null;
   readonly screens: readonly Television[];
+  /** Who is about, for whoever has a way of reaching them by hand. Nobody, if it does not say. */
+  reachable?(): readonly Near[];
   /** Scenery that depends on the final camera of this frame. */
   /** `camera` is given when it is not the player's own: a mirror, for one. */
   updateView(eye: Vector3, camera?: PerspectiveCamera): void;

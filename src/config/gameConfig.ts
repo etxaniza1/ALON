@@ -152,8 +152,8 @@ export const CONFIG = {
     ray: 0.42,
     /** How many of its own it can take. */
     hits: 6,
-    /** What each does to them: at 1 they go down. So much of it heals every second. */
-    hurt: { ray: 0.36, hand: 0.55, heals: 0.035 },
+    /** How much of their life each takes. */
+    hurt: { ray: 0.36, hand: 0.55 },
   },
   /** The three in the school. Metres and seconds. */
   hiding: {
