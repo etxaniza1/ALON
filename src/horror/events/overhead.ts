@@ -2,14 +2,14 @@ import { SCHOOL_Y } from '../../world/school/layout.ts';
 import { range } from '../../core/rng.ts';
 import type { HorrorEvent } from '../types.ts';
 
-/** On the floor above, chairs are being put in their places. There is no floor above. */
+/** On the floor above, chairs are being put in their places. Over the canteen there is no floor above. */
 export const overhead: HorrorEvent = {
   id: 'overhead',
   zone: 'school',
   limit: 2,
   cooldown: 160,
   rarity: 'uncommon',
-  weight: (c) => ((c.place === 'school:class' || c.place === 'school:canteen') && c.stillFor > 1.5 ? 3 : 0),
+  weight: (c) => ((c.place === 'school:class' || c.place === 'school:canteen') && c.stillFor > 1.5 && !c.school.trio?.busy ? 3 : 0),
   begin: (c) => {
     const { x, z } = c.player, count = 3 + Math.floor(c.rng() * 3);
     let next = 0, done = 0;

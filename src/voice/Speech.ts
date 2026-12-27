@@ -54,6 +54,13 @@ export class Speech {
     this.shown = VOICE.translation;
   }
 
+  /** Something somebody else has said without waiting for a turn. */
+  overhear(id: LineId): void {
+    if (this.busy > 0) return;
+    this.caption(LINES[id].caption, true);
+    this.shown = (this.audio.length(id) || VOICE.silent) + VOICE.linger;
+  }
+
   update(dt: number): void {
     this.busy -= dt;
     this.since += dt;

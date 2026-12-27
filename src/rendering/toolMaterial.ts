@@ -2,10 +2,11 @@ import { Color, DoubleSide, Matrix4, ShaderMaterial, type Texture, type Vector3 
 import { HAND_INK, type HandInk } from './handInk.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
 
-/** Small things, in the hand or lying about. `around` is the light of wherever they are. */
-export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN_DIRECTION): ShaderMaterial =>
+/** Small things, in the hand or lying about. `around` is the light of wherever they are; `old` ones have lost most of their paint. */
+export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN_DIRECTION, old = false): ShaderMaterial =>
   new ShaderMaterial({
     name: 'tool',
+    ...(old && { defines: { OLD: '' } }),
     uniforms: { ...shared, uAround: { value: around }, uFrom: { value: from }, uOwn: { value: 0 } },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc;
@@ -34,6 +35,9 @@ export const createToolMaterial = (around = new Color(1, 0.98, 0.93), from = SUN
           vec3 t = vLocal * 620.0;
           albedo *= 1.0 + 0.5 * (1.0 - smoothstep(0.5, 1.6, length(fwidth(t)))) * (pebbles(t) - 0.5);
         }
+        #ifdef OLD
+        { float l = dot(albedo, vec3(0.3, 0.6, 0.1)); albedo = mix(vec3(l), albedo, 0.35) * vec3(1.0, 0.84, 0.66) * (0.7 + 0.35 * vnoise(vLocal.xy * 14.0 + vLocal.z * 9.0)); }
+        #endif
         vec3 light = uAround * (0.42 + 0.16 * n.y + 0.72 * max(0.0, dot(n, l)));
         light += torchLight(vWorld, n);
         float fres = pow(1.0 - max(0.0, dot(n, toEye)), 3.0), shine = pow(max(0.0, dot(n, normalize(toEye + l))), 70.0);

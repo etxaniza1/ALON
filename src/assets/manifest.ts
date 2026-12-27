@@ -18,6 +18,8 @@ export const MANIFEST = {
     sunBody: 'models/sun.glb',
     /** Beyond the wood: fetched once there is nobody left in it. */
     school: 'models/school.glb',
+    /** Who is in it. One body, and three heads for it. */
+    trio: 'models/trio.glb',
     // What came before: put away, and only fetched by the checks.
     corridor: 'models/corridor.glb',
     // Made for The Hills, and put away for the worlds still to come. Nothing asks for them yet.

@@ -8,15 +8,15 @@ import type { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Zone } from './Zone.ts';
 
-/** What can be thrown, by the name of its model in `bag.glb`. */
-export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'steel_ball' | 'sun_ray';
+/** What can be thrown, by the name of its model in `bag.glb`; that of the hall is the one of the school, years later. */
+export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'hall_chair' | 'steel_ball' | 'sun_ray';
 type Box = { at: readonly [number, number, number]; half: readonly [number, number, number] };
 const T = CONFIG.rebound;
 
 /** What each is like to the touch: its middle above where it stands, the boxes it is made of about that, and its weight. */
 const CHAIR = { middle: 0.45, weight: 5, boxes: [{ at: [0, -0.22, 0], half: [0.2, 0.23, 0.2] }, { at: [0, 0.24, -0.19], half: [0.19, 0.24, 0.03] }] as readonly Box[], sound: 'clatter' as const, rate: 1 };
 const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[]; sound: 'clatter' | 'knock' | 'clank'; rate: number }> = {
-  back_chair: CHAIR, back_blue_chair: CHAIR, school_chair: { ...CHAIR, middle: 0.42, rate: 1.15 },
+  back_chair: CHAIR, back_blue_chair: CHAIR, school_chair: { ...CHAIR, middle: 0.42, rate: 1.15 }, hall_chair: { ...CHAIR, middle: 0.42, rate: 0.95 },
   back_ball: { middle: 0, weight: 0.6, boxes: [{ at: [0, 0, 0], half: [0.1, 0.1, 0.1] }], sound: 'knock', rate: 0.8 },
   back_clock: { middle: 0.21, weight: 3, boxes: [{ at: [0, 0, 0], half: [0.25, 0.2, 0.08] }], sound: 'clatter', rate: 1.3 },
   steel_ball: { middle: 0, weight: 1.4, boxes: [{ at: [0, 0, 0], half: [0.045, 0.045, 0.045] }], sound: 'clank', rate: 1 },
@@ -49,8 +49,8 @@ export class Thrown {
 
   /** From one point so that it falls on another, at about so many metres a second. Where it is, from then on. */
   toss(what: Loose, from: Vector3, to: Vector3, speed: number, zone: Zone, by: Thrower | null): Vector3 {
-    const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mine = this.own.get(what), mesh: Mesh = (mine ?? assets.mesh('bag', what)).clone();
-    if (!mine) mesh.material = createToolMaterial(light);
+    const { physics, scene, assets } = this.s, like = LIKE[what], group = new Group(), light = new Color(), mine = this.own.get(what), mesh: Mesh = (mine ?? assets.mesh('bag', what === 'hall_chair' ? 'school_chair' : what)).clone();
+    if (!mine) mesh.material = createToolMaterial(light, undefined, what === 'hall_chair');
     mesh.castShadow = true;
     mesh.position.y = -like.middle;
     group.add(mesh);

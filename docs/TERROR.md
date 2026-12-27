@@ -41,7 +41,7 @@ Los valores están en `CONFIG.director` y `RARITY`.
 | `passing_by` | Una sombra cruza sin prisa por detrás del cristal de las últimas puertas, con sus pasos | Acercarse a ellas mirándolas | 1 |
 | `across_yard` | Pasos al otro lado del patio, siempre a media vuelta; se paran un momento después que el jugador | Andar unos segundos por la galería | 3 |
 | `loudspeaker` | Se enciende un altavoz, alguien coge aire y lo apaga | Estar en una sala con altavoz | 2 |
-| `overhead` | Arrastran sillas en el piso de arriba, que no existe | Quedarse quieto en el aula o el comedor del instituto | 2 |
+| `overhead` | Arrastran sillas en el piso de arriba, donde sobre el comedor no hay ninguno | Quedarse quieto en el aula o el comedor del instituto | 2 |
 
 Fuera del director, una vez por partida, suena a lo lejos un timbre al que le falta la última nota. Y las lámparas se apagan detrás.
 
@@ -190,17 +190,38 @@ Ninguna hace daño a nadie. Cada una está siempre en el mismo sitio en la prime
 
 ## El instituto
 
-Está solo, en un campo seco que se repite, bajo el mismo cielo blanco del bosque. No vive nadie en él y no se ve a nadie.
+Está solo, en un campo seco que se repite, bajo el mismo cielo blanco del bosque. Al entrar no se ve a nadie.
 
 - En el bosque hay un paso por debajo de un terraplén, con una reja. Mientras quede alguien en el bosque está cerrada. Después se abre, y nunca a la vista.
 - Desde entonces suena a lo lejos el timbre de un instituto: primero dentro del paso, y al salir, en el edificio. Se calla cuando alguien entra. No hay más señal que esa.
 - Quien se aleja del edificio por el campo acaba llegando a él (`SPAN` en `school/grounds.ts`).
 - La puerta principal se abre. Por donde se entraba antes hay una pared de ladrillo y tablas.
 - De todas las lámparas, solo da luz la del escenario.
-- Falta por decidir qué ocurre dentro, y si hay alguien: hoy pasa lo de siempre, que sigue.
+- Tiene un piso de arriba, con dos escaleras: dos pasillos que dan al patio, un almacén de sillas y una sala de costura.
+
+### Los tres
+
+Encargo del autor (2026-12-27): alguien de tres cabezas. **No es ninguno de los que escaparon del laboratorio.** Una solo ve, otra solo oye y otra solo habla y ríe. Lo demás se eligió al hacerlo: a ninguno lo terminó nadie, y se han cosido entre sí. No se explica, y sus nombres no salen nunca. Un hilo negro va por el suelo desde la sala de costura hasta la silla encendida del escenario: es la única señal de adónde hay que ir.
+
+Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/Trio.ts`, números en `CONFIG.trio`). Con cada uno hay que portarse de otra manera, y a ninguno se le puede hacer nada.
+
+| Quién | Qué hace | Cómo se libra uno |
+|---|---|---|
+| El que ve | La primera vez está quieto al otro lado del patio, tras el cristal. Si ve a alguien lo señala, corre y pega | Quitarse de su vista. No oye nada |
+| El que oye | Va a tientas. Acude a los ruidos y, si no está seguro, pega la cara a la del jugador | Quedarse quieto, o andar agachado. No ve nada |
+| El que habla | Repite, cambiadas, frases que se oyeron en otros sitios, y así llama al que oye. Si alguien se acerca, vuelve la cabeza, ríe y deja de estar | No hace daño por sí mismo |
+
+- Sin contar eso, dos cosas más: desde arriba se ven dos en el patio, y al volver a mirar hay uno; y alguien dice «Zen?» a la espalda del jugador, como mucho dos veces.
+- No salen hasta que pasa un rato dentro. En el vestíbulo y fuera no entran nunca.
+- **Se juntan** cuando alguien se sienta en la silla del escenario hasta que le aplauden. Entran los tres por la puerta, se apaga la lámpara y, al encenderse, son uno.
+- Ese lanza sillas, que se le pueden devolver con el dedo, y pega de cerca, que no. Cada dos que recibe, una cabeza deja de servir y se va la luz: primero ya no ve y tira a lo que oye; después tampoco oye, y tira a bulto. A las seis se sienta, vuelve a levantar las tres cabezas y, cuando nadie mira, ya no está. Suena el timbre entero.
+- Si el jugador se va del salón, vuelven a ser tres, y conserva las cabezas que ha perdido. Si lo derriban, despierta en el vestíbulo sin perder nada.
+- Con «Evitar momentos visuales intensos» se acercan menos, no se hace la oscuridad del todo, no aparece nadie pegado al jugador ni a su espalda.
+
+### Lo que cambia solo
 
 Nada de esto lo decide el director: depende de lo que haga el jugador, y nunca pasa a la vista (`SchoolZone.attend`).
 
 - En la galería hay doce abrigos iguales. Cada media vuelta falta uno. Siempre queda alguno.
-- En el salón de actos, quien se sienta en la silla del escenario recibe un aplauso que se corta al levantarse. Después, desde la galería, las sillas del público dan la espalda al escenario.
+- En el salón de actos, quien se sienta en la silla del escenario recibe un aplauso que se corta al levantarse. Mientras los tres sigan ahí, los trae. Cuando ya no están, desde la galería, las sillas del público dan la espalda al escenario.
 - Quien ha pasado bastante por el prado encuentra hierba dentro, junto a la puerta del patio.

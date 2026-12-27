@@ -2,7 +2,7 @@ import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
 import { CELL, CELLS, DOWN } from '../world/lab/layout.ts';
-import { AREAS, PANES } from '../world/school/layout.ts';
+import { AREAS, LANES, PANES, STAIRS, UP } from '../world/school/layout.ts';
 import { WORN, worn } from './worn.ts';
 import { glslMeadow } from './meadow.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
@@ -30,6 +30,8 @@ export class SchoolLighting extends CorridorLighting {
   /** How long nobody has been there: 0 not at all, 1 for years. And whether it is looked at from inside. */
   readonly dry = { value: 0 };
   readonly within = { value: 1 };
+  /** How much is left of the light in the hall. */
+  readonly hall = { value: 1 };
   /** Nothing is lit but by the day, and that is white; and one lamp, over the stage. */
   age(dry: boolean): void {
     this.dry.value = dry ? 1 : 0;
@@ -42,7 +44,7 @@ const { yard: Y } = AREAS;
 const { class: ROOM_, foyer: IN, hall: HALL, south: SO, north: NO } = AREAS;
 /** What years without anybody do to a place: the colour goes, the paint comes off, and the plain gets in. */
 const YEARS = /* glsl */ `${WORN}
-  uniform float uDry, uWithin;
+  uniform float uDry, uWithin, uHall;
   float shed(vec2 q) { return cloudy(q * 0.9 + 13.0); }
   // Dead leaves, one by one, thicker where \`much\` is more.
   vec4 fallen(vec2 q, float much) {
@@ -135,6 +137,12 @@ const LINED = /* glsl */ `
 const SUN = SUN_DIRECTION;
 /** The sun comes over the walls of the yard, and through the panes round it onto the floor behind them. */
 const SUNSHINE = /* glsl */ `
+  // How high the floor is there: paint and dirt begin again on each, and go up with the stairs.
+  float storey(vec3 p) {
+    if (p.x > ${f(LANES.south_last.x0 - 0.02)} && p.x < ${f(LANES.south_first.x1 + 0.02)} && p.z > ${f(LANES.south_first.z0 - 0.02)} && p.z < ${f(LANES.south_first.z1 + 0.02)}) { float k = ${f(UP / 2)} * clamp((${f(STAIRS.south.foot)} - p.z) / ${f(STAIRS.south.foot - STAIRS.south.turn)}, 0.0, 1.0); return p.x > ${f((LANES.south_first.x0 + LANES.south_last.x1) / 2)} ? k : ${f(UP)} - k; }
+    if (p.x > ${f(LANES.west_first.x0 - 0.02)} && p.x < ${f(LANES.west_first.x1 + 0.02)} && p.z > ${f(LANES.west_last.z0 - 0.02)} && p.z < ${f(LANES.west_first.z1 + 0.02)}) { float k = ${f(UP / 2)} * clamp((${f(STAIRS.west.foot)} - p.x) / ${f(STAIRS.west.foot - STAIRS.west.turn)}, 0.0, 1.0); return p.z > ${f((LANES.west_first.z0 + LANES.west_last.z1) / 2)} ? k : ${f(UP)} - k; }
+    return p.y > ${f(UP - 0.1)} && p.x < ${f(AREAS.south.x1 + 0.05)} ? ${f(UP)} : 0.0;
+  }
   float past(float d) { return smoothstep(-0.02, 0.02 + fwidth(d), d); }
   float pane(float u, float y) { return past(y - ${f(PANES.y0 + 0.05)}) * past(${f(PANES.y1 - 0.05)} - y) * past(abs(u) - 0.024) * past(${f(PANES.half - 0.05)} - abs(u)); }
   float sunny(vec3 p, vec3 n) {
@@ -169,7 +177,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     name: place,
     ...(school ? { defines: { SCHOOL: '' } } : lab ? { defines: { LAB: '' } } : {}),
     uniforms: {
-      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within, uWorn: worn }),
+      ...shared, uShift: { value: shift }, uLamps: { value: light.lamps }, uTubes: { value: light.tubes }, uOutside: { value: light.outside }, uBeyond: { value: light.beyond }, uOut: light.out, uPassing: light.passing, ...(light instanceof SchoolLighting && { uDry: light.dry, uWithin: light.within, uHall: light.hall, uWorn: worn }),
     },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
@@ -266,6 +274,9 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         vec3 n = normalize(vN), toEye = normalize(cameraPosition - vWorld), albedo = vTint, p = vP;
         int kind = int(vMisc.z * 255.0 + 0.5);
         vec4 L = vLight * vLight * 4.0;
+        #ifdef SCHOOL
+          p.y -= storey(p);
+        #endif
         float s = walked(p.xz), on = smoothstep(uOut.x - uOut.y, uOut.x + uOut.y, s), gloss = vMisc.w;
         float turned = smoothstep(${f(TURNS.from)}, ${f(TURNS.to)}, s);
         if (kind == 1) {
@@ -328,7 +339,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
           if (kind == 3) discard;
           albedo = years(albedo, p, n, kind, gloss);
           // Of all the lamps, one.
-          on = step(${f(HALL.x0)}, p.x);
+          on = step(${f(HALL.x0)}, p.x) * uHall;
         }
         #endif
         vec3 light = (uLamps * L.r + uTubes * L.g) * on + uOutside * L.b + uBeyond * L.a + vec3(0.006, 0.007, 0.011);
@@ -337,7 +348,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         #endif
         #ifdef SCHOOL
         // An even grey day: nothing burns out by the windows, and it gets to every corner.
-        if (uDry > 0.5) { light += 0.045; light /= 1.0 + 0.45 * max(0.0, dot(light, vec3(0.3, 0.6, 0.1)) - 0.7); }
+        if (uDry > 0.5) { light += 0.045; light /= 1.0 + 0.45 * max(0.0, dot(light, vec3(0.3, 0.6, 0.1)) - 0.7); light *= mix(1.0, max(uHall, 0.3 * smoothstep(${f(HALL.x0 + 5)}, ${f(HALL.x0)}, p.x)), step(${f(HALL.x0 - 0.05)}, p.x)); }
         #endif
         light += torchLight(vWorld, n);
         vec3 color = albedo * light;

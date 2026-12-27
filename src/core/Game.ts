@@ -53,7 +53,7 @@ import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
 import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
-import { areaAt } from '../world/school/layout.ts';
+import { SCHOOL_Y, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
@@ -206,7 +206,7 @@ export class Game {
     // What came before. Put away until it is told: nothing in the game asks for either, so neither is fetched.
     this.corridor = new CorridorZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions });
     this.world.register(this.corridor);
-    this.school = new SchoolZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile });
+    this.school = new SchoolZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by), voice: () => this.speech });
     this.forest.onward = () => this.school.prepare(true);
     this.world.register(this.school);
     this.corridor.beyond = () => this.school.ready;
@@ -239,6 +239,7 @@ export class Game {
     };
     for (const zone of [this.lab, this.forest, this.corridor, this.school]) zone.onBuilt = async () => {
       if (zone === this.forest) this.people();
+      if (zone === this.school) this.others();
       // Nothing is compiled in the middle of a step through a door.
       const { gl } = this.renderer, parts = zone === this.school ? this.school.parts : [zone.root];
       if (gl.extensions.has('KHR_parallel_shader_compile')) for (const part of parts) await gl.compileAsync(part, camera, scene).catch(() => undefined);
@@ -317,6 +318,13 @@ export class Game {
     this.renderer.warm(stalker.group);
   }
 
+  private others(): void {
+    const { trio } = this.school;
+    if (!trio) return;
+    trio.onHurt = (how, from) => this.hurt(how, from);
+    trio.onSat = trio.onGone = () => this.store();
+  }
+
   /** How much it hurts still, and how long ago they went down, if they have. */
   private pain = 0;
   private wince = 0;
@@ -345,10 +353,12 @@ export class Game {
     this.input.reset();
     if (before < 0.6 && this.down >= 0.6) {
       this.thrown.clear();
-      this.forest.stalker?.hide();
-      this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6);
-      this.player.yaw = Math.PI;
-      this.rig.face(Math.PI, 0.05);
+      this.rise(false);
+      const school = this.world.current.id === 'school', yaw = school ? Math.PI / 2 : Math.PI;
+      if (school) { this.school.trio?.hide(); this.player.teleport(-49.2, SCHOOL_Y + 0.05, 41.4); }
+      else { this.forest.stalker?.hide(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
+      this.player.yaw = yaw;
+      this.rig.face(yaw, 0.05);
       this.world.update(0, this.player.feet);
     }
     this.hud.setEyelids(this.down < 0.6 ? 1 - this.down / 0.6 : Math.min(1, Math.max(0, (this.down - 2) / 1.6)));
@@ -634,7 +644,7 @@ export class Game {
   private beside(): void {
     const { corridor, school, world: { current: { id } }, renderer: { scene }, player: { feet } } = this;
     const put = (root: Group, on: boolean): void => { if (on && !root.parent) scene.add(root); else if (!on && root.parent) root.removeFromParent(); }, show = (zone: CorridorZone | SchoolZone, on: boolean): void => put(zone.root, on);
-    const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3) : null;
+    const open = corridor.last !== null && (corridor.last.left.amount > 0 || corridor.last.right.amount > 0), room = id === 'school' ? areaAt(feet.x, feet.z, 0.3, feet.y - SCHOOL_Y) : null;
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
     show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && !school.dry && room !== 'class' && room !== 'hall'));
     // The same on the stairs: from the landing one sees both ways.

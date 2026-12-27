@@ -31,6 +31,8 @@ export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export const BLOCKS = {
   foyer: { x0: -50.7, x1: -39.3, z0: 37.1, z1: 45.4 }, body: { x0: -56.3, x1: -33.7, z0: 45.3, z1: 66.3 }, class: { x0: -65.5, x1: -56.2, z0: 46.9, z1: 55.7 },
   canteen: { x0: -53.3, x1: -36.7, z0: 66.2, z1: 75.7 }, hall: { x0: -33.8, x1: -18.5, z0: 48.1, z1: 63.5 },
+  /** What the stairs go up in. */
+  south: { x0: -39.3, x1: -34.1, z0: 38.3, z1: 45.4 }, west: { x0: -63.1, x1: -56.2, z0: 61.9, z1: 66.1 },
 } as const satisfies Record<string, Rect>;
 const inRect = (r: Rect, x: number, z: number, more = 0): boolean => x > r.x0 - more && x < r.x1 + more && z > r.z0 - more && z < r.z1 + more;
 /** Out in the open, or under the bank? */
