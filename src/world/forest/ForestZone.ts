@@ -25,7 +25,7 @@ import { CELL, CELLS, CLIMB, GROUND, GROUND_Y, KINDS, LANDING, MOUTH, PIT, PLACE
 export interface ForestServices extends StalkerServices, PlaceServices { scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; physics: PhysicsWorld; quality: QualityProfile }
 
 const F = CONFIG.forest;
-const LOOKS = ['bark', 'branch', 'frond', 'litter', 'oakbark', 'birchbark', 'bramble', 'plants', 'fall', 'worn'] as const;
+const LOOKS = ['bark', 'branch', 'frond', 'litter', 'oakbark', 'birchbark', 'bramble', 'plants', 'fall', 'worn', 'kind'] as const;
 /** Smooth chance, the same again with the wood: 0 to 1. */
 const vary = (x: number, z: number, of: number): number => { const a = (Math.PI * 2) / SPAN, u = x * a + of, v = z * a - of; return 0.5 + 0.17 * Math.sin(9 * u + 4 * v + 1) + 0.17 * Math.sin(11 * v - 6 * u + 2) + 0.14 * Math.sin(17 * u + 13 * v) + 0.12 * Math.sin(5 * v + 19 * u + 4); };
 /** What lies there first, which is seen from further away, and then what grows. */
@@ -209,7 +209,7 @@ export class ForestZone implements Zone {
 
     this.stalker = new Stalker(assets, this.s);
     // Its place is its own: only the light needs to know where the rest of the wood is.
-    this.s.scene.add(this.stalker.group, this.stalker.flare);
+    this.s.scene.add(this.stalker.group, this.stalker.flare, this.stalker.fires.group);
     if (this.stalker.torn) this.root.add((this.trail = new Trail(this.s.audio, this.stalker.torn)).root);
     this.trail?.root.position.set(0, -LAB_Y, 0);
     this.plant(MOUTH.x, MOUTH.z);

@@ -23,10 +23,10 @@ const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[
   sun_ray: { middle: 0, weight: 1.2, boxes: [{ at: [0, 0, 0], half: [0.09, 0.09, 0.09] }], sound: 'knock', rate: 1.5 },
 };
 
-interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; by: Thrower | null; /** Given back already. */ back: boolean; age: number; unseen: number; quiet: number; before: Vector3 }
+interface One { what: Loose; group: Group; mesh: Mesh; body: RigidBody; light: Color; like: (typeof LIKE)[Loose]; by: Thrower | null; /** Given back already. */ back: boolean; age: number; /** How fast it was thrown. */ speed: number; /** And how fast it goes back, and for how much longer it goes after them. */ pace: number; homes: number; unseen: number; quiet: number; before: Vector3 }
 
 /** Whoever throws things: where the middle of them is, and what happens when one comes back to them. */
-export interface Thrower { readonly position: Vector3; struck(what: Loose): void; /** Or when it has come down on something without having been given back. */ landed?(what: Loose, at: Vector3): void }
+export interface Thrower { readonly position: Vector3; /** They do not stay where they were when it is sent back. */ readonly moves?: boolean; struck(what: Loose): void | 'caught' | 'batted'; /** It has been given back, and is there in so many seconds. What `struck` says then is what becomes of it: it is in their hand, or on its way again. */ returned?(what: Loose, seconds: number): void; /** Or when it has come down on something without having been given back. */ landed?(what: Loose, at: Vector3): void }
 /** What the player holds up against them, if it is up: where from and which way, and what it does when something meets it. */
 export interface Guard { readonly up: boolean; readonly eye: Vector3; readonly forward: Vector3; meet(): void }
 
@@ -58,7 +58,7 @@ export class Thrown {
     group.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(to.x - from.x, to.z - from.z));
     zone.lightAt(from, light);
     scene.add(group);
-    const one: One = { what, group, mesh, body: physics.addLoose(from, group.quaternion, like.boxes, like.weight), light, like, by, back: false, age: 0, unseen: 0, quiet: 0.1, before: new Vector3() };
+    const one: One = { what, group, mesh, body: physics.addLoose(from, group.quaternion, like.boxes, like.weight), light, like, by, back: false, age: 0, speed, unseen: 0, quiet: 0.1, before: new Vector3(), pace: speed, homes: 0 };
     this.send(one, to, speed);
     this.all.push(one);
     if (this.all.length > T.most) this.drop(this.all[0]!);
@@ -66,7 +66,7 @@ export class Thrown {
   }
 
   /** Over and over, and as much upwards as it is going to fall on the way. */
-  private send(one: One, to: Vector3, speed: number): void {
+  private send(one: One, to: Vector3, speed: number): number {
     const { way } = this, { body, before } = one;
     way.copy(to).sub(body.translation() as Vector3);
     const takes = Math.max(0.05, way.length() / speed), level = Math.hypot(way.x, way.z) || 1;
@@ -74,6 +74,7 @@ export class Thrown {
     before.y += (9.81 / 2) * takes;
     body.setLinvel(before, true);
     body.setAngvel({ x: (way.z / level) * 5, y: 1.5, z: (-way.x / level) * 5 }, true);
+    return takes;
   }
 
   /** Coming at them, near enough, and from where that is. */
@@ -93,7 +94,9 @@ export class Thrown {
     one.age = 0;
     one.mesh.scale.x = -1;
     // Nobody threw it: it only goes back where it came from.
-    this.send(one, one.by?.position ?? this.p.copy(one.group.position).addScaledVector(v as Vector3, -0.6), speed);
+    const takes = this.send(one, one.by?.position ?? this.p.copy(one.group.position).addScaledVector(v as Vector3, -0.6), speed);
+    one.pace = speed; one.homes = takes + 0.4;
+    one.by?.returned?.(one.what, takes);
     guard.meet();
   }
 
@@ -113,7 +116,15 @@ export class Thrown {
       group.quaternion.copy(body.rotation() as Quaternion);
       one.age += dt;
       if (this.meets(one, guard)) { this.giveBack(one, guard); continue; }
-      if (one.back && one.by && group.position.distanceTo(one.by.position) < T.hit) { const { by } = one; one.by = null; by.struck(one.what); }
+      if (one.back && one.by && group.position.distanceTo(one.by.position) < T.hit) {
+        const { by } = one, then = by.struck(one.what);
+        if (then === 'caught') { this.drop(one); continue; }
+        // From hand to hand, and harder each time.
+        if (then === 'batted') { one.back = false; one.age = 0; one.mesh.scale.x = 1; this.send(one, this.p.copy(guard.eye).setY(guard.eye.y - 0.25), (one.speed *= T.harder)); continue; }
+        one.by = null;
+      }
+      // Whoever goes from side to side is still who it is going back to.
+      if (one.back && one.homes > 0 && one.by?.moves) { one.homes -= dt; if (hit > 0.9) one.homes = 0; else this.send(one, one.by.position, one.pace); }
       one.quiet -= dt;
       if (hit > 0.9 && one.quiet <= 0) {
         if (!one.back && one.by) { const { by } = one; one.by = null; one.back = true; by.landed?.(one.what, group.position); }

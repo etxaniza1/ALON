@@ -49,6 +49,7 @@ export const MANIFEST = {
     fall: 'textures/forest/fall.webp',
     /** Its face, once it has burnt out: the same painting, spot for spot. */
     worn: 'textures/forest/worn.webp',
+    kind: 'textures/forest/kind.webp',
   },
 } as const;
 

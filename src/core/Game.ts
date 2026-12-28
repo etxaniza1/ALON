@@ -3,7 +3,7 @@ import { AssetLoader, fetchFile } from '../assets/AssetLoader.ts';
 import { Ambience } from '../audio/Ambience.ts';
 import { AudioEngine } from '../audio/AudioEngine.ts';
 import { connectFootsteps } from '../audio/Footsteps.ts';
-import { setComfort } from '../config/comfort.ts';
+import { comfort, setComfort } from '../config/comfort.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { QUALITY } from '../config/quality.ts';
 import { isTouchDevice, type QualityLevel, type Settings } from '../config/settings.ts';
@@ -323,6 +323,7 @@ export class Game {
     const { stalker } = this.forest;
     if (!stalker) return;
     stalker.onHurt = (how, from) => this.hurt(how, from);
+    stalker.guarded = () => this.power.guards;
     // Then there is a sun again, where there ought to be one.
     stalker.onGone = () => { this.sky.hang(null); this.store(); };
     this.renderer.warm(stalker.group);
@@ -391,7 +392,7 @@ export class Game {
     this.rise(false);
     const school = this.world.current.id === 'school', yaw = school ? Math.PI / 2 : Math.PI;
     if (school) { this.school.trio?.hide(); this.player.teleport(-49.2, SCHOOL_Y + 0.05, 41.4); }
-    else { this.forest.stalker?.hide(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
+    else { this.forest.stalker?.hide(); this.forest.stalker?.beaten(); this.player.teleport(MOUTH.x, GROUND_Y + 0.05, MOUTH.z + 1.6); }
     this.player.yaw = yaw;
     this.rig.face(yaw, 0.05);
     this.world.update(0, this.player.feet);
@@ -1111,6 +1112,8 @@ export class Game {
     } else {
       const [lx, ly] = input.takeLook();
       rig.look(lx, ly, this.settings);
+      const seen = this.mode === 'play' && !this.station && this.world.current.id === 'forest' ? this.forest.stalker?.eyed : null;
+      if (seen) rig.follow(dt, seen.x, seen.y, seen.z, comfort.stillCamera ? 0.5 : 1);
       player.yaw = rig.yaw;
       if (this.station) {
         const leaving = Math.hypot(input.moveX, input.moveY) > 0.3 || input.takeJump();

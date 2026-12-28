@@ -2,7 +2,7 @@ import { Euler, MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { CONFIG } from '../config/gameConfig.ts';
 import { comfort } from '../config/comfort.ts';
 import type { Settings } from '../config/settings.ts';
-import { clamp, damp } from '../core/math.ts';
+import { clamp, damp, smoothstep } from '../core/math.ts';
 import { strideLength, type PlayerController } from './PlayerController.ts';
 
 /** Turns look input and the walking body into a camera that feels carried by a person. */
@@ -47,6 +47,21 @@ export class CameraRig {
   /** Turn there without haste. Looking around by hand takes over. */
   turnTo(yaw: number, pitch: number): void { this.turning = { yaw: this.yaw + Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)), pitch }; }
 
+  /** For how long they have been looking somewhere else by hand. */
+  private astray = 9;
+  /** Their eyes go after somebody who will not keep still, unless they would rather look elsewhere. */
+  follow(dt: number, x: number, y: number, z: number, how: number): void {
+    const c = this.camera.position, dx = c.x - x, dz = c.z - z, flat = Math.hypot(dx, dz), F = CONFIG.camera.follows;
+    this.astray += dt;
+    if (flat < 0.6 || this.astray < F.waits) return;
+    const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - this.yaw), Math.cos(Math.atan2(dx, dz) - this.yaw));
+    // Turned right away from them, they are going.
+    if (Math.abs(off) > F.side) return;
+    const k = 1 - Math.exp(-F.quick * how * smoothstep(0, 0.6, this.astray - F.waits) * dt);
+    this.yaw += off * k;
+    this.pitch += (clamp(Math.atan2(y - c.y, flat), -0.9, 0.9) - this.pitch) * k;
+  }
+
   shift(): void {
     this.eyeY = NaN;
   }
@@ -57,7 +72,7 @@ export class CameraRig {
   }
 
   look(dx: number, dy: number, settings: Settings): void {
-    if (Math.abs(dx) + Math.abs(dy) > 0.004) this.turning = null;
+    if (Math.abs(dx) + Math.abs(dy) > 0.004) { this.turning = null; this.astray = 0; }
     const k = settings.sensitivity * (this.zoom === null ? 1 : this.zoom / 60);
     this.yaw -= dx * k;
     this.pitch = clamp(this.pitch - dy * k * (settings.invertY ? -1 : 1), -1.52, 1.52);
