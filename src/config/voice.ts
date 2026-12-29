@@ -87,8 +87,16 @@ export const LINES = {
   woodBelow: { file: 'voice/wood_below.mp3', caption: 'sayWoodBelow' },
   woodDeep: { file: 'voice/wood_deep.mp3', caption: 'sayWoodDeep' },
   labPoints: { file: 'voice/lab_points.mp3', caption: 'sayLabPoints' },
+  labIdle: { file: 'voice/lab_idle.mp3', caption: 'sayLabIdle' },
+  labFalls: { file: 'voice/lab_falls.mp3', caption: 'sayLabFalls' },
   labSame: { file: 'voice/lab_same.mp3', caption: 'sayLabSame' },
   labNever: { file: 'voice/lab_never.mp3', caption: 'sayLabNever' },
+  labMissing: { file: 'voice/lab_missing.mp3', caption: 'sayLabMissing' },
+  labBelongs: { file: 'voice/lab_belongs.mp3', caption: 'sayLabBelongs' },
+  labBack: { file: 'voice/lab_back.mp3', caption: 'sayLabBack' },
+  labRooms: { file: 'voice/lab_rooms.mp3', caption: 'sayLabRooms' },
+  labPainted: { file: 'voice/lab_painted.mp3', caption: 'sayLabPainted' },
+  labDrawn: { file: 'voice/lab_drawn.mp3', caption: 'sayLabDrawn' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
