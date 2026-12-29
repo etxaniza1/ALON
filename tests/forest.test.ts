@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildClimb } from '../tools/models/climb.ts';
 import { UNTIL, grow } from '../src/world/forest/growth.ts';
 import { DOWN } from '../src/world/lab/layout.ts';
-import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
+import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, SUITS, HIDDEN, HOLE, TRAIL, blazes, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
 
 describe('the wood', () => {
   it('is the same again after a whole wood', () => {
@@ -72,6 +72,21 @@ describe('the wood', () => {
         for (const t of treesNear(MOUTH.x + bx, MOUTH.z + bz, 4)) expect(Math.hypot(t.x - MOUTH.x - bx, t.z - MOUTH.z - bz) - t.r).toBeGreaterThan(1);
       }
     }
+  });
+  it('has marks from the stones to each of the four places, from one to the next', () => {
+    for (const suit of SUITS) {
+      const marks = blazes(suit), to = HIDDEN[suit].place;
+      expect(marks.length, suit).toBeGreaterThan(3);
+      let x = placeX('dial'), z = placeZ('dial');
+      for (const { tree: t } of marks) { expect(Math.hypot(t.x - x, t.z - z), suit).toBeLessThan(30); x = t.x; z = t.z; }
+      expect(Math.hypot(placeX(to) - x, placeZ(to) - z), suit).toBeLessThan(PLACES[to].r + 20);
+    }
+    expect(new Set(SUITS.map((s) => HIDDEN[s].stone)).size).toBe(4);
+  });
+  it('has no ground in the hole, and has it all round', () => {
+    const x = placeX('hole'), z = placeZ('hole'), y = GROUND + swell(x, z);
+    expect(floorHeight(x, z)).toBeLessThan(y - 40);
+    for (let k = 0; k < 24; k++) { const a = k * 0.262; expect(Math.abs(floorHeight(x + Math.cos(a) * (HOLE.r + 0.6), z + Math.sin(a) * (HOLE.r + 0.6)) - y)).toBeLessThan(0.1); }
   });
   it('is not seen through its trees', () => {
     const t = treesNear(MOUTH.x, MOUTH.z + 30, 9)[0]!;

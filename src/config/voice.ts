@@ -81,6 +81,11 @@ export const LINES = {
   threadEar: { file: 'voice/thread_ear.mp3', caption: 'sayThreadEar' },
   threadMouth: { file: 'voice/thread_mouth.mp3', caption: 'sayThreadMouth' },
   threadChair: { file: 'voice/thread_chair.mp3', caption: 'sayThreadChair' },
+  woodFour: { file: 'voice/wood_four.mp3', caption: 'sayWoodFour' },
+  woodDrawn: { file: 'voice/wood_drawn.mp3', caption: 'sayWoodDrawn' },
+  woodFront: { file: 'voice/wood_front.mp3', caption: 'sayWoodFront' },
+  woodBelow: { file: 'voice/wood_below.mp3', caption: 'sayWoodBelow' },
+  woodDeep: { file: 'voice/wood_deep.mp3', caption: 'sayWoodDeep' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;

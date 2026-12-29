@@ -28,7 +28,7 @@ export const PIT = { x0: CLIMB.landing.x0 - CLIMB.thick, x1: CLIMB.landing.x1 + 
 
 /** The wood is the same again every `SPAN` metres. Nothing in it is in rows: `CELL` is only how it is looked up, and how fine the ground is. */
 export const CELL = 4;
-export const CELLS = 64;
+export const CELLS = 96;
 export const SPAN = CELL * CELLS;
 
 const mod = (v: number, m: number): number => ((v % m) + m) % m;
@@ -52,7 +52,13 @@ export const PLACES = {
   stumps: { x: 6, z: -64, r: 7, yaw: 0 },
   boulders: { x: 96, z: 16, r: 9, yaw: 1.1 },
   /** Somebody used to wait up there for something to come by. */
-  hide: { x: -100, z: 6, r: 5, yaw: 2 },
+  hide: { x: 142, z: 62, r: 8, yaw: 2 },
+  /** Things have been put in the ground here, side by side. */
+  mounds: { x: 160, z: -84, r: 10.5, yaw: 0.3 },
+  /** The front of a house, and nothing at all behind it. */
+  front: { x: 84, z: -152, r: 11, yaw: -0.22 },
+  /** Where there is no ground. Its middle is a corner of the squares the ground is made of. */
+  hole: { x: -132, z: -80, r: 16, yaw: 0 },
   /** Something hot came down here, or got up. Everything lies away from the middle of it. */
   burnt: { x: -40, z: -108, r: 16, yaw: 0 },
   /** A bank, and a way through under it for people on foot. Not from here. */
@@ -74,15 +80,36 @@ export const spared = (x: number, z: number): number => smoothstep(16, 42, fromP
 
 /**
  * Where something of somebody is still burning, one after another, from the way out: past the hollow oak,
- * the boulders, the stone and the stumps to where it was torn from. From each of them the next can be seen.
+ * the boulders to the stone in the middle, and from there, later, by the stumps, the swing and the hole to where it was torn from. From each of them the next can be seen.
  */
-export const TRAIL: readonly (readonly [number, number])[] = [[-1, 28], [30, 32], [55, 37], [73, 29], [81, 18], [85, -4], [67, -29], [36, -40], [15, -58], [2, -62], [-6, -83], [-27, -90]];
+export const TRAIL: readonly (readonly [number, number])[] = [
+  [5, 20], [31, 29], [51, 37], [75, 31], [79, 15], [83, -7], [66, -22],
+  [PLACES.dial.x, PLACES.dial.z],
+  [38, -42], [15, -58], [-2, -60], [-18, -56], [-45, -50], [-63, -40], [-83, -59], [-114, -65], [-111, -92], [-86, -84], [-59, -82], [-29, -92],
+];
+/** Which of them is the stone in the middle: it goes on burning until what the four took from it is back. */
+export const HUB = 7;
+
+/** Four of them came this way, and each put out one of its lights and hid it. Which place each chose, and which of the stones about the dial it was taken from. */
+export type Suit = 'clubs' | 'spades' | 'diamonds' | 'hearts';
+export const SUITS: readonly Suit[] = ['clubs', 'spades', 'diamonds', 'hearts'];
+export const HIDDEN: Record<Suit, { place: PlaceId; stone: number }> = {
+  clubs: { place: 'hide', stone: 2 }, spades: { place: 'mounds', stone: 0 }, diamonds: { place: 'pond', stone: 6 }, hearts: { place: 'front', stone: 10 },
+};
+/** The stones about the dial: how far out, and at what angle each. */
+export const RING = 5.6;
+export const ringAngle = (k: number): number => (k / 12) * Math.PI * 2;
+/** How wide the hole is, and how far to each side of its middle the ground is left out. */
+export const HOLE = { r: 7.3, half: 8, deep: 95 } as const;
+export const inHole = (x: number, z: number, r: number = HOLE.r): boolean => fromPlace('hole', x, z) < r;
+/** Whether the square of ground from here on is left out. */
+export const noGround = (x: number, z: number): boolean => { const u = x + CELL / 2 - nearest(placeX('hole'), x + CELL / 2), v = z + CELL / 2 - nearest(placeZ('hole'), z + CELL / 2); return Math.abs(u) < HOLE.half && Math.abs(v) < HOLE.half; };
 
 const A = (Math.PI * 2) / SPAN;
 /** Slow, wide differences: -1 to 1 or so, the same again every `SPAN`. */
 const slow = (x: number, z: number, k: number): number => {
   const u = (x - MOUTH.x) * A, v = (z - MOUTH.z) * A;
-  return 0.5 * Math.sin(2 * u + v + k) + 0.4 * Math.sin(3 * v - u + k * 2.3) + 0.3 * Math.sin(4 * u + 3 * v + k * 4.1) + 0.2 * Math.sin(6 * u - 5 * v + k * 1.7);
+  return 0.5 * Math.sin(3 * u + 2 * v + k) + 0.4 * Math.sin(5 * v - 2 * u + k * 2.3) + 0.3 * Math.sin(6 * u + 4 * v + k * 4.1) + 0.2 * Math.sin(9 * u - 7 * v + k * 1.7);
 };
 /** What sort of wood it is at a point, each 0 to 1: oaks, birches, and otherwise pines; and how damp it is. */
 export const woodAt = (x: number, z: number): { oak: number; birch: number; damp: number } => {
@@ -93,7 +120,7 @@ export const woodAt = (x: number, z: number): { oak: number; birch: number; damp
 /** Hills, before anything has been levelled. */
 const hill = (x: number, z: number): number => {
   const u = (x - MOUTH.x) * A, v = (z - MOUTH.z) * A;
-  return 1.4 * Math.sin(2 * u + 3 * v + 0.6) + 0.9 * Math.sin(5 * v - 3 * u + 2.1) + 0.42 * Math.sin(7 * u + 4 * v) + 0.2 * Math.sin(11 * v - 9 * u + 1) + 0.13 * Math.sin(13 * u + 10 * v + 2);
+  return 1.6 * Math.sin(3 * u + 5 * v + 0.6) + 0.9 * Math.sin(8 * v - 5 * u + 2.1) + 0.42 * Math.sin(10 * u + 6 * v) + 0.2 * Math.sin(17 * v - 13 * u + 1) + 0.13 * Math.sin(20 * u + 15 * v + 2);
 };
 /** How far under its banks the water stands, and how far the ground goes down in the middle. */
 export const WATER = { under: 0.35, deep: 1.1, r: 9.5 } as const;
@@ -182,7 +209,7 @@ export const treesNear = (x: number, z: number, reach: number): Tree[] => {
 /** What else is in the way of somebody walking, as if it were round: x, z and radius, in the measure of the place. */
 export const SOLID: Record<PlaceId, readonly (readonly [number, number, number])[]> = {
   elder: [[0, 0, 2.7]], pond: [], dial: [[0, 0, 0.5]], fallen: [...[-8, -6.6, -5.2, -3.8, -2.4, -1, 0.4, 1.8, 3.2, 4.6, 6].map((x) => [x, 0, 1] as const), [7.6, 0, 1.9]],
-  swing: [[0, 0, 0.75]], stumps: [], boulders: [[0, 0, 2.6], [3.6, 1.2, 1.7], [-2.6, 2.9, 1.5], [1.2, -3.4, 1.3]], hide: [[0, 0, 1]],
+  swing: [[0, 0, 0.75]], stumps: [], mounds: [], hole: [[0, 0, 8.4]], front: [-4.4, -3, -1.6, 1.6, 3, 4.4].map((x) => [x, 0, 0.75] as const), boulders: [[0, 0, 2.6], [3.6, 1.2, 1.7], [-2.6, 2.9, 1.5], [1.2, -3.4, 1.3]], hide: [[0, 0, 1]],
   burnt: [[7.2, -3.4, 0.3], [-5.6, 7.4, 0.34], [2.4, 9.6, 0.26], [-9.6, -2.2, 0.3], [3.6, -9.8, 0.36]],
   way: [-3.3, 1.7, 6.5].flatMap((x) => [-7.4, -2.4, 2.4, 7.4].map((z) => [x, z, 3] as const)),
 };
@@ -204,7 +231,7 @@ const F = CLIMB.first, L = CLIMB.landing, run = CLIMB.steps * CLIMB.going;
 export const inStairs = (x: number, z: number, more = 0): boolean => within(x, z, L.x1 - more, out.x0 + more, F.z0 - more, F.z1 + more) || within(x, z, L.x0 - more, L.x1 + more, L.z0 - more, CLIMB.top);
 /** What there is under somebody's feet, from the origin. On the stairs, as if they were a slope. */
 export const floorHeight = (x: number, z: number): number => {
-  if (!inStairs(x, z)) return GROUND + swell(x, z);
+  if (!inStairs(x, z)) return GROUND + swell(x, z) - (inHole(x, z) ? HOLE.deep : 0);
   if (x > L.x1) return DOWN + (LANDING - DOWN) * Math.min(1, Math.max(0, (F.x - x) / run));
   return LANDING + (GROUND - LANDING) * Math.min(1, Math.max(0, (z - L.z1) / run));
 };
@@ -220,4 +247,32 @@ export const inSight = (ax: number, az: number, bx: number, bz: number): boolean
     if (along > 0.3 && along < l - 0.3 && Math.abs((t.x - ax) * uz - (t.z - az) * ux) < t.r) return false;
   }
   return true;
+};
+
+/** A trunk that one of the four marked on their way, for finding it again: which tree, how high, and which way the mark looks. */
+export interface Blaze { suit: Suit; tree: Tree; y: number; yaw: number }
+/** From the dial to where each went, on trunks that can be seen one from another. */
+export const blazes = (suit: Suit): Blaze[] => {
+  const to = HIDDEN[suit].place, ax = placeX('dial'), az = placeZ('dial'), dx = placeX(to) - ax, dz = placeZ(to) - az, long = Math.hypot(dx, dz), ux = dx / long, uz = dz / long, out: Blaze[] = [];
+  let ex = ax + ux * 5, ez = az + uz * 5, at = 5;
+  const end = long - PLACES[to].r;
+  while (at < end - 3) {
+    let best: Tree | null = null, most = -Infinity;
+    for (const t of treesNear(ex + ux * 13, ez + uz * 13, 13)) {
+      if (t.r < 0.2 || t.kind === 'fir' || t.kind === 'hazel' || (t.kind === 'oak' && t.form === 2)) continue;
+      const u = (t.x - ax) * ux + (t.z - az) * uz, v = (t.x - ax) * uz - (t.z - az) * ux, d = Math.hypot(t.x - ex, t.z - ez);
+      if (u < at + 6 || u > end + 2) continue;
+      const k = 1 - (t.r + 0.35) / d;
+      if (!inSight(ex, ez, ex + (t.x - ex) * k, ez + (t.z - ez) * k)) continue;
+      const good = Math.min(u - at, 17) - 1.1 * Math.abs(v) + 5 * Math.min(0.5, t.r) - 0.6 * Math.max(0, d - 18);
+      if (good > most) { most = good; best = t; }
+    }
+    if (!best) { at += 4; ex += ux * 4; ez += uz * 4; continue; }
+    const back = Math.atan2(ex - best.x, ez - best.z), next = (best.x - ax) * ux + (best.z - az) * uz;
+    out.push({ suit, tree: best, y: 1.6, yaw: back });
+    // From beside it, which is where one looks for the next.
+    const side = (best.x - ax) * uz - (best.z - az) * ux > 0 ? -1 : 1, off = best.r + 0.9;
+    ex = best.x + uz * side * off; ez = best.z - ux * side * off; at = next;
+  }
+  return out;
 };

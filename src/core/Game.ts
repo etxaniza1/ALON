@@ -262,7 +262,7 @@ export class Game {
     this.context = {
       time: 0, zone: 'hills', place: null, indoors: false, sinceThreshold: 0, player: this.player.feet, speed: 0, walkingFor: 0, stillFor: 0,
       station: null, observer: this.observer, visited: this.visited, count: (id) => this.director.count(id), memory: p.save.memory, rng: this.rng, entitiesActive: false, sinceEntity: 1e4,
-      hills: this.hills, corridor: this.corridor, school: this.school, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
+      hills: this.hills, forest: this.forest, corridor: this.corridor, school: this.school, touch: (id) => this.contamination.touch(id), ambience: this.ambience, audio: p.audio,
       second: this.second, sky: this.sky, traces: this.contamination.levels,
     };
 
@@ -327,6 +327,13 @@ export class Game {
     // Then there is a sun again, where there ought to be one.
     stalker.onGone = () => { this.sky.hang(null); this.store(); };
     this.renderer.warm(stalker.group);
+    const { hidden } = this.forest;
+    if (!hidden) return;
+    hidden.onSay = (what) => this.speech.say(what, 0.9);
+    hidden.onRead = (words) => { if (translated() && this.settings.subtitles) this.speech.translate(words); };
+    hidden.onKeep = () => this.store();
+    // There is no ground to hit: they shut their eyes on the way.
+    hidden.onFall = () => { this.life.fill(); this.hurt(1, this.player.feet); };
   }
 
   private others(): void {

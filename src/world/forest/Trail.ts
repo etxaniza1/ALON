@@ -4,7 +4,7 @@ import { CONFIG } from '../../config/gameConfig.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import { createSunSkin, ember } from '../../rendering/forestMaterial.ts';
 import { smear } from '../../rendering/smear.ts';
-import { GROUND_Y, MOUTH, TRAIL, nearest, swell } from './layout.ts';
+import { GROUND_Y, HUB, MOUTH, SUITS, TRAIL, nearest, swell } from './layout.ts';
 
 const T = CONFIG.trail;
 
@@ -18,6 +18,16 @@ export class Trail {
   out = 0;
   /** Where the one that burns is, or the last that did. */
   readonly at = new Vector3();
+  /** How high the stone in the middle is: the one that burns there stands on top of it. */
+  top = 0;
+  /** Something of it that is on its way back: meanwhile that is the light there is. */
+  carried: Vector3 | null = null;
+  /** All that was taken from it is back where it belongs. */
+  whole: () => boolean = () => true;
+  /** Seconds since it left the stone in the middle; none, while it has not. */
+  left = 0;
+  /** Something has come between it and them. Seconds of that still to go. */
+  private crossed = 0;
   private readonly rays: Mesh[] = [];
   private readonly halo: Sprite;
   private readonly hot = { value: 0 };
@@ -55,17 +65,25 @@ export class Trail {
 
   /** One has just gone out, and where the next will be somebody is standing. */
   get dark(): boolean { return this.wait > 0 && this.wait < T.rest + T.lingers - 0.5 && (T.dark as readonly number[]).includes(this.out); }
-  /** How much of the way is behind them: 0 to 1. */
-  get gone(): number { return this.out / TRAIL.length; }
-  save(into: Record<string, number>): void { into['forest:trail'] = this.out; }
-  restore(from: Readonly<Record<string, number>>): void { this.out = Math.min(TRAIL.length, Math.max(0, Math.floor(from['forest:trail'] ?? 0))); this.heat = 1; this.wait = 0; }
+  /** It is burning, and for them to see. */
+  get burns(): boolean { return this.heat >= 1 && this.wait <= 0 && this.out < TRAIL.length && !this.carried; }
+  cross(seconds: number): void { this.crossed = seconds; }
+  save(into: Record<string, number>): void { into['forest:way'] = this.out; }
+  restore(from: Readonly<Record<string, number>>): void { 
+    // Before there was as much of it, it went straight on from the stone.
+    const old = from['forest:trail'] ?? 0, out = from['forest:way'] ?? (old >= 12 ? TRAIL.length : Math.min(HUB, old));
+    this.out = Math.min(TRAIL.length, Math.max(0, Math.floor(out)));
+    this.heat = 1; this.wait = this.crossed = 0; this.left = this.out > HUB ? 1e3 : 0; this.carried = null;
+  }
   hush(): void { this.voice?.stop(0.4); this.voice = null; ember.value.w = 0; }
 
   update(dt: number, player: Vector3): void {
     this.t += dt;
+    this.crossed = Math.max(0, this.crossed - dt);
+    if (this.out > HUB) this.left += dt;
     this.rays.forEach((m, k) => {
       const [x, z] = TRAIL[k]!, g = m.parent!, gx = nearest(MOUTH.x + x, player.x), gz = nearest(MOUTH.z + z, player.z);
-      g.position.set(gx, GROUND_Y + swell(gx, gz) + 0.42 * T.size * 0.72, gz);
+      g.position.set(gx, GROUND_Y + swell(gx, gz) + 0.42 * T.size * 0.72 + (k === HUB ? this.top - 0.12 : 0), gz);
       m.material = k === this.out ? this.lit : this.cold;
     });
     const now = this.rays[this.out], { halo, at } = this;
@@ -83,17 +101,21 @@ export class Trail {
     // No smaller than can be made out between the trunks.
     halo.scale.setScalar(Math.max(T.halo, far * 0.2) * (0.6 + 0.4 * how));
     halo.material.opacity = how;
-    ember.value.set(at.x, at.y + 0.3, at.z, 1.5 * how);
+    const { carried } = this, lit = how * (this.crossed > 0 ? 0.12 : 1);
+    if (this.crossed > 0) halo.material.opacity *= 0.1;
+    if (carried) ember.value.set(carried.x, carried.y + 0.3, carried.z, 2.6); else ember.value.set(at.x, at.y + 0.3, at.z, (this.out === HUB ? 2.4 : 1.5) * lit);
     if (how > 0.3 && far < 40) this.voice ??= this.audio.play('hum', { bus: 'outdoor', group: 'effects', position: at, volume: 0, rate: 0.55, loop: true, near: 3, echo: 0.2 });
     else if (this.voice) { this.voice.stop(0.4); this.voice = null; }
     this.voice?.setPosition(at.x, at.y, at.z);
     this.voice?.setVolume(0.5 * how, 0.2);
-    if (!now || this.heat < 0.6 || Math.hypot(at.x - player.x, at.z - player.z) > T.reach) return;
+    if (!now || this.heat < 0.6 || Math.hypot(at.x - player.x, at.z - player.z) > (this.out === HUB ? T.hub : T.reach) || (this.out === HUB && !this.whole())) return;
     // Out it goes.
     this.audio.play('breath', { bus: 'outdoor', group: 'effects', position: at, volume: 1, rate: 1.5, near: 4, echo: 0.4 });
     this.audio.play('splinter', { bus: 'outdoor', group: 'effects', position: at, volume: 0.5, rate: 1.4, near: 4, echo: 0.4 });
+    // From the middle it takes the other four with it.
+    const four = this.out === HUB ? SUITS.length * 0.55 : 0;
     this.out++;
     this.heat = 0;
-    this.wait = T.rest + ((T.dark as readonly number[]).includes(this.out) ? T.lingers : 0);
+    this.wait = T.rest + four + ((T.dark as readonly number[]).includes(this.out) ? T.lingers : 0);
   }
 }

@@ -134,7 +134,7 @@ Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. 
 
 Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe por dónde anda, hasta que él mismo la apaga. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.
 
-0. **No está, y no sale por casualidad.** Por el bosque hay doce rayos suyos clavados en el suelo (`TRAIL` en `layout.ts`, `Trail.ts`). Solo arde uno, y es lo único con color. Al llegar a él se apaga, y se enciende otro más adentro, a la vista desde el anterior; la luz del bosque viene de ese rayo, así que las sombras también lo señalan. Con cada uno queda menos día. Quien no los siga no encuentra a nadie, tampoco en el claro. Por encargo del autor (2026-12-25): algo tiene que llevar hasta él. Tres veces (`CONFIG.trail.dark`), entre que uno se apaga y el siguiente arde, hay alguien de pie donde va a arder, lejos y a contraluz. Cuando hay luz para verlo ya no está. No se acerca ni suena, y puede no verse.
+0. **No está, y no sale por casualidad.** Por el bosque hay veinte rayos suyos clavados en el suelo (`TRAIL` en `layout.ts`, `Trail.ts`). Solo arde uno, y es lo único con color. Al llegar a él se apaga, y se enciende otro más adentro, a la vista desde el anterior; la luz del bosque viene de ese rayo, así que las sombras también lo señalan. Con cada uno queda menos día. Quien no los siga no encuentra a nadie, tampoco en el claro. Por encargo del autor (2026-12-25): algo tiene que llevar hasta él. Tres veces (`CONFIG.trail.dark`), entre que uno se apaga y el siguiente arde, hay alguien de pie donde va a arder, lejos y a contraluz. Cuando hay luz para verlo ya no está. No se acerca ni suena, y puede no verse.
 1. **Primero quiere ser su amigo**, por encargo del autor (2026-12-27). Está sentado en un claro quemado, con todos los troncos tumbados hacia fuera, de cara a quien llega y con una cara amable que solo tiene boca, sin ojos ni nariz (`kind.webp`), por encargo del autor (2026-12-28). Nadie lo ve aparecer. Saluda con la mano desde lejos y a menos de 9,5 m (`CONFIG.stalker.wakes`) da los buenos días y se levanta. Vuelve el día. Mientras dura, nada de lo que hace hace daño (`CONFIG.stalker.kind`):
    - Habla con el protagonista, que le contesta con curiosidad.
    - Juega a lanzarle un rayo suyo, despacio, y espera que se lo devuelvan con el índice: lo coge con las dos manos y se alegra. Con dos le basta. Si no se lo devuelven, lo pide; a los cinco lo deja. Así se aprende, sin que nadie lo explique, lo que luego hace falta.
@@ -167,9 +167,26 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 - Cuántos rayos se han apagado, hasta dónde se ha llegado con él mientras era amigo, si se ha enfadado ya y cuántos ha recibido (y con eso la fase) se guarda. Una vez enfadado no vuelve a ser el de antes.
 - Los números están en `CONFIG.stalker` y `CONFIG.trail`.
 
+### Los cuatro que pasaron antes
+
+Encargo del autor (2026-12-29): que el bosque sea mucho más ancho, que se tarde en llegar al final y que cuente algo del mundo. Cómo, lo ha elegido Claude y está pendiente de su opinión. **No se explica en ningún sitio**; lo que hay escrito son seis tablas.
+
+El séptimo rayo arde encima de la piedra del centro y no se apaga. Alrededor, cuatro piedras altas tienen un palo pintado con tiza y les falta su luz. Desde cada una salen marcas del mismo palo en los troncos, hasta donde está escondida. Se va en el orden que se quiera:
+
+| Palo | Dónde | Cómo se llega a ella | Después |
+|---|---|---|---|
+| ♣ | En lo alto del puesto de caza | Los dos peldaños que faltan están por el suelo: uno junto a los asientos, otro junto a la última marca | Alguien da una vuelta por debajo y prueba la escalera |
+| ♠ | Enterrada, en uno de nueve montones | Zumba de cerca. Otro ya estaba abierto, y en los siete restantes hay un dibujo sin terminar | Nada |
+| ♦ | En el fondo de la charca | Una rueda en la orilla la vacía en tres vueltas | Tres golpes desde debajo de la trampilla, que no se abre |
+| ♥ | En la mesa de una casa que solo tiene fachada | Por la puerta hay una habitación puesta para dos; por detrás, bosque | La puerta se cierra y llaman tres veces |
+
+Cada luz que se arranca vuelve volando a su piedra, y todas las sombras del bosque giran con ella. Con las cuatro, al acercarse, se apagan una a una y el camino sigue por los tocones, el columpio y **el agujero** hasta el claro quemado. En el agujero no se ve el fondo. Lo que se empuja dentro tarda mucho en sonar, y algo contesta. Quien cae pierde la vida y despierta al pie de la escalera. Números en `CONFIG.hidden`.
+
+Antes de encontrarse con él, el director puede hacer tres cosas más: un hacha lejos que se para un golpe después que el jugador (`axe`), pasos entre los troncos a su misma marcha (`between_trunks`) y algo que pasa por delante de la luz (`crossing`, solo si no se han evitado los momentos intensos).
+
 ### Lo que se encuentra en el bosque
 
-Un roble enorme y hueco con una silla pequeña dentro, una charca, una piedra alta rodeada de doce (su sombra dice dónde está la luz), un árbol caído con sus raíces, un columpio que se está moviendo cuando se llega, tocones en corro alrededor de otro, peñascos y un puesto de caza al que le faltan peldaños. Los rayos pasan por el roble, los peñascos, la piedra y los tocones antes de llegar al claro quemado. Nada de esto se explica. En el columpio y en un tocón se puede uno sentar.
+Un roble enorme y hueco con una silla pequeña dentro, una charca, una piedra alta rodeada de doce (su sombra dice dónde está la luz), un árbol caído con sus raíces, un columpio que se está moviendo cuando se llega, tocones en corro alrededor de otro, peñascos y un puesto de caza al que le faltan peldaños. Desde la ampliación (2026-12-29), también un campo de montones de tierra, la fachada de una casa y un agujero. Los rayos pasan por el roble, los peñascos, la piedra y los tocones antes de llegar al claro quemado. Nada de esto se explica. En el columpio y en un tocón se puede uno sentar.
 
 ## Nadie
 

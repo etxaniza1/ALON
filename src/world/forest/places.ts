@@ -5,13 +5,13 @@ import type { EventBus } from '../../core/EventBus.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import { createRng, range } from '../../core/rng.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
-import { Station } from '../../interactions/Station.ts';
+import { Station, type StationOptions } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { LAB_Y } from '../lab/layout.ts';
 import { Shape, bent, box, cut, elder, grow, mushrooms, rock, tube, type V3 } from './growth.ts';
 import { PASS } from '../passage.ts';
 import { buildBank, buildPass } from '../underpass.ts';
-import { GROUND, PLACES, PLACE_IDS, SOLID, TRACK, WATER, nearest, placeX, placeZ, swell, woodAt, type PlaceId } from './layout.ts';
+import { GROUND, HIDDEN, PLACES, PLACE_IDS, RING, SOLID, SUITS, TRACK, WATER, nearest, placeX, placeZ, ringAngle, swell, woodAt, type PlaceId } from './layout.ts';
 
 export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh; /** Of the way under the bank: what is poured, the earth over it, and what is left of the road. */ concrete: Material; earth: Material; asphalt: Material }
 export interface PlaceServices { audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
@@ -30,10 +30,16 @@ const toned = (g: BufferGeometry, tone: number): BufferGeometry => g.setAttribut
 export class Places {
   readonly root = new Group();
   readonly stations = new Map<string, Station>();
+  /** The stones about the dial, and what is over the bottom of the pond. */
+  dial: BufferGeometry | null = null;
+  water: Mesh | null = null;
+  /** Points that go with a place, for whatever is done there. */
+  private readonly points: { v: Vector3; id: PlaceId; at: V3 }[] = [];
   private readonly s: PlaceServices;
-  private readonly groups = {} as Record<PlaceId, Group>;
+  /** Each on the ground in the middle of it. */
+  readonly groups = {} as Record<PlaceId, Group>;
   private readonly solid = {} as Record<PlaceId, Solid[]>;
-  /** What is sat on, in the measure of its place: where, how high the eyes, and which way one looks. */
+  /** What is sat on, in the measure of its place: where, how high the eyes, and which way one gets off it. */
   private readonly seats: { st: Station; id: PlaceId; at: V3; yaw: number }[] = [];
   private readonly swing = new Group();
   /** How far it swings, and where in its swing it is. */
@@ -61,8 +67,11 @@ export class Places {
     // A stone, and stones all round it for its shadow to go over.
     const dial = new Shape();
     rock(dial, [0, 0.9, 0], [0.42, 2.1, 0.3], 3, 14, 0.4);
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; rock(dial, [Math.cos(a) * 5.6, 0.05, Math.sin(a) * 5.6], k % 3 ? [0.32, 0.3, 0.26] : [0.46, 0.62, 0.36], 11 + k, 9, 0.38); }
-    add('dial', dial.done(), skins.solid, true);
+    const taken = SUITS.map((suit) => HIDDEN[suit].stone);
+    for (let k = 0; k < 12; k++) { const a = ringAngle(k), tall = taken.includes(k); rock(dial, [Math.cos(a) * RING, tall ? 0.3 : 0.05, Math.sin(a) * RING], tall ? [0.56, 1.2, 0.5] : [0.32, 0.3, 0.26], 11 + k, tall ? 14 : 9, 0.38); }
+    const ring_ = dial.done();
+    add('dial', ring_, skins.solid, true);
+    this.dial = ring_;
 
     this.felled(add, skins);
     this.hang(add, skins);
@@ -87,16 +96,27 @@ export class Places {
     this.settle(0, 0, true);
   }
 
-  private block(id: PlaceId, g: BufferGeometry): void {
+  /** Where that is, from now on: in the measure of its place. */
+  point(id: PlaceId, at: V3): Vector3 { const v = new Vector3(); this.points.push({ v, id, at }); this.locate(id); return v; }
+  /** Something else that is in the way there. */
+  put(id: PlaceId, c: Collider, x: number, y: number, z: number): void { this.solid[id].push({ c, x, y, z }); }
+  private locate(id: PlaceId): void {
+    const { x, y, z } = this.groups[id].position, c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
+    for (const { v, id: own, at } of this.points) if (own === id) v.set(x + at[0] * c + at[2] * s, LAB_Y + y + at[1], z - at[0] * s + at[2] * c);
+  }
+  block(id: PlaceId, g: BufferGeometry): void {
     const from = g.attributes.position!.array, yaw = PLACES[id].yaw, c = Math.cos(yaw), s = Math.sin(yaw), p = new Float32Array(from.length);
     for (let i = 0; i < p.length; i += 3) { const x = from[i]!, z = from[i + 2]!; p[i] = x * c + z * s; p[i + 1] = from[i + 1]!; p[i + 2] = -x * s + z * c; }
     this.solid[id].push({ c: this.s.physics.addMesh(p, Uint32Array.from(g.index!.array)), x: 0, y: 0, z: 0 });
   }
-  private sit(id: PlaceId, name: string, at: V3, yaw: number, size: number, eye?: (out: Vector3) => void): void {
-    const target = new Vector3(), st = new Station(this.s.events, { id: name, label: 'sit', target, size, exit: new Vector3(), yaw: yaw + PLACES[id].yaw, eye: eye ?? ((out) => { out.copy(target); out.y += 0.74; }) });
-    this.seats.push({ st, id, at, yaw });
+  sit(id: PlaceId, name: string, at: V3, yaw: number, size: number, eye?: (out: Vector3) => void, more: Partial<StationOptions> = {}, out = yaw): Station {
+    const target = new Vector3(), st = new Station(this.s.events, { id: name, label: 'sit', target, size, exit: new Vector3(), yaw: yaw + PLACES[id].yaw, eye: eye ?? ((out) => { out.copy(target); out.y += 0.74; }), ...more });
+    const seat = { st, id, at, yaw: out };
+    this.seats.push(seat);
+    this.place(seat);
     this.stations.set(name, st);
     this.s.interactions.add(st);
+    return st;
   }
 
   private pond(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
@@ -107,7 +127,7 @@ export class Places {
       s.put([x, 0, z], [0, 1, 0], WATER.deep - WATER.under - (swell(placeX('pond') + x, placeZ('pond') + z) - swell(placeX('pond'), placeZ('pond'))), 0);
       if (i && j) { const o = j * (n + 1) + i; s.quad(o - n - 2, o - n - 1, o, o - 1); }
     }
-    const water = add('pond', s.done(), skins.water, false, false);
+    const water = (this.water = add('pond', s.done(), skins.water, false, false));
     water.position.y = WATER.deep - WATER.under;
     water.renderOrder = 1;
     // As far as the middle, and no further.
@@ -158,7 +178,7 @@ export class Places {
     box(s, [-0.35, 3.52, 0], [0.16, 0.022, 0.62], WOOD, 0.2);
     for (const [y, h] of [[3.75, 0.07], [4, 0.07]] as const) { box(s, [0.68, y, 0], [0.014, h, 0.7], WOOD, 0.2); for (const z of [-0.69, 0.69]) box(s, [0, y, z], [0.68, h, 0.014], WOOD, 0.2); }
     for (let k = 0; k < 6; k++) box(s, [-0.85 + k * 0.34, 5.2 - k * 0.045, 0], [0.18, 0.014, 0.95], WOOD, 0.8, -0.13);
-    // The ladder. Two of its rungs are missing, and nobody gets up there any more.
+    // The ladder. Two of its rungs are missing.
     for (const z of [-0.24, 0.24]) pole(-1.75, z, -0.1, 3.5, -0.75, z, 0.035);
     for (let k = 1; k < 10; k++) if (k !== 3 && k !== 4) { const u = k / 10, from = s.count, x = -1.75 + u, y = 3.5 * u; tube(s, [[x, y, -0.27], [x, y, 0], [x, y, 0.27]], [0.022, 0.022, 0.022], 6); s.paint(from, ...WOOD, 0.1); }
     add('hide', s.done(), skins.solid);
@@ -235,13 +255,16 @@ export class Places {
       const y = GROUND + swell(px, pz), c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
       g.position.set(px, y, pz);
       for (const o of this.solid[id]) this.s.physics.move(o.c, px + o.x * c + o.z * s, LAB_Y + y + o.y, pz - o.x * s + o.z * c);
+      this.locate(id);
       if (id === 'way') this.handle.set(px + BARS, LAB_Y + y + 1.15, pz - PASS.off + 0.9);
-      for (const { st, id: own, at, yaw } of this.seats) if (own === id) {
-        st.position.set(px + at[0] * c + at[2] * s, LAB_Y + y + at[1], pz - at[0] * s + at[2] * c);
-        const way = yaw + PLACES[id].yaw, ex = st.position.x - Math.sin(way) * 0.75, ez = st.position.z - Math.cos(way) * 0.75;
-        st.o.exit.set(ex, LAB_Y + GROUND + swell(ex, ez), ez);
-      }
+      for (const q of this.seats) if (q.id === id) this.place(q);
     }
+  }
+  private place({ st, id, at, yaw }: { st: Station; id: PlaceId; at: V3; yaw: number }): void {
+    const { x, y, z } = this.groups[id].position, own = PLACES[id].yaw, c = Math.cos(own), s = Math.sin(own), way = yaw + own;
+    st.position.set(x + at[0] * c + at[2] * s, LAB_Y + y + at[1], z - at[0] * s + at[2] * c);
+    const ex = st.position.x - Math.sin(way) * 0.75, ez = st.position.z - Math.cos(way) * 0.75;
+    st.o.exit.set(ex, LAB_Y + GROUND + swell(ex, ez), ez);
   }
   /** Whoever comes near the swing finds it moving. It stops by itself, and does not begin again until they have been away. */
   update(dt: number, player: Vector3, taken: string | null): void {
