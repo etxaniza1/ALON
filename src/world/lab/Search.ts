@@ -35,8 +35,8 @@ interface Part { mesh: Mesh; axis: Vector3; angle: number; goal: number }
 /**
  * What the rest of it was for. They were looking for somebody, and never knew that nobody of the four was the one. There is an engine that has to be
  * started, a tank to be emptied, a room to be quiet in, five cards, and a cell that was got ready and never
- * used; and needles that stop at whoever comes in. Whoever has been through all of it can be shut up in
- * the last cell upstairs. Nothing here says who it was, and there is nobody to be seen.
+ * used; and needles that stop at whoever comes in. Whoever has been through all of it has
+ * half of what the way out waits for. Nothing here says who it was, and there is nobody to be seen.
  */
 export class Search {
   readonly doors: Readonly<Record<DeepWay, readonly [Door, Door]>>;

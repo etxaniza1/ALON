@@ -41,12 +41,12 @@ Encargo del autor (2026-12-29): The Hills es mucho más que la casa. Lo demás n
 | Un cartel con la población. El número va en una chapa, y debajo hay otras | De camino a la casa | Levantarlas una a una; al rato caen solas. Detrás del cartel hay algo escrito |
 | Ocho estacas y una cuerda alrededor de donde se despierta, abiertas hacia la casa | El punto de partida | Leer la etiqueta que cuelga de una |
 | Una silla de cara a la casa, sin hierba debajo | El prado, delante | Sentarse. A los 7 s se enciende el televisor de la casa, y dentro muestra lo que se ve desde la silla |
-| Cuatro respiraderos, uno con cada palo, justo encima de las celdas. Uno está cortado | Al oeste de la casa | Mirar. De los otros tres sale aire |
+| Cuatro respiraderos, uno con cada palo, en fila. Uno está cortado | Al oeste de la casa | Mirar. De los otros tres sale aire |
 | Una línea de postes numerados que no empieza ni acaba, y da luz a la casa | De un lado a otro del mundo | Seguirla. En el poste siguiente al de la casa hay un teléfono: «Descolgar» y «Colgar» |
 | Una escalera enorme sin terminar y un pueblo de casas iguales a medio hacer | En el horizonte | Nada: no se acercan nunca. Cada partida hay una casa terminada más. De noche hay una ventana encendida, que se apaga si se la mira fijamente |
 
 - Al teléfono no hay nadie. Solo si se coge cuando suena se oye algo: la primera vez, alguien que no llega a decir la palabra; la segunda, pasos en la hierba. El cable es corto.
-- Los respiraderos salen de `lab/layout.ts`: si las celdas se mueven, se mueven con ellas.
+- Los respiraderos están donde estaban las celdas que hubo debajo. Ya no salen de `lab/layout.ts`.
 - `check:play --only=hints` lo prueba todo.
 
 ## Acontecimientos tras la puerta azul
@@ -121,7 +121,7 @@ El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). 
 - Tiene que venir por el aire, hacia el jugador y por delante (`Thrown.meets`). Por la espalda no lo para.
 - Vuelve más deprisa de lo que vino, y del revés, como un naipe al que se da la vuelta.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
-- Lanzan cosas la máquina del laboratorio y quien hay en el bosque.
+- Lanzan cosas la máquina de pelotas del laboratorio, que no hace daño, y quien hay en el bosque.
 - **De cerca, corta** (encargo del autor, 2026-12-27), pero solo después de la escena del paso. Con el índice en alto, clic derecho o R: la rueda se cierra a lo largo del dedo en una guadaña de trece naipes y cruza de lado a lado. En el móvil, el mismo botón: la primera vez levanta el índice y las siguientes cortan. Se puede encadenar, cada vez hacia el otro lado y con algo más de fuerza. Mientras corta no devuelve nada: hay que elegir. Números en `CUT`.
 - Quien se deje cortar lo dice con `Zone.reachable()` y decide qué le pasa (`Near.cut`). Hace falta estar a menos de unos dos metros, tenerlo delante y que no haya una pared en medio.
 
@@ -142,11 +142,20 @@ Encargo del autor (2026-12-27). Cinco naipes arriba a la izquierda, a la vista d
 
 ## El laboratorio (`src/world/lab/`)
 
-Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. Tres están rotas desde dentro; la última tiene el cristal entero y la puerta abierta, y un corte limpio en el techo. Detrás hay cuatro camas, una mesa con cinco sillas y una mano de cartas sin levantar, alturas marcadas en la pared, un pozo con un palo pintado en cada cuarto del suelo y el centro vacío, archivadores (uno sin nombre) y, abajo del todo, un aro roto con huellas descalzas que llegan y no vuelven. Junto al aro se oye, una vez, un timbre lejano. Nadie dice qué pasó: no se explica ni aquí ni en los papeles.
+Un pasillo que se ha hundido a la mitad, y nada más hasta la salida (encargo del autor, 2026-12-29: antes había cuatro celdas y una máquina). Se rodea por la sala donde los pesaban, con sus alturas marcadas en la pared, un pozo con un palo pintado en cada cuarto del suelo y el centro vacío, archivadores (uno sin nombre) y, abajo del todo, un aro roto con huellas descalzas que llegan y no vuelven. Junto al aro se oye, una vez, un timbre lejano. Nadie dice qué pasó: no se explica ni aquí ni en los papeles.
 
-- Al entrar en la cuarta, se cierra, y la máquina que hay delante lanza bolas de acero. Tres devueltas rompen el cristal.
-- No hay que saber hacerlo: sin devolver ninguna, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
-- Entonces se abre la salida del fondo. Los números están en `CONFIG.trial`.
+La salida se abre con las dos mitades hechas, en cualquier orden: lo que buscaban, abajo, y lo que era de cada uno, arriba. Con una sola, la última luz de la caja parpadea.
+
+### Donde vivían (`Home.ts`)
+
+Encargo del autor (2026-12-29): cuartos separados para los cuatro palos, una zona de juegos, un comedor, un baño y lo que se pudiera añadir. Qué hay en cada sitio y qué ocurre lo eligió Claude.
+
+- **Lo que falta.** En cada cuarto se ve la marca de algo con la forma de su palo. Está en otra parte, a la vista: ♥ un cojín en la quinta silla del comedor, ♠ una pala boca abajo en el arenero, ♣ una planta en la ducha y ♦ una cometa contra el cielo pintado. Se cogen, van en la mano izquierda y cada una solo se deja en su sitio. En el pasillo se enciende la luz de ese palo.
+- **Lo que contesta.** Al dejar cada una, algo responde una vez: golpes al otro lado de la pared, pájaros, un balón que alguien suelta, pasos por el jardín. Con las cuatro, en el comedor se han levantado de la mesa, y se oye.
+- **El jardín.** Las ventanas dan a un día de tres metros de fondo, pintado en tablas. Se entra por detrás del baño, y ahí está también el interruptor que apaga el sol. Quien lo apaga oye pasos hasta que lo enciende.
+- **Lo que sigue solo.** El columpio se mueve cuando no hay nadie y se va parando al entrar. El caballito, mientras no se mira. En la pizarra, alguien juega al tres en raya: contesta solo cuando se aparta la vista, y nunca pierde.
+- **Lo que se usa.** Una máquina lanza pelotas blandas, por si se quieren devolver: no hacen daño, y con tres se encienden sus luces. El grifo empaña el espejo, y sale lo que alguien dibujó en él. En la quinta silla se puede uno sentar.
+- Los números están en `CONFIG.home`.
 
 ### Lo que buscaban (`Search.ts`)
 
@@ -159,7 +168,7 @@ Junto a la salida hay una caja con cuatro luces, una por palo, y otra igual al p
 3. **♣, la balsa.** Tres ruedas la vacían por tramos, y cada una solo se alcanza cuando ha bajado el agua de la anterior. Debajo hay un gorro pintado en toda la pared y cuatro sillas. Mientras se está en el fondo, alguien sale mojado y se va hasta debajo de la aguja.
 4. **♥, la sala muda.** Se llega por los archivadores (119 búsquedas; en una, alguien se rio) y por una mesa con las colinas, donde todos los hilos van a la casa. Hay que sentarse y estarse quieto unos 25 s mientras algo se acerca por detrás. Mirar alrededor lo retrasa. A los 80 s acaba igual, y se puede uno levantar cuando quiera. Al volverse hay otra silla.
 5. **Las cinco cartas.** Con los dos anteriores se abre la puerta que no tiene nada en el letrero. Se levante la que se levante, siempre es la misma; la tercera vez lo son las cinco. Entonces se enciende la quinta celda, preparada y sin usar.
-6. **♠** es la celda de siempre, arriba. Hasta aquí no se cierra.
+6. **♠** es la otra mitad: lo de «Donde vivían».
 
 Hay cosas que pueden no verse: un cajón que se abre solo, una cinta con un chasquido que luego suena detrás, y un ascensor de cinco pisos que nunca llega. Los números están en `CONFIG.search`.
 
@@ -236,8 +245,8 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 | Cómo se lee | Dónde |
 |---|---|
 | Con la linterna (ahora no está en el juego) | Lo guardado: tres sitios del pasillo y dos del instituto |
-| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. En el laboratorio, la pared del fondo de la última celda. En lo guardado: un marco vacío, el final del pasillo y el salón de actos |
-| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Prado: detrás del cartel. Laboratorio: la primera celda y el final de la salida. Las demás, en lo guardado |
+| Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. En el laboratorio, el cuarto del ♠, encima de la puerta. En lo guardado: un marco vacío, el final del pasillo y el salón de actos |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Prado: detrás del cartel. Laboratorio: el cuarto del ♦ y el final de la salida. Las demás, en lo guardado |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.

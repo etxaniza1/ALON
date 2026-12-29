@@ -65,15 +65,16 @@ export const createWriting = (what: string | number, seed: number, mirrored = fa
 /** Pencil or chalk on whatever is behind it. By torchlight only, if `torch`. */
 export const createMessageMaterial = (map: CanvasTexture, ink: 'chalk' | 'pencil', torch: boolean): ShaderMaterial => new ShaderMaterial({
   name: 'message', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
-  uniforms: { uTorch: shared.uTorch, uTorchAt: shared.uTorchAt, uTorchTo: shared.uTorchTo, uMap: { value: map }, uInk: { value: ink === 'chalk' ? new Color(0.86, 0.84, 0.76) : new Color(0.035, 0.035, 0.045) } },
+  uniforms: { uTorch: shared.uTorch, uTorchAt: shared.uTorchAt, uTorchTo: shared.uTorchTo, uMap: { value: map }, uMuch: { value: 1 }, uInk: { value: ink === 'chalk' ? new Color(0.86, 0.84, 0.76) : new Color(0.035, 0.035, 0.045) } },
   vertexShader: 'varying vec2 vUv; varying vec3 vW, vN; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
   fragmentShader: /* glsl */ `
-    varying vec2 vUv; varying vec3 vW, vN; uniform sampler2D uMap; uniform vec3 uInk;
+    varying vec2 vUv; varying vec3 vW, vN; uniform sampler2D uMap; uniform vec3 uInk; uniform float uMuch;
     ${GLSL_NOISE} ${GLSL_TORCH}
     void main() {
       float a = texture2D(uMap, vUv).a * (0.62 + 0.38 * smoothstep(0.25, 0.6, vnoise(vUv * vec2(420.0, 105.0))));
       vec3 held = torchLight(vW, normalize(vN));
       ${torch ? 'a *= clamp(held.g * 2.2, 0.0, 0.92); vec3 c = uInk * min(held, vec3(1.1));' : `a *= 0.8; vec3 c = uInk * ${ink === 'chalk' ? '0.8' : '1.0'} + uInk * held * 0.5;`}
+      a *= uMuch;
       if (a < 0.01) discard;
       gl_FragColor = vec4(c, a);
       #include <tonemapping_fragment>

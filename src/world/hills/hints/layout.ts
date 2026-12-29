@@ -1,5 +1,5 @@
 import { smoothstep } from '../../../core/math.ts';
-import { AREAS, CELLS, SUITS, type Suit } from '../../lab/layout.ts';
+import { SUITS, type Suit } from '../../lab/layout.ts';
 import { START, WORLD_SIZE } from '../HeightField.ts';
 import { HOUSE, WAY_ON } from '../houseSite.ts';
 
@@ -31,8 +31,8 @@ export const stakeAt = (i: number): { x: number; z: number; a: number } => {
 /** The one with the label. */
 export const LABELLED = 4;
 
-/** Each comes up from one of the rooms under there, right over it. */
-export const VENTS: readonly { suit: Suit; x: number; z: number }[] = SUITS.map((suit) => ({ suit, x: WAY_ON.x + CELLS[suit].x, z: WAY_ON.z + (AREAS[suit].z0 + AREAS[suit].z1) / 2 }));
+/** Four of them come up out of the ground behind the house, one for each. */
+export const VENTS: readonly { suit: Suit; x: number; z: number }[] = SUITS.map((suit, i) => ({ suit, x: WAY_ON.x - 20.9 - 4.2 * i, z: WAY_ON.z - 1 }));
 /** Out of this one somebody came. */
 export const OPENED: Suit = 'spades';
 
