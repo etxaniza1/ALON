@@ -458,6 +458,27 @@ const RECIPES = {
     return normalise(loop(x, rate, 0.5), 0.5);
   }),
   cloth: (rate, rng) => takes(3, () => tidy(normalise(shape(filter(pinkNoise(Math.floor(0.5 * rate), rng), rate, 'band', 1300, 0.6), rate, (t) => Math.sin((Math.PI * t) / 0.5) ** 2), 0.25), rate, 0.05)),
+  /** A wheel that has not been turned for years, and what goes past behind it. */
+  valve: (rate, rng) => takes(2, () => {
+    const out = silence(3, rate);
+    for (const [at, from, to] of [[0, 260, 420], [0.82, 300, 470], [1.6, 330, 500]] as const) mixInto(out, hinge(rate, rng, 0.75, from * range(rng, 0.95, 1.05), to), at, 0.8, rate);
+    mixInto(out, shape(filter(pinkNoise(Math.floor(2.9 * rate), rng), rate, 'band', 420, 0.8), rate, (t) => 0.5 * smoothstep(0.4, 1.8, t) * (1 - smoothstep(2, 2.85, t))), 0, 1, rate);
+    return tidy(normalise(out, 0.6), rate, 0.1);
+  }),
+  /** A great deal of water that goes down one hole. */
+  pour: (rate, rng) => takes(1, () => {
+    const n = Math.floor(7 * rate), low = filter(pinkNoise(n, rng), rate, 'low', 420), high = filter(whiteNoise(n, rng), rate, 'band', (t) => 1100 + 260 * Math.sin((t * TAU) / 3), 0.6), out = silence(7, rate);
+    for (let i = 0; i < n; i++) { const t = i / rate; out[i] = low[i]! * 1.2 + high[i]! * 0.34 * (0.75 + 0.25 * Math.sin((TAU * t) / 1.5)); }
+    for (let i = 0; i < 46; i++) { const f = range(rng, 130, 420), len = range(rng, 0.03, 0.1), b = silence(len * 3, rate); let phase = 0; for (let k = 0; k < b.length; k++) { const t = k / rate; phase += (f * (1 + t * 3)) / rate; b[k] = Math.sin(TAU * phase) * Math.exp(-t / len) * smoothstep(0, 0.003, t); } mixInto(out, b, range(rng, 0.1, 6.5), range(rng, 0.1, 0.35), rate); }
+    return normalise(loop(out, rate, 1), 0.6);
+  }),
+  /** Something heavy that goes round, evenly, and could do so for ever. */
+  turbine: (rate, rng) => takes(1, () => {
+    const n = Math.floor(5 * rate), out = silence(5, rate), air = filter(pinkNoise(n, rng), rate, 'band', 340, 0.7);
+    // Whole cycles in four seconds, so that the loop closes.
+    for (let i = 0; i < n; i++) { const t = i / rate, turn = 0.8 + 0.2 * Math.sin(TAU * 4 * t); out[i] = 0.5 * Math.sin(TAU * 50 * t) * turn + 0.3 * Math.sin(TAU * 100.25 * t) + 0.12 * Math.sin(TAU * 251 * t) * turn + 0.05 * Math.sin(TAU * 602.5 * t) + air[i]! * 0.5 * turn; }
+    return normalise(loop(out, rate, 1), 0.6);
+  }),
 } satisfies Record<string, Recipe>;
 
 export type SoundId = keyof typeof RECIPES;

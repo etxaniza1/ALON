@@ -15,6 +15,7 @@ import { buildPlaces } from './places.ts';
 import { chair } from './schoolThings.ts';
 import { AREAS } from '../../src/world/school/layout.ts';
 import { buildSchool } from './school.ts';
+import { buildSearch } from './search.ts';
 import { buildShades } from './shades.ts';
 
 await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
@@ -67,5 +68,11 @@ if (!only || only === 'lab') {
   const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 16, rays: process.argv.includes('--draft') ? 16 : 72 });
   every.forEach((n, i) => { n.light = light[i]; });
   writeGlb(`${OUT}/lab.glb`, [...every, ...buildClimb(), ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
+}
+if (!only || only === 'search') {
+  const { statics, moving, solids, lights } = buildSearch(), slim = (n: GlbNode): GlbNode => (n.error ? thin(n) : n), still = statics.map(slim), every = [...still, ...moving.map(slim)];
+  const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 22, rays: process.argv.includes('--draft') ? 16 : 72 });
+  every.forEach((n, i) => { n.light = light[i]; });
+  writeGlb(`${OUT}/search.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
 }
 if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }, { name: 'steel_ball', mesh: steelBall }], 32768);

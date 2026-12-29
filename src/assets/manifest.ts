@@ -18,6 +18,8 @@ export const MANIFEST = {
     jester: 'models/jester.glb',
     /** What is behind the blue door, under the cellar: fetched as soon as the game stands, and kept. */
     lab: 'models/lab.glb',
+    /** And what is further down, fetched with it. */
+    search: 'models/search.glb',
     /** Who is in the wood up the stairs. */
     sunBody: 'models/sun.glb',
     /** What others left up there, and what they found. */

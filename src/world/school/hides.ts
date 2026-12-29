@@ -1,3 +1,4 @@
+import type { Print } from '../../rendering/footprints.ts';
 import { ABOVE, AREAS, MAIN, UP } from './layout.ts';
 
 /** The cupboards somebody has got into, before. `yaw` is the way each faces, and `y` the floor it stands on. Pure data, for the game and for the model tools. */
@@ -19,7 +20,7 @@ export const from = (h: Hide, out: number, side = 0): { x: number; z: number } =
 export const NEST = { x: -40.75, z: 44.35, y: UP, lamp: { x: -39.78, z: 43.35 }, /** The line they hang on. */ line: [[-42.65, ABOVE.store.z1 - 0.03], [ABOVE.store.x1 - 0.03, 42.62]] as const, coats: [0.43, 0.57, 0.71, 0.86] } as const;
 
 /** One print of a bare foot: which way it goes, and which foot. */
-export interface Print { x: number; z: number; y: number; yaw: number; left: boolean }
+export type { Print };
 const along = (points: readonly (readonly [number, number])[], y: number, every = 0.6): Print[] => {
   const out: Print[] = [];
   let rest = 0.2;

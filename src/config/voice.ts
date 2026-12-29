@@ -86,6 +86,9 @@ export const LINES = {
   woodFront: { file: 'voice/wood_front.mp3', caption: 'sayWoodFront' },
   woodBelow: { file: 'voice/wood_below.mp3', caption: 'sayWoodBelow' },
   woodDeep: { file: 'voice/wood_deep.mp3', caption: 'sayWoodDeep' },
+  labPoints: { file: 'voice/lab_points.mp3', caption: 'sayLabPoints' },
+  labSame: { file: 'voice/lab_same.mp3', caption: 'sayLabSame' },
+  labNever: { file: 'voice/lab_never.mp3', caption: 'sayLabNever' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;
