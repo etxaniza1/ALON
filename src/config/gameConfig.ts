@@ -167,7 +167,7 @@ export const CONFIG = {
      */
     kind: { waves: 26, stands: 3.4, near: 6.4, bored: 7, speed: 6, plays: 2, tries: 5, by: 4.2, far: 15, leaves: 6, hides: 5.6, turns: 2.4, dims: 0.4, /** And how much is left while its fingers are in there; and from no further off than this is any of that worth doing for them. */ digs: 0.14, sees: 24, side: 1.15, /** From when on after it has shown its face its eyes open, and how long that takes. */ opens: 1.2, eyes: 2.4 },
     /** It does not keep still: for how long it goes one way, while it is glad and after, and how near it lets a tree get. */
-    sways: { glad: [1.3, 2.6] as const, angry: [0.35, 1.15] as const, room: 0.55, /** How much of its speed it may go at, once it is angry, and how far over it leans, in radians. */ paces: [0.4, 1, 1, 1.3], lean: 0.2 },
+    sways: { glad: [1.3, 2.6] as const, angry: [0.35, 1.15] as const, room: 0.55, /** How much of its speed it may go at, once it is angry, and how far over it leans, in radians. */ paces: [0.4, 1, 1, 1.3], lean: 0.2, /** Between how near and how far it keeps then, and how fast it comes to be there. */ near: [7.5, 9.2] as const, closes: 1.4 },
     /** Over to one side: how many metres each way of doing that takes it, no nearer than this to them, and how long before it is there it gets out of the way. */
     over: { leap: 3.2, dodge: 2.5, flies: 3.4, from: 4.5, before: 0.36 },
     /** It only shows off from so far away, and this often when it has just hurt them. */

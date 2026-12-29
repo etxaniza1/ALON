@@ -191,6 +191,8 @@ export class Stalker implements Thrower {
   private lean = 0;
   private was = 0;
   private slips = 0;
+  /** And whether it has gone over twice running. */
+  private hops = 0;
   /** How many times it has found nowhere to come from. */
   private lost = 0;
   /** How many it has thrown without anything coming of it. */
@@ -380,7 +382,7 @@ export class Stalker implements Thrower {
     const turns = (this.sideFor -= dt) <= 0;
     if (turns) this.sways_();
     this.slide = damp(this.slide, this.side * fast * (this.up ? this.gait_ : 1), this.up ? 8 : 5, dt);
-    const go = Math.max(-1, Math.min(1, (d - near) * 0.6)) * Math.min(1, fast) * dt, nx = at.x + x * this.slide * dt + ((player.x - at.x) / d) * go, nz = at.z + z * this.slide * dt + ((player.z - at.z) / d) * go;
+    const go = Math.max(-1, Math.min(1, (d - near) * 0.6)) * Math.min(this.up ? S.sways.closes : 1, fast) * dt, nx = at.x + x * this.slide * dt + ((player.x - at.x) / d) * go, nz = at.z + z * this.slide * dt + ((player.z - at.z) / d) * go;
     if (inSight(nx, nz, player.x, player.z) && !inStairs(nx, nz, 1.5) && this.around(3).every((t) => Math.hypot(nx - t.x, nz - t.z) > t.r + S.sways.room)) { at.x = nx; at.z = nz; return turns; }
     // Something in the way: the other way, then.
     if (this.slide * this.side > 0) { this.sways_(); this.slide = 0; }
@@ -950,7 +952,7 @@ export class Stalker implements Thrower {
         return;
       case 'stand':
         this.face(dt, player.x, player.z, 5);
-        if (this.sways(dt, this.is.side, Math.min(11, Math.max(7, d))) && !this.flying && d > S.over.from && this.s.rng() < this.is.leaps && this.leaps()) return;
+        if (this.sways(dt, this.is.side, Math.min(S.sways.near[1], Math.max(S.sways.near[0], d))) && !this.flying && d > S.over.from && this.s.rng() < this.is.leaps && this.leaps()) return;
         // Not before what it threw has come down, or come back.
         if (this.phase === 2 && !comfort.calm) { if (this.t >= this.until && !this.flying) this.vanish(); return; }
         if (this.t < this.until && d >= 3) return;
@@ -970,11 +972,11 @@ export class Stalker implements Thrower {
           if (this.ran) { this.go('charge', S.charge); this.sound('howl', 0.6, 1.2, 7); return; }
         }
         // Nor does it stand there to be thrown at, but for a moment as it lets go.
-        if (this.flying_) { if (this.t < 0.9) this.sways(dt, this.is.side * 0.5, Math.min(11, Math.max(7, d))); else { const way = this.clip === 'AlVueloI' ? 1 : -1; if (this.side !== way) this.side = way; this.glides(dt, OVER.flies, S.over.flies); } }
+        if (this.flying_) { if (this.t < 0.9) this.sways(dt, this.is.side * 0.5, Math.min(S.sways.near[1], Math.max(S.sways.near[0], d))); else { const way = this.clip === 'AlVueloI' ? 1 : -1; if (this.side !== way) this.side = way; this.glides(dt, OVER.flies, S.over.flies); } }
         else {
           // It goes the other way as soon as it has pretended to.
           if (this.clip === 'LanzarAmago' && this.t >= 1.62 && this.t - dt * this.is.rate < 1.62) { this.sways_(); this.gait_ = 1; this.sideFor = 0.9; }
-          this.sways(dt, this.is.side * (this.done || this.t < S.throw.holds + 0.02 || this.clip === 'LanzarAmago' ? 1 : 0.35), Math.min(11, Math.max(7, d)));
+          this.sways(dt, this.is.side * (this.done || this.t < S.throw.holds + 0.02 || this.clip === 'LanzarAmago' ? 1 : 0.35), Math.min(S.sways.near[1], Math.max(S.sways.near[0], d)));
         }
         if (!this.done && this.t >= this.frees) {
           this.done = true;
@@ -997,7 +999,8 @@ export class Stalker implements Thrower {
         this.glides(dt, OVER.leap, S.over.leap);
         if (this.t < this.until - 0.15) return;
         if (this.phase === 2 && !comfort.calm) { this.vanish(); return; }
-        if (d > S.over.from && this.s.rng() < this.is.leaps * 0.5 && this.leaps()) return;
+        if (this.hops < 1 && d > S.over.from && this.s.rng() < this.is.leaps * 0.5 && this.leaps()) { this.hops++; return; }
+        this.hops = 0;
         this.next();
         return;
       case 'dodge':
@@ -1033,12 +1036,12 @@ export class Stalker implements Thrower {
         // Again at once, if they are still there.
         if (d < S.swipe.reach + 0.8 && !this.safe() && this.s.rng() < this.is.twice) { this.swipes(); return; }
         if (this.phase === 2 && !comfort.calm) { this.vanish(); return; }
-        this.flee(range(this.s.rng, 9, 14));
+        this.flee(range(this.s.rng, 9, 13));
         this.go('back', 4);
         return;
       case 'bat':
         this.face(dt, player.x, player.z, 7);
-        this.sways(dt, this.is.side * 0.6, Math.min(11, Math.max(7, d)));
+        this.sways(dt, this.is.side * 0.6, Math.min(S.sways.near[1], Math.max(S.sways.near[0], d)));
         if (this.due > 0 && (this.due -= dt) <= BATS / this.is.rate && this.clip !== 'Rechazar') this.play('Rechazar', 0.1, Math.max(0, BATS - this.due * this.is.rate));
         if (this.t >= this.until) this.waits(0.3);
         return;
@@ -1060,7 +1063,7 @@ export class Stalker implements Thrower {
         if (this.walk(dt, this.last, 'walk') < 1.4 || this.t > this.until) { this.done = true; this.t = 0; this.until = this.length.Buscar; this.play('Buscar', 0.4); this.sound('breath', 1, 1.2, 6); }
         return;
       case 'struck':
-        if (this.t >= this.until) { if (this.phase === 2 && !comfort.calm) { this.vanish(); return; } this.flee(range(this.s.rng, 10, 15)); this.go('back', 4); }
+        if (this.t >= this.until) { if (this.phase === 2 && !comfort.calm) { this.vanish(); return; } this.flee(range(this.s.rng, 9, 13)); this.go('back', 4); }
         return;
       case 'fall':
         if (this.t > 1.9 && !this.done) { this.done = true; this.sound('land', 1, 0.5, 8); this.sound('far_thud', 1, 1, 8); }
