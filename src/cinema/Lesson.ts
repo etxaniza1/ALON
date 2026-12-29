@@ -30,9 +30,8 @@ export class Lesson {
   /** The card, and the half of it that goes. */
   private readonly halves = [new Card(), new Card()] as const;
   private from = { x: 0, z: 0, yaw: 0, pitch: 0 };
-  /** The middle of the passage, and which way along it they look. */
-  private middle = 0;
-  private way = 1;
+  /** Which way they look, across the ground. */
+  private readonly way = new Vector3();
   /** For how long he has waited, and since when the finger is up. */
   private waited = 0;
   private raised = 0;
@@ -55,14 +54,13 @@ export class Lesson {
   get on(): boolean { return this.time >= 0; }
   get asks(): Asked { return this.time < L.asks || this.after >= 0 ? null : this.s.power.busy ? (this.s.power.cutting ? null : 'cut') : 'raise'; }
 
-  /** `middle`: where the passage runs, across. */
-  begin(middle: number): void {
+  /** Wherever they are, and whichever way they look: there is nothing of it to be seen. */
+  begin(): void {
     const { rig, player, audio, ambience, speech, tools, power } = this.s;
     this.time = 0;
     this.after = -1;
     this.waited = this.raised = this.idle = 0;
-    this.middle = middle;
-    this.way = Math.cos(rig.yaw) > 0 ? -1 : 1;
+    this.way.set(-Math.sin(rig.yaw), 0, -Math.cos(rig.yaw));
     this.from = { x: player.feet.x, z: player.feet.z, yaw: rig.yaw, pitch: rig.pitch };
     player.velocity.set(0, 0, 0);
     audio.hush(0.3);
@@ -73,7 +71,7 @@ export class Lesson {
     speech.hush();
     speech.again([...L.says.map(([id]) => id), 'sharp']);
     speech.him.at = this.mouth;
-    this.jester.lit = -this.way;
+    this.jester.lit(-this.way.x, -this.way.z);
   }
 
   /** What they do about it. */
@@ -105,7 +103,7 @@ export class Lesson {
     jester.appear(false);
     jester.show(false);
     Object.assign(jester.acting, { eyes: 0, lips: [0, 0, 0, 0, 0], speaks: 0, shake: 0, reach: 0, blink: 0, sway: 0, wave: 0, pace: 1 });
-    jester.lit = 1;
+    jester.lit(0, 1);
     jester.act('still', 'knowing');
     this.body.calm();
     power.onCut = () => {};
@@ -154,13 +152,13 @@ export class Lesson {
     const { time: t, after, way, him, a, b, jester, own } = this, { player, rig, renderer, speech } = this.s, { position: eye } = renderer.camera, still = comfort.stillCamera, dark = t >= L.snap && (after < 0 || after < L.cut.snap);
     for (const [id, when] of L.says) if (this.at(when, before)) speech.say(id);
 
-    // To the middle of the passage, on their feet, looking along it: while there is nothing to see it by.
+    // On their feet, looking straight ahead: while there is nothing to see it by.
     const step = smoothstep(L.snap, L.there, t);
-    player.shift(lerp(this.from.x, this.middle, step) - player.feet.x, this.from.z - player.feet.z);
+    player.shift(this.from.x - player.feet.x, this.from.z - player.feet.z);
     player.interpolate(1);
     player.height = damp(player.height, CONFIG.player.standHeight - 0.005, 4, dt);
     const near = smoothstep(...L.comes, t), flinch = after < 0 ? 0 : smoothstep(0, 0.12, after) * (1 - 0.6 * smoothstep(0.5, 1.6, after));
-    him.set(this.middle, player.feet.y, player.feet.z + way * (lerp(...L.far, near) + L.cut.back * flinch));
+    him.copy(player.feet).addScaledVector(way, lerp(...L.far, near) + L.cut.back * flinch);
     const shows = smoothstep(...L.hand, t) * (after < 0 ? 0.42 : 0.42 * (1 - smoothstep(0.7, 1.3, after)));
     a.copy(him).setY(him.y + 1.72).lerp(b.copy(this.heldAt()), shows);
     rig.yaw = this.from.yaw + angleDelta(this.from.yaw, Math.atan2(eye.x - a.x, eye.z - a.z)) * step;
@@ -201,7 +199,7 @@ export class Lesson {
   }
 
   /** Where the middle of the card is, in front of him to his right. */
-  private heldAt(): Vector3 { const [x, y, z] = L.held, f = -this.way; return this.held.copy(this.him).add(this.b.set(-x * f, y, z * f)); }
+  private heldAt(): Vector3 { const [x, y, z] = L.held, { way } = this; return this.held.copy(this.him).add(this.b.set(way.z * x - way.x * z, y, -way.x * x - way.z * z)); }
 
   /** One card until it is two: what he still has, and what goes. */
   private deal(eye: Vector3): void {

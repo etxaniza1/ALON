@@ -122,17 +122,19 @@ El poder es del protagonista y no de un objeto (encargo del autor, 2026-12-26). 
 - Vuelve más deprisa de lo que vino, y del revés, como un naipe al que se da la vuelta.
 - Quien lanza algo llama a `Thrown.toss` y se pasa a sí mismo como `Thrower`: dónde está y qué le ocurre si se lo devuelven (`struck`).
 - Lanzan cosas la máquina de pelotas del laboratorio, que no hace daño, y quien hay en el bosque.
-- **De cerca, corta** (encargo del autor, 2026-12-27), pero solo después de la escena del paso. Con el índice en alto, clic derecho o R: la rueda se cierra a lo largo del dedo en una guadaña de trece naipes y cruza de lado a lado. En el móvil, el mismo botón: la primera vez levanta el índice y las siguientes cortan. Se puede encadenar, cada vez hacia el otro lado y con algo más de fuerza. Mientras corta no devuelve nada: hay que elegir. Números en `CUT`.
+- **De cerca, corta** (encargo del autor, 2026-12-27), pero solo después de la escena de la salida. Con el índice en alto, clic derecho o R: la rueda se cierra a lo largo del dedo en una guadaña de trece naipes y cruza de lado a lado. En el móvil, el mismo botón: la primera vez levanta el índice y las siguientes cortan. Se puede encadenar, cada vez hacia el otro lado y con algo más de fuerza. Mientras corta no devuelve nada: hay que elegir. Números en `CUT`.
 - Quien se deje cortar lo dice con `Zone.reachable()` y decide qué le pasa (`Near.cut`). Hace falta estar a menos de unos dos metros, tenerlo delante y que no haya una pared en medio.
 
-## La escena del paso (`src/cinema/Lesson.ts`, `src/config/lesson.ts`)
+## La escena de la salida (`src/cinema/Lesson.ts`, `src/config/lesson.ts`)
 
-Encargo del autor (2026-12-27): vencido el sol, el bufón vuelve en el giro del paso bajo el terraplén. No explica nada: dice un par de palabras, en su mundo negro.
+Encargo del autor (2026-12-27, y desde el 2026-12-29 en este sitio): al salir del laboratorio, pasadas las últimas puertas (`LAST`), vuelve el bufón. Así se llega al bosque con las dos maneras de defenderse. No explica nada: dice un par de palabras, en su mundo negro.
 
 1. De repente, sin nadie a la vista, un chasquido de dedos y todo se queda negro. Un instante después, él está ahí, de pie (encargo del autor, 2026-12-28: nada de verlo antes). El protagonista lo reconoce, sin miedo ni entusiasmo.
 2. «Not all of them... throw things.» Se acerca, saca un naipe y lo sostiene delante. «Closer.»
 3. Y espera. Se ve qué botón hay que pulsar (el lado del ratón que se ilumina; en el móvil, solo ese botón, que late), sin una palabra de para qué. Si no se hace nada, a los siete segundos el índice sube solo, y poco después corta solo: la escena nunca se atasca.
-4. El naipe queda en dos mitades. Él se echa atrás, encantado: «Ooh... sharp.» Se lleva un dedo a los labios, otro chasquido, y el paso está vacío.
+4. El naipe queda en dos mitades. Él se echa atrás, encantado: «Ooh... sharp.» Se lleva un dedo a los labios, otro chasquido, y el pasillo está vacío.
+
+Mientras está todo negro, el mundo se para: nadie se acerca entretanto. Quien siga una partida en la que ya había pasado de ahí se lo encuentra donde esté, a los dos segundos y medio.
 
 La primera vez no se puede saltar; en otra partida, sí.
 
