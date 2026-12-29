@@ -36,9 +36,9 @@ export const MESSAGES = {
   front: { zone: 'hills', how: 'lens', says: 'msgSmall', from: [0, 9], floor: 'house', yaw: N, y: 3.55, width: 3.4, ink: 'pencil', mirrored: true },
   /** By the blue door, for whoever has tried it. */
   under: { zone: 'hills', how: 'plain', says: 'msgUnder', from: [2, -2.35], floor: 'cellar', yaw: W, y: 1.35, width: 0.95, ink: 'chalk' },
-  // Under the cellar. In the first cell, and in the last, for whoever holds a mirror up in there.
-  eye: { zone: 'lab', how: 'plain', says: 'msgEye', from: [-20, -0.25], floor: 'lab', yaw: E, y: 1.42, width: 0.95, ink: 'pencil' },
-  back: { zone: 'lab', how: 'lens', says: 'msgBack', from: [-33.5, -1.6], floor: 'lab', yaw: N, y: 1.8, width: 2.2, ink: 'pencil', mirrored: true },
+  // Under the cellar. In the room of the first, and in that of the last, for whoever holds a mirror up in there.
+  eye: { zone: 'lab', how: 'plain', says: 'msgEye', from: [-16.9, 17.6], floor: 'lab', yaw: W, y: 1.5, width: 0.95, ink: 'pencil' },
+  back: { zone: 'lab', how: 'lens', says: 'msgBack', from: [-7.3, 16.2], floor: 'lab', yaw: N, y: 2.38, width: 1.5, ink: 'pencil', mirrored: true },
   /** On the way out, before the stairs. */
   stop: { zone: 'lab', how: 'plain', says: 'msgStop', then: 'msgStopped', from: [-39.6, 4], floor: 'lab', yaw: 0, y: 1.42, width: 1, ink: 'chalk' },
   // What came before: the hall that turns into a school, and the school. Put away.

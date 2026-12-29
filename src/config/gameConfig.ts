@@ -82,24 +82,30 @@ export const CONFIG = {
     most: 5,
     fades: { unseen: 4, after: 12 },
   },
-  /** The last cell under the cellar. Metres and seconds. */
-  trial: {
-    /** It shuts behind whoever has been in there for so long, further in than this (z). */
-    deep: -0.35,
-    within: 0.8,
-    shuts: 0.7,
-    /** When the machine throws the first, how often after that, how fast, and how far under the eyes it aims. */
-    first: 5,
-    every: 3.4,
-    speed: 7.5,
-    under: 0.22,
-    /** So many that nobody gives back do as much to the glass as one that is given back. */
-    astray: 3,
+  /** Where four of them lived. Metres and seconds. */
+  home: {
+    /** Something of theirs, in one hand: how far off, to the left, under the eyes; how much smaller it looks there; how slowly it follows. */
+    held: { far: 0.5, aside: 0.27, under: 0.23, each: 0.13, size: { diamonds: 0.3, clubs: 0.55, hearts: 0.5, spades: 0.55 }, lag: 11 },
+    /** After it has been put back, how long until something answers. */
+    answers: 1.6,
+    /** What throws balls: how many, how often, how fast, how far under the eyes, and how many given back it takes. */
+    pitcher: { balls: 8, every: 2.7, first: 1.6, speed: 6.5, under: 0.25, enough: 3 },
+    /** Whoever plays against one only does it unseen, and needs a moment. How far off to one side (cosine) one has to look. */
+    noughts: { thinks: 1.3, unseen: 0.35, wipes: 3 },
+    /** The seat that hangs: how far it goes when there is nobody, how long one swing takes, and how slowly it stops. */
+    swing: { wide: 0.27, takes: 3.1, stops: 5 },
+    rocker: { wide: 0.13, takes: 1.1 },
+    /** The mirror over the basins: how long the tap has to run, and how long it takes to clear. */
+    steam: { after: 2.5, comes: 7, goes: 45 },
+    /** How long one has to have sat in the fifth chair. */
+    fifth: 5,
   },
-  /** What there is further down than the cells. Metres and seconds. */
+  /** What there is further down. Metres and seconds. */
   search: {
     /** How long each switch of the engine holds before it falls: the four with a sign. The one without never does. */
     holds: [4, 7, 9, 1.1],
+    /** How many different ones have to fall before anything is said about it. */
+    enough: 2,
     /** How long the engine takes to get going, and the light, by steps, to come: when, and how much of it there is then. */
     starts: 4.5,
     light: [[0.5, 0.3], [1.5, 0.62], [2.7, 1]],

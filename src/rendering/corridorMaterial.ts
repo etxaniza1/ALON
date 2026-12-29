@@ -1,7 +1,7 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
-import { AREAS as LAB, BASIN, CELL, CELLS, DOWN, PIT } from '../world/lab/layout.ts';
+import { AREAS as LAB, BASIN, DOWN, PIT } from '../world/lab/layout.ts';
 import { JOKER } from './joker.ts';
 import { AREAS, LANES, PANES, STAIRS, UP } from '../world/school/layout.ts';
 import { WORN, worn } from './worn.ts';
@@ -95,18 +95,18 @@ const YEARS = /* glsl */ `${WORN}
     return a;
   }`;
 
-/** And for what is under the cellar. `outside` is the light in the last cell, `beyond` the lamp in the one before it. The lamps are those of the passage. */
+/** And for what is under the cellar. `outside` is the light where nothing is heard, and in the garden; `beyond`, the red lamp at the bottom. The lamps are those of the passage. */
 export class LabLighting extends CorridorLighting {
   override readonly tubes = new Color(0.86, 1.0, 0.95);
   override readonly outside = new Color(1.12, 1.2, 1.26);
   override readonly beyond = new Color(1.5, 0.16, 0.1);
 }
 
-/** What the laboratory is lined with. The last cell has not been left as long as the rest. */
+/** What the laboratory is lined with. The fifth cell has not been left as long as the rest. */
 const LINED = /* glsl */ `${JOKER}
   /** The floor that a wall stands on. */
-  float under(vec3 p) { return p.z > 13.9 || p.y < ${f(DOWN - 0.05)} ? ${f(PIT)} : ${f(DOWN)}; }
-  float spotless(vec3 p) { return max(0.75 * step(${f(LAB.fifth.x0 - 0.02)}, p.x) * step(p.x, ${f(LAB.fifth.x1 + 0.02)}) * step(${f(LAB.fifth.z0 - 0.02)}, p.z), 0.4 * step(p.x, ${f(CELLS.spades.x + CELL.half + 0.05)}) * step(p.z, ${f(CELL.z1 + 0.02)}) * step(${f(CELLS.spades.x - CELL.half - 0.05)}, p.x)); }
+  float under(vec3 p) { return p.y < ${f(DOWN - 0.05)} || (p.z > 13.9 && p.x < ${f(LAB.lane.x0 - 0.1)}) ? ${f(PIT)} : ${f(DOWN)}; }
+  float spotless(vec3 p) { return 0.75 * step(${f(LAB.fifth.x0 - 0.02)}, p.x) * step(p.x, ${f(LAB.fifth.x1 + 0.02)}) * step(${f(LAB.fifth.z0 - 0.02)}, p.z); }
   vec3 concrete(vec3 p, vec3 n) {
     float u = abs(n.x) > abs(n.z) ? p.z : p.x; vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(u, p.y);
     float board = abs(fract(q.y * 1.6) - 0.5), run = vnoise(vec2(q.x * 5.0, q.y * 0.6));
@@ -166,6 +166,30 @@ const LINED = /* glsl */ `${JOKER}
     a = mix(a, vec3(0.1, 0.13, 0.13), step(abs(h - top), 0.018));
     a *= mix(vec3(1.0), vec3(0.42, 0.36, 0.27), clamp(grime, 0.0, 0.85)) * (1.0 - 0.5 * crack);
     gloss = step(h, top) * (1.0 - gone) * mix(0.6, 0.18, clamp(grime * 1.6, 0.0, 1.0));
+    return a;
+  }
+  /** Painted for somebody to live in: a colour as high as a table, cream above it, and years of hands. */
+  vec3 lived(vec3 tint, vec3 p, vec3 n, inout float gloss) {
+    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - ${f(DOWN)}; vec2 q = vec2(u + dot(n.xz, vec2(3.0, 7.0)), h);
+    vec3 low = tint * (0.86 + 0.2 * vnoise(q * vec2(1.7, 5.0))), high = vec3(0.7, 0.67, 0.56) * (0.9 + 0.13 * vnoise(q * vec2(0.8, 1.1)));
+    vec3 a = mix(low, high, step(1.05, h)); a = mix(tint * 0.45, a, smoothstep(0.014, 0.018, abs(h - 1.05)));
+    float run = smoothstep(0.6, 0.95, vnoise(vec2(q.x * 3.1, h * 0.4 + 9.0))), foot = smoothstep(0.5, 0.0, h) * vnoise(q * vec2(2.3, 4.0)), peel = 0.7 * vnoise(q * vec2(1.25, 1.6) + 40.0) + 0.2 * vnoise(q * 6.5 + 7.0) + 0.1 * vnoise(q * 21.0) + 0.06 * smoothstep(0.6, 0.0, h), flake = smoothstep(0.715, 0.72, peel), lip = smoothstep(0.69, 0.715, peel) * (1.0 - flake);
+    a *= mix(vec3(1.0), vec3(0.6, 0.53, 0.42), clamp(0.4 * run + 0.7 * foot, 0.0, 0.85)); a = mix(a * (1.0 - 0.3 * lip), vec3(0.47, 0.45, 0.4) * (0.72 + 0.2 * vnoise(q * 11.0) + 0.2 * vnoise(q * 70.0)), flake);
+    gloss = 0.22 * step(h, 1.05) * (1.0 - flake); return mix(vec3(0.2, 0.19, 0.17), a, smoothstep(0.09, 0.095, h));
+  }
+  /** A day out of doors, by somebody who had been told about one: on boards, with a brush as wide as a hand. */
+  vec3 day(vec3 p, vec3 n) {
+    float u = abs(n.x) > abs(n.z) ? p.z + 40.0 : p.x, h = p.y - ${f(DOWN)}, brush = vnoise(vec2(u * 2.2, h * 34.0)) - 0.5;
+    vec3 a = mix(vec3(0.62, 0.74, 0.76), vec3(0.24, 0.46, 0.7), smoothstep(0.7, 3.2, h + 0.25 * brush)) * (1.0 + 0.1 * brush);
+    float puff = vnoise(vec2(u * 0.55 + 3.0, h * 1.5)) * 0.7 + 0.3 * vnoise(vec2(u * 2.1, h * 5.0)); a = mix(a, vec3(0.86, 0.85, 0.8), smoothstep(0.56, 0.62, puff) * smoothstep(1.5, 1.9, h));
+    for (int i = 0; i < 3; i++) {
+      float k = float(i), line = 1.32 - 0.24 * k + (0.2 - 0.03 * k) * sin(u * (0.55 + 0.23 * k) + 2.1 * k) + 0.05 * sin(u * 1.9 + k);
+      if (h < line) a = mix(vec3(0.37, 0.5, 0.33), vec3(0.2, 0.4, 0.1), k * 0.5) * (0.86 + 0.3 * vnoise(vec2(u * 3.0 + k * 7.0, h * 26.0)));
+      // One house. It is always there, and nobody is at the window.
+      if (i == 1) { vec2 q = vec2(u + 12.35, h - (1.32 - 0.24 + 0.17 * sin(-12.35 * 0.78 + 2.1) + 0.05 * sin(-12.35 * 1.9 + 1.0)) + 0.03); if (abs(q.x) < 0.13 && q.y > 0.0 && q.y < 0.14) a = vec3(0.8, 0.74, 0.6); if (q.y >= 0.14 && q.y < 0.25 && abs(q.x) < 0.17 - (q.y - 0.14) * 1.4) a = vec3(0.5, 0.17, 0.12); if (abs(q.x - 0.06) < 0.024 && abs(q.y - 0.085) < 0.024) a = vec3(0.1); }
+    }
+    vec2 e = abs(fract(vec2(u / 1.22, h / 2.44 + 0.02)) - 0.5); a *= mix(1.0, 0.5, step(0.4965, max(e.x, e.y * 1.0)));
+    float off = smoothstep(0.735, 0.75, vnoise(vec2(u, h) * 1.4 + 11.0) + 0.06 * vnoise(vec2(u, h) * 9.0)); a = mix(a, vec3(0.45, 0.33, 0.2) * (0.8 + 0.3 * vnoise(vec2(u * 3.0, h * 40.0))), off);
     return a;
   }
   vec3 poured(vec3 p, inout float gloss) {
@@ -357,6 +381,13 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         else if (kind == 21) { albedo *= 0.82 + 0.3 * vnoise(vec2(p.x * 1.4 + p.z, p.y * 2.2)) + 0.5 * smoothstep(0.62, 0.95, vnoise(vec2(p.x * 0.9 + p.y * 1.7, p.y * 2.6 - p.x))); }
         else if (kind == 22) { float k = fract(p.z * 55.0); albedo *= mix(0.75, 1.0, smoothstep(0.0, 0.12, k)); albedo = mix(albedo, vec3(0.1, 0.12, 0.24), step(0.35, k) * step(k, 0.75) * step(0.45, vnoise(vec2(p.x * 160.0, floor(p.z * 55.0) * 3.0))) * step(p.z, 16.83)); }
         else if (kind == 23) { float a = abs(p.z - 5.2), z = min(abs(a - 0.36), abs(a - 0.33)); albedo *= 0.8 + 0.3 * vnoise(p.xz * 60.0); albedo = mix(vec3(0.62, 0.52, 0.3), albedo, smoothstep(0.004, 0.008, z)); vec2 k = abs(fract(vec2(p.x * 2.4, a * 2.4 + 0.5)) - 0.5); albedo = mix(albedo, vec3(0.12, 0.16, 0.2), step(k.x + k.y, 0.2) * step(a, 0.28)); }
+        #ifdef LAB
+        else if (kind == 40) albedo = lived(vTint, p, n, gloss);
+        else if (kind == 41) { vec2 t = p.xz * 2.6, c = floor(t); float worn_ = smoothstep(0.55, 0.85, vnoise(p.xz * 0.9 + 5.0)); albedo = mix(vTint, vTint * 0.68 + 0.03, mod(c.x + c.y, 2.0)) * (0.9 + 0.14 * hash12(c)) * mix(1.0, 0.7, joint(t, 0.012)) * mix(vec3(1.0), vec3(0.7, 0.64, 0.54), worn_ * 0.7); gloss = 0.4 * (1.0 - worn_); }
+        else if (kind == 42) albedo = day(p, n);
+        // It comes on a roll.
+        else if (kind == 43) { float blade = vnoise(p.xz * vec2(90.0, 60.0)), nap = step(0.5, fract(p.x / 2.4)); albedo = vec3(0.13, 0.36, 0.1) * (0.6 + 0.7 * blade) * (0.86 + 0.2 * nap) * (0.85 + 0.3 * vnoise(p.xz * 1.3)); float seam = abs(fract(p.x / 1.2) - 0.5); albedo *= mix(0.45, 1.0, smoothstep(0.5, 0.494, seam)); }
+        #endif
         // Where on the sheet it is, is told by its colour.
         else if (kind >= 30) albedo = drawing(vTint.rg - 0.5, float(kind - 30));
         else if (kind == 6) { albedo *= (n.y > 0.6 ? woodGrain(p.x, p.zy) : woodGrain(p.y, p.xz)) * (0.9 + 0.16 * vnoise(p.xz * 3.0 + p.y)); }
@@ -402,7 +433,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float picture = windowIn(r);
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
-        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 || p.z > 31.15 && p.x > ${f(LAB.fifth.x0 - 0.1)} ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : (p.z < 1.0 && p.x > -31.6) || p.z > 22.0 ? uBeyond * 1.6 : vec3(1.7);
+        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z > 31.15 && p.x > ${f(LAB.fifth.x0 - 0.1)} ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? (p.z > ${f(LAB.garden.z0)} && p.z < ${f(LAB.garden.z1)} && p.x > ${f(LAB.garden.x0)} ? uOutside * 1.3 : uLamps * 0.95) : p.z > 22.0 && p.y < ${f(DOWN - 1)} ? uBeyond * 1.6 : vec3(1.7);
         if (kind == 27) color += vTint * (0.035 + 0.25 * fres);` : ''}
         color += vTint * vMisc.x * ${lab ? 'own' : school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(p, cameraPosition - uShift);

@@ -36,6 +36,41 @@ export const chalked = (): CanvasTexture => {
   return texture(c);
 };
 
+/** Three by three, in chalk: what has been put in each, and how many rounds have been kept count of beside it. */
+export class Slate {
+  static readonly size = { w: 3, h: 1.1 } as const;
+  private readonly g: G;
+  readonly map: CanvasTexture;
+  constructor() { const [c, g] = sheet(1500, 550); this.g = g; this.map = texture(c); }
+  /** 0 nothing, 1 a cross, 2 a ring. `step` is how far one square is from the next, in metres. */
+  draw(cells: readonly number[], rounds: number, step: number): void {
+    const { g, map } = this, k = 1500 / Slate.size.w, d = step * k, r = wobble(97 + rounds * 13), white = '#f1efe6';
+    g.clearRect(0, 0, 1500, 550);
+    for (const s of [-0.5, 0.5]) { stroke(g, [[750 + s * d, 275 - 1.45 * d], [750 + s * d, 275 + 1.45 * d]], r, 7, white); stroke(g, [[750 - 1.45 * d, 275 + s * d], [750 + 1.45 * d, 275 + s * d]], r, 7, white); }
+    cells.forEach((what, i) => {
+      const x = 750 + ((i % 3) - 1) * d, y = 275 + (Math.floor(i / 3) - 1) * d, a = d * 0.3, own = wobble(31 + i * 7 + rounds);
+      if (what === 1) { stroke(g, [[x - a, y - a], [x + a, y + a]], own, 9, white); stroke(g, [[x + a, y - a], [x - a, y + a]], own, 9, white); } else if (what === 2) stroke(g, round(x, y, a, a, 0.4, 6.9), own, 9, white);
+    });
+    // Every fifth across the four before it.
+    for (let n = 0; n < Math.min(rounds, 60); n++) {
+      const x = 1090 + (n % 20) * 17 + Math.floor((n % 20) / 5) * 12, y = 120 + Math.floor(n / 20) * 130, own = wobble(5 + n);
+      if (n % 5 === 4) stroke(g, [[x - 78, y + 72], [x - 4, y + 8]], own, 5, white); else stroke(g, [[x, y], [x + own() * 8, y + 80]], own, 5, white);
+    }
+    map.needsUpdate = true;
+  }
+}
+/** Breath on a mirror, 1.44 by .68, and what a finger has drawn in it: the four, and one more that has nothing in it. */
+export const steamed = (): CanvasTexture => {
+  const [c, g] = sheet(1024, 484), r = wobble(23);
+  for (let i = 0; i < 260; i++) { const x = (r() + 0.5) * 1024, y = (r() + 0.5) * 484, a = 60 + 90 * (r() + 0.5), f = g.createRadialGradient(x, y, 0, x, y, a); f.addColorStop(0, 'rgba(255,255,255,0.16)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 1024, 484); }
+  g.globalCompositeOperation = 'destination-out';
+  marks.forEach((m, k) => { for (const l of m(150 + 181 * k, 235, 66)) stroke(g, l, r, 15, '#000', 2); });
+  stroke(g, [[826, 165], [922, 160], [926, 308], [830, 312], [826, 165]], r, 15, '#000', 2);
+  // And it has run.
+  for (let k = 0; k < 9; k++) { const x = 110 + 98 * k + 40 * r(), y = 290 + 20 * r(); stroke(g, [[x, y], [x + 3, y + 60 + 90 * (r() + 0.5)]], r, 5, '#000', 1); }
+  const t = texture(c); return t;
+};
+
 const INK = '#2c2a33', RED = '#a83a2c', BLUE = '#3f5d8c', GREEN = '#55703a', YELLOW = '#c99a22', BROWN = '#6b4a2e';
 /** Each breaks off somewhere. The last is of those who left them here. */
 const pictures: readonly ((g: G, r: () => number) => void)[] = [

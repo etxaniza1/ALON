@@ -207,7 +207,6 @@ export class Game {
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.lab);
     this.lab.say = (line) => this.speech.say(line);
-    this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
     this.forest = new ForestZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by), voice: () => this.speech });
     this.world.register(this.forest);
     this.forest.taken = () => this.station?.id ?? null;
@@ -906,6 +905,8 @@ export class Game {
     else if (c.zone === 'hills' && !c.changes.house) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
     // From when it had one floor: other things stand in its back rooms now.
     else if (c.zone === 'hills' && c.changes.house === 1 && c.y > SITE.base - 0.3 && this.hills.placeAt(new Vector3(c.x, c.y, c.z)) !== 'garden' && c.z < -0.4 && Math.abs(c.x) < HOUSE.x) this.player.teleport(0.05, SITE.base + HOUSE.floor + 0.05, -2.4);
+    // There were cells along the corridor under the cellar, and where they were there is only wall.
+    else if (c.zone === 'lab' && !this.lab.stands(c.x, c.z)) this.player.teleport(-19.6, LAB_Y + DOWN + 0.05, 5.4);
     else this.player.teleport(c.x, c.y + 0.05, c.z);
     this.player.yaw = c.yaw;
     this.rig.face(c.yaw, c.pitch);
@@ -1206,7 +1207,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'lab:nave' || c.place === 'lab:tank' || c.place === 'lab:fifth' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'lab:hall' || c.place === 'lab:play' || c.place === 'lab:garden' || c.place === 'lab:nave' || c.place === 'lab:tank' || c.place === 'lab:fifth' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
 import { CLIMB, HOUSE, ROOMS, STAIRS, WAY_ON, WINDOWS, climbHeight, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
-import { AREAS, CELLS, SUITS } from '../src/world/lab/layout.ts';
+import { SUITS } from '../src/world/lab/layout.ts';
 import { CHAIR, LABELLED, POSTS, SIGN, SPACING, STAKES, VENTS, postAt, stakeAt, worn } from '../src/world/hills/hints/layout.ts';
 import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
@@ -88,12 +88,11 @@ describe('what is to be found round the house', () => {
     expect(LABELLED).toBeLessThan(STAKES.n);
   });
 
-  it('has a vent over each of the four rooms down there', () => {
+  it('has a vent for each of the four, in a line over where they were kept', () => {
     expect(VENTS.map((v) => v.suit)).toEqual([...SUITS]);
     for (const v of VENTS) {
-      expect(v.x - WAY_ON.x).toBeCloseTo(CELLS[v.suit].x, 6);
-      expect(v.z - WAY_ON.z).toBeGreaterThan(AREAS[v.suit].z0);
-      expect(v.z - WAY_ON.z).toBeLessThan(AREAS[v.suit].z1);
+      expect(v.x - WAY_ON.x).toBeCloseTo(-20.9 - 4.2 * SUITS.indexOf(v.suit), 6);
+      expect(v.z - WAY_ON.z).toBeCloseTo(-1, 6);
       // Out in the grass, and not under the house.
       expect(Math.abs(v.x) > HOUSE.x + 0.6 || Math.abs(v.z) > HOUSE.front + 0.6).toBe(true);
     }
