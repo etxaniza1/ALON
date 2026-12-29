@@ -17,7 +17,7 @@ for i, (k, wide) in enumerate(SIGNS.items()):
     t.add(stone((.10, .07, .09), s, 2), 'stone', (.12, .02, -.02)); t.add(stone((.08, .06, .10), s + 1, 2), 'stone', (-.08, .01, .06)); t.add(stone((.09, .06, .08), s + 2, 2), 'stone', (-.02, .01, -.17))
 
 # ---------------------------------------------------------------- the tower, what is missing from it, and where they slept
-t = Piece('rung'); stick(t, (0, 0, -.29), (0, .004, .29), .024, 'fresh', 61, sides=9, step=.09, knots=1); 
+t = Piece('rung'); stick(t, (0, 0, -.31), (0, .004, .31), .036, 'peeled', 61, sides=12, step=.07, knots=2); 
 for e in (-1, 1): t.add(lash((0, 0, e * .235), (0, 0, 1), .024, 3, 5 + e, .005), 'rope')
 t = Piece('tower'); leg = lambda x, z, y: A(x * (.95 - .35 * (y + .2) / 5.3), y, z * (.95 - .35 * (y + .2) / 5.3))
 for i, (x, z) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))): stick(t, leg(x, z, -.35), leg(x, z, 5.18), .083, seed=71 + i, r1=.058, sides=11, knots=6)

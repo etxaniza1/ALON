@@ -24,7 +24,7 @@ import { Made } from './Made.ts';
 import { lip } from './pieces.ts';
 import { Trail } from './Trail.ts';
 import { Places, type PlaceServices } from './places.ts';
-import { CELL, CELLS, CLIMB, GROUND, GROUND_Y, HUB, HOLE, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, SUITS, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inHole, inSight, inStairs, nearest, noGround, onRoad, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
+import { CELL, CELLS, CLIMB, GROUND, GROUND_Y, HUB, HOLE, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, SUITS, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inHole, inSight, inStairs, isBare, nearest, noGround, onRoad, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
 
 export interface ForestServices extends StalkerServices, PlaceServices { scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; physics: PhysicsWorld; quality: QualityProfile }
 
@@ -334,7 +334,7 @@ export class ForestZone implements Zone {
       const dx = x - nearest(MOUTH.x, x), dz = z - nearest(MOUTH.z, z);
       if (Math.abs(dx) < 1.35 + by && dz > -5.2 - by && dz < 1.6 + by) return false;
       // Neither under the bank nor through it, nor on what is left of the road.
-      if (fromPlace('way', x, z) < 14.5 || onRoad(x, z) || inHole(x, z, HOLE.r + 0.5) || (fromPlace('front', x, z) < 5.6 && Math.abs(z - nearest(placeZ('front'), z)) < 5)) return false;
+      if (fromPlace('way', x, z) < 14.5 || onRoad(x, z) || inHole(x, z, HOLE.r + 0.5) || isBare(x, z) || (fromPlace('front', x, z) < 5.6 && Math.abs(z - nearest(placeZ('front'), z)) < 5)) return false;
       for (const t of treesNear(x, z, 1.6)) if (Math.hypot(t.x - x, t.z - z) < t.r + by) return false;
       return true;
     };

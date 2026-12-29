@@ -12,7 +12,7 @@ import { createWriting } from '../../rendering/messageMaterial.ts';
 import { smear } from '../../rendering/smear.ts';
 import { LAB_Y } from '../lab/layout.ts';
 import { Shape, type V3 } from './growth.ts';
-import { GROUND, HIDDEN, HOLE, PLACES, RING, SUITS, WATER, blazes, fromPlace, inHole, nearest, placeX, placeZ, ringAngle, swell, type Kind, type PlaceId, type Suit } from './layout.ts';
+import { GROUND, EDGE, HIDDEN, HOLE, MOUNDS, PLACES, RING, SUITS, WATER, WHEEL, blazes, fromPlace, inHole, nearest, placeX, placeZ, ringAngle, swell, type Kind, type PlaceId, type Suit } from './layout.ts';
 import type { Made } from './Made.ts';
 import { DEEP, DOOR, ROOM, TABLE, between, chute, drape, rim } from './pieces.ts';
 import type { Places, PlaceServices } from './places.ts';
@@ -22,7 +22,6 @@ const H = CONFIG.hidden, T = CONFIG.trail, ALL = 15, OUT = { bus: 'outdoor', gro
 /** What is said on coming upon some of it. */
 export type Remark = 'woodFour' | 'woodDrawn' | 'woodFront' | 'woodBelow' | 'woodDeep';
 /** The mounds, three by three: which of them is warm, and which somebody has already opened. */
-const MOUNDS: readonly (readonly [number, number])[] = Array.from({ length: 9 }, (_, k) => [((k % 3) - 1) * 3.1 + 0.25 * Math.sin(k * 5), (Math.floor(k / 3) - 1) * 3.7 + 0.2 * Math.sin(k * 3)] as const);
 const WARM = 5, EMPTY = 6;
 /** Where each light is, in the measure of its place, and how it leans. */
 const RAYS: Record<Suit, { at: V3; lean: V3 }> = {
@@ -31,7 +30,6 @@ const RAYS: Record<Suit, { at: V3; lean: V3 }> = {
 };
 /** Which drawing is in which: the last of them is in the furthest. */
 const IN: readonly number[] = [6, 0, 3, 1, 4, -1, -1, 2, 5];
-const WHEEL: V3 = [9.2, 0, -5.8], EDGE = { x: 7.9, z: 5.5 } as const;
 /** What is written, and on what. */
 const PLANKS: readonly { id: PlaceId; says: StringId; at: readonly [number, number]; yaw: number; wide: number }[] = [
   { id: 'dial', says: 'fourSit', at: [1.9, 7.6], yaw: 0.25, wide: 2.1 },
@@ -215,12 +213,13 @@ export class Hidden {
   // ------------------------------------------------------------------ clubs: up the tower
 
   private tower(set: Set): void {
-    const { places } = this, last = blazes('clubs').at(-1)!.tree, c = Math.cos(PLACES.hide.yaw), d = Math.sin(PLACES.hide.yaw);
+    const { places } = this;
     set('hide', 'camp', [3.2, this.rise('hide', 3.2, 2.6), 2.6]);
-    // One by where they sat; one that somebody let go of by the last trunk they marked.
-    const dx = last.x - placeX('hide'), dz = last.z - placeZ('hide'), out = Math.hypot(dx, dz), k = 1 + (last.r + 0.75) / out, lx = (dx * c - dz * d) * k, lz = (dx * d + dz * c) * k;
-    for (const [n, [x, z, yaw]] of ([[2.2, 3.5, 0.7], [lx, lz, 2]] as const).entries()) {
-      const y = this.rise('hide', x, z) + 0.07, u = (3 + n) / 10, lies = set('hide', 'rung', [x, y, z], yaw);
+    // One across the trunk they sat on, one against the leg of it that is next to the ladder: neither has anything in front of it.
+    const sat = 0.5 + Math.PI, from = (x: number, z: number, y: number, dx: number, dz: number, low: number, up: number): readonly [V3, Vector3] => [[x + dx * low, this.rise('hide', x, z) + y, z + dz * low], new Vector3(-dx, up, -dz).normalize()];
+    for (const [n, [[x, y, z], way]] of [from(3.2 + 1.35 * Math.cos(sat), 2.6 + 1.35 * Math.sin(sat), 0.235, Math.cos(sat), Math.sin(sat), 0.13, 0.76), from(-0.92, -0.92, 0.31, -0.94, -0.34, 0.21, 2.6)].entries()) {
+      const u = (3 + n) / 10, lies = set('hide', 'rung', [x, y, z]);
+      lies.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), way);
       this.rung.push({ lies, set: set('hide', 'rung', [-1.75 + u, 3.5 * u, 0]) });
       const at = places.point('hide', [x, y, z]);
       this.does(at, 0.4, () => (this.rungs & (5 << n) ? null : 'take'), () => { this.rungs |= 1 << n; this.sound('knock', at, { volume: 0.5, rate: 1.5, near: 2 }); this.changed(); });
