@@ -6,6 +6,7 @@ import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { QUALITY, type QualityProfile } from '../../config/quality.ts';
 import type { Observer } from '../../entities/Entity.ts';
+import type { Near } from '../Near.ts';
 import { Stalker, type StalkerServices } from '../../entities/sun/Stalker.ts';
 import { smoothstep } from '../../core/math.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
@@ -469,6 +470,7 @@ export class ForestZone implements Zone {
     if ([a, b].some((p) => p.y < GROUND_Y - 0.2 && inStairs(p.x, p.z, 0.4)) && Math.hypot(a.x - b.x, a.z - b.z) > 6) return false;
     return inSight(a.x, a.z, b.x, b.z);
   }
+  reachable(): readonly Near[] { return this.stalker?.reachable() ?? []; }
   station(id: string): Station | null { return this.places?.stations.get(id) ?? null; }
   picture(index: number): HTMLCanvasElement | null { return this.hidden?.picture(index) ?? null; }
   /** Nobody has been met yet, and the light is where it was. */

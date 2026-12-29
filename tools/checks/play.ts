@@ -660,6 +660,29 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('the light goes with it, and afterwards there is a sun in the sky', (b.dark as number) < 0.3 && (b.sun as number) > 0.5 && b.seen === false, b);
   },
 
+  /** What it does with its hands: how it comes by its eyes, how many ways it has of doing the same, and when one gets to it by hand. */
+  async woodhands(page) {
+    await start(page);
+    await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
+    await run(page, `g.give(true); g.power.cuts = true; await g.lab.onward(); g.forest.trail.out = 20; g.forest.led();
+      window.meet = (d, more) => { const S = g.forest.stalker; S.reset(); g.life.fill(); g.power.drop(); g.speech.hush(); alon.at('forest', -75, -78.5, 0); alon.run(0.2); S.at.set(f.x, S.at.y, f.z - d); S.yaw = 0; more(S); g.rig.face(0, 0.1); return S; };
+      window.slash = (S) => { if (!g.power.busy) { g.power.press(); alon.run(0.6, 1 / 30); } const was = S.hits; g.power.strike(); alon.run(0.4, 1 / 30); return S.hits - was; };
+      window.tips = (S) => ['I', 'D'].map((k) => { const V = f.constructor, b = S.bone('Indice3_' + k), a = S.bone('Indice2_' + k), h = S.bone('Cabeza'), p = b.getWorldPosition(new V()), q = a.getWorldPosition(new V()); p.addScaledVector(p.clone().sub(q).normalize(), 0.085); h.worldToLocal(p); return [p.x, p.y]; });`);
+    for (const how of ['Ojos', 'OjosPie']) {
+      const e = await run<Record<string, unknown>>(page, `const S = meet(3.8, (S) => { S.met = 2; if ('${how}' === 'Ojos') { S.go('hide'); S.play('Llorar', 0); S.t = 5.7; } else { S.go('ask'); S.play('Contento', 0); S.refused(); } }); let before = 0, at = null, clips = new Set(), t = 0; for (; t < 20 && !S.up; t += 1 / 30) { alon.run(1 / 30, 1 / 30); clips.add(S.clip); if (S.skin.eyes.value > 0.1 && !at) at = { tips: tips(S), clip: S.clip, time: S.playing.time }; if (!at) before = Math.max(before, S.skin.eyes.value); } return { at, before, clips: [...clips], up: S.up, act: S.act, t, eyes: S.skin.eyes.value }`);
+      const at = e.at as { tips: number[][]; clip: string; time: number };
+      check(`it has no eyes until its fingers are in, one on each side (${how})`, at?.clip === how && Math.abs(at.time - 4.8) < 0.1 && Math.abs(at.tips[0]![0]! - 0.192) < 0.05 && Math.abs(at.tips[1]![0]! + 0.183) < 0.05 && Math.abs(at.tips[0]![1]! - at.tips[1]![1]!) < 0.09 && (e.before as number) < 0.1 && e.up === true && e.act === 'roar' && e.eyes === 1, e);
+    }
+    const cut = await run<Record<string, unknown>>(page, `const angry = (act, clip, more = () => {}) => slash(meet(1.7, (S) => { S.up = true; S.hits = 1; S.become(); S.go(act, 9); S.play(clip, 0); more(S); }));
+      const out = { stand: angry('stand', 'Reposo'), taunt: angry('taunt', 'Llamar'), missed: angry('swipe', 'Reves', (S) => { S.t = 0.8; S.done = true; }), swipe: angry('swipe', 'Reves', (S) => { S.t = -2; }), roar: angry('roar', 'Rugir'), down: angry('turn', 'Sentado') };
+      const S = meet(1.7, (S) => { S.up = true; S.hits = 2; S.become(); S.go('stand', 9); S.play('Reposo', 0); }); slash(S); out.falls = S.act; const K = meet(1.1, (S) => { S.met = 2; S.go('ask'); S.play('Contento', 0); }); out.fond = slash(K); out.no = K.act + ' ' + K.clip; const L = meet(1.7, (S) => { S.go('sit'); S.play('Esperar', 0); S.waved = true; }); out.sat = [slash(L), L.up]; return out;`);
+    check('by hand one gets to it while it stands there, shows off or has just missed, and at no other time', cut.stand === 1 && cut.taunt === 1 && cut.missed === 1 && cut.swipe === 0 && cut.roar === 0 && cut.down === 0 && cut.falls === 'turn', cut);
+    check('whoever does that to a friend has said no', cut.fond === 0 && cut.no === 'show OjosPie' && JSON.stringify(cut.sat) === '[0,false]', cut);
+    const ways = await run<Record<string, string[]>>(page, `const out = {}; for (let p = 0; p < 3; p++) { const S = meet(9, (S) => { S.up = true; S.hits = p * 3; S.become(); S.next(); }), seen = new Set(), hurt = S.onHurt; S.onHurt = () => {}; for (let t = 0; t < 70; t += 0.1) { alon.run(0.1, 1 / 15); if (S.act === 'away') S.until = 0; seen.add(S.clip); } S.onHurt = hurt; out[p] = [...seen]; } return out`);
+    const has = (p: number, ...all: string[]): boolean => all.every((c) => ways[p]!.includes(c));
+    check('it stands, throws, hits and runs in its own way each time', has(0, 'Reposo', 'Lanzar', 'LanzarAlto', 'Carrera') && has(1, 'Ardiendo', 'Lanzar', 'LanzarAlto', 'LanzarAbanico') && has(2, 'Poste', 'Lanzar', 'LanzarAlto') && !ways[1]!.includes('Reposo') && !ways[2]!.includes('Reposo') && !ways[2]!.includes('Ardiendo') && [0, 1, 2].every((p) => ways[p]!.length >= 7), ways);
+  },
+
   /** Without the mirror it can only hurt. Nobody loses anything by it. */
   async woodhurt(page) {
     await start(page);

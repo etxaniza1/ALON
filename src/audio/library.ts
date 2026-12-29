@@ -395,6 +395,22 @@ const RECIPES = {
     mixInto(out, ring(0.2, rate, [{ f: 1420 * k, decay: 0.014, gain: 0.8 }, { f: 2260 * k, decay: 0.01, gain: 0.6 }, { f: 3650 * k, decay: 0.006, gain: 0.35 }, { f: 520 * k, decay: 0.012, gain: 0.3 }]), at, 0.8, rate);
     return tidy(normalise(out, 0.85), rate, 0.05);
   }),
+  /** Two fingers through a dry crust, and into what is not dry. */
+  pierce: (rate, rng) => takes(2, () => {
+    const out = silence(0.7, rate);
+    mixInto(out, thud(rate, rng, 92, 0.05), 0, 0.9, rate);
+    mixInto(out, shape(filter(whiteNoise(Math.floor(0.09 * rate), rng), rate, 'band', 1900, 0.8), rate, strike(0.0006, 0.011)), 0, 1.5, rate);
+    for (let i = 0; i < 16; i++) { const at = 0.01 + 0.13 * rng() ** 1.5; mixInto(out, shape(filter(whiteNoise(Math.floor(0.03 * rate), rng), rate, 'band', range(rng, 900, 3800), 2.2), rate, strike(0.0004, range(rng, 0.002, 0.007))), at, range(rng, 0.3, 0.9), rate); }
+    for (let i = 0; i < 3; i++) { const from = range(rng, 260, 420), at = 0.05 + 0.085 * i; mixInto(out, shape(filter(pinkNoise(Math.floor(0.2 * rate), rng), rate, 'band', (t) => from + 900 * Math.sin(Math.min(1, t / 0.09) * 3.1), 4), rate, (t) => smoothstep(0, 0.02, t) * Math.exp(-t / 0.035)), at, 1.5 - 0.35 * i, rate); }
+    return tidy(normalise(out, 0.8), rate, 0.08);
+  }),
+  /** And round and round in there. */
+  grind: (rate, rng) => takes(1, () => {
+    const out = silence(1.5, rate);
+    for (let i = 0; i < 150; i++) { const at = 1.28 * rng(), turn = 0.35 + 0.65 * Math.sin(at * 9.5) ** 2; mixInto(out, shape(filter(whiteNoise(Math.floor(0.03 * rate), rng), rate, 'band', range(rng, 500, 2600), 2.4), rate, strike(0.0005, range(rng, 0.002, 0.009))), at, turn * range(rng, 0.15, 0.8), rate); }
+    mixInto(out, shape(filter(pinkNoise(out.length, rng), rate, 'band', (t) => 420 + 260 * Math.sin(t * 9.5), 2.5), rate, (t) => 0.7 * Math.sin(t * 9.5) ** 2 * (1 - smoothstep(1.15, 1.35, t))), 0, 1, rate);
+    return tidy(normalise(out, 0.5), rate, 0.12);
+  }),
   /** Something wooden that hits something else. */
   clatter: (rate, rng) => takes(5, () => {
     const out = silence(0.6, rate), k = range(rng, 0.88, 1.14);

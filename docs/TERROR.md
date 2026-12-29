@@ -172,8 +172,9 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
    - Habla con el protagonista, que le contesta con curiosidad.
    - Juega a lanzarle un rayo suyo, despacio, y espera que se lo devuelvan con el índice: lo coge con las dos manos y se alegra. Con dos le basta. Si no se lo devuelven, lo pide; a los cinco lo deja. Así se aprende, sin que nadie lo explique, lo que luego hace falta.
    - Se acerca, le da vueltas y le pide que se quede. La respuesta es que no.
-   - Se sienta, se tapa la cara con las manos y llora. Se va parte de la luz. Al quitarlas sigue sin tener nada más que la boca; entonces se le abren los ojos y le sale la nariz (`skin.eyes`). Se levanta enfadado.
-   - Irse también es que no: pregunta una vez adónde va, y a los seis segundos se enfada.
+   - Se sienta, se tapa la cara con las manos y llora. Se va parte de la luz. Al quitarlas sigue sin tener nada más que la boca. Entonces **se hace los ojos él mismo**, por encargo del autor (2026-12-29): acerca los dos índices, se los clava a la vez donde irían, da vueltas dentro hasta que son bastante grandes y los saca (`Ojos`, momentos en `EYES` de `Stalker.ts` y en `acts.py`). Los agujeros arden por el borde, y de ellos baja algo oscuro que ya no se le quita. Agacha la cabeza, y cuando la levanta tiene ojos y nariz y mira. Se levanta enfadado, vértebra a vértebra.
+   - Irse también es que no: pregunta una vez adónde va, y a los seis segundos se enfada. Cortarle también. Si están lo bastante cerca para verlo (`kind.sees`), se hace los ojos de pie.
+   - Las manos acompañan lo que dice (`GESTURES`): se dibuja la sonrisa con un dedo, se lo piensa, enseña lo que hay alrededor, abre los brazos, se abraza solo.
 2. **Enfadado, lanza y pega**, y es tres cosas distintas, una detrás de otra. Por encargo del autor (2026-12-25): tres fases, de menos a más *creepypasta*, con palabras. Pasa de una a otra cada tres rayos que le devuelven (`each`); nueve lo derriban.
 
 | Fase | Cómo es | Qué hace | Qué queda de luz |
@@ -182,6 +183,9 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 | Segunda | Las grietas arden y el cuerpo se le hace carbón, con brasas debajo | Además, a veces lanza tres rayos a la vez, y a veces devuelve de un manotazo el que le devuelven | Cielo de incendio |
 | Tercera | Quemada del todo: ceniza, dos huecos negros con un punto blanco, demasiados dientes. Más alto | Todo eso, y se apaga y sale por otro lado (más abajo). No se le ve moverse, solo haberse movido (`still`), corre más si nadie lo mira (`unseen`), y a ratos lleva la cabeza mal puesta | Ninguna: es de noche |
 
+- **No está encorvado, ni siempre igual**, por encargo del autor (2026-12-29). Cada fase tiene su manera de estar, de andar y de rugir (`STANDS`, `WALKS`, `ROARS`): la primera, erguido y con los brazos colgando; la segunda, abierto y con las garras en alto, y golpea el suelo; la tercera, tieso como un poste con la cabeza caída. Lanza de tres maneras y pega de tres (`THROWS`, `HANDS`), nunca dos veces seguidas la misma. El que lanza de lado, desde el otro hombro, son siempre tres rayos: se ve venir.
+- **A ratos se luce** (`taunt`, `CONFIG.stalker.taunts`): llama con la mano, se cruje el cuello, o aplaude si acaba de hacer daño. En la tercera, no.
+- **De cerca se le puede cortar** (`reachable`), y vale lo mismo que un rayo devuelto. Le entra mientras está quieto, se luce, busca, prepara un rayo o acaba de fallar un golpe; no mientras ruge, corre hacia alguien, pega o está en el suelo.
 - **No se queda quieto**, por encargo del autor (2026-12-28): va de lado a lado sin dejar de mirar a quien tiene delante, mientras habla, lanza y espera (`sways`, `CONFIG.stalker.sways`), y más deprisa en cada fase. Se para cuando escucha que no, cuando llora y cuando cae. El rayo devuelto va a donde esté él.
 - **La vista lo sigue** (`CameraRig.follow`, `CONFIG.camera.follows`). Mirar a otro lado a mano la suelta, y vuelve a él al cabo de un momento. No lo sigue si se le da la espalda, ni en la oscuridad hasta que se le ha encontrado.
 - **Tener el índice siempre en alto no basta** (`holds`): si lo ve en alto se guarda el rayo un rato, hasta que se baja, o deja de lanzar y va a pegar, que eso no se devuelve. El zarpazo se tira hacia delante; hacia dónde se decide un momento antes, y se esquiva corriendo.
@@ -192,7 +196,7 @@ Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las som
 - El índice en alto y de frente devuelve los rayos. Contra la mano no sirve: hay que correr, poner árboles por medio o bajar la escalera, donde no entra. Si dos rayos seguidos no sirven de nada, se cambia de sitio y se acerca.
 - Si se le pierde de vista, vuelve al rato por detrás de un árbol, en la fase en la que estaba. Lo que no llegó a decir lo dice entonces.
 - Al caer del todo se le vuelve la cara amable y la voz del principio. Se va cuando ha terminado de hablar.
-- «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón. Tampoco hay noche cerrada, solo anochecer, ni se apaga, ni se le ve antes de llegar a él, ni sale su cara de cerca.
+- «Evitar momentos visuales intensos» deja la cara a medio quemar y quita los saltos, la cabeza torcida y el estirón. Los ojos se le abren solos, sin dedos. Tampoco hay noche cerrada, solo anochecer, ni se apaga, ni se le ve antes de llegar a él, ni sale su cara de cerca.
 - Sus frases (`sun*` en `config/voice.ts`) cuentan lo suyo: que alguien lo dibujó y no pasó de la sonrisa, que se terminó él solo, que se asomaba a la ventana y nadie lo saludó, y que solo iba a ser el sol. Además, que hubo cuatro antes, que corrieron y que alguien leyó un nombre en voz alta. **No tiene nada que ver con nadie más de ALON**, por decisión del autor (2026-12-26): no habla de ningún otro ni por ningún otro. No se añaden otras sin preguntar.
 
 - Los golpes gastan la vida (`CONFIG.stalker.hurt`). Al acabarse, se cierran los ojos y se abren donde acaba la escalera. Se conserva la fase, pero los rayos devueltos en ella hay que volver a devolverlos.
