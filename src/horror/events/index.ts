@@ -5,6 +5,7 @@ import { frontDoor } from './frontDoor.ts';
 import { knocking } from './knocking.ts';
 import { otherLetter } from './otherLetter.ts';
 import { passingBy } from './passingBy.ts';
+import { phoneRings } from './phoneRings.ts';
 import { putRight } from './putRight.ts';
 import { secondPlace } from './secondPlace.ts';
 import { secondShadow } from './secondShadow.ts';
@@ -18,7 +19,7 @@ import { triedHandle } from './triedHandle.ts';
 
 /** Everything that can happen. To add something, write it in its own file and list it here. */
 export const EVENTS: readonly HorrorEvent[] = [
-  farWord, putRight, stillness, extraSteps, secondPlace, frontDoor, television, knocking, secondShadow, stuckCloud, otherLetter,
+  farWord, putRight, stillness, extraSteps, secondPlace, frontDoor, television, knocking, secondShadow, stuckCloud, otherLetter, phoneRings,
   // Behind the blue door
   triedHandle, passingBy,
   // In the school

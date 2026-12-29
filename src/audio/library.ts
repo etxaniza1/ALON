@@ -443,6 +443,20 @@ const RECIPES = {
     for (let i = 0; i < 110; i++) { const at = 1.9 * rng() ** 1.7, f = range(rng, 1700, 8200); mixInto(out, ring(0.35, rate, [{ f, decay: range(rng, 0.02, 0.09), gain: 0.6 }, { f: f * 1.41, decay: 0.02, gain: 0.35 }]), at, range(rng, 0.08, 0.45) * (1 - at * 0.42), rate); }
     return tidy(normalise(out, 0.85), rate, 0.4);
   }),
+  /** Two gongs and a clapper between them, for as long as somebody lets it. */
+  phone: (rate, rng) => takes(1, () => {
+    const out = silence(3.2, rate), gongs = [1180, 1465].map((f) => ring(0.9, rate, [{ f, decay: 0.2, gain: 1 }, { f: f * 2.41, decay: 0.09, gain: 0.5 }, { f: f * 4.1, decay: 0.03, gain: 0.3 }]));
+    for (let i = 0; i < 42; i++) mixInto(out, gongs[i % 2]!, i / 21 + rng() * 0.004, range(rng, 0.75, 1) * (i < 2 ? 0.6 : 1), rate);
+    return tidy(normalise(filter(out, rate, 'high', 500), 0.6), rate, 0.3);
+  }),
+  /** What there is on a wire that goes a long way and has nobody at the end of it. */
+  wire: (rate, rng) => takes(1, () => {
+    const x = silence(5, rate);
+    for (let i = 0; i < x.length; i++) { const t = i / rate; x[i] = Math.sin(TAU * 50 * t) * 0.3 + Math.sin(TAU * 150 * t) * 0.12; }
+    mixInto(x, filter(filter(pinkNoise(x.length, rng), rate, 'band', 1300, 0.5), rate, 'low', 3000), 0, 1.4, rate);
+    for (let i = 0; i < 16; i++) mixInto(x, shape(whiteNoise(Math.floor(0.004 * rate), rng), rate, strike(0.0003, 0.001)), range(rng, 0.6, 4.2), range(rng, 0.1, 0.5), rate);
+    return normalise(loop(x, rate, 0.5), 0.5);
+  }),
   cloth: (rate, rng) => takes(3, () => tidy(normalise(shape(filter(pinkNoise(Math.floor(0.5 * rate), rng), rate, 'band', 1300, 0.6), rate, (t) => Math.sin((Math.PI * t) / 0.5) ** 2), 0.25), rate, 0.05)),
   /** A wheel that has not been turned for years, and what goes past behind it. */
   valve: (rate, rng) => takes(2, () => {

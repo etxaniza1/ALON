@@ -30,7 +30,7 @@ Al tocar un lugar o presenciar algo, un rastro empieza a extenderse a otros. Se 
 | `chairs` | Bajar al sótano, donde hay una silla pequeña | Aparecen sillas pequeñas tras la puerta azul |
 | `flowers` | Pisar la hierba de alrededor de la casa | Crecen flores tras la puerta azul |
 
-En el prado no aparece nada: The Hills es una casa y nada más. Lo que se contrae allí se notaba en el pasillo tras la puerta azul, que está guardado: mientras no haya una zona nueva, se extiende sin que se vea.
+En el prado no aparece nada por contagio. The Hills es enorme y la casa es solo una parte, por encargo del autor (2026-12-29): lo demás se ve a lo lejos y no se puede visitar ([TERROR](TERROR.md)). Lo que se contrae allí se notaba en el pasillo tras la puerta azul, que está guardado: mientras no haya una zona nueva, se extiende sin que se vea.
 
 Un mundo nuevo añade los suyos a `TRACE_IDS`.
 
