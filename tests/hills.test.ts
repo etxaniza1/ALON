@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
 import { CLIMB, HOUSE, ROOMS, STAIRS, WAY_ON, WINDOWS, climbHeight, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
+import { AREAS, CELLS, SUITS } from '../src/world/lab/layout.ts';
+import { CHAIR, LABELLED, POSTS, SIGN, SPACING, STAKES, VENTS, postAt, stakeAt, worn } from '../src/world/hills/hints/layout.ts';
 import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
 let field: HeightField;
@@ -31,7 +33,7 @@ describe('the hills', () => {
     expect(underHouse(0.5, 4.5)).toBe(false);
   });
 
-  it('hold nothing else: the lawn is whole away from the house', () => {
+  it('have no soil of the house away from the house', () => {
     for (let a = 0; a < 6.28; a += 0.2) for (const r of [9, 40, 120, 200]) expect(soil(Math.cos(a) * r, Math.sin(a) * r)).toEqual([0, 0]);
   });
 });
@@ -71,6 +73,35 @@ describe('the house', () => {
       expect(Math.abs(w.at) + w.half).toBeLessThan(long - 0.4);
       expect(w.y1).toBeLessThan(w.y0 > HOUSE.upper ? HOUSE.upperTop : HOUSE.ceiling);
     }
+  });
+});
+
+describe('what is to be found round the house', () => {
+  it('has a line of posts that closes on itself', () => {
+    expect(POSTS * SPACING).toBe(WORLD_SIZE);
+    const x = Array.from({ length: POSTS }, (_, i) => postAt(i).x).sort((a, b) => a - b);
+    x.forEach((v, i) => { if (i) expect(v - x[i - 1]!).toBeCloseTo(SPACING, 6); });
+  });
+
+  it('leaves the way open from where they wake up to the house', () => {
+    for (let t = 0; t <= 1; t += 0.01) for (let i = 0; i < STAKES.n; i++) { const p = stakeAt(i); expect(Math.hypot(START.x * (1 - t) - p.x, START.z * (1 - t) - p.z)).toBeGreaterThan(1.2); }
+    expect(LABELLED).toBeLessThan(STAKES.n);
+  });
+
+  it('has a vent over each of the four rooms down there', () => {
+    expect(VENTS.map((v) => v.suit)).toEqual([...SUITS]);
+    for (const v of VENTS) {
+      expect(v.x - WAY_ON.x).toBeCloseTo(CELLS[v.suit].x, 6);
+      expect(v.z - WAY_ON.z).toBeGreaterThan(AREAS[v.suit].z0);
+      expect(v.z - WAY_ON.z).toBeLessThan(AREAS[v.suit].z1);
+      // Out in the grass, and not under the house.
+      expect(Math.abs(v.x) > HOUSE.x + 0.6 || Math.abs(v.z) > HOUSE.front + 0.6).toBe(true);
+    }
+  });
+
+  it('wears the grass only there', () => {
+    expect(worn(CHAIR.x, CHAIR.z)[0]).toBe(1);
+    for (const [x, z] of [[SIGN.x, SIGN.z - 8], [60, 60], [-80, 30]] as const) expect(worn(x, z)).toEqual([0, 0]);
   });
 });
 
