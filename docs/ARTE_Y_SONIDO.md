@@ -30,6 +30,8 @@ Los tres del instituto se hacen igual, con `tools/blender/three/`: `heads.py` la
 
 Las texturas del bosque (`public/textures/forest/`: cortezas de 1024×2048, agujas, helechos, zarzas, hierbas y suelos) son dibujos propios hechos con `tools/blender/forest/paint.py`. Los árboles crecen por reglas (`src/world/forest/growth.ts`): un tronco que se ramifica, con las curvas suavizadas de cerca. Los bordes de agujas y hierbas se suavizan con `alphaToCoverage`.
 
+Lo que otros dejaron en el bosque (letreros, torre, campamento, montones y piedras, compuerta, trampilla, fachada, cuarto y agujero) se modela y se pinta en Blender con `tools/blender/wood/`: `things.py` las formas, `stuff.py` los materiales, `look.py nombre` para ver uno solo, `build.py` calcula las texturas y `pack.mjs` escribe `public/models/wood.glb`. El cuarto y el agujero llevan su propia luz dentro de la textura: se calcula aparte, se le quita el grano y se multiplica por el color. Tarda unos veinticinco minutos; `QUICK=1` hace una prueba y `AGAIN=1` solo cambia cuánta luz hay.
+
 Por elección del autor (2026-12-25) el bosque está **sin hojas** y sin flores, a plena luz, bajo un cielo todo blanco: solo pinos y abetos conservan las agujas. Los colores están apagados (argumento `grey` de cada material en `src/rendering/forestMaterial.ts`), y lo único con color es quien hay en él, y los rayos que ha dejado. Probó antes uno verde y otro seco, y no le encajaron.
 
 ## Paisaje

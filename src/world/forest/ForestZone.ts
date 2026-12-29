@@ -19,6 +19,7 @@ import type { Passage, Surface, Zone } from '../Zone.ts';
 import { bramble, fern, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
 import { Many } from './Many.ts';
 import { Hidden } from './Hidden.ts';
+import { Made } from './Made.ts';
 import { lip } from './pieces.ts';
 import { Trail } from './Trail.ts';
 import { Places, type PlaceServices } from './places.ts';
@@ -143,7 +144,7 @@ export class ForestZone implements Zone {
   }
   private async come(): Promise<boolean> {
     const { assets } = this.s;
-    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody', this.skin), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
+    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody', this.skin), assets.fetch('wood', this.skin), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
       console.info('What is up the stairs could not be loaded:', e);
       return false;
     }
@@ -152,6 +153,9 @@ export class ForestZone implements Zone {
     await this.onBuilt();
     return (this.ready = true);
   }
+
+  /** How much light gets to what is lit from above, and has that painted on it. */
+  private readonly lit = { value: 1 };
 
   private *build(): Generator<void> {
     const { assets, physics } = this.s, tex = (k: LaterTexture): Texture => assets.texture(k), most = QUALITY.high.forest;
@@ -208,7 +212,8 @@ export class ForestZone implements Zone {
     yield;
     const chair = assets.mesh('bag', 'back_chair').clone();
     chair.material = createToolMaterial(this.shade);
-    this.places = new Places(this.s, { bark: oak, solid, water: createWater(this.low), chair, concrete: createPass(this.pass), earth: litter, asphalt: createAsphalt(this.pass) });
+    const made = new Made(assets, this.lit);
+    this.places = new Places(this.s, { made, bark: oak, solid, water: createWater(this.low), chair, concrete: createPass(this.pass), earth: litter, asphalt: createAsphalt(this.pass) });
     this.root.add(this.places.root);
     const edge = this.edge(), brink = new Mesh(edge, litter);
     brink.receiveShadow = true; brink.renderOrder = 2;
@@ -222,7 +227,7 @@ export class ForestZone implements Zone {
     this.trail?.root.position.set(0, -LAB_Y, 0);
     yield;
     if (this.trail && this.stalker.torn) {
-      const { trail } = this, hidden = (this.hidden = new Hidden({ ...this.s, bark: (kind, form) => this.trees[kind][form]![0]!.trunk.mesh.geometry, taken: () => this.taken() }, this.places, trail, this.stalker.torn, solid, this.low));
+      const { trail } = this, hidden = (this.hidden = new Hidden({ ...this.s, bark: (kind, form) => this.trees[kind][form]![0]!.trunk.mesh.geometry, taken: () => this.taken() }, this.places, trail, this.stalker.torn, made, this.low));
       hidden.root.position.set(0, -LAB_Y, 0);
       this.root.add(hidden.root);
       trail.whole = () => hidden.done;
@@ -377,7 +382,7 @@ export class ForestZone implements Zone {
 
   attend(dt: number, player: Vector3, observer: Observer): void {
     this.trail?.update(dt, player);
-    if (this.hidden) { this.hidden.day.value = gloom.value * (0.45 + 0.55 * (this.stalker?.light.strength ?? 1)); this.hidden.update(dt, player, observer); }
+    if (this.hidden) { this.lit.value = gloom.value * (0.45 + 0.55 * (this.stalker?.light.strength ?? 1)); this.hidden.update(dt, player, observer); }
     this.led();
     this.stalker?.update(dt, player, observer);
     if (this.stalker?.over) this.lead(dt, player, observer);

@@ -1,3 +1,4 @@
+import type { Made } from './Made.ts';
 import { BufferAttribute, Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
 import type { AudioEngine } from '../../audio/AudioEngine.ts';
@@ -13,7 +14,7 @@ import { PASS } from '../passage.ts';
 import { buildBank, buildPass } from '../underpass.ts';
 import { GROUND, HIDDEN, PLACES, PLACE_IDS, RING, SOLID, SUITS, TRACK, WATER, nearest, placeX, placeZ, ringAngle, swell, woodAt, type PlaceId } from './layout.ts';
 
-export interface PlaceSkins { bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh; /** Of the way under the bank: what is poured, the earth over it, and what is left of the road. */ concrete: Material; earth: Material; asphalt: Material }
+export interface PlaceSkins { made: Made; bark: Material; solid: Material; water: Material; /** A small chair, as there is one in the cellar. */ chair: Mesh; /** Of the way under the bank: what is poured, the earth over it, and what is left of the road. */ concrete: Material; earth: Material; asphalt: Material }
 export interface PlaceServices { audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem }
 interface Solid { c: Collider; x: number; y: number; z: number }
 const WOOD: V3 = [0.2, 0.155, 0.11];
@@ -90,7 +91,7 @@ export class Places {
     for (let k = 0; k < 9; k++) { const a = k * 2.4, d = 4.4 + (k % 4) * 0.8; rock(pile, [Math.cos(a) * d, 0, Math.sin(a) * d], [0.4 + 0.12 * (k % 3), 0.35, 0.4], 51 + k, 9, 0.38); }
     add('boulders', pile.done(), skins.solid, true);
 
-    this.watch(add, skins);
+    this.watch(skins);
     this.blast(add, skins);
     this.bank(skins);
     this.settle(0, 0, true);
@@ -175,18 +176,9 @@ export class Places {
   }
 
   /** A seat over a ladder, higher than anybody's head. */
-  private watch(add: (id: PlaceId, g: BufferGeometry, m: Material, solid?: boolean, shadow?: boolean) => Mesh, skins: PlaceSkins): void {
-    const s = new Shape(), pole = (x: number, z: number, y0: number, y1: number, x1 = x, z1 = z, r = 0.055): void => { const from = s.count; tube(s, [[x, y0, z], [(x + x1) / 2, (y0 + y1) / 2, (z + z1) / 2], [x1, y1, z1]], [r, r, r * 0.9], 7); s.paint(from, ...WOOD, 0.35); };
-    for (const x of [-1, 1]) for (const z of [-1, 1]) pole(x * 0.95, z * 0.95, -0.2, 5.1, x * 0.6, z * 0.6, 0.075);
-    pole(-0.9, -0.88, 0.5, 2.9, 0.75, -0.76); pole(0.9, 0.88, 0.5, 2.9, -0.75, 0.76); pole(-0.88, 0.9, 0.5, 2.9, -0.76, -0.75);
-    for (let k = 0; k < 7; k++) box(s, [-0.66 + k * 0.22, 3.1, 0], [0.095, 0.02, 0.8], WOOD, 0.5);
-    box(s, [-0.35, 3.52, 0], [0.16, 0.022, 0.62], WOOD, 0.2);
-    for (const [y, h] of [[3.75, 0.07], [4, 0.07]] as const) { box(s, [0.68, y, 0], [0.014, h, 0.7], WOOD, 0.2); for (const z of [-0.69, 0.69]) box(s, [0, y, z], [0.68, h, 0.014], WOOD, 0.2); }
-    for (let k = 0; k < 6; k++) box(s, [-0.85 + k * 0.34, 5.2 - k * 0.045, 0], [0.18, 0.014, 0.95], WOOD, 0.8, -0.13);
-    // The ladder. Two of its rungs are missing.
-    for (const z of [-0.24, 0.24]) pole(-1.75, z, -0.1, 3.5, -0.75, z, 0.035);
-    for (let k = 1; k < 10; k++) if (k !== 3 && k !== 4) { const u = k / 10, from = s.count, x = -1.75 + u, y = 3.5 * u; tube(s, [[x, y, -0.27], [x, y, 0], [x, y, 0.27]], [0.022, 0.022, 0.022], 6); s.paint(from, ...WOOD, 0.1); }
-    add('hide', s.done(), skins.solid);
+  private watch(skins: PlaceSkins): void {
+    // Two of the rungs of its ladder are missing.
+    this.groups.hide.add(skins.made.one('tower'));
     for (const x of [-1, 1]) for (const z of [-1, 1]) this.solid.hide.push({ c: this.s.physics.addCylinder(0, 0, 0, 1.6, 0.1), x: x * 0.85, y: 1.4, z: z * 0.85 });
     this.solid.hide.push({ c: this.s.physics.addBox(0, 0, 0, 0.32, 1.7, 0.3, PLACES.hide.yaw), x: -1.35, y: 1.6, z: 0 });
   }

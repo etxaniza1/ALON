@@ -7,13 +7,14 @@ import { inWorld, type StringId } from '../../config/strings.ts';
 import { damp } from '../../core/math.ts';
 import type { Observer } from '../../entities/Entity.ts';
 import { DRAWN, chalked, childs } from '../../rendering/crayon.ts';
-import { createDrawn, createPainted, createSunSkin } from '../../rendering/forestMaterial.ts';
+import { createDrawn, createSunSkin } from '../../rendering/forestMaterial.ts';
 import { createWriting } from '../../rendering/messageMaterial.ts';
 import { smear } from '../../rendering/smear.ts';
 import { LAB_Y } from '../lab/layout.ts';
 import { Shape, type V3 } from './growth.ts';
 import { GROUND, HIDDEN, HOLE, PLACES, RING, SUITS, WATER, blazes, fromPlace, inHole, nearest, placeX, placeZ, ringAngle, swell, type Kind, type PlaceId, type Suit } from './layout.ts';
-import { DEEP, DOOR, ROOM, TABLE, between, camp, chute, drape, facade, hatch, heads, leaf, loose, mound, passer, plank, rim, room, rung, shaft, sluice, wheel } from './pieces.ts';
+import type { Made } from './Made.ts';
+import { DEEP, DOOR, ROOM, TABLE, between, chute, drape, rim } from './pieces.ts';
 import type { Places, PlaceServices } from './places.ts';
 import type { Trail } from './Trail.ts';
 
@@ -62,8 +63,6 @@ export class Hidden {
   onKeep: () => void = () => {};
   /** They have gone over the edge. */
   onFall: () => void = () => {};
-  /** Set each frame: how much light there is out there. */
-  readonly day = { value: 1 };
   /** How far the water has gone down, in metres. */
   readonly low: { value: number };
   private readonly s: HiddenServices;
@@ -99,25 +98,26 @@ export class Hidden {
   private readonly v = new Vector3();
   private steps = 0;
 
-  constructor(s: HiddenServices, places: Places, trail: Trail, like: Mesh, solid: Material, low: { value: number }) {
+  constructor(s: HiddenServices, places: Places, trail: Trail, like: Mesh, made: Made, low: { value: number }) {
     this.s = s; this.places = places; this.trail = trail; this.low = low;
-    const chalk = createDrawn(chalked()), put = (id: PlaceId, g: BufferGeometry, m: Material, [x, y, z]: V3 = [0, 0, 0], yaw = 0, shadow = true): Mesh => { const mesh = new Mesh(g, m); mesh.position.set(x, y, z); mesh.rotation.y = yaw; mesh.castShadow = shadow; mesh.receiveShadow = true; places.groups[id].add(mesh); return mesh; };
-    this.passer = new Mesh(passer(), createPainted(this.day));
+    const chalk = createDrawn(chalked()), put = (id: PlaceId, g: BufferGeometry, m: Material, [x, y, z]: V3 = [0, 0, 0], yaw = 0, shadow = true): Mesh => { const mesh = new Mesh(g, m); mesh.position.set(x, y, z); mesh.rotation.y = yaw; mesh.castShadow = shadow; mesh.receiveShadow = true; places.groups[id].add(mesh); return mesh; },
+      set: Set = (id, name, [x, y, z] = [0, 0, 0], yaw = 0) => { const mesh = made.one(name); mesh.position.set(x, y, z); mesh.rotation.y = yaw; places.groups[id].add(mesh); return mesh; };
+    this.passer = made.one('passer');
     this.stones(like, chalk);
     this.blaze(chalk);
     for (const [k, { id, says, at: [x, z], yaw, wide }] of PLANKS.entries()) {
       const y = this.rise(id, x, z);
-      put(id, plank(wide), solid, [x, y, z], yaw);
+      set(id, `sign_${id}`, [x, y, z], yaw);
       const words = put(id, new PlaneGeometry(wide, wide / 4), createDrawn(createWriting(inWorld(says), 61 + k * 5)), [x + Math.sin(yaw) * 0.022, y + 1.245, z + Math.cos(yaw) * 0.022], yaw, false);
       // Two rows, one on each board.
       words.scale.y = Math.min(1, 0.42 / (wide / 4));
       this.planks.push({ says, at: places.point(id, [x, y + 1.25, z]), read: false });
     }
-    this.tower(put, solid);
-    this.graves(put, solid);
-    this.bottom(put, solid, chalk);
-    this.house(put, solid);
-    this.edge(put, solid);
+    this.tower(set);
+    this.graves(put, set);
+    this.bottom(put, set, made, chalk);
+    this.house(set, made);
+    this.edge(set, made);
     this.show(true);
   }
 
@@ -214,14 +214,14 @@ export class Hidden {
 
   // ------------------------------------------------------------------ clubs: up the tower
 
-  private tower(put: Put, solid: Material): void {
+  private tower(set: Set): void {
     const { places } = this, last = blazes('clubs').at(-1)!.tree, c = Math.cos(PLACES.hide.yaw), d = Math.sin(PLACES.hide.yaw);
-    put('hide', camp(), solid, [3.2, this.rise('hide', 3.2, 2.6), 2.6]);
+    set('hide', 'camp', [3.2, this.rise('hide', 3.2, 2.6), 2.6]);
     // One by where they sat; one that somebody let go of by the last trunk they marked.
     const dx = last.x - placeX('hide'), dz = last.z - placeZ('hide'), out = Math.hypot(dx, dz), k = 1 + (last.r + 0.75) / out, lx = (dx * c - dz * d) * k, lz = (dx * d + dz * c) * k;
     for (const [n, [x, z, yaw]] of ([[2.2, 3.5, 0.7], [lx, lz, 2]] as const).entries()) {
-      const y = this.rise('hide', x, z) + 0.07, u = (3 + n) / 10, lies = put('hide', rung(), solid, [x, y, z], yaw);
-      this.rung.push({ lies, set: put('hide', rung(), solid, [-1.75 + u, 3.5 * u, 0]) });
+      const y = this.rise('hide', x, z) + 0.07, u = (3 + n) / 10, lies = set('hide', 'rung', [x, y, z], yaw);
+      this.rung.push({ lies, set: set('hide', 'rung', [-1.75 + u, 3.5 * u, 0]) });
       const at = places.point('hide', [x, y, z]);
       this.does(at, 0.4, () => (this.rungs & (5 << n) ? null : 'take'), () => { this.rungs |= 1 << n; this.sound('knock', at, { volume: 0.5, rate: 1.5, near: 2 }); this.changed(); });
     }
@@ -239,13 +239,14 @@ export class Hidden {
 
   // ------------------------------------------------------------------ spades: with the rest
 
-  private graves(put: Put, solid: Material): void {
+  private graves(put: Put, set: Set): void {
     const { places } = this, id = 'mounds' as const;
-    put(id, heads(MOUNDS), solid);
     for (let k = 0; k < DRAWN; k++) this.drawings.push(null as never);
     MOUNDS.forEach(([x, z], k) => {
       const yaw = 0.12 * Math.sin(k * 7);
-      this.shut.push(put(id, mound(k, false), solid, [x, 0, z], yaw)); this.open.push(put(id, mound(k, true), solid, [x, 0, z], yaw));
+      this.shut.push(set(id, `mound_${(k * 5) % 3}`, [x, 0, z], yaw + (k % 2) * Math.PI)); this.open.push(set(id, `open_${k % 2}`, [x, 0, z], yaw));
+      // At its head, a stone that nobody has written on.
+      set(id, `head_${(k * 7) % 3}`, [x, 0, z - 1.12], 0.25 * Math.sin(k * 11) + (k % 2) * Math.PI);
       const which = IN[k]!;
       if (which >= 0) { const { canvas, map } = childs(which); this.drawings[which] = canvas; const m = put(id, new PlaneGeometry(0.42, 0.42), createDrawn(map, true), [x, 0.075, z + 0.1], 0, false); m.rotation.set(-Math.PI / 2 + 0.1, 0, 0.4 * Math.sin(k * 3)); this.sheets.push(m); } else this.sheets.push(null);
       const at = places.point(id, [x, 0.2, z]);
@@ -260,11 +261,10 @@ export class Hidden {
 
   // ------------------------------------------------------------------ diamonds: under the water
 
-  private bottom(put: Put, solid: Material, chalk: Material): void {
+  private bottom(put: Put, set: Set, made: Made, chalk: Material): void {
     const { places } = this, id = 'pond' as const, [wx, , wz] = WHEEL, y = this.rise(id, wx, wz), yaw = Math.atan2(wx, wz);
-    put(id, sluice(), solid, [wx, y, wz], yaw);
-    const turns = new Mesh(wheel(), solid); turns.castShadow = turns.receiveShadow = true;
-    this.wheel.add(turns); this.wheel.position.set(wx + Math.sin(yaw) * 0.24, y + 1.18, wz + Math.cos(yaw) * 0.24); this.wheel.rotation.y = yaw;
+    set(id, 'sluice', [wx, y, wz], yaw);
+    this.wheel.add(made.one('wheel')); this.wheel.position.set(wx + Math.sin(yaw) * 0.24, y + 1.18, wz + Math.cos(yaw) * 0.24); this.wheel.rotation.y = yaw;
     places.groups[id].add(this.wheel);
     const at = places.point(id, [wx, y + 1.18, wz]);
     this.does(at, 0.45, () => (this.turns < H.turns && this.turning <= 0 ? 'turn' : null), () => {
@@ -273,9 +273,9 @@ export class Hidden {
       for (let t = 0.3; t < H.drains + 1; t += 0.36) this.later(t, () => this.sound('step_water', at, { volume: 0.55, rate: 0.6 + 0.1 * Math.sin(t * 9), near: 6, lowpass: 1500 }));
       this.onKeep();
     });
-    const b = this.rise(id, -1.6, 0) + 0.02, lid = put(id, hatch(), solid, [-1.6, b, 0]), mark = new Shape();
-    lid.updateMatrix();
-    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) mark.put([-1.6 + (u - 0.5) * 0.6, b + 0.158, -(v - 0.5) * 0.6 - 0.16], [0, 1, 0], u / 2, v / 2);
+    const b = this.rise(id, -1.6, 0) + 0.02, mark = new Shape();
+    set(id, 'hatch', [-1.6, b, 0]);
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) mark.put([-1.6 + (u - 0.5) * 0.6, b + 0.137, -(v - 0.5) * 0.6 - 0.16], [0, 1, 0], u / 2, v / 2);
     mark.quad(0, 1, 2, 3);
     put(id, mark.done(), chalk, [0, 0, 0], 0, false);
     const ring = places.point(id, [-1.6, b + 0.2, 0.36]);
@@ -285,25 +285,24 @@ export class Hidden {
 
   // ------------------------------------------------------------------ hearts: a house, from the front
 
-  private house(put: Put, solid: Material): void {
+  private house(set: Set, made: Made): void {
     const { places, s } = this, id = 'front' as const, yaw = PLACES.front.yaw, wall = (x: number, y: number, z: number, a: number, b: number, c: number, mine = false): Collider => { const q = s.physics.addBox(0, 0, 0, a, b, c, yaw); places.put(id, q, x, y, z); if (mine) this.walls.push(q); return q; };
-    put(id, facade(), solid);
+    set(id, 'house');
     const long = (5 - DOOR.half - 0.06) / 2;
     for (const e of [-1, 1]) wall(e * (5 - long), 1.6, 0, long, 1.6, 0.07);
     const { half, deep, high } = ROOM;
     for (const e of [-1, 1]) wall(e * (half + 0.1), high / 2, -deep / 2, 0.1, high / 2, deep / 2, true);
     wall(0, high / 2, -deep - 0.1, half, high / 2, 0.1, true); wall(0, TABLE.high / 2, TABLE.z, 1.12, TABLE.high / 2, 0.42, true); wall(1.25, 0.4, -3.55, 0.24, 0.6, 0.2, true);
-    this.inside.add(new Mesh(room(), createPainted()));
+    this.inside.add(made.one('room'));
     places.groups[id].add(this.inside);
-    const l = new Mesh(leaf(), solid); l.castShadow = l.receiveShadow = true;
-    this.leaf.add(l); this.leaf.position.set(-DOOR.half, 0.02, 0);
+    this.leaf.add(made.one('leaf')); this.leaf.position.set(-DOOR.half, 0.02, 0);
     places.groups[id].add(this.leaf);
     this.across = wall(0, 1, 0, DOOR.half, 1.05, 0.04);
     const at = places.point(id, [0.2, 1.05, 0]);
     this.does(at, 0.5, () => (this.ajar.is !== this.ajar.to ? null : this.ajar.is === 0 ? 'open' : 'close'), () => {
       const { ajar } = this, open = ajar.is === 0;
       // Away from whoever opens it.
-      ajar.to = open ? (this.was > 0 ? 1.75 : -1.75) : 0; ajar.fast = 3.4;
+      ajar.to = open ? (this.was > 0 ? 1.55 : -1.55) : 0; ajar.fast = 3.4;
       this.sound(open ? 'door_open' : 'door_close', at, { volume: 0.8, near: 3, echo: 0.3 });
       s.events.emit('door:moved', { id: 'wood:front', open, byPlayer: true });
     });
@@ -313,14 +312,13 @@ export class Hidden {
 
   // ------------------------------------------------------------------ where there is no ground
 
-  private edge(put: Put, solid: Material): void {
+  private edge(set: Set, made: Made): void {
     const id = 'hole' as const, { places } = this;
-    put(id, shaft(), createPainted(this.day), [0, 0, 0], 0, false).receiveShadow = false;
+    set(id, 'shaft');
     places.block(id, chute());
     this.passer.position.y = -DEEP + 9; this.passer.visible = false;
     places.groups[id].add(this.passer);
-    const m = new Mesh(loose(), solid); m.castShadow = m.receiveShadow = true;
-    this.rock.add(m); places.groups[id].add(this.rock);
+    this.rock.add(made.one('loose')); places.groups[id].add(this.rock);
     const c = (this.stone = this.s.physics.addCylinder(0, 0, 0, 0.5, 0.55)); places.put(id, c, EDGE.x, 0.35, EDGE.z);
     const at = places.point(id, [EDGE.x, 0.4, EDGE.z]);
     this.does(at, 0.7, () => (this.pushed ? null : 'push'), () => {
@@ -453,4 +451,5 @@ export class Hidden {
     this.fell = down;
   }
 }
+type Set = (id: PlaceId, name: string, at?: V3, yaw?: number) => Mesh;
 type Put = (id: PlaceId, g: BufferGeometry, m: Material, at?: V3, yaw?: number, shadow?: boolean) => Mesh;
