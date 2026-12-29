@@ -124,7 +124,22 @@ export const CONFIG = {
   /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */
   chime: { first: 9, wood: 34, plain: 52, /** How loud, and from how near it is as loud as that. */ volume: 0.9, near: 24 },
   /** What leads to them. Metres and seconds: how near one gets before it goes out, how long until the next, how slowly that comes, and how much of the day is left after the last. */
-  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6, /** After which of them somebody stands where the next will be, and how much longer that takes to burn. */ dark: [3, 7, 10], lingers: 2.2 },
+  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6, /** After which of them somebody stands where the next will be, and how much longer that takes to burn. */ dark: [3, 11, 15, 18], lingers: 2.2, /** The stone in the middle: how near one gets to it, once all four are back, before it gives way to the rest; and how much each of the four counts for in how little is left of the day. */ hub: 6.5, weighs: 2 },
+  /** The four lights that were hidden. Metres and seconds. */
+  hidden: {
+    /** How fast one goes back to its stone, and how high over the wood. */
+    flies: 26, high: 9,
+    /** From how far off each is heard, wherever it is. */
+    heard: 13,
+    /** How long the water takes to go down, and in how many turns; how far. */
+    drains: 3.6, turns: 3, low: 0.98,
+    /** How long it takes to dig, and from how near a plank is read. */
+    digs: 0.95, reads: 4.6,
+    /** How far marks on trunks are drawn, and how large. */
+    marks: 62, wide: 0.85,
+    /** After something has gone over the edge: until it is heard to land, and until there is an answer. */
+    lands: 6.4, answers: 10.5,
+  },
   /** Who is in it. Metres and seconds. */
   stalker: {
     /**

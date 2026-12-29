@@ -8,6 +8,7 @@ import type { SkyDome } from '../rendering/SkyDome.ts';
 import type { TraceId, Traces } from '../contamination/Contamination.ts';
 import type { Memory } from '../save/SaveSystem.ts';
 import type { CorridorZone } from '../world/corridor/CorridorZone.ts';
+import type { ForestZone } from '../world/forest/ForestZone.ts';
 import type { SchoolZone } from '../world/school/SchoolZone.ts';
 import type { HillsZone } from '../world/hills/HillsZone.ts';
 import type { ZoneId } from '../world/Zone.ts';
@@ -39,6 +40,7 @@ export interface HorrorContext {
   /** Seconds since anybody was last here. */
   sinceEntity: number;
   hills: HillsZone;
+  forest: ForestZone;
   corridor: CorridorZone;
   school: SchoolZone;
   ambience: Ambience;

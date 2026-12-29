@@ -1,4 +1,4 @@
-import { Color, DataTexture, DoubleSide, LinearFilter, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
+import { Color, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 import { WORN, worn } from './worn.ts';
 
@@ -225,9 +225,24 @@ export const createSolid = (far: Far | null = null): MeshLambertMaterial => wood
       }`);
 }, FADED);
 
-/** Still, dark, and full of whatever stands round it. */
-export const createWater = (): MeshLambertMaterial => wood('water', new MeshLambertMaterial({ transparent: true, depthWrite: false }), {}, (s) => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; varying float vDeep;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOver = position.xz; vDeep = uv.x;');
+/** What somebody has drawn, on whatever is there: chalk on bark or on a plank, or a sheet of paper. In the same light as that. */
+export const createDrawn = (map: Texture, paper = false): MeshLambertMaterial => wood('drawn', new MeshLambertMaterial({ map, side: DoubleSide, transparent: !paper, depthWrite: paper, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), {}, () => {});
+
+/** What was painted in Blender, all of it: `map` and how rough it is. */
+export const createMade = (map: Texture, normalMap: Texture): MeshLambertMaterial => { for (const t of [map, normalMap]) { t.anisotropy = 8; t.needsUpdate = true; } return wood('made', new MeshLambertMaterial({ map, normalMap, side: DoubleSide }), {}, () => {}); };
+
+/** What has its light painted on it, `fade` of it already gone into the mist. `lit`: how much of the day there is where it is. Without a picture it is nearly black. */
+export const createLit = (map: Texture | null, lit: { value: number } = { value: 1 }): MeshBasicMaterial => {
+  if (map) { map.anisotropy = 8; map.needsUpdate = true; }
+  return wood(`lit-${map !== null}`, new MeshBasicMaterial(map ? { map, side: DoubleSide } : { color: 0x050506 }) as unknown as MeshLambertMaterial, { uLit: lit }, (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fade; varying float vFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; uniform float uLit;').replace('outgoingLight = woodAir(', 'outgoingLight = mix(outgoingLight * uLit, uHaze * uGloom * (0.35 + 0.65 * uLit), vFade);\n      outgoingLight = woodAir(');
+  }) as unknown as MeshBasicMaterial;
+};
+
+/** Still, dark, and full of whatever stands round it. `low`: how far it has gone down. */
+export const createWater = (low = { value: 0 }): MeshLambertMaterial => wood('water', new MeshLambertMaterial({ transparent: true, depthWrite: false }), { uLow: low }, (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; varying float vDeep; uniform float uLow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOver = position.xz; vDeep = uv.x - uLow;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vOver; varying float vDeep; uniform float uTime, uWindStrength; uniform vec3 uPlayer;')
     .replace('outgoingLight = woodAir(', /* glsl */ `
       { vec2 p = vOver; float t = uTime * 0.35, k = 0.012 + 0.02 * uWindStrength; vec2 w = vec2(vnoise(p * 1.9 + t) - 0.5, vnoise(p * 2.1 - t + 9.0) - 0.5);

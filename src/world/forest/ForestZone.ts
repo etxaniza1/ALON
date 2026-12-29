@@ -18,9 +18,12 @@ import { PASS, inPass, underneath } from '../passage.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
 import { bramble, fern, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
 import { Many } from './Many.ts';
+import { Hidden } from './Hidden.ts';
+import { Made } from './Made.ts';
+import { lip } from './pieces.ts';
 import { Trail } from './Trail.ts';
 import { Places, type PlaceServices } from './places.ts';
-import { CELL, CELLS, CLIMB, GROUND, GROUND_Y, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inSight, inStairs, nearest, onRoad, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
+import { CELL, CELLS, CLIMB, GROUND, GROUND_Y, HUB, HOLE, KINDS, LANDING, MOUTH, PIT, PLACES, PLACE_IDS, SPAN, SUITS, TRAIL, WATER, cellX, cellZ, dice, floorHeight, fromPlace, inHole, inSight, inStairs, nearest, noGround, onRoad, placeX, placeZ, spared, swell, treesNear, woodAt, type Kind, type Tree } from './layout.ts';
 
 export interface ForestServices extends StalkerServices, PlaceServices { scene: Scene; camera: PerspectiveCamera; assets: AssetLoader; audio: AudioEngine; physics: PhysicsWorld; quality: QualityProfile }
 
@@ -88,6 +91,9 @@ export class ForestZone implements Zone {
   places: Places | null = null;
   /** What leads to whoever is here. */
   trail: Trail | null = null;
+  /** What four others hid from it. */
+  hidden: Hidden | null = null;
+  private readonly low = { value: 0 };
   /** What light gets into the hollow. */
   private readonly shade = SHADE.clone();
   /** Where the way under the bank is, for what is drawn on it. */
@@ -138,7 +144,7 @@ export class ForestZone implements Zone {
   }
   private async come(): Promise<boolean> {
     const { assets } = this.s;
-    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody', this.skin), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
+    try { await Promise.all([assets.fetch('lab'), assets.fetch('sunBody', this.skin), assets.fetch('wood', this.skin), ...LOOKS.map((k) => assets.fetchTexture(k))]); } catch (e) {
       console.info('What is up the stairs could not be loaded:', e);
       return false;
     }
@@ -147,6 +153,9 @@ export class ForestZone implements Zone {
     await this.onBuilt();
     return (this.ready = true);
   }
+
+  /** How much light gets to what is lit from above, and has that painted on it. */
+  private readonly lit = { value: 1 };
 
   private *build(): Generator<void> {
     const { assets, physics } = this.s, tex = (k: LaterTexture): Texture => assets.texture(k), most = QUALITY.high.forest;
@@ -203,8 +212,12 @@ export class ForestZone implements Zone {
     yield;
     const chair = assets.mesh('bag', 'back_chair').clone();
     chair.material = createToolMaterial(this.shade);
-    this.places = new Places(this.s, { bark: oak, solid, water: createWater(), chair, concrete: createPass(this.pass), earth: litter, asphalt: createAsphalt(this.pass) });
+    const made = new Made(assets, this.lit);
+    this.places = new Places(this.s, { made, bark: oak, solid, water: createWater(this.low), chair, concrete: createPass(this.pass), earth: litter, asphalt: createAsphalt(this.pass) });
     this.root.add(this.places.root);
+    const edge = this.edge(), brink = new Mesh(edge, litter);
+    brink.receiveShadow = true; brink.renderOrder = 2;
+    this.places.groups.hole.add(brink); this.places.block('hole', edge);
     yield;
 
     this.stalker = new Stalker(assets, this.s);
@@ -212,6 +225,14 @@ export class ForestZone implements Zone {
     this.s.scene.add(this.stalker.group, this.stalker.flare, this.stalker.fires.group);
     if (this.stalker.torn) this.root.add((this.trail = new Trail(this.s.audio, this.stalker.torn)).root);
     this.trail?.root.position.set(0, -LAB_Y, 0);
+    yield;
+    if (this.trail && this.stalker.torn) {
+      const { trail } = this, hidden = (this.hidden = new Hidden({ ...this.s, bark: (kind, form) => this.trees[kind][form]![0]!.trunk.mesh.geometry, taken: () => this.taken() }, this.places, trail, this.stalker.torn, made, this.low));
+      hidden.root.position.set(0, -LAB_Y, 0);
+      this.root.add(hidden.root);
+      trail.whole = () => hidden.done;
+      hidden.restore({}, false);
+    }
     this.plant(MOUTH.x, MOUTH.z);
   }
 
@@ -223,7 +244,7 @@ export class ForestZone implements Zone {
       const o = j * w + i, k = woodAt(x, z), y = swell(x, z), wet = fromPlace('pond', x, z) < WATER.r + 6 ? 1 - smoothstep(-0.15, 0.4, y - swell(placeX('pond'), placeZ('pond')) - WATER.deep + WATER.under) : 0;
       p.set([x, GROUND + y, z], o * 3);
       kind.set([k.oak, k.birch, k.damp, wet], o * 4);
-      if (i + 1 >= w || j + 1 >= zs.length || (x >= PIT.x0 && x < PIT.x1 && z >= PIT.z0 && z < PIT.z1)) return;
+      if (i + 1 >= w || j + 1 >= zs.length || noGround(x, z) || (x >= PIT.x0 && x < PIT.x1 && z >= PIT.z0 && z < PIT.z1)) return;
       index.push(o, o + w, o + 1, o + 1, o + w, o + w + 1);
     }));
     const g = new BufferGeometry();
@@ -232,6 +253,14 @@ export class ForestZone implements Zone {
     g.setIndex(index);
     g.computeVertexNormals();
     return g;
+  }
+
+  /** The same, from there to where there is none. In the measure of that place. */
+  private edge(): BufferGeometry {
+    const { geometry, at } = lip(), kind = new Float32Array(at.length * 4);
+    at.forEach(([x, z], i) => { const k = woodAt(placeX('hole') + x, placeZ('hole') + z); kind.set([k.oak, k.birch, k.damp * 0.7, 0], i * 4); });
+    geometry.setAttribute('kind', new BufferAttribute(kind, 4));
+    return geometry;
   }
 
   /** What stands around a point: drawn, and in the way. */
@@ -257,6 +286,7 @@ export class ForestZone implements Zone {
     }
     this.view.stale = true;
     this.places.settle(x, z);
+    this.hidden?.settle(x, z);
     this.wayAt(this.dummy.position.set(x, 0, z), this.pass.value);
     ash.value.set(nearest(placeX('burnt'), x), nearest(placeZ('burnt'), z));
     this.around = treesNear(cx, cz, F.solid);
@@ -303,7 +333,7 @@ export class ForestZone implements Zone {
       const dx = x - nearest(MOUTH.x, x), dz = z - nearest(MOUTH.z, z);
       if (Math.abs(dx) < 1.35 + by && dz > -5.2 - by && dz < 1.6 + by) return false;
       // Neither under the bank nor through it, nor on what is left of the road.
-      if (fromPlace('way', x, z) < 14.5 || onRoad(x, z)) return false;
+      if (fromPlace('way', x, z) < 14.5 || onRoad(x, z) || inHole(x, z, HOLE.r + 0.5) || (fromPlace('front', x, z) < 5.6 && Math.abs(z - nearest(placeZ('front'), z)) < 5)) return false;
       for (const t of treesNear(x, z, 1.6)) if (Math.hypot(t.x - x, t.z - z) < t.r + by) return false;
       return true;
     };
@@ -336,21 +366,23 @@ export class ForestZone implements Zone {
   /** For the checks: the trees about the way out. */
   near(reach: number): Tree[] { return treesNear(MOUTH.x, MOUTH.z, reach); }
 
-  save(into: Record<string, number>): void { this.stalker?.save(into); this.trail?.save(into); }
-  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.led(); this.bar(); }
-  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.led(); this.bar(); }
+  save(into: Record<string, number>): void { this.stalker?.save(into); this.trail?.save(into); this.hidden?.save(into); }
+  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.hidden?.restore(from, (this.trail?.out ?? 0) > HUB); this.led(); this.bar(); }
+  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.hidden?.restore({}, false); this.led(); this.bar(); }
   /** Whoever is here is where it all leads, and there is less of the day the nearer that is. */
   private led(): void {
     const { stalker, trail } = this;
     if (!stalker || !trail) return;
-    Object.assign(stalker.lead, { x: trail.at.x, z: trail.at.z, day: 1 - (1 - CONFIG.trail.dusk) * trail.gone, there: trail.out >= TRAIL.length - 1, dark: trail.dark });
+    const { dusk, weighs } = CONFIG.trail, from = trail.carried ?? trail.at, gone = (trail.out + weighs * (this.hidden?.back ?? 0)) / (TRAIL.length + weighs * SUITS.length);
+    Object.assign(stalker.lead, { x: from.x, z: from.z, day: 1 - (1 - dusk) * gone, there: trail.out >= TRAIL.length - 1, dark: trail.dark });
   }
 
   enter(): void { this.s.scene.add(this.root, this.climb); this.cell = ''; seen.value = this.reach; veil.value = 1; }
-  exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); this.trail?.hush(); gloom.value = 1; }
+  exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); this.trail?.hush(); this.hidden?.hush(); gloom.value = 1; }
 
   attend(dt: number, player: Vector3, observer: Observer): void {
     this.trail?.update(dt, player);
+    if (this.hidden) { this.lit.value = gloom.value * (0.45 + 0.55 * (this.stalker?.light.strength ?? 1)); this.hidden.update(dt, player, observer); }
     this.led();
     this.stalker?.update(dt, player, observer);
     if (this.stalker?.over) this.lead(dt, player, observer);
@@ -416,6 +448,7 @@ export class ForestZone implements Zone {
 
   /** 0 in the open, 1 where nothing of the sky gets to. */
   private depth(p: Vector3): number {
+    if (this.hidden?.within(p)) return 0.8;
     if (fromPlace('way', p.x, p.z) < 10) return 0.85 * underneath(...this.below(p));
     if (p.y > GROUND_Y - 0.25 || !inStairs(p.x, p.z, 0.4)) return 0;
     return p.z > CLIMB.open ? 0.35 * smoothstep(0, 2.4, GROUND_Y - p.y) : 0.35 + 0.65 * smoothstep(0, 2.2, CLIMB.open - p.z + Math.max(0, p.x - CLIMB.landing.x1));
@@ -425,7 +458,7 @@ export class ForestZone implements Zone {
     return out.setRGB(0.05 * sky + k * (0.42 * sky + 0.62 * day), 0.047 * sky + k * (0.45 * sky + 0.5 * day), 0.043 * sky + k * (0.42 * sky + 0.34 * day));
   }
   surfaceAt(p: Vector3): Surface { return this.wet(p) ? 'water' : (inStairs(p.x, p.z) && p.y < GROUND_Y + 0.05) || onRoad(p.x, p.z) || inPass(...this.below(p)) !== null ? 'stone' : 'grass'; }
-  private wet(p: Vector3): boolean { return fromPlace('pond', p.x, p.z) < WATER.r + 2 && p.y < GROUND_Y + swell(placeX('pond'), placeZ('pond')) + WATER.deep - WATER.under - 0.04; }
+  private wet(p: Vector3): boolean { return fromPlace('pond', p.x, p.z) < WATER.r + 2 && p.y < GROUND_Y + swell(placeX('pond'), placeZ('pond')) + WATER.deep - WATER.under - this.low.value - 0.04; }
   enclosure(p: Vector3): number { return this.depth(p); }
   opening(p: Vector3): number { return 1 - this.depth(p); }
   size(): number { return 0.4; }
@@ -437,7 +470,9 @@ export class ForestZone implements Zone {
     return inSight(a.x, a.z, b.x, b.z);
   }
   station(id: string): Station | null { return this.places?.stations.get(id) ?? null; }
-  picture(): HTMLCanvasElement | null { return null; }
+  picture(index: number): HTMLCanvasElement | null { return this.hidden?.picture(index) ?? null; }
+  /** Nobody has been met yet, and the light is where it was. */
+  get quiet(): boolean { const { stalker, trail } = this; return stalker !== null && !stalker.up && stalker.act === 'away' && trail?.burns === true; }
   /** The same wood again: they are put back where they were, a whole wood ago. */
   wrap(p: Vector3): { dx: number; dz: number } | null {
     const dx = nearest(p.x, MOUTH.x) - p.x, dz = nearest(p.z, MOUTH.z) - p.z;

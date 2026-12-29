@@ -22,6 +22,8 @@ export const MANIFEST = {
     search: 'models/search.glb',
     /** Who is in the wood up the stairs. */
     sunBody: 'models/sun.glb',
+    /** What others left up there, and what they found. */
+    wood: 'models/wood.glb',
     /** Beyond the wood: fetched once there is nobody left in it. */
     school: 'models/school.glb',
     /** Who is in it. One body, and three heads for it. */
