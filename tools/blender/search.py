@@ -4,12 +4,13 @@ from contourpy import contour_generator
 from kit import *
 from school_walls import mould, screw
 from lab import S as LAB, suit, stamp, ink, SUITS, PI, rnd
+from search_rooms import ROOMS, NAMED, bolt
 
 OWN = {
     'file_paint': dict(color='#8f9c94', gloss=.35), 'file_dark': dict(color='#4b5551', gloss=.2), 'engine_paint': dict(color='#4f6b5f', gloss=.5), 'engine_dark': dict(color='#2d3835', gloss=.4), 'needle_red': dict(color='#b02a1f', gloss=.55),
     'cap_red': dict(color='#a32a22', gloss=.7), 'go_lamp': dict(color='#ffd9a0', lampGlow=.55), 'dead_lamp': dict(color='#6b5a44', gloss=.8), 'plaque_back': dict(color='#7e211b', gloss=.6), 'plaque_edge': dict(color='#cfc9b8', gloss=.5), 'baize': dict(color='#37564a', pattern=17),
 }
-S = {**LAB, **OWN}
+S = {**LAB, **OWN, **ROOMS}
 
 
 def cap(r=1.):
@@ -76,7 +77,16 @@ for x in (-.72, -.42, -.12, .18, .48): t.add(lathe([(.715, x - .03), (.752, x - 
 t.add(lathe([(0, .68), (.34, .68), (.36, .72), (.36, 1.25), (.33, 1.30), (0, 1.30)], 30, (0, .98, 0), 'x'), 'engine_dark', .008, 2, sharp=35, fine=.25); t.add(lathe([(.361, .86), (.385, .87), (.385, 1.08), (.361, 1.09)], 30, (0, .98, 0), 'x'), 'copper', sharp=35)
 for x in (-1.38, 1.46):
     t.add(loft([[(x - .10, y, z) for z, y in ((-.34, .2), (.34, .2), (.20, .98), (-.20, .98))], [(x + .10, y, z) for z, y in ((-.34, .2), (.34, .2), (.20, .98), (-.20, .98))]]), 'engine_dark', .012, 2, sharp=30, fine=.3); t.add(lathe([(0, x - .13), (.19, x - .13), (.205, x - .11), (.205, x + .11), (.19, x + .13), (0, x + .13)], 26, (0, .98, 0), 'x'), 'gun_steel', sharp=35)
-t.add(box(-.34, .30, 1.62, 1.86, -.24, .24), 'engine_dark', .015, 2, fine=.25); t.add(tube(curve([(0, 1.86, 0), (0, 2.5, 0), (.2, 3.0, 0), (.2, 4.6, 0)], 6), .10, 14), 'galvanised', fine=.35)
+for x in (-.86, .61):  # what closes it at each end is bolted on all the way round
+    for i in range(14): a = (i + .5) / 14 * TAU; s_ = -1 if x < 0 else 1; bolt(t, (x + (.0 if x < 0 else .04), .98 + .655 * math.cos(a), .655 * math.sin(a)), .018, 'x', 'gun_steel', s_)
+for i in range(11):  # fins, along it
+    a = (i - 5) * .2; t.add(moved(box(-.70, .52, .712, .765, -.007, .007), (0, .98, 0), (a + (PI if i % 2 and abs(i - 5) > 3 else 0), 0, 0)), 'engine_paint', .002, 1, fine=.4) if abs(i - 5) > 1 else None
+t.add(loft([front(rect(.17, .10, .01, 3), z, (.05, .98)) for z in (.752, .757)]), 'brass', .001, 1, sharp=35); [screw(t, .05 + x, .98 + y, .757, .008) for x in (-.15, .15) for y in (-.08, .08)]
+t.add(tube(curve([(-1.38, 1.18, 0), (-1.38, 1.42, 0), (-1.30, 1.50, 0)], 5), .014, 8), 'copper'); t.add(lathe([(0, 1.42), (.034, 1.42), (.040, 1.44), (.040, 1.52), (.026, 1.545), (0, 1.55)], 14, (-1.30, 0, 0)), 'brass', sharp=45)
+t.add(box(-.34, .30, 1.62, 1.86, -.24, .24), 'engine_dark', .015, 2, fine=.25); t.add(box(-.30, .26, 1.858, 1.875, -.20, .20), 'engine_paint', .004, 1, fine=.25)
+for x in (-.27, .23):
+    for z in (-.17, .17): bolt(t, (x, 1.875, z), .014)
+t.add(tube(curve([(0, 1.86, 0), (0, 2.5, 0), (.2, 3.0, 0), (.2, 4.6, 0)], 6), .10, 14), 'galvanised', fine=.35)
 for i in range(4): t.add(tube(curve([(1.3, 1.0 + .06 * i, .36), (1.7, .9 + .05 * i, .6), (2.0, .06, .62 + .09 * i), (3.1, .03, .60 + .09 * i), (5.3, .03, .5 + .06 * i)], 8), .026, 7), 'ink_dull', fine=.4)
 for x in (-.6, .3): screw(t, x, 1.0, .75, .02)
 t = Thing('rotor')  # its wheel; it turns about x, and the origin is its middle
@@ -91,6 +101,10 @@ for y in (-.62, .62): t.add(lathe([(.056, y - .02), (.085, y - .02), (.085, y + 
 
 # ---------------------------------------------------------------- the board: five switches, .34 apart, and a sign over four of them. Its back at z = 0, its origin where the switches turn
 t = Thing('board'); W = .98; t.add(box(-W, W, -.62, .74, 0, .09), 'gun_paint', .010, 2, fine=.25); t.add(box(-W + .05, W - .05, -.56, .68, .088, .098), 'slate_paint', .002, 1, fine=.25)
+mould(t, W - .055, .615, [(.055, .088), (.055, .104), (.046, .114), (.014, .114), (.004, .106), (0, .097)], 'gun_paint', (0, .06), fine=.3)
+for x in (-W + .028, W - .028):
+    for y in (-.585, -.15, .27, .705): bolt(t, (x, y, .114), .009, 'z')
+for x in (-.5, .5): t.add(tube([(x, .74, .045), (x, 1.9, .045)], .020, 10), 'galvanised', fine=.4); t.add(lathe([(.020, .738), (.034, .738), (.034, .775), (.028, .785), (.020, .785)], 6, (x, 0, .045)), 'galvanised', sharp=25); t.add(box(x - .045, x + .045, 1.40, 1.43, 0, .068), 'galvanised', .004, 1)
 for i in range(5):
     x = -.68 + .34 * i; t.add(box(x - .055, x + .055, -.20, .20, .097, .112), 'bakelite', .004, 2); t.add(box(x - .012, x + .012, -.13, .13, .1121, .1135), 'ink')
     for y in (-.155, .155): t.add(lathe([(.016, .112), (.016, .128), (.008, .134), (0, .134)], 10, (x, y, 0), 'z'), 'copper', sharp=40)
@@ -102,10 +116,14 @@ for x in (-.42, 0, .42): t.add(lathe([(0, .098), (.062, .098), (.068, .104), (.0
 t = Thing('lever'); t.add(tube([(0, 0, .11), (0, 0, .20)], .014, 10), 'copper'); t.add(tube([(0, 0, .19), (0, .02, .225), (0, .02, .29)], [.012, .013, .020], 12), 'bakelite', sharp=50); t.add(box(-.030, .030, -.012, .012, .108, .124), 'copper', .003, 1)
 
 # ---------------------------------------------------------------- where it is all kept: four files side by side, higher than anybody can reach. Nothing is written on any of them
-t = Thing('bank'); t.add(box(-.96, .96, 0, 2.36, -.29, .28), 'file_paint', .006, 1, fine=.4); t.add(box(-.95, .95, 0, .06, .28, .285), 'file_dark')
+t = Thing('bank'); t.add(box(-.955, .955, .055, 2.335, -.29, .272), 'file_paint', .008, 2, fine=.4); t.add(box(-.93, .93, 0, .058, -.27, .235), 'file_dark', fine=.4)
+t.add(loft([[(x, y, z) for z, y in ((-.292, 2.325), (.288, 2.325), (.296, 2.333), (.296, 2.350), (.288, 2.360), (-.292, 2.360))] for x in (-.965, .965)]), 'file_paint', .002, 1, sharp=30, fine=.4)
+for i in range(5): x = -.96 + .48 * i; t.add(box(x - .010, x + .010, .06, 2.325, .270, .284), 'file_dark', fine=.6)
 for i in range(4):
     for j in range(7):
-        x, y = -.72 + .48 * i, .09 + .322 * j; t.add(box(x - .222, x + .222, y, y + .304, .278, .297), 'file_paint', .003, 1); t.add(box(x - .06, x + .06, y + .185, y + .245, .297, .2995), 'card'); t.add(box(x - .055, x + .055, y + .10, y + .118, .297, .322), 'brushed', .003, 1)
+        x, y, o = -.72 + .48 * i, .09 + .322 * j, .012 * (rnd(i * 7 + j * 3.1) > .86); t.add(loft([front(rect(k, .152 - (.222 - k), .006, 1), z, (x, y + .152)) for k, z in ((.222, .270), (.222, .2905 + o), (.217, .2945 + o), (.209, .2925 + o))]), 'file_paint', sharp=35)
+        z = .2925 + o; t.add(([(x - .054, y + .189, z + .0012), (x + .054, y + .189, z + .0012), (x + .054, y + .241, z + .0012), (x - .054, y + .241, z + .0012)], [(0, 1, 2, 3)]), 'card', one=(0, 0, 1)); mould(t, .052, .025, [(.010, z), (.009, z + .005), (0, z + .005), (0, z + .001)], 'brushed', (x, y + .215))
+        t.add(moved(loft([[(u, .030 * math.cos(v) * c - .012, .026 * math.sin(v) * c) for u, c in ((-.050, .4), (-.038, 1), (.038, 1), (.050, .4))] for v in np.linspace(0, PI * .62, 5)], (False, False), False), (x, y + .115, .2925 + o)), 'brushed', sharp=70, one=(0, 0, 1))
 t = Thing('stray')  # one of its drawers, that comes out: its front at z = 0, .6 deep behind it
 t.add(box(-.222, .222, 0, .304, -.019, 0), 'file_paint', .003, 1); t.add(box(-.06, .06, .185, .245, 0, .0025), 'card'); t.add(box(-.055, .055, .10, .118, 0, .025), 'brushed', .003, 1); t.add(box(-.21, .21, .008, .014, -.54, -.018), 'file_dark')
 for s in (-1, 1): t.add(box(*sorted((s * .205, s * .211)), .008, .24, -.54, -.018), 'file_dark')
@@ -131,12 +149,18 @@ t = Thing('lift_needle'); t.add(loft([[(x, y, z) for x, y in ((-.014, 0), (0, -.
 t = Thing('button'); t.add(loft([front(rect(.06, .10, .012, 3), z) for z in (0, .016)]), 'brushed', .003, 2, sharp=35); t.add(lathe([(.030, .016), (.030, .022), (.026, .024), (.024, .018), (0, .018)], 20, (0, 0, 0), 'z'), 'gun_steel', sharp=40); t.add(lathe([(0, .017), (.021, .017), (.021, .028), (.017, .032), (0, .033)], 18, (0, 0, 0), 'z'), 'cap_red', sharp=40)
 
 # ---------------------------------------------------------------- where somebody was asked which one it was: five places in a table; the origin is on the floor under the middle one, and one stands at +z
-t = Thing('deal_table'); t.add(box(-.98, .98, .86, .94, -.42, .42), 'lab_paint', .010, 2, fine=.22); t.add(box(-.92, .92, .938, .944, -.36, .36), 'baize', .001, 1, fine=.2); t.add(box(-.80, .80, .10, .86, -.30, .24), 'lab_dark', .008, 2, fine=.3)
+t = Thing('deal_table'); t.add(loft([level(rect(.98 + a, .42 + a, .05, 4), y) for a, y in ((-.05, .862), (-.012, .868), (0, .884), (0, .926), (-.008, .938), (-.022, .940), (-.050, .940), (-.054, .936), (-.06, .934))]), 'lab_paint', sharp=30, fine=.22); t.add(box(-.92, .92, .930, .941, -.36, .36), 'baize', .001, 1, fine=.2)
+t.add(box(-.80, .80, .16, .862, -.30, .24), 'lab_dark', .008, 2, fine=.3); t.add(box(-.76, .76, .10, .16, -.27, .20), 'engine_dark', .004, 1)
+for x in (-.40, .40):  # what works it is behind two doors, with slots to let the warmth out
+    t.add(loft([front(rect(.375, .315, .012, 3), z, (x, .505)) for z in (.240, .252)]), 'lab_dark', .003, 2, sharp=35, fine=.3); t.add(lathe([(.016, .252), (.016, .262), (.010, .268), (0, .268)], 14, (x - .33 * (1 if x > 0 else -1), .52, 0), 'z'), 'gun_steel', sharp=40)
+    for k in range(6): t.add(box(x - .16, x + .16, .26 + .022 * k, .268 + .022 * k, .2521, .2535), 'ink')
+    for y in (.27, .74): t.add(lathe([(.010, y - .03), (.010, y + .03)], 10, (x + .378 * (1 if x > 0 else -1), 0, .25)), 'gun_steel')
 for i in range(5):
     x = -.6 + .3 * i
     for x0, x1, z0, z1 in ((-.115, .115, -.165, -.150), (-.115, .115, .150, .165), (-.115, -.102, -.15, .15), (.102, .115, -.15, .15)): t.add(box(x + x0, x + x1, .940, .952, z0, z1), 'gun_steel', .002, 1)
 for s in (-1, 1):
-    for z in (-.36, .36): t.add(box(s * .9 - .03, s * .9 + .03, 0, .86, z - .03, z + .03), 'cell_steel', .004, 1, fine=.4)
+    for z in (-.36, .36): t.add(loft([level(rect(k, k, .006, 2), y, (s * .9, z)) for k, y in ((.020, .04), (.023, .20), (.026, .38), (.029, .56), (.032, .74), (.032, .84))]), 'cell_steel', sharp=35); t.add(lathe([(.030, 0), (.032, .008), (.030, .022), (.018, .034)], 14, (s * .9, 0, z)), 'bakelite', sharp=50)
+    t.add(tube([(s * .9, .20, -.36), (s * .9, .20, .36)], .013, 9), 'cell_steel')
 for i in range(3): t.add(lathe([(.034, .94), (.034, .956), (.026, .960), (.024, .950), (0, .950)], 20, (-.2 + .2 * i, 0, -.29)), 'gun_steel', sharp=40)
 def plaque(name, face):
     """Lying on its face, its origin in its middle: its back is up."""
@@ -148,6 +172,11 @@ plaque('plaque_cap', True); plaque('plaque_none', False)
 
 # ---------------------------------------------------------------- how still somebody was: its back at z = 0
 t = Thing('meter'); t.add(box(-.34, .34, -.24, .30, 0, .12), 'gun_paint', .014, 3, fine=.2); arc = [(.27 * math.cos(a), .27 * math.sin(a) - .10) for a in np.linspace(.35, PI - .35, 24)]
+rim_ = arc + [(-.20, -.12), (.20, -.12)]; out_ = lambda k, z: [(x * k, (y - .03) * k + .03, z) for x, y in rim_]; t.add(loft([out_(1.075, .118), out_(1.075, .134), out_(1.055, .142), out_(1.02, .142), out_(1.0, .130), out_(1.0, .120)], (False, False)), 'gun_steel', sharp=35, one=(0, 0, 1))
+for x in (-.305, .305):
+    for y in (-.205, .265): screw(t, x, y, .12, .012)
+for i in range(8): t.add(box(.3401, .3412, -.12 + .03 * i, -.108 + .03 * i, .03, .09), 'ink')
+t.add(tube([(-.10, .30, .06), (-.10, .345, .06), (.10, .345, .06), (.10, .30, .06)], .010, 8), 'gun_steel')
 t.add(loft([[(x, y, z) for x, y in arc + [(-.20, -.12), (.20, -.12)]] for z in (.119, .123)]), 'dial', sharp=35, fine=.12)
 for i in range(13): a = PI - .55 - (PI - 1.1) * i / 12; t.add(moved(box(-.0025, .0025, .20 if i % 3 else .185, .232, .1232, .1245), (0, -.10, 0), (0, 0, a - PI / 2)), 'needle' if i > 8 else 'ink')
 t.add(lathe([(.03, .12), (.03, .14), (0, .142)], 18, (0, -.10, 0), 'z'), 'gun_steel', sharp=40); stamp(t, 'hearts', .03, .1195, .123, (0, -.185))
@@ -155,7 +184,7 @@ t = Thing('meter_needle'); t.add(loft([[(x, y, z) for x, y in ((-.005, 0), (0, -
 # a small lamp in a cage, on a switch box: one for each thing that has been done
 t = Thing('box_switch'); t.add(box(-.10, .10, -.16, .16, 0, .08), 'gun_paint', .008, 2, fine=.2); t.add(box(-.012, .012, -.07, .07, .0801, .0812), 'ink'); t.add(tube(curve([(0, .16, .04), (0, .6, .03), (0, 1.4, .03), (0, 3.4, .03)], 4), .016, 8), 'galvanised', fine=.35); t.add(loft([front(rect(.05, .05, .006, 3), z, (0, .115)) for z in (.08, .084)]), 'plate', sharp=35); stamp(t, 'clubs', .034, .0835, .086, (0, .115))
 
-NAMES = [n for n in Thing.all if n in 'sign_none sign_cap finder finder_hang seek seek_needle engine rotor wheel wheel_base board lever bank stray gate lift_dial lift_needle button deal_table plaque_cap plaque_none meter meter_needle box_switch'.split()]
+NAMES = [n for n in Thing.all if n in 'sign_none sign_cap finder finder_hang seek seek_needle engine rotor wheel wheel_base board lever bank stray gate lift_dial lift_needle button deal_table plaque_cap plaque_none meter meter_needle box_switch'.split()] + NAMED
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1:
