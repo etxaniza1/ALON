@@ -82,6 +82,8 @@ export const WAYS = {
 } as const satisfies Record<string, Way>;
 /** The ceiling of the hall has come down between the second cell and the third, and whoever wants to go on has to go round. */
 export const FALL = { x: -27.2, half: 0.95 } as const;
+/** On the way out, past the last doors and before the stairs, from wall to wall: whoever steps here is not alone. */
+export const LAST = { x0: -40.8, x1: -38.6, z0: 2.9, z1: 5.1 } as const;
 /** What stands at the bottom of it all, and is broken. */
 export const RING = { x: -29, z: 27, y: 1.4, r: 1.2 } as const;
 /** What the room before the cells looks at them through. */

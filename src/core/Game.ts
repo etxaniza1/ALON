@@ -55,7 +55,7 @@ import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
 import { ForestZone } from '../world/forest/ForestZone.ts';
 import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
-import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
+import { AREAS as LAB_AREAS, DOWN, LAB_Y, LAST } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { SCHOOL_Y, UP as STOREY_UP, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -454,20 +454,21 @@ export class Game {
     this.touch.setVisible(false);
   }
 
-  /** With the wood behind them, in the middle of the way to what comes next: there he is again. */
-  private turn(): void {
+  /** On the way out from under the cellar, before there is anybody to be afraid of: there he is again. */
+  private turn(dt: number): void {
     const { id } = this.world.current, { feet } = this.player;
-    if (this.power.cuts || !this.given || !this.forest.stalker?.over || this.mode !== 'play' || this.station || this.life.down !== null) return;
-    if (id === 'forest') this.forest.wayAt(feet, this.pass); else if (id === 'school' && this.school.dry) this.school.wayAt(this.pass); else return;
-    const { across, along } = LESSON.turn;
-    if (Math.abs(feet.x - this.pass.x) > across || Math.abs(feet.z - this.pass.z) > along || Math.abs(feet.y - this.pass.y) > 1.5) return;
+    if (this.power.cuts || !this.given || this.mode !== 'play' || this.station || this.life.down !== null) return;
+    if (id === 'lab') { if (feet.x < LAST.x0 || feet.x > LAST.x1 || feet.z < LAST.z0 || feet.z > LAST.z1 || Math.abs(feet.y - LAB_Y - DOWN) > 1) return; this.late = 0; }
+    // Gone past before he was there: a game from when he came further on, or one in which he took his time to load.
+    else if (this.late < 0 || (id !== 'forest' && !(id === 'school' && this.school.dry)) || (this.late += dt) < LESSON.late) return;
     // With nobody to tell them, they know.
     if (!this.lesson) { if (!this.expected) this.learn(true); return; }
     this.thrown.clear();
     this.watch();
-    this.lesson.begin(this.pass.x);
+    this.lesson.begin();
   }
-  private readonly pass = new Vector3();
+  /** For how long they have been past it without him, or -1. */
+  private late = -1;
   private learnt(): void {
     this.learn(true);
     this.mode = 'play';
@@ -919,13 +920,7 @@ export class Game {
     this.tools.restore(c.changes);
     this.give(c.changes.gift === 1);
     this.learn(c.changes.cut === 1);
-    // Whoever went through before he was there for the second time stands in the passage again, and meets him.
-    if (this.given && !this.power.cuts && below === 'school' && !lost && this.school.dry && this.forest.stalker?.over) {
-      this.school.wayAt(this.pass);
-      this.player.teleport(this.pass.x, this.pass.y + 0.05, this.pass.z + 1);
-      this.player.yaw = Math.PI;
-      this.rig.face(Math.PI, 0);
-    }
+    this.late = below === 'forest' || below === 'school' ? 0 : -1;
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
     b.bedroomDoor.set(c.changes.bedroomDoor ?? 0.3);
@@ -1110,7 +1105,8 @@ export class Game {
         this.ask(lesson.asks);
       } else if (any && this.gift!.time > 1 && seen.gift) this.gift!.skip(); else this.gift!.update(dt);
       input.reset();
-      this.world.update(dt, player.feet);
+      // While there is nothing else, nothing else goes on: nobody comes nearer in the meantime.
+      if (!lesson?.on || !this.renderer.empty) this.world.update(dt, player.feet);
       this.physics.step(dt || STEP);
       this.time += dt;
       rig.update(dt, player, this.settings);
@@ -1153,7 +1149,7 @@ export class Game {
       else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
       this.direct(dt);
-      this.turn();
+      this.turn(dt);
     }
   }
 
