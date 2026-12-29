@@ -186,6 +186,7 @@ export const createPropMaterial = (room: RoomLight | null = null, pipe = false):
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         varying vec3 vTint; varying vec4 vMisc; varying vec3 vWorld; varying vec3 vLocal;
+        uniform float uNight;
         ${room ? 'uniform vec3 uRoom, uHalf, uLamp; uniform float uLampOn;' : ''}
         ${GLSL_NOISE} ${GLSL_AIR} ${GLSL_CLOUD_SHADE} ${GLSL_TORCH}`)
       .replace(DIFFUSE, /* glsl */ `
@@ -209,6 +210,13 @@ export const createPropMaterial = (room: RoomLight | null = null, pipe = false):
           vec2 b = vec2(vLocal.x * 5.6, vLocal.z * 0.5 + hash12(vec2(floor(vLocal.x * 5.6), 1.0)) * 7.0);
           float seam = min(smoothstep(0.0, 0.05, fract(b.x)), smoothstep(0.0, 0.006, fract(b.y)));
           diffuseColor.rgb *= (0.78 + 0.34 * hash12(floor(b))) * mix(0.5, 1.0, seam);
+        } else if (kind == 13 || kind == 14) {
+          // Wood that has been out for years: grey, split along its grain, green where it is wet.
+          // It stands (13) or lies along x (14).
+          vec3 g = kind == 14 ? vLocal.yxz : vLocal;
+          float split = vnoise(vec2((g.x + g.z) * 95.0, g.y * 2.2)) * 0.6 + vnoise(vec2((g.x - g.z) * 41.0 + 3.0, g.y * 1.1)) * 0.4;
+          diffuseColor.rgb *= 0.68 + 0.46 * split;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.16, 0.06), 0.45 * smoothstep(0.55, 0.0, vLocal.y) * vnoise(vLocal.xy * 9.0 + vLocal.z * 13.0));
         } else {
           diffuseColor.rgb *= 0.93 + 0.1 * vnoise(vLocal.xy * 3.0 + vLocal.z * 4.0);
         }`)
@@ -217,7 +225,7 @@ export const createPropMaterial = (room: RoomLight | null = null, pipe = false):
           reflectedLight.directDiffuse *= cloudShade(vWorld.xz);
           vec3 toEye = normalize(cameraPosition - vWorld);
           vec3 n = inverseTransformDirection(normal, viewMatrix);
-          float shine = pow(max(0.0, dot(n, normalize(toEye + vec3(0.42, 0.74, 0.52)))), 48.0) * vMisc.w;
+          float shine = pow(max(0.0, dot(n, normalize(toEye + vec3(0.42, 0.74, 0.52)))), 48.0) * vMisc.w * (1.0 - uNight);
           reflectedLight.directDiffuse += vec3(1.0, 0.96, 0.88) * shine * 0.5;
           // Green bounce from the lawn.
           reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.10, 0.2, 0.04) * max(0.0, -n.y * 0.5 + 0.5) * smoothstep(3.0, 0.0, vLocal.y);
