@@ -206,6 +206,19 @@ export const treesNear = (x: number, z: number, reach: number): Tree[] => {
   return all;
 };
 
+/** The nine mounds, the wheel that lets the water out, and the stone that lies near the edge: where, in the measure of their places. */
+export const MOUNDS: readonly (readonly [number, number])[] = Array.from({ length: 9 }, (_, k) => [((k % 3) - 1) * 3.1 + 0.25 * Math.sin(k * 5), (Math.floor(k / 3) - 1) * 3.7 + 0.2 * Math.sin(k * 3)] as const);
+export const WHEEL = [9.2, 0, -5.8] as const, EDGE = { x: 7.9, z: 5.5 } as const;
+/** Where whoever goes by has to see what is lying there: nothing grows about it. x, z and how far. */
+export const BARE: Partial<Record<PlaceId, readonly (readonly [number, number, number])[]>> = {
+  hide: [[2.6, 2.3, 2.9], [-1.9, 0, 3]], mounds: MOUNDS.map(([x, z]) => [x, z, 1.75] as const), pond: [[WHEEL[0], WHEEL[2], 1.9]], hole: [[EDGE.x, EDGE.z, 1.7]],
+};
+export const isBare = (x: number, z: number): boolean => (Object.keys(BARE) as PlaceId[]).some((id) => {
+  if (fromPlace(id, x, z) > PLACES[id].r + 3) return false;
+  const u = x - nearest(placeX(id), x), v = z - nearest(placeZ(id), z), c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
+  return BARE[id]!.some(([a, b, r]) => Math.hypot(u * c - v * s - a, u * s + v * c - b) < r);
+});
+
 /** What else is in the way of somebody walking, as if it were round: x, z and radius, in the measure of the place. */
 export const SOLID: Record<PlaceId, readonly (readonly [number, number, number])[]> = {
   elder: [[0, 0, 2.7]], pond: [], dial: [[0, 0, 0.5]], fallen: [...[-8, -6.6, -5.2, -3.8, -2.4, -1, 0.4, 1.8, 3.2, 4.6, 6].map((x) => [x, 0, 1] as const), [7.6, 0, 1.9]],
