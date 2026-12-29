@@ -81,6 +81,9 @@ export const LINES = {
   threadEar: { file: 'voice/thread_ear.mp3', caption: 'sayThreadEar' },
   threadMouth: { file: 'voice/thread_mouth.mp3', caption: 'sayThreadMouth' },
   threadChair: { file: 'voice/thread_chair.mp3', caption: 'sayThreadChair' },
+  labPoints: { file: 'voice/lab_points.mp3', caption: 'sayLabPoints' },
+  labSame: { file: 'voice/lab_same.mp3', caption: 'sayLabSame' },
+  labNever: { file: 'voice/lab_never.mp3', caption: 'sayLabNever' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
 } as const satisfies Record<string, Line>;
 export type LineId = keyof typeof LINES;

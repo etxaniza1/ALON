@@ -1,7 +1,8 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
-import { CELL, CELLS, DOWN } from '../world/lab/layout.ts';
+import { AREAS as LAB, BASIN, CELL, CELLS, DOWN, PIT } from '../world/lab/layout.ts';
+import { JOKER } from './joker.ts';
 import { AREAS, LANES, PANES, STAIRS, UP } from '../world/school/layout.ts';
 import { WORN, worn } from './worn.ts';
 import { glslMeadow } from './meadow.ts';
@@ -102,15 +103,58 @@ export class LabLighting extends CorridorLighting {
 }
 
 /** What the laboratory is lined with. The last cell has not been left as long as the rest. */
-const LINED = /* glsl */ `
-  float spotless(vec3 p) { return 0.4 * step(p.x, ${f(CELLS.spades.x + CELL.half + 0.05)}) * step(p.z, ${f(CELL.z1 + 0.02)}) * step(${f(CELLS.spades.x - CELL.half - 0.05)}, p.x); }
+const LINED = /* glsl */ `${JOKER}
+  /** The floor that a wall stands on. */
+  float under(vec3 p) { return p.z > 13.9 || p.y < ${f(DOWN - 0.05)} ? ${f(PIT)} : ${f(DOWN)}; }
+  float spotless(vec3 p) { return max(0.75 * step(${f(LAB.fifth.x0 - 0.02)}, p.x) * step(p.x, ${f(LAB.fifth.x1 + 0.02)}) * step(${f(LAB.fifth.z0 - 0.02)}, p.z), 0.4 * step(p.x, ${f(CELLS.spades.x + CELL.half + 0.05)}) * step(p.z, ${f(CELL.z1 + 0.02)}) * step(${f(CELLS.spades.x - CELL.half - 0.05)}, p.x)); }
   vec3 concrete(vec3 p, vec3 n) {
     float u = abs(n.x) > abs(n.z) ? p.z : p.x; vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(u, p.y);
     float board = abs(fract(q.y * 1.6) - 0.5), run = vnoise(vec2(q.x * 5.0, q.y * 0.6));
     return vec3(0.86 + 0.2 * vnoise(q * 1.7) + 0.12 * (vnoise(q * 23.0) - 0.5)) * mix(0.8, 1.0, smoothstep(0.5, 0.485, board)) * mix(vec3(1.0), vec3(0.72, 0.66, 0.56), smoothstep(0.62, 0.9, run) * 0.6);
   }
+  /** Where water has stood for years, and what is painted under it. */
+  vec3 drowned(vec3 a, vec3 p, vec3 n) {
+    if (p.x > ${f(LAB.tank.x1)} || p.z < ${f(LAB.tank.z0 - 0.1)} || p.z > ${f(LAB.tank.z1 + 0.1)}) return a;
+    float u = abs(n.x) > abs(n.z) ? p.z : p.x, line = ${f(PIT - 0.1)} + 0.05 * vnoise(vec2(u * 2.0, 1.0)), deep = smoothstep(line + 0.02, line - 0.05, p.y);
+    if (n.x > 0.5 && p.x < ${f(LAB.tank.x0 + 0.1)}) {
+      // As high as the wall, by hand, and more than once.
+      vec2 q = vec2(${f(22)} - p.z, p.y - ${f(BASIN + 2.75)}) / 2.35; q += 0.012 * (vec2(vnoise(q * 9.0), vnoise(q * 9.0 + 7.0)) - 0.5);
+      float w = fwidth(q.y) + 0.004, on = smoothstep(w, -w, joker(q)), brush = 0.7 + 0.45 * vnoise(vec2(q.x * 3.0 + q.y * 2.0, q.y * 38.0)), left = smoothstep(0.22, 0.34, vnoise(q * 11.0 + 3.0) * 0.6 + 0.4 * vnoise(q * 31.0));
+      float run = smoothstep(0.62, 0.8, vnoise(vec2(q.x * 26.0, q.y * 1.1))) * smoothstep(-1.25, -0.4, q.y) * step(q.y, -0.35) * step(abs(q.x), 0.6);
+      a = mix(a, vec3(0.42, 0.045, 0.03) * brush, max(on * left, run * 0.6));
+    }
+    vec3 slime = mix(vec3(0.42, 0.5, 0.36), vec3(0.6, 0.62, 0.5), vnoise(vec2(u, p.y) * 2.2));
+    a *= mix(vec3(1.0), slime, deep * 0.85); a *= 1.0 - 0.5 * smoothstep(0.05, 0.0, abs(p.y - line));
+    return a;
+  }
+  /** Cut down through all of it: five, one under the other, and nobody has drawn the last three. */
+  vec3 chart(vec3 p) {
+    vec2 q = vec2(27.4 - p.z, p.y - ${f(PIT + 2)}); vec3 paper = vec3(0.78, 0.74, 0.62) * (0.9 + 0.14 * vnoise(q * 3.0)), ink = vec3(0.13, 0.13, 0.16); float w = fwidth(q.y) * 0.8 + 0.002, a = 0.0;
+    q += 0.006 * (vec2(vnoise(q * 11.0), vnoise(q * 11.0 + 5.0)) - 0.5);
+    #define LINE(d) a = max(a, 1.0 - smoothstep(0.005, 0.005 + w, abs(d)))
+    #define FILL(d) a = max(a, 1.0 - smoothstep(0.0, w, d))
+    float round_ = 0.17 * q.x * q.x * 0.5, y = q.y + round_, inside = step(abs(q.x), 1.45);
+    // The first is all hills, from one side to the other. The house is no larger than a full stop.
+    float hills = 0.86 + 0.05 * sin(q.x * 9.0) + 0.035 * sin(q.x * 21.0 + 1.0);
+    if (inside > 0.5) {
+      LINE(y - hills); if (y < hills && y > 0.62) a = max(a, 0.35 * (1.0 - smoothstep(0.1, 0.1 + 12.0 * w, abs(fract((q.x + y) * 14.0) - 0.5))));
+      FILL(max(abs(q.x - 0.31) - 0.016, abs(y - hills - 0.018) - 0.02));
+      for (int i = 0; i < 5; i++) LINE(y - (0.62 - 0.36 * float(i)));
+      // A way down from it, that somebody has gone over again and again.
+      if (y < hills && y > 0.44) LINE(q.x - 0.31 - 0.012 * sin(y * 60.0));
+      // The second: this, trees, something with windows, and a place left empty.
+      FILL(max(abs(q.x - 0.31) - 0.13, abs(y - 0.41) - 0.05)); FILL(max(abs(q.x - 0.31) - 0.05, abs(y - 0.34) - 0.05));
+      vec2 t = vec2(abs(fract((q.x + 0.35) * 14.0) - 0.5) / 14.0, y - 0.3); if (abs(q.x + 0.12) < 0.24) FILL(max(t.x - 0.028 * (1.0 - t.y / 0.22), abs(t.y - 0.1) - 0.1));
+      vec2 b = vec2(q.x + 0.78, y - 0.36); LINE(max(abs(b.x) - 0.2, abs(b.y) - 0.07)); if (abs(b.x) < 0.18) FILL(max(abs(fract(b.x * 18.0) - 0.5) / 18.0 - 0.012, abs(b.y) - 0.025));
+      float dash = step(0.5, fract((q.x + y) * 16.0)); vec2 e = vec2(q.x + 1.2, y - 0.4); if (dash > 0.5) LINE(max(abs(e.x) - 0.14, abs(e.y) - 0.1));
+      // And from there on.
+      if (y < 0.26 && y > -0.82) { float k = floor((0.26 - y) / 0.36), h = vnoise(q * vec2(3.0, 9.0) + k * 5.0); a = max(a, (0.45 + 0.25 * k) * smoothstep(0.25, 0.6, h + 0.18 * k) * (0.6 + 0.4 * vnoise(vec2(q.x * 60.0 + y * 90.0, y * 8.0)))); }
+      if (y < -0.82) a *= 0.0;
+    }
+    return mix(paper, ink, a * 0.88);
+  }
   vec3 lined(vec3 p, vec3 n, inout float gloss) {
-    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - ${f(DOWN)}, kept = spotless(p);
+    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - under(p), kept = spotless(p);
     vec2 t = vec2(u, h) / 0.15, c = floor(t); float top = 2.1, r = hash12(c + 3.0);
     float grime = (1.0 - kept) * (0.5 * smoothstep(0.55, 0.95, vnoise(vec2(u * 3.4, h * 0.5 + 9.0))) + 0.55 * smoothstep(0.7, 0.0, h) * vnoise(vec2(u * 2.0, h * 3.0)) + 0.25 * vnoise(vec2(u, h) * 1.2));
     vec3 tile = vec3(0.78, 0.82, 0.8) * (0.93 + 0.1 * r), under = vec3(0.4, 0.39, 0.36) * (0.8 + 0.4 * vnoise(vec2(u, h) * 30.0));
@@ -326,7 +370,8 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         #ifdef LAB
         else if (kind == 7) albedo = lined(p, n, gloss);
         else if (kind == 8) albedo = poured(p, gloss);
-        else if (kind == 10) albedo *= concrete(p, n);
+        else if (kind == 10) albedo = drowned(albedo * concrete(p, n), p, n);
+        else if (kind == 28) albedo = chart(p);
         else if (kind == 11) { float clod = vnoise(p.xz * 9.0 + p.y * 7.0); albedo *= 0.55 + 0.5 * clod + 0.35 * vnoise(p.xz * 37.0 + p.y * 31.0); }
         // Light goes in, and some of it does not come out again where it should.
         else if (kind == 27) albedo *= 0.45 + 1.1 * pebbles(p * 9.0 + n * 3.0) + 1.3 * smoothstep(0.62, 0.75, pebbles(p * 17.0 + reflect(-toEye, n) * 2.5));
@@ -357,7 +402,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float picture = windowIn(r);
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
-        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : (p.z < 1.0 && p.x > -31.6) || p.z > 22.0 ? uBeyond * 1.6 : vec3(1.7);
+        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z < 1.0 && p.x < -31.6 || p.z > 31.15 && p.x > ${f(LAB.fifth.x0 - 0.1)} ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? uLamps * 0.95 : (p.z < 1.0 && p.x > -31.6) || p.z > 22.0 ? uBeyond * 1.6 : vec3(1.7);
         if (kind == 27) color += vTint * (0.035 + 0.25 * fres);` : ''}
         color += vTint * vMisc.x * ${lab ? 'own' : school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(p, cameraPosition - uShift);

@@ -57,6 +57,11 @@ for (const [label, width, height] of [['landscape', 844, 390], ['portrait', 390,
   await s.page.locator('.touch-button.act.on').tap();
   await run('alon.run(2.5)');
   check(`${label}: the context button opens the door`, await run('return g.hills.house.frontDoor.amount === 1'));
+  // Further down than the cells, a wheel, with the same button.
+  await run(`const S = g.lab.search; window.was = [f.x, f.y, f.z, g.rig.yaw, g.rig.pitch]; S.fuel = S.power = true; S.settle(); alon.at('lab', -52.4, 16.2, 0, -0.25); alon.run(0.5); alon.draw()`);
+  await s.page.locator('.touch-button.act.on').tap();
+  check(`${label}: the same button turns a wheel under the cellar`, await run('alon.run(0.5); return g.lab.search.water === 1'));
+  await run(`const [x, y, z, yaw, pitch] = window.was; g.lab.reset(); alon.go(x, z, yaw, pitch, y + 0.02); alon.run(0.5)`);
   await s.page.locator('.touch-button.jump').tap();
   check(`${label}: jump`, await run('const y = f.y; alon.run(0.3); return f.y - y > 0.3'));
   await s.page.locator('.touch-button.crouch').tap();

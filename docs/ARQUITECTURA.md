@@ -67,10 +67,13 @@ Una puerta abierta del todo descansa en un hueco de la pared hecho a su medida (
 
 ### La puerta azul y el laboratorio
 
-Se abre con su llave y da a una escalera que baja. Abajo está el laboratorio (`world/lab/`), 400 m por debajo y en otras coordenadas: observación, un pasillo con cuatro celdas de cristal, hundido entre la segunda y la tercera, y, al fondo, dos puertas que solo se abren cuando termina lo de la última celda (`Trial`). El hundimiento se rodea por un dormitorio (`ward`), la pasarela de un pozo (`gallery`, `pit`) y un archivo (`archive`). Al fondo del pozo, 5 m más abajo, hay una sala con un aro roto (`ring`), que no hace falta visitar. Cada una de esas salas solo se dibuja si se ve desde donde se está (`WINGS` en `LabZone`).
+Se abre con su llave y da a una escalera que baja. Abajo está el laboratorio (`world/lab/`), 400 m por debajo y en otras coordenadas: observación, un pasillo con cuatro celdas de cristal, hundido entre la segunda y la tercera, y, al fondo, dos puertas que solo se abren cuando termina lo de la última celda (`Trial`). El hundimiento se rodea por un dormitorio (`ward`), la pasarela de un pozo (`gallery`, `pit`) y un archivo (`archive`). Al fondo del pozo, 5 m más abajo, hay una sala con un aro roto (`ring`). Y desde ahí sigue la mitad de abajo, el triple de grande (`Search`): una nave con una aguja colgada (`nave`), el motor (`plant`), una balsa (`tank`), los archivadores (`stacks`), la mesa con las colinas (`map`), la sala donde no se oye nada (`hush`), la de las cartas (`test`) y la quinta celda (`fifth`). Cada una de esas salas solo se dibuja si se ve desde donde se está (`WINGS` en `LabZone`).
 
 - `lab/layout.ts` es la única definición de su planta. `lab.glb` se pide mientras se ve el título; hasta que llega, la puerta no se abre y la llave no se gasta.
-- `check:play --only=lab,labkeep,labwalls,slow` lo recorre, lo guarda y corre contra todas sus paredes.
+- La mitad de abajo va en otro modelo, `search.glb` (`tools/models/search.ts`, piezas en `tools/blender/search.py`), y se pide a la vez. Tiene su propia luz (`LabZone.low`): los tubos no dan nada hasta que hay motor.
+- `Search` guarda por separado cada cosa hecha (`lab:fuel`, `power`, `water`, `clubs`, `hearts`, `deal`). La última celda (`Trial.armed`) no se cierra hasta que están todas. Una partida de antes con la salida ya abierta la conserva.
+- `inSight` mira en un plano de cuadros de 10 cm que se dibuja una vez.
+- `check:play --only=lab,labkeep,labdeep,labwalls,labengine,labtank,labhush,labfifth,labfar,slow` lo recorre, lo guarda y corre contra todas sus paredes. `npm run shots -- far_nave_on far_tank_in` y las demás `far_*` son sus capturas.
 
 ### El bosque
 

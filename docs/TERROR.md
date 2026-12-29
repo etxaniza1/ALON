@@ -130,6 +130,21 @@ Cuatro celdas de cristal, una por palo de la baraja. Las cuatro están vacías. 
 - No hay que saber hacerlo: sin devolver ninguna, o fallando, el cristal acaba cediendo igual. Nadie sale herido y nada se bloquea.
 - Entonces se abre la salida del fondo. Los números están en `CONFIG.trial`.
 
+### Lo que buscaban (`Search.ts`)
+
+Encargo del autor (2026-12-29): el laboratorio tiene que ser mucho más ancho, con zonas que se desbloqueen, y se tiene que notar que allí se buscaba a alguien. A quién no se dice nunca: solo sale el gorro. Cómo, lo eligió Claude.
+
+Junto a la salida hay una caja con cuatro luces, una por palo, y otra igual al pie del pozo. Empiezan apagadas, y cada una se enciende al terminar lo suyo. No hay llaves, flechas ni orden escrito: las puertas llevan su palo encima.
+
+1. **♦, el motor.** Una rueda lo arranca. De los cinco interruptores, los cuatro con palo se caen a los segundos que dice la hoja; el que no tiene nada aguanta. Vuelve la luz y se abren dos puertas.
+2. **La aguja.** Con luz, la grande y las doce pequeñas de las paredes dan vueltas y se paran apuntando a quien juega, vaya donde vaya. En realidad apuntan un poco por detrás de su espalda.
+3. **♣, la balsa.** Tres ruedas la vacían por tramos, y cada una solo se alcanza cuando ha bajado el agua de la anterior. Debajo hay un gorro pintado en toda la pared y cuatro sillas. Mientras se está en el fondo, alguien sale mojado y se va hasta debajo de la aguja.
+4. **♥, la sala muda.** Se llega por los archivadores (119 búsquedas; en una, alguien se rio) y por una mesa con las colinas, donde todos los hilos van a la casa. Hay que sentarse y estarse quieto unos 25 s mientras algo se acerca por detrás. Mirar alrededor lo retrasa. A los 80 s acaba igual, y se puede uno levantar cuando quiera. Al volverse hay otra silla.
+5. **Las cinco cartas.** Con los dos anteriores se abre la puerta que no tiene nada en el letrero. Se levante la que se levante, siempre es la misma; la tercera vez lo son las cinco. Entonces se enciende la quinta celda, preparada y sin usar.
+6. **♠** es la celda de siempre, arriba. Hasta aquí no se cierra.
+
+Hay cosas que pueden no verse: un cajón que se abre solo, una cinta con un chasquido que luego suena detrás, y un ascensor de cinco pisos que nunca llega. Los números están en `CONFIG.search`.
+
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
 
 Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe por dónde anda, hasta que él mismo la apaga. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.

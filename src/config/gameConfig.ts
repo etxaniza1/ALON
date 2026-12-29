@@ -96,6 +96,29 @@ export const CONFIG = {
     /** So many that nobody gives back do as much to the glass as one that is given back. */
     astray: 3,
   },
+  /** What there is further down than the cells. Metres and seconds. */
+  search: {
+    /** How long each switch of the engine holds before it falls: the four with a sign. The one without never does. */
+    holds: [4, 7, 9, 1.1],
+    /** How long the engine takes to get going, and the light, by steps, to come: when, and how much of it there is then. */
+    starts: 4.5,
+    light: [[0.5, 0.3], [1.5, 0.62], [2.7, 1]],
+    /** The great needle: how long it goes round before it stops at somebody, how slowly it follows them, and how far behind their back it really points. */
+    finder: { sweeps: 5.2, follows: 2.2, behind: 0.9, /** For how long it has to be looked at, pointing. */ seen: 1.4 },
+    /** How long the water takes to go down, each time. */
+    sinks: 9,
+    /**
+     * Where nothing is heard. How long one has to sit still, and how long anybody is made to at the most; how far their eyes may move in a
+     * second (radians) without it counting, and how much of it is lost when they do; how much light there is meanwhile.
+     */
+    hush: { still: 25, most: 80, moves: 0.12, loses: 7, dark: 0.24 },
+    /** How long a card takes to turn; when the others do; how long they are left like that. */
+    deal: { turns: 0.45, others: 1.1, apart: 0.22, stays: 3.2 },
+    /** The lift: how long from one place to the next, and how long it waits where it stops. */
+    lift: { each: 3.6, waits: 4 },
+    /** How long somebody has to have been among the files, and how far from it, for one to be open. */
+    stray: { after: 14, far: 3.5 },
+  },
   /** The wood. How many trees can be walked into at once, and from how far. */
   forest: { posts: 170, solid: 26 },
   /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */
