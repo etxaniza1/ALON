@@ -35,7 +35,7 @@ const cell = (s: Suit): Area => ({ x0: CELLS[s].x - CELL.half, x1: CELLS[s].x + 
 export const AREAS = {
   stairs: { x0: -12.2, x1: lead.to[0], z0: 4.55, z1: 5.85, y: DOWN, top: lead.h },
   watch: { x0: -18.2, x1: -12.4, z0: 1.4, z1: 7.4, y: DOWN, top: DOWN + 2.7 },
-  hall: { x0: -36, x1: -18.4, z0: 3.4, z1: 6.8, y: DOWN, top: DOWN + 3.3 },
+  hall: { x0: -36, x1: -18.4, z0: 3, z1: 6.8, y: DOWN, top: DOWN + 3.3 },
   out: { x0: -43, x1: -36.2, z0: 3.1, z1: 4.9, y: DOWN, top: DOWN + 2.5 },
   // Behind the hall, and round what has come down in it: where they were weighed and measured, a hole in the ground, what was written down.
   ward: { x0: -25.9, x1: -18.6, z0: 7, z1: 12, y: DOWN, top: DOWN + 2.9 },

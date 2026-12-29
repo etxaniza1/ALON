@@ -48,7 +48,7 @@ describe('what is under the cellar', () => {
   });
 
   it('is a plain corridor to the way out, with the way to where they lived behind it', () => {
-    for (const z of [3.2, 1, -2]) for (let x = AREAS.hall.x0; x < AREAS.hall.x1; x += 0.5) expect(areaAt(x, z)).toBeNull();
+    for (const z of [2.8, 1, -2]) for (let x = AREAS.hall.x0; x < AREAS.hall.x1; x += 0.5) expect(areaAt(x, z)).toBeNull();
     for (const [w, a, b] of [['home', 'ward', 'mess'], ['arch', 'mess', 'play']] as const) { expect(areaAt(WAYS[w].x - 0.5, WAYS[w].z)).toBe(a); expect(areaAt(WAYS[w].x + 0.5, WAYS[w].z)).toBe(b); }
     for (const l of [...HOME_LAMPS, ...HOME_TUBES]) { const id = areaAt(l.x, l.z, 0.01); expect(id).not.toBeNull(); expect(DOWN + l.y).toBeLessThanOrEqual(AREAS[id!].top); }
     expect(PLACES.length).toBe(SUITS.length + 1);
