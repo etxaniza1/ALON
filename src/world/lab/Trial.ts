@@ -20,6 +20,8 @@ export interface TrialServices { physics: PhysicsWorld; audio: AudioEngine; toss
  */
 export class Trial implements Thrower {
   state: 'open' | 'shut' | 'over' = 'open';
+  /** Until then it does not mind who comes in. */
+  armed = false;
   /** How many times the glass has given: at 3 there is no more glass. */
   readonly cracks = { value: 0 };
   /** Seconds since it shut, or since it broke. */
@@ -108,7 +110,7 @@ export class Trial implements Thrower {
     this.player.copy(feet);
     this.since += dt;
     if (this.state === 'open') {
-      this.within = cellAt(feet.x, feet.z) === 'spades' && feet.z < T.deep ? this.within + dt : 0;
+      this.within = this.armed && cellAt(feet.x, feet.z) === 'spades' && feet.z < T.deep ? this.within + dt : 0;
       if (this.within < T.within) return;
       this.state = 'shut';
       this.since = this.ticks = 0;

@@ -1,4 +1,4 @@
-import { AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, PORT, RING, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area, type Suit } from '../../src/world/lab/layout.ts';
+import { ABOVE, AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, PORT, RING, SEEKERS, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area, type Suit } from '../../src/world/lab/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
@@ -8,23 +8,24 @@ import * as T from './schoolThings.ts';
 import { brick, pipe, pitch, roll, sheetY, wallFace, type Hole } from './solid.ts';
 
 /** Under the cellar: stairs, a room with a window, four cells behind it, and what is behind those. */
-const made = crafted('lab.bin.gz');
+export const made = crafted('lab.bin.gz');
+const found = crafted('search.bin.gz');
 /** What the machine throws. */
 export const steelBall = made('ball_steel');
 
 // Patterns of its own: 7 its walls, tiled as high as one can reach, 8 its floor, 10 what is only concrete. See `kind` in src/rendering/corridorMaterial.ts
-const WALL: Look = { color: '#ffffff', pattern: 7 }, FLOOR: Look = { color: '#ffffff', pattern: 8 }, RAW: Look = { color: '#9b9a92', pattern: 10 }, EARTH: Look = { color: '#7a6f60', pattern: 11 };
-const STEEL: Look = { color: '#8d9896', pattern: 18, gloss: 0.6 }, GREEN: Look = { color: '#a9cbbd', gloss: 1 }, GLASS: Look = { color: '#ffffff', pattern: 15 };
+export const WALL: Look = { color: '#ffffff', pattern: 7 }, FLOOR: Look = { color: '#ffffff', pattern: 8 }, RAW: Look = { color: '#9b9a92', pattern: 10 }, EARTH: Look = { color: '#7a6f60', pattern: 11 };
+export const STEEL: Look = { color: '#8d9896', pattern: 18, gloss: 0.6 }, GREEN: Look = { color: '#a9cbbd', gloss: 1 }, GLASS: Look = { color: '#ffffff', pattern: 15 };
 /** How far a surface may be moved to save triangles, in metres. */
-const FAIR = 0.001;
-const S = 0, N = Math.PI, E = Math.PI / 2, W = -E;
-const random = (n: number): number => Math.abs(Math.sin(n * 127.1 + 11.7) * 43758.5453) % 1;
+export const FAIR = 0.001;
+export const S = 0, N = Math.PI, E = Math.PI / 2, W = -E;
+export const random = (n: number): number => Math.abs(Math.sin(n * 127.1 + 11.7) * 43758.5453) % 1;
 
 const LIGHTS: BakeLight[] = [];
 const shine = (x: number, y: number, z: number, r: number, power: number, channel: number): void => { LIGHTS.push({ p: [x, y, z], r, power, channel, down: false }); };
 
 type Side = 'x0' | 'x1' | 'z0' | 'z1';
-const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Side, Hole[] | null>>, step: number, ceiling: Look | Mesh): Mesh => {
+export const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Side, Hole[] | null>>, step: number, ceiling: Look | Mesh): Mesh => {
   const out = [sheetY(a.x0, a.x1, a.z0, a.z1, a.y, 1, floor, step), 'position' in ceiling ? ceiling : sheetY(a.x0, a.x1, a.z0, a.z1, a.top, -1, ceiling, step)];
   const face = (side: Side, axis: 'x' | 'z', c: number, dir: 1 | -1, lo: number, hi: number): void => { const h = holes[side]; if (h !== null) out.push(wallFace(axis, c, dir, lo, hi, a.y, a.top, walls, h ?? [], step)); };
   face('z0', 'x', a.z0, 1, a.x0, a.x1); face('z1', 'x', a.z1, -1, a.x0, a.x1); face('x0', 'z', a.x0, 1, a.z0, a.z1); face('x1', 'z', a.x1, -1, a.z0, a.z1);
@@ -87,7 +88,7 @@ const shells = (step: number): Record<Shell, Mesh> => {
     ward: room(AREAS.ward, FLOOR, WALL, { z0: [gap(w.ward.x, w.ward.half, w.ward.h)], z1: [gap(w.gallery.x, w.gallery.half, w.gallery.h)] }, step, RAW),
     archive: room(AREAS.archive, FLOOR, WALL, { z0: [gap(w.back.x, w.back.half, w.back.h)], z1: [gap(w.archive.x, w.archive.half, w.archive.h)] }, step, RAW),
     pit: hollow(step),
-    ring: room(AREAS.ring, RAW, RAW, { z0: [gap(w.ring.x, w.ring.half, PIT - DOWN + w.ring.h, PIT - DOWN)] }, step, RAW),
+    ring: room(AREAS.ring, RAW, RAW, { x1: [{ a0: w.stacks.z - w.stacks.half, a1: w.stacks.z + w.stacks.half, y0: PIT, y1: PIT + w.stacks.h }], z0: [gap(w.ring.x, w.ring.half, PIT - DOWN + w.ring.h, PIT - DOWN)] }, step, RAW),
     out: room(AREAS.out, RAW, RAW, { x1: [through(w.out)], x0: null }, step, RAW),
     diamonds: cell('diamonds'), clubs: cell('clubs'), hearts: cell('hearts'), spades: cell('spades'),
   };
@@ -99,7 +100,7 @@ const hollow = (step: number): Mesh => {
     sheetY(g.x0, g.x1, g.z0, g.z1, DOWN, 1, RAW, step), sheetY(p.x0, s.x1, p.z0, p.z1, PIT, 1, RAW, step), sheetY(g.x0, g.x1, g.z0, p.z1, g.top, -1, RAW, step),
     wallFace('x', g.z0, 1, g.x0, g.x1, DOWN, g.top, RAW, [gap(w.gallery.x, w.gallery.half, w.gallery.h), gap(w.archive.x, w.archive.half, w.archive.h)], step), wallFace('x', g.z1, 1, p.x0, s.x0, PIT, DOWN, RAW, [], step),
     wallFace('x', p.z1, -1, p.x0, s.x1, PIT, p.top, RAW, [{ a0: w.ring.x - w.ring.half, a1: w.ring.x + w.ring.half, y0: PIT, y1: PIT + w.ring.h }], step),
-    ...[1, -1].flatMap((d) => { const x = d > 0 ? g.x0 : s.x1; return [wallFace('z', x, d as 1 | -1, g.z0, g.z1, DOWN, g.top, RAW, [], step), wallFace('z', x, d as 1 | -1, g.z1, p.z1, PIT, p.top, RAW, [], step)]; }),
+    ...[1, -1].flatMap((d) => { const x = d > 0 ? g.x0 : s.x1; return [wallFace('z', x, d as 1 | -1, g.z0, g.z1, DOWN, g.top, RAW, [], step), wallFace('z', x, d as 1 | -1, g.z1, p.z1, PIT, p.top, RAW, d > 0 ? [{ a0: w.nave.z - w.nave.half, a1: w.nave.z + w.nave.half, y0: PIT, y1: PIT + w.nave.h }] : [], step)]; }),
     brick(s.x0, s.x1, PIT, DOWN, g.z1, from, RAW, 0, 0.4), ...Array.from({ length: steps - 1 }, (_, i) => merge(brick(s.x0, s.x1, PIT, DOWN - rise * (i + 1), from + one * i, from + one * (i + 1), RAW, 0, 0.4), brick(s.x0 + 0.01, s.x1 - 0.01, DOWN - rise * (i + 1) - 0.03, DOWN - rise * (i + 1) + 0.003, from + one * (i + 1) - 0.05, from + one * (i + 1) + 0.004, STEEL, 0.002, 0.4))),
     // Through the wall to what is behind it.
     ...[-1, 1].map((k) => wallFace('z', w.ring.x + k * w.ring.half, -k as 1 | -1, p.z1, ring.z0, PIT, PIT + w.ring.h, RAW, [], step)), sheetY(w.ring.x - w.ring.half, w.ring.x + w.ring.half, p.z1, ring.z0, PIT, 1, RAW, step), sheetY(w.ring.x - w.ring.half, w.ring.x + w.ring.half, p.z1, ring.z0, PIT + w.ring.h, -1, RAW, step),
@@ -158,7 +159,7 @@ const teeth = (x0: number, x1: number, y0: number, y1: number, seed: number): { 
   return { glass, edge };
 };
 /** And what is not left of it: out on the floor of the hall, in front of (x, z). It all went that way. */
-const splinters = (x: number, z: number, count: number, seed: number): Mesh => {
+export const splinters = (x: number, z: number, count: number, seed: number): Mesh => {
   const m = emptyMesh(), pale = linear('#c5dcd3');
   for (let i = 0; i < count; i++) {
     const r = (k: number): number => random(seed + i * 9.7 + k), far = 0.1 + 3 * r(1) ** 1.8, px = x + (r(2) - 0.5) * (2.6 + far * 0.7), pz = z + far, s = (0.012 + 0.075 * r(3) ** 3) * (1.2 - far * 0.2), a = r(4) * 6.3, tilt = 0.25 * (r(5) - 0.5), o = m.position.length / 3;
@@ -168,13 +169,13 @@ const splinters = (x: number, z: number, count: number, seed: number): Mesh => {
   return m;
 };
 /** The two panes of a front, in its own axes: the one that stays, and the one in its door. */
-const FIXED = [-1.49, 0.42, 0.07, 2.61] as const, SLIDING = [0.035, 1.025, 0.075, 2.565] as const;
-const pane = ([x0, x1, y0, y1]: readonly [number, number, number, number]): Mesh => brick(x0, x1, y0, y1, -0.004, 0.004, GLASS, 0, 0.6);
+export const FIXED = [-1.49, 0.42, 0.07, 2.61] as const, SLIDING = [0.035, 1.025, 0.075, 2.565] as const;
+export const pane = ([x0, x1, y0, y1]: readonly [number, number, number, number]): Mesh => brick(x0, x1, y0, y1, -0.004, 0.004, GLASS, 0, 0.6);
 
 /** Off: what no longer gives any light. */
-const dead = (m: Mesh): Mesh => ({ ...m, misc: m.misc.map((v, i) => (i % 4 === 0 ? 0 : i % 4 === 3 && m.misc[i - 3]! > 0 ? 0.8 : v)), color: m.color.map((v, i) => (m.misc[Math.floor(i / 3) * 4]! > 0 ? v * 0.42 : v)) });
+export const dead = (m: Mesh): Mesh => ({ ...m, misc: m.misc.map((v, i) => (i % 4 === 0 ? 0 : i % 4 === 3 && m.misc[i - 3]! > 0 ? 0.8 : v)), color: m.color.map((v, i) => (m.misc[Math.floor(i / 3) * 4]! > 0 ? v * 0.42 : v)) });
 /** Turned over on its side, resting on the floor again. */
-const over = (m: Mesh): Mesh => { let low = Infinity; for (let i = 1; i < m.position.length; i += 3) low = Math.min(low, m.position[i]!); return lift(m, -low); };
+export const over = (m: Mesh): Mesh => { let low = Infinity; for (let i = 1; i < m.position.length; i += 3) low = Math.min(low, m.position[i]!); return lift(m, -low); };
 
 // ---------------------------------------------------------------- where it all goes
 
@@ -296,12 +297,12 @@ export const buildLab = (): LabParts => {
   pit.add(set(made('cuts_a'), 0, 0, 0, 0, 1.9), -24.5, bottom.z1, N, PIT + 0.2, false).add(set(made('cuts_b'), 0, 0, 0, 0, 2.2), -22.3, bottom.z1, N, PIT - 0.8, false).add(set(made('cuts_a'), 0, 0, 0, 0, 1.6), -22.4, 17.5, W, PIT - 0.2, false);
   pit.add(made('deep_ripple'), g.x0, 21, E, PIT + 1.75, false);
   const fallen = (x: number, z: number, yaw: number, lean: number): void => { pit.add(over(pitch(lift(merge(made('gun_stand_bare'), made('gun')), PORT.y, -0.62), lean)), x, z, yaw, PIT); };
-  fallen(-31.2, 17.6, 1.9, 1.45); fallen(-24.9, 17.4, 3.4, 1.5);
+  fallen(-31.4, 20.4, 1.9, 1.45); fallen(-24.9, 17.4, 3.4, 1.5);
   // Its door went the same way as whoever it was: into the room behind.
   ring.add(set(made('lining_out'), 0, 0, S), WAYS.ring.x, WAYS.ring.z, 0, PIT, 'exact').add(over(pitch(made('out_a'), E - 0.03)), WAYS.ring.x + 0.9, 24.6, 0.35, PIT, false).add(roll(made('out_b'), 0.05), WAYS.ring.x + 0.86, WAYS.ring.z + 0.16, -1.9, PIT);
 
   // --- the bottom of it all
-  const r0 = A.ring;
+  const r0 = A.ring; ring.add(made('sign_hearts'), r0.x1, WAYS.stacks.z, W, PIT + 2.72, false);
   ring.add(made('deep_ring'), RING.x, RING.z, 0, PIT + RING.y, false).add(over(pitch(made('deep_piece'), 1.4)), RING.x + 1.9, RING.z - 1.4, 0.8, PIT).add(set(made('deep_prints'), 0, 0, N), RING.x + 0.1, RING.z - 3.45, 0, PIT, false).add(made('deep_folded'), RING.x - 1.9, RING.z - 1.5, 0.5, PIT, false);
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = 0.35 + i * 0.6, x = RING.x + s * 1.42 * Math.sin(a), y = PIT + RING.y - 1.42 * Math.cos(a); ring.solid.push(brick(x - 0.2, x + 0.2, i ? y - 0.45 : PIT, i ? y + 0.45 : PIT + 0.15, RING.z - 0.15, RING.z + 0.15, RAW, 0)); }
   ring.add(made('drawers'), r0.x1 - 0.32, 24, W, PIT).add(over(pitch(made('stool'), 1.35)), RING.x + 2.6, 25.4, 0.4, PIT).add(made('console'), r0.x0 + 0.4, 27.4, E, PIT).add(made('heart_light'), RING.x, RING.z - 1.2, 0, r0.top, false).add(made('deep_ripple'), RING.x, r0.z1, N, PIT + 1.85, false);
@@ -317,6 +318,9 @@ export const buildLab = (): LabParts => {
   archive.add(T.shelves(5), f.x0, 9.6, E, Y).add(T.shelves(4), f.x0, 10.85, E, Y).add(T.teacherDesk, -28.2, 9.6, E, Y).add(T.chair, -29, 9.7, E + 0.4, Y).add(made('folders'), -28.1, 9.2, 1.4, Y + 0.77, false).add(made('reels'), -27.95, 10.05, -E, Y + 0.77, false).add(T.speaker, -27.4, f.z0, S, Y + 2.25, false).add(T.bin, -27.6, 10.6, 0, Y).add(made('lining_hall'), WAYS.archive.x, WAYS.archive.z, S, Y, 'exact');
   // Somebody has been through it before, in a hurry.
   for (let i = 0; i < 16; i++) { const a = (k: number): number => random(i * 3.3 + k + 90); archive.add(i % 4 ? made('sheet_table') : made('folders'), -29.6 + 2.2 * (a(1) - 0.3), 8 + 3.4 * a(2), a(3) * 6, Y + 0.002 * i, false); }
+
+  // On a wall here and there, a needle that has stopped.
+  SEEKERS.slice(0, ABOVE).forEach((k, i) => { (i === 0 ? watch : i === 3 ? pit : hall).add(found('seek'), k.x, k.z, k.yaw, k.y, false); });
 
   DEEP_LAMPS.forEach((l) => {
     const lot = l.y < DOWN - 3 ? (l.z > 22.4 ? ring : pit) : l.on === 'wall' ? pit : l.x > -26 ? ward : archive;
@@ -346,6 +350,7 @@ export const buildLab = (): LabParts => {
       { name: 'window_glass', mesh: brick(WINDOW.x - 0.004, WINDOW.x + 0.004, Y + WINDOW.y0 + 0.05, Y + WINDOW.y1 - 0.05, WINDOW.z - WINDOW.half + 0.05, WINDOW.z + WINDOW.half - 0.05, GLASS, 0, 0.6) },
       { name: 'gun', mesh: set(made('gun'), last.x, CELL.glass, 0, last.y), pivot: [last.x, last.y, CELL.glass], error: FAIR }, { name: 'gun_stand', mesh: set(made('gun_stand'), last.x, CELL.glass, 0, last.y), pivot: [last.x, Y, CELL.glass + 0.62], error: FAIR },
       ...SUITS.map((s, i): GlbNode => { const z = WAYS.out.z - (-0.45 + 0.3 * i); return { name: `lamp_${s}`, mesh: set(made(`lamp_${s}`), h.x0, z, E, Y + 2.72) }; }),
+      ...SEEKERS.slice(0, ABOVE).map((k, i): GlbNode => ({ name: `seek_${i}`, mesh: set(found('seek_needle'), k.x, k.z, k.yaw, k.y), pivot: [k.x, k.y, k.z] })),
       { name: 'sheet_heart', mesh: set(made('sheet_table'), -28.42, 9.62, E + 0.1, Y + 0.771) },
       { name: 'sheet', mesh: set(made('sheet_table'), -14.35, w.z0 + 0.55, 0.12, Y + 0.771) },
     ],

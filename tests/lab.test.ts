@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGS } from '../src/world/corridor/layout.ts';
-import { AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, PORT, RING, STAIRS, SUITS, TUBES, WAYS, areaAt, cellAt, floorHeight, inSight } from '../src/world/lab/layout.ts';
+import { AREAS, BASIN, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, LAMPS, LEVELS, PIT, PORT, RING, SEEKERS, SHORES, STAIRS, SUITS, TANK, TUBES, WAYS, WHEELS, areaAt, cellAt, floorHeight, inSight, tankAt } from '../src/world/lab/layout.ts';
 
 type Id = keyof typeof AREAS;
 const ids = Object.keys(AREAS) as Id[];
@@ -42,6 +42,31 @@ describe('what is under the cellar', () => {
     expect(before).toBeCloseTo(PIT);
     expect(floorHeight(-28, 14)).toBe(PIT); expect(floorHeight(-28, 13.7)).toBe(DOWN); expect(areaAt(RING.x, RING.z)).toBe('ring');
     for (const l of [...DEEP_LAMPS, ...DEEP_TUBES]) expect(areaAt(l.x, l.z, 0.01)).not.toBeNull();
+  });
+
+  it('has every lamp, tube and needle of the lower half in a room of it', () => {
+    for (const l of [...FAR_LAMPS, ...FAR_TUBES]) { const id = areaAt(l.x, l.z, 0.01); expect(id).not.toBeNull(); expect(l.y).toBeGreaterThan(AREAS[id!].y); expect(l.y).toBeLessThan(AREAS[id!].top); }
+    for (const n of SEEKERS) expect(areaAt(n.x + Math.sin(n.yaw) * 0.3, n.z + Math.cos(n.yaw) * 0.3)).not.toBeNull();
+    expect(areaAt(FINDER.x, FINDER.z)).toBe('nave'); expect(FINDER.y - 2.7 * Math.sin(0.85)).toBeGreaterThan(PIT + 1);
+  });
+
+  it('lets one down into the tank rest by rest, each wheel out of the water once the one before has been turned', () => {
+    let before: number = PIT;
+    for (let x: number = TANK.ledge; x > AREAS.tank.x0; x -= 0.05) { const y = tankAt(x, TANK.z + 0.5); expect(before - y).toBeLessThan(TANK.rise + 1e-6); expect(y).toBeLessThanOrEqual(before); before = y; }
+    expect(before).toBeCloseTo(BASIN);
+    WHEELS.forEach((w, i) => {
+      const floor = tankAt(w.x, w.z - Math.cos(w.yaw) * -0.4);
+      expect(w.y - floor).toBeCloseTo(1.15); expect(floor).toBeGreaterThan(LEVELS[i]!);
+      // On this side of where the water begins with so many turned, and beyond where it began before.
+      if (w.x < TANK.ledge) { expect(w.x).toBeGreaterThan(SHORES[i]!); expect(w.x).toBeLessThan(SHORES[i - 1]!); }
+    });
+    expect(LEVELS[3]).toBeLessThan(BASIN);
+  });
+
+  it('shows nothing of one room of the lower half from another but through its ways', () => {
+    expect(inSight(-28, 17.6, -40, 17.6)).toBe(true); expect(inSight(-28, 20.4, -40, 20.4)).toBe(false);
+    expect(inSight(-42, 22, -58, 21)).toBe(true); expect(inSight(-42, 30, -58, 26)).toBe(false);
+    expect(inSight(-30, 36.9, -24, 36.9)).toBe(true); expect(inSight(-7, 30, -7, 36)).toBe(true); expect(inSight(-20, 27, -7, 24)).toBe(false);
   });
 
   it('has the machine outside, looking in, and its lamps in their rooms', () => {
