@@ -30,6 +30,8 @@ interface Walk { zone: string; place: string; x: number; y: number; z: number; j
 const below = async (page: Page): Promise<void> => {
   await start(page);
   await page.waitForFunction('alon.game.lab.ready', undefined, { timeout: 60_000 });
+  // With the wood there as well, as it is for whoever has walked this far: it lies over all of this.
+  await run(page, 'if (!await g.forest.prepare()) throw new Error("no wood")');
   await run(page, `const walk = (() => { ${WALK} return window.path; })(); window.path = (p) => { const r = walk(p); r.y += 400; return r; }; window.S = g.lab.search; window.played = []; const play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { window.played.push(id); return play(id, o); };
     window.set = (...what) => { for (const k of what) S[k] = true; S.settle(); g.lab.told(); }; window.open = () => { for (const d of Object.values(S.doors)) for (const l of d) if (!l.lock) l.set(1); };
     window.shut = () => { g.putDown(); alon.run(0.3); };
@@ -684,9 +686,9 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   /** The tank, wheel by wheel, on foot. */
   async labtank(page) {
     await below(page);
-    const a = await run<Record<string, unknown>>(page, `set('fuel', 'power'); open(); alon.at('lab', -49.6, 21, Math.PI / 2); alon.run(0.3); const down = [[-53, 27.9], [-60, 27.9]], out = { ledge: path([[-52.2, 21]]) }; out.wet = path([[-52.4, 27.9], [-58, 27.9]]); path([[-52.6, 26], [-52.4, 16.2]]); out.one = use(-52.4, 1.15, 15.2); out.early = S.sunk; alon.run(10, 1 / 30); out.sunk = S.sunk; out.rest = path([[-52.4, 27.9], [-56.3, 27.9]]); out.stop = path([[-59, 27.9]]); path([[-56.4, 27.6]]); out.two = use(-56.4, -0.11, 28.4); alon.run(10, 1 / 30); out.rest2 = path([[-59.9, 27.6]]); out.three = use(-59.9, -1.37, 28.4); alon.run(10, 1 / 30); out.floor = path([[-63.6, 27.8], [-63.6, 17.4]]); out.dry = [S.water, S.surface.visible]; return out`);
+    const a = await run<Record<string, unknown>>(page, `set('fuel', 'power'); open(); alon.at('lab', -49.6, 21, Math.PI / 2); alon.run(0.3); const down = [[-53, 27.9], [-60, 27.9]], out = { ledge: path([[-52.2, 21]]) }; out.under = g.forest.ready && g.world.current.id === 'lab' && !g.forest.root.parent && !g.forest.climb.parent; out.wet = path([[-52.4, 27.9], [-58, 27.9]]); path([[-52.6, 26], [-52.4, 16.2]]); out.one = use(-52.4, 1.15, 15.2); out.early = S.sunk; alon.run(10, 1 / 30); out.sunk = S.sunk; out.rest = path([[-52.4, 27.9], [-56.3, 27.9]]); out.stop = path([[-59, 27.9]]); path([[-56.4, 27.6]]); out.two = use(-56.4, -0.11, 28.4); alon.run(10, 1 / 30); out.rest2 = path([[-59.9, 27.6]]); out.three = use(-59.9, -1.37, 28.4); alon.run(10, 1 / 30); out.floor = path([[-63.6, 27.8], [-63.6, 17.4]]); out.dry = [S.water, S.surface.visible]; return out`);
     const w = (k: string): Walk => a[k] as Walk;
-    check('one cannot go into the water', w('ledge').place === 'lab:tank' && w('wet').stuck !== null && w('wet').y > -7.6, a);
+    check('one cannot go into the water', w('ledge').place === 'lab:tank' && a.under === true && w('wet').stuck !== null && w('wet').y > -7.6, a);
     check('each wheel takes it down as far as the next, and no further', a.one === 'turn' && a.two === 'turn' && a.three === 'turn' && (a.early as number) - (a.sunk as number) > 1 && w('rest').stuck === null && w('stop').stuck !== null && w('rest2').stuck === null, a);
     check('and at last there is a floor to stand on', w('floor').stuck === null && Math.abs(w('floor').y + 10.8) < 0.08 && JSON.stringify(a.dry) === '[3,false]' && ['rest', 'rest2', 'floor'].every((k) => w(k).jump < 0.25), a);
     const b = await run<Record<string, unknown>>(page, `const before = S.steps.visible, label = use(-65, -2.3, 17.2); alon.run(1); const lamp = [g.lab.lamps.clubs.visible, S.part('far_clubs').visible]; const up = path([[-63.6, 27.8], [-52.6, 27.8], [-52.4, 21], [-49.6, 21]]); return { before, label, clubs: S.clubs, lamp, steps: S.steps.visible, up, test: S.doors.test[0].lock !== null }`);

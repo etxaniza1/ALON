@@ -721,7 +721,7 @@ export class Game {
     show(school, id === 'school' || (id === 'corridor' && school.ready && open && feet.z > 5));
     show(corridor, id === 'corridor' || (id === 'school' && corridor.ready && !school.dry && room !== 'class' && room !== 'hall'));
     // The same on the stairs: from the landing one sees both ways.
-    const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4, up = out && feet.x < CLIMB.first.x - 2;
+    const { lab, forest } = this, out = forest.ready && id === 'lab' && feet.x < LAB_AREAS.hall.x0 + 4 && this.leaving, up = out && feet.x < CLIMB.first.x - 2;
     if (forest.ready) { put(forest.climb, id === 'forest' || out); put(forest.root, id === 'forest' || up); }
     if (lab.ready) put(lab.root, id === 'lab' || (id === 'forest' && feet.y < GROUND_Y - 1.2 && inStairs(feet.x, feet.z, 0.4)));
     this.sky.mesh.visible = id === 'hills' || id === 'forest' || up || school.root.parent !== null;
@@ -744,10 +744,13 @@ export class Game {
     this.sun.carried(carried, strength, (0.3 + 0.7 * stalker.air.g) * (1 - 0.92 * stalker.night));
   }
 
+  /** As far as the way up to the wood goes, and not in what there is of the laboratory further down and to the side of it. */
+  private get leaving(): boolean { const { y, z } = this.player.feet; return z < LAB_AREAS.hall.z1 + 0.4 && y > LAB_Y + LAB_AREAS.hall.y - 1; }
+
   /** Past the landing, up or down. It is all one place here too. */
   private crossStairs(): void {
     const { id } = this.world.current, { x, y, z } = this.player.feet, { x0, x1 } = CLIMB.landing, middle = (x0 + x1) / 2;
-    if (id === 'lab' && x < middle && this.forest.ready) this.travel('forest');
+    if (id === 'lab' && x < middle && this.leaving && this.forest.ready) this.travel('forest');
     else if (id === 'forest' && y < GROUND_Y - 1.5 && x > middle + 0.5 && inStairs(x, z, 0.4)) this.travel('lab');
     else return;
     this.world.update(0, this.player.feet);
