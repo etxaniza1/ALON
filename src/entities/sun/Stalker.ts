@@ -34,30 +34,38 @@ const SAYS = [['sunKeep'], ['sunFour', 'sunThem', 'sunRan'], ['sunWindow', 'sunM
 /** And in between, each time it gets one back. */
 const STUNG: Readonly<Record<number, readonly LineId[]>> = { 2: ['sunName', 'sunWho'], 4: ['sunAgain'], 7: ['sunSmile'] };
 const ALL: readonly LineId[] = [...Object.values(KIND).flat(), ...SAYS.flat(), ...Object.values(STUNG).flat(), 'sunCatch', 'sunGive', 'sunWhere', 'sunCrying'];
-/** The one it has under it while it goes from side to side: hips and legs, and the rest goes on with what it is doing. */
-const SIDE = { clip: 'Lado', pace: 1.6, bones: /^(Cadera|Muslo|Pierna|Pie_|Dedos_)/ } as const;
-type Clip = 'Ardiendo' | 'Poste' | 'Acechar' | 'Rigido' | 'Pasear' | 'Carrera' | 'LanzarAbanico' | 'LanzarAlto' | 'Reves' | 'Machaque' | 'Llamar' | 'Crujir' | 'Aplaudir' | 'Golpes' | 'Grito' | 'Doblarse' | 'Ojos' | 'OjosPie' | 'Erguirse' | 'Hablar' | 'Dibujar' | 'Pensar' | 'Saltar' | 'Pedir' | 'Mostrar' | 'Abrazo' | 'Abrazarse' | 'Caido'
+/** What it has under it while it goes from side to side, slowly and at a run: hips and legs, and the rest goes on with what it is doing. */
+const SIDE = { clips: { Lado: 1.6, Cruce: 3.6 } as Readonly<Record<string, number>>, from: 1.5, to: 2.4, bones: /^(Cadera|Muslo|Pierna|Pie_|Dedos_)/ } as const;
+type Clip = 'BrincoI' | 'BrincoD' | 'EsquivaI' | 'EsquivaD' | 'AlVueloI' | 'AlVueloD' | 'LanzarAmago' | 'Ardiendo' | 'Poste' | 'Acechar' | 'Rigido' | 'Pasear' | 'Carrera' | 'LanzarAbanico' | 'LanzarAlto' | 'Reves' | 'Machaque' | 'Llamar' | 'Crujir' | 'Aplaudir' | 'Golpes' | 'Grito' | 'Doblarse' | 'Ojos' | 'OjosPie' | 'Erguirse' | 'Hablar' | 'Dibujar' | 'Pensar' | 'Saltar' | 'Pedir' | 'Mostrar' | 'Abrazo' | 'Abrazarse' | 'Caido'
   | 'Esperar' | 'Contento' | 'Llorar' | 'Saludar' | 'Ponerse' | 'Sentarse' | 'Taparse' | 'Destaparse' | 'Tirar' | 'Coger' | 'Rechazar' | 'Asomarse' | 'Sentado' | 'Levantarse' | 'Reposo' | 'Andar' | 'Correr' | 'Buscar' | 'Rugir' | 'Lanzar' | 'Zarpazo' | 'Encajar' | 'Caer';
 /** From here on there is no going back to how it was. */
 const ANGERED: ReadonlySet<string> = new Set(['hide', 'show']);
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['Esperar', 'Contento', 'Llorar', 'Sentado', 'Reposo', 'Andar', 'Correr', 'Ardiendo', 'Poste', 'Acechar', 'Rigido', 'Pasear', 'Carrera', 'Hablar']);
 /** How it stands and walks and makes itself heard in each of the three, how it runs, and the ways it has of throwing one and of using its hands. Never the same twice running. */
-const STANDS = ['Reposo', 'Ardiendo', 'Poste'] as const, WALKS = ['Andar', 'Acechar', 'Rigido'] as const, ROARS = ['Rugir', 'Golpes', 'Grito'] as const, RUNS = ['Carrera', 'Correr'] as const, THROWS = ['Lanzar', 'LanzarAlto'] as const, HANDS = ['Zarpazo', 'Reves', 'Machaque'] as const, TAUNTS = ['Llamar', 'Crujir'] as const, HURTS = ['Encajar', 'Doblarse'] as const;
+const STANDS = ['Reposo', 'Ardiendo', 'Poste'] as const, WALKS = ['Andar', 'Acechar', 'Rigido'] as const, ROARS = ['Rugir', 'Golpes', 'Grito'] as const, RUNS = ['Carrera', 'Correr'] as const, THROWS = ['Lanzar', 'LanzarAlto', 'LanzarAmago'] as const, HANDS = ['Zarpazo', 'Reves', 'Machaque'] as const, TAUNTS = ['Llamar', 'Crujir'] as const, HURTS = ['Encajar', 'Doblarse'] as const;
 /** What it does to them, and gets quicker at. */
-const DEEDS: ReadonlySet<Clip> = new Set<Clip>([...THROWS, 'LanzarAbanico', ...HANDS, ...RUNS, 'Rechazar']);
+const DEEDS: ReadonlySet<Clip> = new Set<Clip>([...THROWS, 'AlVueloI', 'AlVueloD', 'LanzarAbanico', ...HANDS, ...RUNS, 'Rechazar']);
+/** From when to when it is in the air, of going over to one side, of getting out from under one, and of throwing on the way; and when it lets go of the one it has only pretended to throw. Those of `acts.py`. */
+const OVER = { leap: [0.24, 0.66], dodge: [0.04, 0.34], flies: [1.36, 1.8] } as const, AGAIN = 2.36;
 /** What it has to say with its hands while it says that. */
 const GESTURES: Partial<Record<LineId, Clip>> = { sunDrew: 'Dibujar', sunThink: 'Pensar', sunPlay: 'Saltar', sunMore: 'Saltar', sunGive: 'Pedir', sunGoing: 'Mostrar', sunStay: 'Abrazo', sunFriends: 'Abrazarse', sunSmall: 'Caido' };
 const TELLS: ReadonlySet<Clip> = new Set(Object.values(GESTURES));
 /** When its fingers go in, when they come out, and from when to when the rest comes out of its face, while that is down. Those of `acts.py`. */
 const EYES = { in: 4.75, out: 6.45, rest: [7.1, 8.1], says: 7.9 } as const;
+type Cue = readonly [number, SoundId, number, number];
+const LANDS: readonly Cue[] = [[0.24, 'cloth', 0.9, 0.6], [0.66, 'far_thud', 0.8, 1.3], [0.68, 'step_grass', 0.9, 0.6]], DODGES: readonly Cue[] = [[0.03, 'cloth', 1, 0.8], [0.32, 'step_grass', 0.9, 0.55]], FLIES: readonly Cue[] = [[1.36, 'step_grass', 0.8, 0.6], [1.8, 'far_thud', 0.8, 1.2], [1.82, 'step_grass', 0.9, 0.6]];
 /** What is heard of what it does, and when: what, how loud and how high. Those of `acts.py`. */
-const CUES: Partial<Record<Clip, readonly (readonly [number, SoundId, number, number])[]>> = {
+const CUES: Partial<Record<Clip, readonly Cue[]>> = {
   Ojos: [[EYES.in, 'pierce', 1, 1], [EYES.in + 0.35, 'grind', 0.8, 1], [EYES.out, 'pierce', 0.8, 1.35], [8.1, 'intake', 0.8, 0.7]],
   OjosPie: [[EYES.in, 'pierce', 1, 1], [EYES.in + 0.35, 'grind', 0.8, 1], [EYES.out, 'pierce', 0.8, 1.35], [8.1, 'intake', 0.8, 0.7]],
   Erguirse: [[0.6, 'splinter', 0.5, 0.5], [1.4, 'snap', 0.5, 0.5], [1.7, 'snap', 0.5, 0.55], [2, 'snap', 0.6, 0.5], [2.62, 'snap', 1, 0.45]],
   Crujir: [[0.5, 'snap', 0.9, 0.5], [1.12, 'snap', 1, 0.45], [1.6, 'breath', 0.7, 0.7]],
   Aplaudir: [0, 1, 2, 3].map((i) => [0.6 + 0.42 * i, 'snap', 0.75, 0.62] as const),
   Golpes: [[0.57, 'far_thud', 1, 1.2], [1.01, 'far_thud', 1, 1.35], [1.41, 'far_thud', 1, 1.25]],
+  BrincoI: LANDS, BrincoD: LANDS,
+  EsquivaI: DODGES, EsquivaD: DODGES,
+  AlVueloI: FLIES, AlVueloD: FLIES,
+  LanzarAmago: [[1.5, 'cloth', 0.9, 0.7]],
   Machaque: [[0.76, 'far_thud', 1, 1.3]],
 };
 /** Metres a second that the feet of each go at. */
@@ -66,7 +74,7 @@ const GAIT: Partial<Record<Clip, keyof typeof PACE>> = { Andar: 'walk', Acechar:
 /** When it has it, of catching one, and when what comes back meets its hand, of sending it off again. Those of `move.py`. */
 const CAUGHT = 0.42, BATS = 0.36;
 /** What it is doing. While it wants company: it waits, gets up, talks, plays, sits down by them, asks, hides its face and shows it again. Away it is nowhere to be seen, though the light still comes from there. In the dark it goes `out`, and `loom`s from somewhere else. */
-export type Act = 'away' | 'glimpse' | 'sit' | 'greet' | 'chat' | 'toss' | 'catch' | 'follow' | 'settle' | 'ask' | 'hide' | 'show' | 'out' | 'loom' | 'rise' | 'bat' | 'turn' | 'come' | 'roar' | 'stand' | 'throw' | 'charge' | 'swipe' | 'taunt' | 'back' | 'search' | 'struck' | 'fall' | 'gone';
+export type Act = 'leap' | 'dodge' | 'away' | 'glimpse' | 'sit' | 'greet' | 'chat' | 'toss' | 'catch' | 'follow' | 'settle' | 'ask' | 'hide' | 'show' | 'out' | 'loom' | 'rise' | 'bat' | 'turn' | 'come' | 'roar' | 'stand' | 'throw' | 'charge' | 'swipe' | 'taunt' | 'back' | 'search' | 'struck' | 'fall' | 'gone';
 
 /** Whether its face is lit by itself. */
 /** When a hand gets to it: while it is after something else, or has just missed. */
@@ -87,7 +95,8 @@ const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - fr
  * Every so many that it gets back it goes down, and what gets up is worse.
  */
 export class Stalker implements Thrower {
-  readonly moves = true;
+  /** What goes back to it goes after it, but not once it has got out of the way of that. */
+  get moves(): boolean { return this.act !== 'dodge' || !this.done; }
   readonly group = new Group();
   /** The middle of its chest. */
   readonly position = new Vector3(MOUTH.x, GROUND_Y + 2, MOUTH.z + 60);
@@ -144,6 +153,9 @@ export class Stalker implements Thrower {
   /** How long it has held one back, waiting for them to put their finger down, and for how long it will. */
   private held_ = 0;
   private holds = 0;
+  /** And whether it has made up its mind by then what to do about whoever still has it up. */
+  private weary = false;
+  private ran = false;
   /** How long they have been going away while it was talking to them. */
   private leaving = 0;
   private waved = false;
@@ -173,7 +185,12 @@ export class Stalker implements Thrower {
   private sideFor = 0;
   private slide = 0;
   private swaying = false;
-  private legs: AnimationAction | null = null;
+  private readonly legs: { a: AnimationAction; pace: number }[] = [];
+  /** How much of that speed it goes at this time, how far over it leans, and how many it has got out of the way of since the last that it did not. */
+  private gait_ = 1;
+  private lean = 0;
+  private was = 0;
+  private slips = 0;
   /** How many times it has found nowhere to come from. */
   private lost = 0;
   /** How many it has thrown without anything coming of it. */
@@ -217,9 +234,10 @@ export class Stalker implements Thrower {
     this.held.jaw.copy(this.jaw.quaternion);
     this.mixer = new AnimationMixer(figure);
     for (const c of figure.animations as AnimationClip[]) {
-      if (c.name === SIDE.clip) {
+      const pace = SIDE.clips[c.name];
+      if (pace) {
         c.tracks = c.tracks.filter((t) => SIDE.bones.test(t.name));
-        this.legs = this.mixer.clipAction(c).setEffectiveWeight(0).play();
+        this.legs.push({ a: this.mixer.clipAction(c).setEffectiveWeight(0).play(), pace });
         continue;
       }
       const name = c.name as Clip, a = this.mixer.clipAction(c);
@@ -276,6 +294,7 @@ export class Stalker implements Thrower {
   /** That one, all at once: nobody has seen it get there. */
   private become(): void {
     const p = this.is, over = this.act === 'gone';
+    this.slips = 0; this.ran = false; this.lean = this.slide = 0;
     this.night = this.dark; this.skin.worn.value = this.up ? this.worst(p.worn) : 0; this.skin.burn.value = this.up ? p.burn : 0; this.tall = this.up ? p.tall : 1; this.skin.kind.value = this.up ? 0 : 1; this.skin.eyes.value = this.up || over ? 1 : 0;
     if (over || !this.up) this.air.setRGB(1, 1, 1); else this.air.fromArray(p.air);
   }
@@ -355,28 +374,55 @@ export class Stalker implements Thrower {
     return l;
   }
   /** From side to side, with its face to them, about so far away. Not through a tree, nor behind one. */
-  private sways(dt: number, fast: number, near: number): void {
+  private sways(dt: number, fast: number, near: number): boolean {
     const { at, player } = this, d = this.far() || 0.01, x = Math.cos(this.yaw), z = -Math.sin(this.yaw);
     this.swaying = true;
-    if ((this.sideFor -= dt) <= 0) this.sways_();
-    this.slide = damp(this.slide, this.side * fast, 5, dt);
+    const turns = (this.sideFor -= dt) <= 0;
+    if (turns) this.sways_();
+    this.slide = damp(this.slide, this.side * fast * (this.up ? this.gait_ : 1), this.up ? 8 : 5, dt);
     const go = Math.max(-1, Math.min(1, (d - near) * 0.6)) * Math.min(1, fast) * dt, nx = at.x + x * this.slide * dt + ((player.x - at.x) / d) * go, nz = at.z + z * this.slide * dt + ((player.z - at.z) / d) * go;
-    if (inSight(nx, nz, player.x, player.z) && !inStairs(nx, nz, 1.5) && this.around(3).every((t) => Math.hypot(nx - t.x, nz - t.z) > t.r + S.sways.room)) { at.x = nx; at.z = nz; return; }
+    if (inSight(nx, nz, player.x, player.z) && !inStairs(nx, nz, 1.5) && this.around(3).every((t) => Math.hypot(nx - t.x, nz - t.z) > t.r + S.sways.room)) { at.x = nx; at.z = nz; return turns; }
     // Something in the way: the other way, then.
     if (this.slide * this.side > 0) { this.sways_(); this.slide = 0; }
+    return turns;
   }
-  private sways_(): void { this.side = -this.side; const [least, most] = this.up ? S.sways.angry : S.sways.glad; this.sideFor = range(this.s.rng, least, most); }
+  /** Over to one side in one, between those two times of what it is doing, so many metres. Never through anything. */
+  private glides(dt: number, [from, to]: readonly [number, number], metres: number): void {
+    if (this.t < from || this.t >= to) return;
+    const { at } = this, by = (this.side * metres * dt * (this.act === 'throw' ? this.is.rate : 1)) / (to - from), x = at.x + Math.cos(this.yaw) * by, z = at.z - Math.sin(this.yaw) * by;
+    if (this.clearAt(x, z)) { at.x = x; at.z = z; }
+  }
+  private clearAt(x: number, z: number): boolean { return !inStairs(x, z, 1.5) && [...treesNear(x, z, 2.2), ...solidNear(x, z, 2.2)].every((t) => Math.hypot(x - t.x, z - t.z) > t.r + 0.4); }
+  /** To which side there is room for that, and nothing between them and there: either, or the one there is, or neither. */
+  private roomy(metres: number): boolean {
+    const { at, player } = this, x = Math.cos(this.yaw), z = -Math.sin(this.yaw), free = (s: number): boolean => [0.35, 0.7, 1].every((k) => this.clearAt(at.x + x * s * metres * k, at.z + z * s * metres * k)) && inSight(at.x + x * s * metres, at.z + z * s * metres, player.x, player.z), first = this.s.rng() < 0.5 ? 1 : -1;
+    for (const s of [first, -first]) if (free(s)) { this.side = s; return true; }
+    return false;
+  }
+  private leaps(): boolean {
+    if (!this.roomy(S.over.leap)) return false;
+    const clip = this.side > 0 ? 'BrincoI' : 'BrincoD';
+    this.go('leap', this.length[clip]);
+    this.play(clip, 0.12);
+    return true;
+  }
+  private sways_(): void { this.side = -this.side; const [least, most] = this.up ? S.sways.angry : S.sways.glad; this.sideFor = range(this.s.rng, least, most); if (this.up) this.gait_ = S.sways.paces[Math.floor(this.s.rng() * S.sways.paces.length)]!; }
   /** What is under it goes with it. */
   private treads(dt: number): void {
     if (!this.swaying) this.slide = damp(this.slide, 0, 9, dt);
     this.swaying = false;
     // Next to that, what its legs were doing weighs nothing.
     const how = Math.min(0.97, Math.abs(this.slide) / 0.6);
-    this.legs?.setEffectiveWeight(how < 0.05 ? 0 : how / (1 - how)).setEffectiveTimeScale(this.slide / SIDE.pace);
+    const runs = smoothstep(SIDE.from, SIDE.to, Math.abs(this.slide)), all = how < 0.05 ? 0 : how / (1 - how);
+    for (const { a, pace } of this.legs) a.setEffectiveWeight(all * (pace > SIDE.from + 0.5 ? runs : 1 - runs)).setEffectiveTimeScale(this.slide / pace);
+    // Into where it is going, and back against it when it stops.
+    const push = dt > 0 ? (this.slide - this.was) / dt : 0;
+    this.was = this.slide;
+    this.lean = damp(this.lean, this.up ? Math.max(-S.sways.lean, Math.min(S.sways.lean, push * 0.012 + this.slide * 0.022)) : 0, 9, dt);
   }
 
   private steps(): void {
-    if (this.legs && Math.abs(this.slide) > 0.5) { const k = Math.floor((this.legs.time / this.legs.getClip().duration) * 2); if (k !== this.step) { this.step = k; this.sound('step_grass', 0.5, 0.75, 4); } return; }
+    if (this.legs.length && Math.abs(this.slide) > 0.5) { const { a } = this.legs.reduce((m, l) => (l.a.getEffectiveWeight() > m.a.getEffectiveWeight() ? l : m)), k = Math.floor((a.time / a.getClip().duration) * 2); if (k !== this.step) { this.step = k; this.sound('step_grass', 0.5, 0.75, 4); } return; }
     const gait = GAIT[this.clip];
     if (!gait) return;
     const k = Math.floor((this.playing!.time / this.length[this.clip]) * 2);
@@ -442,7 +488,10 @@ export class Stalker implements Thrower {
     this.sound('howl', 0.55, 1.25, 7);
   }
 
-  private throws(fade = 0.2): void { this.held_ = 0; this.holds = range(this.s.rng, 0.4, 1) * this.is.holds; this.fans = this.s.rng() < this.is.fan; const clip = this.fans ? 'LanzarAbanico' : this.pick(THROWS); this.go('throw', this.length[clip]); this.play(clip, fade); this.sound('splinter', 0.9, 0.6 * this.is.rate); }
+  private throws(fade = 0.2): void { this.held_ = 0; this.weary = false; this.holds = range(this.s.rng, 0.4, 1) * this.is.holds; this.fans = this.s.rng() < this.is.fan; const flies = !this.fans && this.s.rng() < this.is.flies && this.roomy(S.over.flies), clip = this.fans ? 'LanzarAbanico' : flies ? (this.side > 0 ? 'AlVueloI' : 'AlVueloD') : this.pick(THROWS); this.go('throw', this.length[clip]); this.play(clip, fade); this.sound('splinter', 0.9, 0.6 * this.is.rate); }
+  private get flying_(): boolean { return this.clip === 'AlVueloI' || this.clip === 'AlVueloD'; }
+  /** When it lets go. */
+  private get frees(): number { return this.clip === 'LanzarAmago' ? AGAIN : S.throw.at; }
   private swipes(): void { const clip = this.pick(HANDS); this.go('swipe', this.length[clip]); this.play(clip, 0.14); this.sound('cloth', 0.9, 0.5, 6); }
   /** With nothing in its hand, for once: it calls them over, or cracks its neck, or claps, if it has just got them. Whoever is near enough then has it to themselves. */
   private taunts(): void { const clip = this.gloats ? 'Aplaudir' : this.pick(TAUNTS); this.gloats = false; this.go('taunt', this.length[clip]); this.play(clip, 0.3); }
@@ -461,9 +510,13 @@ export class Stalker implements Thrower {
     if (!this.up) { this.due = seconds; this.go('catch', this.length.Coger); return; }
     // It may have seen it coming.
     const able = this.act === 'stand' || (this.act === 'throw' && this.done) || this.act === 'bat';
-    if (!able || this.rally >= this.is.rallies || this.s.rng() >= this.is.bats) return;
+    // It is only just down, or has done nothing else lately: that one it gets.
+    if (!able || (this.act === 'throw' && this.flying_)) return;
+    if (this.rally < this.is.rallies && this.s.rng() < this.is.bats) { this.due = seconds; this.go('bat', seconds + 0.75); return; }
+    if (this.slips >= this.is.slips || this.s.rng() >= this.is.dodges || !this.roomy(S.over.dodge)) return;
+    this.slips++;
     this.due = seconds;
-    this.go('bat', seconds + 0.75);
+    this.go('dodge', 9);
   }
   struck(): void | 'caught' | 'batted' {
     this.due = 0;
@@ -482,13 +535,14 @@ export class Stalker implements Thrower {
   /** It has been cut. That is as good as one of its own, if it was open to it. */
   private slashed(): boolean {
     if (!this.up) { if (FOND.has(this.act)) this.refused(); return this.act === 'show'; }
-    if (!OPEN.has(this.act) && !(this.act === 'swipe' && this.done) && !(this.act === 'throw' && !this.done)) return false;
+    if (!OPEN.has(this.act) && !(this.act === 'swipe' && this.done) && !(this.act === 'throw' && (!this.done || (this.flying_ && this.t > OVER.flies[1]))) && !(this.act === 'leap' && this.t > OVER.leap[1]) && !(this.act === 'dodge' && this.done && this.t > OVER.dodge[1])) return false;
     this.gets('Doblarse');
     return true;
   }
   private gets(how: Clip = this.pick(HURTS)): void {
     if (this.act === 'fall' || this.act === 'gone' || this.act === 'away' || this.act === 'turn' || this.act === 'rise') return;
     this.gloats = false;
+    this.slips = 0;
     this.hits++;
     this.rally = 0;
     this.flying = null;
@@ -530,7 +584,7 @@ export class Stalker implements Thrower {
       this.steps();
       // The last of them is not seen to move, only to have moved.
       this.frozen += dt;
-      const still = this.phase === 2 && !comfort.calm && this.act !== 'bat' && this.act !== 'fall' && this.act !== 'turn' && this.act !== 'throw' && this.act !== 'rise';
+      const still = this.phase === 2 && !comfort.calm && this.act !== 'bat' && this.act !== 'fall' && this.act !== 'turn' && this.act !== 'throw' && this.act !== 'rise' && this.act !== 'dodge' && this.act !== 'leap';
       if (!still || this.frozen >= 1 / S.still) { this.pose(this.frozen); this.frozen = 0; }
       this.chest.getWorldPosition(this.position);
     } else this.position.set(at.x, at.y + 2.3, at.z);
@@ -541,7 +595,7 @@ export class Stalker implements Thrower {
   private pose(dt: number): void {
     const { group, held, neck, jaw, extra, turned } = this, voice = this.s.voice(), mine = voice.saying?.startsWith('sun') ? voice.his[0] : 0, wrong = this.phase === 2 && !comfort.calm && this.act !== 'fall';
     group.position.copy(this.at);
-    group.rotation.y = this.yaw;
+    group.rotation.set(0, this.yaw, -this.lean, 'YXZ');
     this.tall = damp(this.tall, !this.up || comfort.calm || this.act === 'fall' ? 1 : this.is.tall, 1.2, dt);
     group.scale.set(1, this.tall, 1);
     neck.quaternion.copy(held.neck); jaw.quaternion.copy(held.jaw);
@@ -690,7 +744,7 @@ export class Stalker implements Thrower {
   private angers(): void { this.up = true; this.leaving = this.tries = this.met = 0; this.roars(); }
   /** With one in its hand: as long as they have their finger up it does not let go, up to a point. */
   private holding(dt: number): boolean {
-    const { playing } = this, wait = this.act === 'throw' && !this.done && this.t > S.throw.holds && this.t < S.throw.at && this.held_ < this.holds && this.guarded();
+    const { playing } = this, wait = this.act === 'throw' && !this.done && this.t > S.throw.holds && this.t < this.frees && this.held_ < this.holds && this.guarded();
     if (this.act === 'throw' && playing) playing.setEffectiveTimeScale(wait ? 0 : this.quick(this.clip));
     if (wait) this.held_ += dt;
     return wait;
@@ -896,10 +950,11 @@ export class Stalker implements Thrower {
         return;
       case 'stand':
         this.face(dt, player.x, player.z, 5);
-        this.sways(dt, this.is.side, Math.min(11, Math.max(7, d)));
+        if (this.sways(dt, this.is.side, Math.min(11, Math.max(7, d))) && !this.flying && d > S.over.from && this.s.rng() < this.is.leaps && this.leaps()) return;
         // Not before what it threw has come down, or come back.
         if (this.phase === 2 && !comfort.calm) { if (this.t >= this.until && !this.flying) this.vanish(); return; }
         if (this.t < this.until && d >= 3) return;
+        if (d > S.over.from && !this.flying && this.s.rng() < this.is.leaps * 0.4 && this.leaps()) return;
         if (d > S.taunts.from && this.open() && this.s.rng() < (this.gloats ? S.taunts.gloats : this.is.taunt)) this.taunts(); else this.next();
         return;
       case 'taunt':
@@ -908,9 +963,20 @@ export class Stalker implements Thrower {
         return;
       case 'throw':
         this.face(dt, this.eye.x, this.eye.z, 7);
+        // Whoever has their finger up all along is not thrown at for ever: it has its hands.
+        if (!this.done && !this.weary && this.held_ >= this.holds) {
+          this.weary = true;
+          this.ran = !this.ran && this.guarded() && this.open() && this.s.rng() < this.is.quits;
+          if (this.ran) { this.go('charge', S.charge); this.sound('howl', 0.6, 1.2, 7); return; }
+        }
         // Nor does it stand there to be thrown at, but for a moment as it lets go.
-        this.sways(dt, this.is.side * (this.done || this.t < S.throw.holds + 0.02 ? 1 : 0.35), Math.min(11, Math.max(7, d)));
-        if (!this.done && this.t >= S.throw.at) {
+        if (this.flying_) { if (this.t < 0.9) this.sways(dt, this.is.side * 0.5, Math.min(11, Math.max(7, d))); else { const way = this.clip === 'AlVueloI' ? 1 : -1; if (this.side !== way) this.side = way; this.glides(dt, OVER.flies, S.over.flies); } }
+        else {
+          // It goes the other way as soon as it has pretended to.
+          if (this.clip === 'LanzarAmago' && this.t >= 1.62 && this.t - dt * this.is.rate < 1.62) { this.sways_(); this.gait_ = 1; this.sideFor = 0.9; }
+          this.sways(dt, this.is.side * (this.done || this.t < S.throw.holds + 0.02 || this.clip === 'LanzarAmago' ? 1 : 0.35), Math.min(11, Math.max(7, d)));
+        }
+        if (!this.done && this.t >= this.frees) {
           this.done = true;
           this.tries++;
           this.hand.getWorldPosition(this.last);
@@ -925,6 +991,31 @@ export class Stalker implements Thrower {
         this.again = !this.again && this.s.rng() < this.is.twice && this.open();
         if (this.again) { this.throws(0.1); return; }
         this.waits(0.4);
+        return;
+      case 'leap':
+        this.face(dt, player.x, player.z, 6);
+        this.glides(dt, OVER.leap, S.over.leap);
+        if (this.t < this.until - 0.15) return;
+        if (this.phase === 2 && !comfort.calm) { this.vanish(); return; }
+        if (d > S.over.from && this.s.rng() < this.is.leaps * 0.5 && this.leaps()) return;
+        this.next();
+        return;
+      case 'dodge':
+        this.face(dt, player.x, player.z, 7);
+        if (!this.done) {
+          // It waits for it, and goes when it is nearly there. From close by there is not the time.
+          if ((this.due -= dt) > S.over.before) return;
+          const clip = this.side > 0 ? 'EsquivaI' : 'EsquivaD';
+          this.go('dodge', this.length[clip]);
+          this.done = true;
+          this.flying = null;
+          this.tries = 0;
+          this.play(clip, 0.06);
+        }
+        this.glides(dt, OVER.dodge, S.over.dodge);
+        if (this.t < this.until - 0.2) return;
+        if (this.phase === 2 && !comfort.calm) { this.vanish(); return; }
+        if (this.open() && d > S.throw.near && this.s.rng() < 0.6) this.throws(0.15); else this.next();
         return;
       case 'charge':
         if (this.safe() || this.t > this.until) { this.flee(16); this.go('back', 5); return; }

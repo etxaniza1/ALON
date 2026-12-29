@@ -94,10 +94,10 @@ def carrera(t):
 
 
 # ---------------------------------------------------------------- other ways of throwing: all of them let go when the first does, and can wait where that can
-def tears(then, **k):
-    return clip(2.8, [(0, REST), (.45, {'handD': V(-.66, 2.80, .36), 'elbowD': V(-1, -.4, -.5), 'curlD': V(10, 8, 10, 14, 5), 'wristD': V(-20, 0, 0), 'spreadD': 10, 'head': V(8, 4, 8)}),
+def tears(then, dur=2.8, **k):
+    return clip(dur, [(0, REST), (.45, {'handD': V(-.66, 2.80, .36), 'elbowD': V(-1, -.4, -.5), 'curlD': V(10, 8, 10, 14, 5), 'wristD': V(-20, 0, 0), 'spreadD': 10, 'head': V(8, 4, 8)}),
         (.70, {'handD': V(-.45, 3.30, .18), 'wristD': V(24, 0, 10), 'head': V(12, 8, -6), 'neck': V(2, 0, -5), 'trunk': V(5, 6, 0)}), (.84, {'curlD': GRIP, 'spreadD': 0, 'handD': V(-.45, 3.30, .18), 'grip': 0, 'torn': 0, 'jaw': 0, 'hips': STAND['hips'], **k}),
-        (.98, {'handD': V(-.66, 3.10, .06), 'head': V(4, -14, 26), 'jaw': 16, 'grip': 1, 'torn': 1, 'trunk': V(4, -14, 0)}), *then, (2.15, {'torn': 1}), (2.8, {**REST, 'torn': 0, 'grip': 0})])
+        (.98, {'handD': V(-.66, 3.10, .06), 'head': V(4, -14, 26), 'jaw': 16, 'grip': 1, 'torn': 1, 'trunk': V(4, -14, 0)}), *then, (dur - .65, {'torn': 1}), (dur, {**REST, 'torn': 0, 'grip': 0})])
 
 
 # from its other side, flat, and all the way round to this one
@@ -245,7 +245,78 @@ abrazarse = clip(3.2, [
 # no, then
 caido = clip(2.2, [(0, GAY), (.35, {'head': V(4, 0, 0), 'stir': .6}), (1.3, {**both('hand', V(.36, .78, .20)), **both('elbow', V(.6, 0, -1)), 'aimI': NO, 'aimD': NO, **fingers(V(26, 30, 34, 38, 16), 0), 'trunk': V(24, 0, 0), 'neck': V(10, 0, 0), 'head': V(44, 0, 8), 'hips': V(0, -.12, -.02), 'clavI': V(0, 0, -8), 'clavD': V(0, 0, 8), 'stir': .3}), (2.2, {'head': V(46, 0, 10)})])
 
+# ---------------------------------------------------------------- from side to side: how far it goes on the way is the game's, between the times that are given here
+CRUCE = dict(T=.60, v=3.6)
+
+
+def cruce(t):
+    """To its left at a run with its face to whoever it is, one leg crossing in front of the other. The other way when it is played backwards. Only the hips and what is under them are used."""
+    T, v = CRUCE['T'], CRUCE['v']; f = t / T; a = W * f; p = stand(); L = v * T
+    p['hips'] = V(.06 * math.cos(a - .4), -.30 + .07 * math.cos(2 * a - .7), 0); p['hipr'] = V(9, 15 * math.sin(a), -5 * math.sin(a - .3))
+    for k, m, o in (('I', 1, 0), ('D', -1, .5)):
+        x, y, u = pace(f + o, .34, L, .26); q = math.sin(math.pi * max(0, u)); p['foot' + k] = V(.20 * m + x, y, -.03 * m + (.26 if m < 0 else -.16) * (q + .5)); p['footr' + k] = V(30 * q, 12 * m, 0); p['knee' + k] = V(.30 * m, 0, 1); p['toe' + k] = 14 * q
+    return p
+
+
+def sides(m):
+    """`m`: 1 to its left. What goes first, what comes after it, and the same for a turn or a place."""
+    a, b = ('I', 'D') if m > 0 else ('D', 'I'); return a, b, lambda x, y, z: V(x * m, y, z), lambda x, y, z: V(x, y * m, -z * m)
+
+
+def brinco(m):
+    """It gathers itself, goes over in one, and comes down on three of what it has. In the air from .26 to .64."""
+    a, b, P, R = sides(m)
+    return clip(1.5, [(0, REST),
+        (.20, {'hips': P(-.16, -.62, -.06), 'hipr': R(16, 0, -6), 'trunk': R(26, -18, 12), 'neck': V(-14, 0, 0), 'head': R(6, 0, 14), 'hand' + a: P(.10, .70, .62), 'hand' + b: P(-1.05, 1.30, -.50), 'elbow' + a: P(1, .1, -.5), 'elbow' + b: P(-1, .2, -.4), 'curl' + a: V(20, 24, 28, 32, 12), 'spread' + b: 16, 'foot' + a: P(.30, 0, .10), 'foot' + b: P(-.22, 0, -.06), 'knee' + a: P(.5, 0, 1), 'knee' + b: P(-.4, 0, 1), 'jaw': 8, 'stir': 2}),
+        (.28, {'hips': P(.16, -.16, .0), 'hipr': R(8, 0, 14), 'foot' + b: P(-.34, .03, -.06), 'footr' + b: V(34, 0, 0), 'toe' + b: 22, 'foot' + a: P(.62, .34, .14)}),
+        (.44, {'hips': P(.10, .26, .0), 'hipr': R(10, 0, 20), 'trunk': R(10, 12, 16), 'neck': V(-6, 0, 0), 'head': R(8, 0, -22), 'hand' + a: P(1.18, 2.36, .40), 'hand' + b: P(-1.10, 2.10, -.30), 'foot' + a: P(.78, .62, .18), 'foot' + b: P(-.62, .74, -.20), 'footr' + b: V(46, 0, 0), 'curl' + a: V(4, 2, 4, 8, 0), 'spread' + a: 20, 'curl' + b: V(8, 6, 8, 12, 0), 'spread' + b: 20, 'jaw': 24, 'stir': 3.4}),
+        (.64, {'hips': P(-.02, -.34, .0), 'hipr': R(14, 0, 4), 'foot' + a: P(.58, 0, .16), 'footr' + a: V(0, 0, 0), 'foot' + b: P(-.50, .22, -.18), 'hand' + b: P(-.95, 1.10, .24)}),
+        (.80, {'hips': P(.14, -.86, -.06), 'hipr': R(24, 0, -4), 'trunk': R(38, 10, -18), 'neck': V(-26, 0, 0), 'head': R(2, 0, 18), 'hand' + b: P(-.62, .05, .66), 'aim' + b: FLAT[b], 'elbow' + b: P(-1, .4, -.4), 'hand' + a: P(1.12, 1.52, -.42), 'foot' + b: P(-.66, 0, -.10), 'footr' + b: V(20, 0, 0), 'toe' + b: 16, 'curl' + b: V(4, 2, 4, 6, 0), 'jaw': 10, 'stir': 4}),
+        (1.02, {'hips': P(.12, -.80, -.04), 'head': R(4, 0, 26), 'hand' + b: P(-.62, .05, .64), 'aim' + b: FLAT[b], 'foot' + b: P(-.66, 0, -.10), 'foot' + a: P(.58, 0, .16), 'jaw': 14, 'stir': 1.6}),
+        (1.24, {'foot' + b: P(-.34, .10, -.08), 'hand' + b: P(-.72, .50, .50), 'aim' + b: NO}), (1.5, REST)])
+
+
+def esquiva(m):
+    """Out from under what comes back to it: its feet go and the rest is bent backwards round where it was. They leave at .04 and are there by .34."""
+    a, b, P, R = sides(m)
+    return clip(1.15, [(0, REST),
+        (.10, {'hips': P(.10, -.34, .04), 'hipr': R(2, -10, 22), 'trunk': R(-10, -24, 22), 'head': R(10, 0, -10), 'foot' + a: P(.62, .12, .10), 'foot' + b: P(-.24, .03, -.04), 'footr' + b: V(28, 0, 0), 'toe' + b: 18, 'hand' + a: P(.90, 1.90, .50), 'hand' + b: P(-.80, 1.40, .50), 'jaw': 20, 'stir': 3}),
+        (.30, {'hips': P(.10, -.88, .10), 'hipr': R(-14, -16, 16), 'trunk': R(-44, -26, 30), 'neck': R(14, 0, -10), 'head': R(-8, -6, -30), 'foot' + a: P(.86, 0, .26), 'footr' + a: R(0, 26, 0), 'foot' + b: P(-.52, .03, .02), 'knee' + a: P(.7, .1, 1), 'knee' + b: P(-.3, 0, 1), 'hand' + a: P(.98, 1.10, -.70), 'elbow' + a: P(1, .2, -.2), 'hand' + b: P(-.40, 1.72, .92), 'elbow' + b: P(-1, -.2, -.2), 'curl' + b: V(4, 2, 4, 8, 0), 'spread' + b: 20, 'curl' + a: V(4, 2, 4, 6, 0), 'spread' + a: 16, 'jaw': 30, 'stir': 4.4}),
+        (.52, {'hips': P(.12, -.84, .08), 'trunk': R(-38, -22, 26), 'head': R(-4, -6, -34), 'foot' + a: P(.86, 0, .26), 'foot' + b: P(-.52, 0, .02), 'jaw': 24}),
+        (.80, {'hips': P(.06, -.42, .02), 'hipr': R(6, 0, 4), 'trunk': R(18, 0, 4), 'neck': V(-4, 0, 0), 'head': R(6, 0, 16), 'foot' + a: P(.52, .10, .16), 'foot' + b: P(-.36, 0, -.02), 'footr' + b: V(0, 0, 0), 'toe' + b: 0, 'hand' + b: P(-.70, 1.00, .50), 'hand' + a: P(.82, .90, .30), 'jaw': 12, 'stir': 1.6}), (1.15, REST)])
+
+
+def al_vuelo(m):
+    """It throws one while it goes over: it drops, leaves at 1.36, lets go in the air when the first does, and is down at 1.80."""
+    a, b, P, R = sides(m); o = -m   # which side its throwing arm is of where it goes
+    return tears([
+        (1.28, {'hips': P(-.18, -.66, -.10), 'hipr': R(18, 0, -8), 'trunk': V(16, -34, -8 * m), 'neck': V(-8, 10, 0), 'head': R(6, 0, 20), 'handD': V(-.86, 1.86, -.66), 'elbowD': V(-1, 0, -.3), 'wristD': V(-30, 0, 20), 'handI': V(.50, 1.10, .80), 'elbowI': V(1, 0, -.4), 'foot' + a: P(.26, 0, .10), 'foot' + b: P(-.26, 0, -.08), 'knee' + a: P(.5, 0, 1), 'knee' + b: P(-.45, 0, 1), 'jaw': 6, 'stir': 2}),
+        (1.38, {'hips': P(.18, -.10, .0), 'hipr': R(8, 0, 16), 'foot' + b: P(-.36, .04, -.06), 'footr' + b: V(36, 0, 0), 'toe' + b: 24, 'foot' + a: P(.62, .38, .12), 'handD': V(-.92, 2.70, -.40)}),
+        (1.52, {'hips': P(.10, .34, .0), 'foot' + a: P(.72, .86, .06), 'foot' + b: P(-.52, .86, -.36), 'footr' + b: V(52, 0, 0), 'handD': V(-.76, 3.10, .10), 'handI': V(.98, 2.30, .30), 'curlI': V(4, 2, 4, 8, 0), 'spreadI': 20, 'trunk': V(-2, -30, -10 * m)}),
+        (FREE, {'hips': P(.06, .34, .06), 'hipr': R(16, 0, 14), 'handD': V(-.34, 2.82, 1.10), 'elbowD': V(-1, .2, -.1), 'wristD': V(14, 0, 10), 'curlD': V(44, 44, 44, 44, 20), 'grip': 1, 'trunk': V(30, 22, -6 * m), 'head': V(8, 0, 8 * o), 'neck': V(-10, -8, 0), 'jaw': 34, 'stir': 4}),
+        (FREE + .034, {'grip': 0, 'curlD': V(8, 8, 10, 14, 4), 'spreadD': 14}),
+        (1.80, {'hips': P(-.02, -.30, .04), 'hipr': R(18, 0, 4), 'foot' + a: P(.56, 0, .18), 'foot' + b: P(-.50, .20, -.22), 'handD': V(-.10, 1.30, 1.10), 'handI': V(.86, 1.50, -.20), 'trunk': V(40, 32, -4 * m)}),
+        (1.96, {'hips': P(.14, -.88, -.04), 'hipr': R(26, 0, -4), 'trunk': V(40, 20, 14 * m), 'neck': V(-28, 0, 0), 'head': R(0, 0, 20), 'foot' + b: P(-.68, 0, -.12), 'footr' + b: V(20, 0, 0), 'toe' + b: 16, 'handD': V(-.60, .05 if m > 0 else .62, .66), 'aimD': FLAT['D'] if m > 0 else NO, 'handI': V(.70, .62 if m > 0 else .05, .66), 'aimI': NO if m > 0 else FLAT['I'], 'spreadI': 14, 'jaw': 14}),
+        (2.24, {'hips': P(.12, -.82, -.02), 'head': R(4, 0, 26), 'foot' + a: P(.56, 0, .18), 'foot' + b: P(-.68, 0, -.12), 'handD': V(-.60, .05 if m > 0 else .62, .64), 'handI': V(.70, .62 if m > 0 else .05, .64), 'jaw': 8, 'stir': 1.4}),
+        (2.5, {'foot' + b: P(-.36, .10, -.08), 'aimD': NO, 'aimI': NO}),
+    ])
+
+
+AGAIN = 2.36   # when that one lets go: the first time it only looks as if it did
+amago = tears([
+    (1.34, {'handD': V(-.74, 2.50, -.62), 'elbowD': V(-1, -.2, -.3), 'wristD': V(-34, 0, 30), 'trunk': V(4, -40, 4), 'hipr': V(2, -20, 0), 'hips': V(-.03, -.14, -.12), 'handI': V(.46, 1.74, .95), 'elbowI': V(1, -.4, 0), 'curlI': V(0, 0, 4, 8, 0), 'spreadI': 14, 'jaw': 10}),
+    (1.60, {'handD': V(-.44, 2.40, 1.12), 'elbowD': V(-1, .2, -.1), 'wristD': V(10, 0, 10), 'trunk': V(28, 20, 0), 'hipr': V(10, 12, 0), 'hips': V(0, -.20, .16), 'jaw': 30, 'head': V(4, 0, 0), 'stir': 4}),
+    (1.70, {'handD': V(-.46, 2.32, 1.14), 'trunk': V(27, 20, 0), 'jaw': 26}),
+    (1.92, {'handD': V(.30, 2.10, .52), 'elbowD': V(-.6, .3, .8), 'trunk': V(6, 34, -10), 'hipr': V(4, 20, 0), 'hips': V(.10, -.30, -.06), 'neck': V(0, -18, 0), 'head': V(10, -18, -32), 'handI': V(.96, 1.24, -.40), 'elbowI': V(1, .2, -.5), 'jaw': 12, 'stir': 1.6}),
+    (2.16, {'handD': V(.70, 1.62, .06), 'elbowD': V(-.3, .5, 1), 'trunk': V(12, 50, 0), 'hipr': V(6, 28, 0), 'hips': V(.06, -.46, -.10), 'neck': V(0, -28, 0), 'head': V(12, -32, -20)}),
+    (AGAIN, {'handD': V(-.30, 1.78, 1.28), 'elbowD': V(-1, .1, .2), 'curlD': V(44, 44, 44, 44, 20), 'grip': 1, 'trunk': V(18, -4, 0), 'hipr': V(10, -6, 0), 'hips': V(-.04, -.40, .12), 'jaw': 32, 'head': V(8, 0, 6), 'neck': V(0, 0, 0), 'stir': 4}),
+    (AGAIN + .034, {'grip': 0, 'curlD': V(8, 6, 8, 12, 4), 'spreadD': 16}),
+    (2.60, {'handD': V(-1.30, 2.02, .30), 'elbowD': V(-.8, -.2, -.6), 'trunk': V(10, -46, 0), 'hipr': V(4, -22, 0), 'handI': V(.62, 1.24, .60), 'spreadI': 0, 'head': V(8, 16, 18), 'neck': V(0, 22, 0), 'jaw': 14}),
+    (2.90, {'handD': V(-1.20, 1.66, .10), 'trunk': V(6, -34, 0), 'spreadD': 0, 'stir': 1}),
+], 3.5)
+
 MORE = {
+    'Cruce': (CRUCE['T'], cruce, True), 'BrincoI': brinco(1), 'BrincoD': brinco(-1), 'EsquivaI': esquiva(1), 'EsquivaD': esquiva(-1), 'AlVueloI': al_vuelo(1), 'AlVueloD': al_vuelo(-1), 'LanzarAmago': amago,
     'Ardiendo': (3.2, ardiendo, True), 'Poste': (6., poste, True), 'Acechar': (1.8, lambda t: andar(t, 1.8, 10., .05, 20., 1., acecha), True), 'Rigido': (1.5, lambda t: andar(t, 1.5, -3., -.02, 4., .4, rigido), True), 'Pasear': (1.5, lambda t: andar(t, 1.5, 6., -.02, 9., 2.2, contenta), True), 'Carrera': (RUN['T'], carrera, True),
     'LanzarAbanico': abanico, 'LanzarAlto': alto, 'Reves': reves, 'Machaque': machaque, 'Llamar': llamar, 'Crujir': crujir, 'Aplaudir': aplaudir, 'Golpes': golpes, 'Grito': grito, 'Doblarse': doblarse,
     'Ojos': ojos, 'OjosPie': ojos_pie, 'Erguirse': erguirse, 'Hablar': (4.4, hablar, True), 'Dibujar': dibujar, 'Pensar': pensar, 'Saltar': saltar, 'Pedir': pedir, 'Mostrar': mostrar, 'Abrazo': abrazo, 'Abrazarse': abrazarse, 'Caido': caido,
