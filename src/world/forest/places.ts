@@ -99,7 +99,12 @@ export class Places {
   /** Where that is, from now on: in the measure of its place. */
   point(id: PlaceId, at: V3): Vector3 { const v = new Vector3(); this.points.push({ v, id, at }); this.locate(id); return v; }
   /** Something else that is in the way there. */
-  put(id: PlaceId, c: Collider, x: number, y: number, z: number): void { this.solid[id].push({ c, x, y, z }); }
+  put(id: PlaceId, c: Collider, x: number, y: number, z: number): void { const o = { c, x, y, z }; this.solid[id].push(o); this.stand(id, o); }
+  /** What is in the way goes where its place is. What is added later than the rest, at once: nothing moves it until the wood starts over. */
+  private stand(id: PlaceId, o: Solid): void {
+    const { x, y, z } = this.groups[id].position, c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
+    this.s.physics.move(o.c, x + o.x * c + o.z * s, LAB_Y + y + o.y, z - o.x * s + o.z * c);
+  }
   private locate(id: PlaceId): void {
     const { x, y, z } = this.groups[id].position, c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
     for (const { v, id: own, at } of this.points) if (own === id) v.set(x + at[0] * c + at[2] * s, LAB_Y + y + at[1], z - at[0] * s + at[2] * c);
@@ -107,7 +112,7 @@ export class Places {
   block(id: PlaceId, g: BufferGeometry): void {
     const from = g.attributes.position!.array, yaw = PLACES[id].yaw, c = Math.cos(yaw), s = Math.sin(yaw), p = new Float32Array(from.length);
     for (let i = 0; i < p.length; i += 3) { const x = from[i]!, z = from[i + 2]!; p[i] = x * c + z * s; p[i + 1] = from[i + 1]!; p[i + 2] = -x * s + z * c; }
-    this.solid[id].push({ c: this.s.physics.addMesh(p, Uint32Array.from(g.index!.array)), x: 0, y: 0, z: 0 });
+    this.put(id, this.s.physics.addMesh(p, Uint32Array.from(g.index!.array)), 0, 0, 0);
   }
   sit(id: PlaceId, name: string, at: V3, yaw: number, size: number, eye?: (out: Vector3) => void, more: Partial<StationOptions> = {}, out = yaw): Station {
     const target = new Vector3(), st = new Station(this.s.events, { id: name, label: 'sit', target, size, exit: new Vector3(), yaw: yaw + PLACES[id].yaw, eye: eye ?? ((out) => { out.copy(target); out.y += 0.74; }), ...more });
@@ -252,9 +257,9 @@ export class Places {
     for (const id of PLACE_IDS) {
       const g = this.groups[id], px = nearest(placeX(id), x), pz = nearest(placeZ(id), z);
       if (!all && g.position.x === px && g.position.z === pz) continue;
-      const y = GROUND + swell(px, pz), c = Math.cos(PLACES[id].yaw), s = Math.sin(PLACES[id].yaw);
+      const y = GROUND + swell(px, pz);
       g.position.set(px, y, pz);
-      for (const o of this.solid[id]) this.s.physics.move(o.c, px + o.x * c + o.z * s, LAB_Y + y + o.y, pz - o.x * s + o.z * c);
+      for (const o of this.solid[id]) this.stand(id, o);
       this.locate(id);
       if (id === 'way') this.handle.set(px + BARS, LAB_Y + y + 1.15, pz - PASS.off + 0.9);
       for (const q of this.seats) if (q.id === id) this.place(q);
