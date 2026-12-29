@@ -35,8 +35,7 @@ export const boards = (lines: readonly [string, string], width: number, height: 
   for (let i = 0; i < 46; i++) { const x = 400 + rng() * 170, y = h * (0.62 + rng() * 0.24); c.lineWidth = 2 + rng() * 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 30 + rng() * 90, y - 40 + rng() * 80); c.stroke(); }
 });
 
-export const numeral = (words: string, width: number, height: number, plate: string | null = null): Mesh<PlaneGeometry, MeshLambertMaterial> => painted(384, Math.round((384 * height) / width), width, height, 60, (c) => {
-  if (plate) { c.fillStyle = plate; c.fillRect(0, 0, 384, c.canvas.height); }
+export const numeral = (words: string, width: number, height: number): Mesh<PlaneGeometry, MeshLambertMaterial> => painted(384, Math.round((384 * height) / width), width, height, 60, (c) => {
   c.fillStyle = INK;
   c.font = `${words.length > 3 ? 128 : 190}px Andika, sans-serif`;
   c.fillText(words, 192, c.canvas.height * 0.54);

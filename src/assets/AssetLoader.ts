@@ -22,7 +22,7 @@ export class AssetLoader {
   private readonly models = new Map<ModelKey, Group>();
   private readonly textures = new Map<TextureKey, Texture>();
 
-  async loadAll(onProgress: (fraction: number) => void): Promise<void> {
+  async loadAll(onProgress: (fraction: number) => void, most = Infinity): Promise<void> {
     const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), images = new TextureLoader();
     const models = Object.entries(MANIFEST.models) as [ModelKey, string][];
     const textures = Object.entries(MANIFEST.textures) as [TextureKey, string][];
@@ -31,7 +31,9 @@ export class AssetLoader {
     const tick = (): void => onProgress(++done / total);
     await Promise.all([
       ...models.map(async ([key, path]) => {
-        this.models.set(key, (await gltf.loadAsync(url(path))).scene);
+        const { scene } = await gltf.loadAsync(url(path));
+        await this.shrink(scene, most);
+        this.models.set(key, scene);
         tick();
       }),
       ...textures.map(async ([key, path]) => {

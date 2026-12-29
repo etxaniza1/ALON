@@ -173,7 +173,7 @@ export class Game {
     const audio = new AudioEngine(!isTouchDevice());
     const parts = [0, 0];
     const report = (i: number) => (f: number): void => { parts[i] = f; onProgress(parts[0]! * 0.6 + parts[1]! * 0.3); };
-    const [physics] = await Promise.all([PhysicsWorld.create(), assets.loadAll(report(0)), audio.prepare(report(1)), document.fonts.load('44px Andika', 'Population')]);
+    const [physics] = await Promise.all([PhysicsWorld.create(), assets.loadAll(report(0), QUALITY[settings.quality].skin), audio.prepare(report(1)), document.fonts.load('44px Andika', 'Population')]);
     const field = HeightField.generate();
     onProgress(0.95);
     const game = new Game(host, { save, assets, settings, audio, physics, field });

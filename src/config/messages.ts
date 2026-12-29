@@ -60,7 +60,7 @@ export const MESSAGES = {
   /** Where somebody has slept, for whoever looks at it the other way round. */
   mine: { zone: 'school', how: 'lens', says: 'msgMine', from: [-41.4, 43.2], floor: 'storey', yaw: E, y: 1.62, width: 1.5, ink: 'chalk', mirrored: true },
   /** Out on the lawn, behind what is written on boards, for whoever goes round it. */
-  sign: { zone: 'hills', how: 'plain', says: 'msgSign', from: [-1.5, 90], floor: 'sign', yaw: 0, y: 1.52, width: 1.3, ink: 'pencil' },
+  sign: { zone: 'hills', how: 'plain', says: 'msgSign', from: [-1.5, 90], floor: 'sign', yaw: 0, y: 1.52, width: 1.3, ink: 'chalk' },
 } as const satisfies Record<string, MessageSpec>;
 export type MessageId = keyof typeof MESSAGES;
 

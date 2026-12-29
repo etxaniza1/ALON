@@ -9,7 +9,6 @@ import { buildClimb } from './climb.ts';
 import { buildCorridor } from './corridor.ts';
 import { thin, writeGlb, type GlbNode } from './glb.ts';
 import { HOUSE_LAMPS, HOUSE_TV, buildHouse, buildMeadow } from './house.ts';
-import { buildHints } from './hints.ts';
 import { buildLab, steelBall } from './lab.ts';
 import { buildLandmarks } from './landmarks.ts';
 import { buildPlaces } from './places.ts';
@@ -23,7 +22,6 @@ const only = process.argv.slice(2).find((a) => !a.startsWith('-'));
 const OUT = 'public/models';
 
 if (!only || only === 'landmarks') writeGlb(`${OUT}/landmarks.glb`, buildLandmarks());
-if (!only || only === 'hints') writeGlb(`${OUT}/hints.glb`, buildHints());
 if (!only || only === 'places') writeGlb(`${OUT}/places.glb`, buildPlaces());
 if (!only || only === 'burrow') {
   const { nodes, anchors } = buildBurrow();

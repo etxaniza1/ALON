@@ -83,7 +83,7 @@ export class HillsZone implements Zone {
     this.passages = [{ id: 'blue', to: 'corridor', position: new Vector3(WAY_ON.x, SITE.base + HOUSE.cellar + 1, WAY_ON.z) }];
     this.unseen = new Unseen(s.assets, s.field);
     this.hints = new Hints(s);
-    this.horizon = new Horizon(s.field, s.rng);
+    this.horizon = new Horizon(s.field, s.rng, s.assets);
     this.outdoors.add(this.unseen.group, this.letter.mesh, this.hints.group, this.horizon.group);
     this.root.add(this.outdoors, this.house.group);
     this.setQuality(s.quality);

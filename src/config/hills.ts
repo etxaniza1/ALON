@@ -13,7 +13,8 @@ export const HINTS = {
 /** Beyond the last hill. All of it goes with whoever looks: it is never any nearer. Directions are from north, towards the east, in radians. */
 export const HORIZON = {
   hills: { near: 1500, from: 2350, to: 4050 },
-  stair: { at: -0.62, away: 3300, wide: 95, steps: 23, rise: 34, tread: 27, /** So many of the last were never joined to the rest. */ loose: 2 },
+  /** `size`: times that of the model, whose steps are in tools/blender/hints/far.py. */
+  stair: { at: -0.62, away: 3300, size: 100 },
   /** Two rows of the same house, each less finished than the one before. `size`: times that of the one there is. */
   town: { at: 0.74, away: 2520, rows: 2, each: 10, apart: 100, deep: 250, size: 6 },
   /** At night there is somebody in one of them. How straight at it one has to look (radians) and for how long, and how long until there is a light in another. */

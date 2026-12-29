@@ -8,8 +8,8 @@ import { damp } from '../../../core/math.ts';
 import type { InteractionSystem } from '../../../interactions/InteractionSystem.ts';
 import { seat, type Station } from '../../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../../physics/PhysicsWorld.ts';
+import { createHintMaterial } from '../../../rendering/hintMaterial.ts';
 import { boards, numeral, suitPlate } from '../../../rendering/lettering.ts';
-import { createPropMaterial } from '../../../rendering/materials.ts';
 import { pip } from '../../../rendering/pip.ts';
 import { Wires } from '../../../rendering/wire.ts';
 import type { HeightField } from '../HeightField.ts';
@@ -41,7 +41,7 @@ export class Hints {
 
   constructor(s: Services) {
     this.s = s;
-    const { assets, physics, field, interactions, events, audio } = s, material = createPropMaterial();
+    const { assets, physics, field, interactions, events, audio } = s, material = createHintMaterial(assets.mesh('hints', 'post'));
     const part = (name: string, x: number, y: number, z: number, yaw = 0): Mesh => {
       const m = assets.mesh('hints', name).clone();
       m.material = material;
@@ -52,7 +52,7 @@ export class Hints {
       return m;
     };
 
-    this.posts = new Posts(assets.mesh('hints', 'post').geometry, material, physics, field);
+    this.posts = new Posts(assets.mesh('hints', 'post').geometry, assets.mesh('hints', 'post_far').geometry, material, physics, field);
     this.group.add(this.posts.group);
     const by = postAt(PHONE.post), side = by.z + 0.155, up = field.height(by.x, by.z) + PHONE.y;
     part('box', by.x, up, side);
