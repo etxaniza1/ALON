@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildClimb } from '../tools/models/climb.ts';
 import { UNTIL, grow } from '../src/world/forest/growth.ts';
 import { DOWN } from '../src/world/lab/layout.ts';
-import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, SUITS, HIDDEN, HOLE, TRAIL, blazes, floorHeight, fromPlace, inSight, inStairs, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
+import { CLIMB, GROUND, LANDING, MOUTH, CELL, CELLS, KINDS, PIT, PLACES, PLACE_IDS, SPAN, SUITS, HIDDEN, HOLE, TRAIL, blazes, floorHeight, fromPlace, inSight, inStairs, lampAt, nearest, placeX, placeZ, swell, tree, treesNear, type Kind } from '../src/world/forest/layout.ts';
 
 describe('the wood', () => {
   it('is the same again after a whole wood', () => {
@@ -82,6 +82,13 @@ describe('the wood', () => {
       expect(Math.hypot(placeX(to) - x, placeZ(to) - z), suit).toBeLessThan(PLACES[to].r + 20);
     }
     expect(new Set(SUITS.map((s) => HIDDEN[s].stone)).size).toBe(4);
+  });
+  it('has a candle by every light, out of the way and clear of every tree', () => {
+    TRAIL.forEach(([cx, cz], k) => {
+      const [x, z] = lampAt(k), far = Math.hypot(x - MOUTH.x - cx, z - MOUTH.z - cz);
+      expect(far, `${k}`).toBeGreaterThan(1.5);
+      for (const t of treesNear(x, z, 3)) expect(Math.hypot(t.x - x, t.z - z) - t.r, `${k}`).toBeGreaterThan(0.3);
+    });
   });
   it('has no ground in the hole, and has it all round', () => {
     const x = placeX('hole'), z = placeZ('hole'), y = GROUND + swell(x, z);

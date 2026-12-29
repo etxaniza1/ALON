@@ -19,6 +19,7 @@ import type { Passage, Surface, Zone } from '../Zone.ts';
 import { bramble, fern, grass, grow, log, mushrooms, reeds, stone, stump } from './growth.ts';
 import { Many } from './Many.ts';
 import { Hidden } from './Hidden.ts';
+import { Lamps } from './Lamps.ts';
 import { Made } from './Made.ts';
 import { lip } from './pieces.ts';
 import { Trail } from './Trail.ts';
@@ -93,6 +94,7 @@ export class ForestZone implements Zone {
   trail: Trail | null = null;
   /** What four others hid from it. */
   hidden: Hidden | null = null;
+  lamps: Lamps | null = null;
   private readonly low = { value: 0 };
   /** What light gets into the hollow. */
   private readonly shade = SHADE.clone();
@@ -232,6 +234,9 @@ export class ForestZone implements Zone {
       this.root.add(hidden.root);
       trail.whole = () => hidden.done;
       hidden.restore({}, false);
+      this.lamps = new Lamps(this.s.audio, made, trail, hidden);
+      this.lamps.root.position.set(0, -LAB_Y, 0);
+      this.root.add(this.lamps.root);
     }
     this.plant(MOUTH.x, MOUTH.z);
   }
@@ -287,6 +292,7 @@ export class ForestZone implements Zone {
     this.view.stale = true;
     this.places.settle(x, z);
     this.hidden?.settle(x, z);
+    this.lamps?.settle(x, z);
     this.wayAt(this.dummy.position.set(x, 0, z), this.pass.value);
     ash.value.set(nearest(placeX('burnt'), x), nearest(placeZ('burnt'), z));
     this.around = treesNear(cx, cz, F.solid);
@@ -366,23 +372,27 @@ export class ForestZone implements Zone {
   /** For the checks: the trees about the way out. */
   near(reach: number): Tree[] { return treesNear(MOUTH.x, MOUTH.z, reach); }
 
-  save(into: Record<string, number>): void { this.stalker?.save(into); this.trail?.save(into); this.hidden?.save(into); }
-  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.hidden?.restore(from, (this.trail?.out ?? 0) > HUB); this.led(); this.bar(); }
-  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.hidden?.restore({}, false); this.led(); this.bar(); }
+  save(into: Record<string, number>): void { this.stalker?.save(into); this.trail?.save(into); this.hidden?.save(into); this.lamps?.save(into); }
+  restore(from: Readonly<Record<string, number>>): void { this.stalker?.restore(from); this.trail?.restore(from); this.hidden?.restore(from, (this.trail?.out ?? 0) > HUB); this.lamps?.restore(from); this.led(); this.bar();
+    // Before there is a light to get to where it sits, nobody has met it: not even who had, when the way was shorter.
+    if (this.stalker && !this.stalker.over && !this.stalker.lead.there) this.stalker.reset();
+  }
+  reset(): void { this.stalker?.reset(); this.trail?.restore({}); this.hidden?.restore({}, false); this.lamps?.restore({}); this.led(); this.bar(); }
   /** Whoever is here is where it all leads, and there is less of the day the nearer that is. */
   private led(): void {
     const { stalker, trail } = this;
     if (!stalker || !trail) return;
     const { dusk, weighs } = CONFIG.trail, from = trail.carried ?? trail.at, gone = (trail.out + weighs * (this.hidden?.back ?? 0)) / (TRAIL.length + weighs * SUITS.length);
-    Object.assign(stalker.lead, { x: from.x, z: from.z, day: 1 - (1 - dusk) * gone, there: trail.out >= TRAIL.length - 1, dark: trail.dark });
+    Object.assign(stalker.lead, { x: from.x, z: from.z, day: 1 - (1 - dusk) * gone, there: trail.out >= TRAIL.length - 1 });
   }
 
   enter(): void { this.s.scene.add(this.root, this.climb); this.cell = ''; seen.value = this.reach; veil.value = 1; }
-  exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); this.trail?.hush(); this.hidden?.hush(); gloom.value = 1; }
+  exit(): void { this.root.removeFromParent(); this.climb.removeFromParent(); this.stalker?.hide(); this.trail?.hush(); this.hidden?.hush(); this.lamps?.hush(); gloom.value = 1; }
 
   attend(dt: number, player: Vector3, observer: Observer): void {
     this.trail?.update(dt, player);
     if (this.hidden) { this.lit.value = gloom.value * (0.45 + 0.55 * (this.stalker?.light.strength ?? 1)); this.hidden.update(dt, player, observer); }
+    this.lamps?.update(dt, player, this.stalker?.night ?? 0);
     this.led();
     this.stalker?.update(dt, player, observer);
     if (this.stalker?.over) this.lead(dt, player, observer);

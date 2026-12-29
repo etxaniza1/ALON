@@ -7,7 +7,7 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 stuff.make(); P = things.Piece.all; r = s.render; r.engine = 'CYCLES'; s.cycles.use_denoising = False; r.bake.margin = 6; r.bake.use_clear = False
 # name: (what is on it, how large, lit by whom)
 SHEETS = {
-    'left': (['tower', 'rung', 'camp', 'sluice', 'wheel', 'hatch'] + [f'sign_{k}' for k in things.SIGNS], 2048, None), 'house': (['house', 'leaf'], 2048, None),
+    'left': (['tower', 'rung', 'lamp', 'crook', 'peg', 'camp', 'sluice', 'wheel', 'hatch'] + [f'sign_{k}' for k in things.SIGNS], 2048, None), 'house': (['house', 'leaf'], 2048, None),
     'earth': ([f'mound_{k}' for k in range(3)] + [f'open_{k}' for k in range(2)] + [f'head_{k}' for k in range(3)] + ['loose'], 1024, None), 'room': (['room'], 2048, 'lamp'), 'shaft': (['shaft'], 2048, 'sky'), 'shape': (['passer'], 0, None),
 }
 # How much of it one sees. AGAIN=1 changes only this, with the light of the last time.

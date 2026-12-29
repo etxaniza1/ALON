@@ -1,3 +1,4 @@
+import { CONFIG } from '../../config/gameConfig.ts';
 import { smoothstep } from '../../core/math.ts';
 import { AREAS, DOWN, LAB_Y } from '../lab/layout.ts';
 import { PASS } from '../passage.ts';
@@ -260,6 +261,19 @@ export const inSight = (ax: number, az: number, bx: number, bz: number): boolean
     if (along > 0.3 && along < l - 0.3 && Math.abs((t.x - ax) * uz - (t.z - az) * ux) < t.r) return false;
   }
   return true;
+};
+
+/** Where a candle hangs by one of the lights on the way, and which way its stake leans over: out of the way of whoever comes and goes, and of every tree. */
+export const lampAt = (k: number): readonly [number, number, number] => {
+  const L = CONFIG.lamps, [cx, cz] = TRAIL[k]!, x = MOUTH.x + cx, z = MOUTH.z + cz, r = k === HUB ? L.about : L.beside, trees = treesNear(x, z, r + 3), ways = [TRAIL[k - 1] ?? [0, 0], TRAIL[k + 1]].filter((p) => p).map((p) => Math.atan2(p![1] - cz, p![0] - cx));
+  let best = 0, most = -Infinity;
+  for (let n = 0; n < 24; n++) {
+    const a = (n / 24) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    const room = Math.min(1.4, ...trees.map((t) => Math.hypot(t.x - px, t.z - pz) - t.r)), off = Math.min(...ways.map((w) => 1 - Math.cos(a - w)));
+    const good = room * 2 + Math.min(1, off);
+    if (good > most) { most = good; best = a; }
+  }
+  return [x + Math.cos(best) * r, z + Math.sin(best) * r, Math.PI - best];
 };
 
 /** A trunk that one of the four marked on their way, for finding it again: which tree, how high, and which way the mark looks. */

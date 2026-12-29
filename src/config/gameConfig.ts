@@ -124,7 +124,11 @@ export const CONFIG = {
   /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */
   chime: { first: 9, wood: 34, plain: 52, /** How loud, and from how near it is as loud as that. */ volume: 0.9, near: 24 },
   /** What leads to them. Metres and seconds: how near one gets before it goes out, how long until the next, how slowly that comes, and how much of the day is left after the last. */
-  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6, /** After which of them somebody stands where the next will be, and how much longer that takes to burn. */ dark: [3, 11, 15, 18], lingers: 2.2, /** The stone in the middle: how near one gets to it, once all four are back, before it gives way to the rest; and how much each of the four counts for in how little is left of the day. */ hub: 6.5, weighs: 2 },
+  trail: { reach: 2.7, rest: 1.3, comes: 1.8, dusk: 0.42, size: 1.7, halo: 2.6, /** After which of them somebody is heard where the next will be, and nobody seen; and how much longer that takes to burn. */ dark: [3, 11, 15, 18], lingers: 2.2, /** Seconds before it burns: each of those steps. */ steps: [2.6, 1.95, 1.1], /** The stone in the middle: how near one gets to it, once all four are back, before it gives way to the rest; and how much each of the four counts for in how little is left of the day. */ hub: 6.5, weighs: 2 },
+  /** The candles by the way. Metres and seconds: how near one passes for it to be lit, how long that takes, how much the next glimmers, from how far they and their light are seen, how high on a trunk, and how much of the trunk there is there. */
+  lamps: { near: 4.2, comes: 1.4, faint: 0.3, reach: 60, seen: 95, glow: 0.62, shines: 0.75, sheds: 13, high: 2.42, bark: 0.86, /** From the light it is by, and from the stone in the middle. */ beside: 1.75, about: 8.3 },
+  /** The sky over the light that burns: how near one is when it is as large as it gets, and how far when it is as small; how quickly there is less of it to each side and upwards, far off and near; how strong. */
+  dawn: { near: 18, far: 130, narrow: [13, 5] as const, low: [1.9, 1.1] as const, bright: 1.15 },
   /** The four lights that were hidden. Metres and seconds. */
   hidden: {
     /** How fast one goes back to its stone, and how high over the wood. */
@@ -175,8 +179,6 @@ export const CONFIG = {
      * reaches, how far off it stands otherwise, and how long at the most one is in the air.
      */
     dark: { comes: 2.6, calm: 0.7, out: [1.5, 2.6] as const, looms: [0.45, 1.1] as const, waits: 4, runs: 0.25, close: [2, 5, 9], face_: [1.75, 2.1] as const, stoops: 4.68, stays: 0.95, face: 1.1, ray: 2.4, halo: 1.5, reach: 5, far: [6.5, 11] as const, flight: 2.6, /** And how long it goes on looking for somewhere to be. */ nowhere: 5 },
-    /** Before that: no nearer than this is anybody seen where the next will burn. */
-    glimpse: 15,
     /** How far it raises its head to them while it is down. The last of them moves so many times a second and no more, and is this much quicker while nobody looks. */
     lift: -1.1, still: 9, unseen: 1.7,
     /** How near one gets before it hears them. */
