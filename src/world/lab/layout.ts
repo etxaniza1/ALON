@@ -2,9 +2,9 @@ import { clamp01 } from '../../core/math.ts';
 import { LEGS } from '../corridor/layout.ts';
 
 /**
- * The plan of what is under the cellar: stairs down, a room with a window, and behind the window four
- * cells with glass in front of them, one for each suit of a pack of cards. Pure data and functions,
- * shared by the game, its shader and the offline model tools.
+ * The plan of what is under the cellar: stairs down, a room with a window, behind the window a passage, and
+ * beside it where four of them lived: a room for each suit of a pack of cards, and what all of them shared.
+ * Pure data and functions, shared by the game, its shader and the offline model tools.
  *
  * It goes on from the bend behind the blue door (`LEGS`), with its origin at the sill of that door.
  */
@@ -24,26 +24,34 @@ export const PIT = DOWN - FLIGHT.steps * FLIGHT.rise;
 export const TANK = { ledge: -53.6, z: 27.1, one: 0.3, rise: 0.18, flights: [7, 7, 6], rest: 1.4 } as const;
 export const BASIN = PIT - 20 * TANK.rise;
 
-/** The cells, from the way in to the way out. The last to be left is the last. */
+/** Whose each of the four rooms is, from the way in to the far end. */
 export const SUITS = ['diamonds', 'clubs', 'hearts', 'spades'] as const;
 export type Suit = (typeof SUITS)[number];
-export const CELL = { half: 1.85, z0: -3, z1: 1, h: 3, /** The front: how wide the opening in the wall is, how high, and where the glass stands. */ front: 1.55, frontH: 2.7, glass: 1.1, /** The door in the glass, from the middle of the cell. */ door: [0.48, 1.5] } as const;
-export const CELLS: Readonly<Record<Suit, { x: number }>> = { diamonds: { x: -20.9 }, clubs: { x: -25.1 }, hearts: { x: -29.3 }, spades: { x: -33.5 } };
+/** The middles of those rooms, and how wide, deep and high each is. */
+export const CELL = { half: 1.5, z0: 15.1, z1: 19.3, h: 2.6 } as const;
+export const CELLS: Readonly<Record<Suit, { x: number }>> = { diamonds: { x: -16.9 }, clubs: { x: -13.7 }, hearts: { x: -10.5 }, spades: { x: -7.3 } };
 const cell = (s: Suit): Area => ({ x0: CELLS[s].x - CELL.half, x1: CELLS[s].x + CELL.half, z0: CELL.z0, z1: CELL.z1, y: DOWN, top: DOWN + CELL.h });
 
 export const AREAS = {
   stairs: { x0: -12.2, x1: lead.to[0], z0: 4.55, z1: 5.85, y: DOWN, top: lead.h },
   watch: { x0: -18.2, x1: -12.4, z0: 1.4, z1: 7.4, y: DOWN, top: DOWN + 2.7 },
-  hall: { x0: -36, x1: -18.4, z0: 1.2, z1: 6.8, y: DOWN, top: DOWN + 4.2 },
-  diamonds: cell('diamonds'), clubs: cell('clubs'), hearts: cell('hearts'), spades: cell('spades'),
+  hall: { x0: -36, x1: -18.4, z0: 3, z1: 6.8, y: DOWN, top: DOWN + 3.3 },
   out: { x0: -43, x1: -36.2, z0: 3.1, z1: 4.9, y: DOWN, top: DOWN + 2.5 },
-  // Behind the hall, and round what has come down in it: where four beds are, a hole in the ground, what was written down.
+  // Behind the hall, and round what has come down in it: where they were weighed and measured, a hole in the ground, what was written down.
   ward: { x0: -25.9, x1: -18.6, z0: 7, z1: 12, y: DOWN, top: DOWN + 2.9 },
   gallery: { x0: -33, x1: -21, z0: 12.2, z1: 13.8, y: DOWN, top: DOWN + 3.6 },
   pit: { x0: -33, x1: -22.4, z0: 13.8, z1: 22.3, y: PIT, top: DOWN + 3.6 },
   flight: { x0: -22.4, x1: -21, z0: 13.8, z1: 22.3, y: PIT, top: DOWN + 3.6 },
   ring: { x0: -33, x1: -25, z0: 22.5, z1: 30.5, y: PIT, top: PIT + 4.2 },
   archive: { x0: -33, x1: -26.5, z0: 7, z1: 12, y: DOWN, top: DOWN + 2.7 },
+  // Where they lived: they ate and played together, and each had a door to shut. It has a garden, as far as one can see from the windows.
+  mess: { x0: -18.4, x1: -11.6, z0: 7.7, z1: 12.9, y: DOWN, top: DOWN + 2.9 },
+  play: { x0: -11.4, x1: -2, z0: 7.7, z1: 12.9, y: DOWN, top: DOWN + 3.4 },
+  lane: { x0: -18.4, x1: -0.4, z0: 13.1, z1: 14.9, y: DOWN, top: DOWN + 2.5 },
+  diamonds: cell('diamonds'), clubs: cell('clubs'), hearts: cell('hearts'), spades: cell('spades'),
+  bath: { x0: -5.6, x1: -2, z0: 15.1, z1: 19.3, y: DOWN, top: DOWN + 2.6 },
+  behind: { x0: -1.8, x1: -0.4, z0: 15.1, z1: 19.3, y: DOWN, top: DOWN + 2.4 },
+  garden: { x0: -18.4, x1: -0.4, z0: 19.5, z1: 22.4, y: DOWN, top: DOWN + 3.4 },
   // And from the bottom of the hole on, what all of it was for: they were looking for somebody.
   nave: { x0: -51, x1: -33.2, z0: 14.6, z1: 32.6, y: PIT, top: PIT + 8 },
   plant: { x0: -50.4, x1: -39.6, z0: 32.8, z1: 42.4, y: PIT, top: PIT + 4.6 },
@@ -58,7 +66,7 @@ export const AREAS = {
 export type AreaId = keyof typeof AREAS;
 export const AREA_IDS = Object.keys(AREAS) as AreaId[];
 
-/** Ways through the walls: where, which wall, half as wide, how high. The first and the last have doors. */
+/** Ways through the walls: where, which wall, half as wide, how high. */
 export interface Way { x: number; z: number; across: 'x' | 'z'; half: number; h: number; /** Its sill, where that is not `DOWN`. */ y?: number }
 export const WAYS = {
   watch: { x: -12.3, z: 5.2, across: 'x', half: 0.5, h: 2.1 },
@@ -67,6 +75,17 @@ export const WAYS = {
   ward: { x: -21.5, z: 6.9, across: 'z', half: 0.6, h: 2.2 },
   gallery: { x: -24.6, z: 12.1, across: 'z', half: 0.6, h: 2.2 },
   archive: { x: -31.6, z: 12.1, across: 'z', half: 0.6, h: 2.2 },
+  home: { x: -18.5, z: 9.4, across: 'x', half: 0.6, h: 2.2 },
+  mess: { x: -16.6, z: 13, across: 'z', half: 0.6, h: 2.2 },
+  arch: { x: -11.5, z: 10.4, across: 'x', half: 0.6, h: 2.2 },
+  play: { x: -6.2, z: 13, across: 'z', half: 0.6, h: 2.2 },
+  diamonds: { x: CELLS.diamonds.x, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  clubs: { x: CELLS.clubs.x, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  hearts: { x: CELLS.hearts.x, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  spades: { x: CELLS.spades.x, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  bath: { x: -3.8, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  behind: { x: -1.1, z: 15, across: 'z', half: 0.5, h: 2.1 },
+  garden: { x: -1.1, z: 19.4, across: 'z', half: 0.5, h: 2.1 },
   back: { x: -30, z: 6.9, across: 'z', half: 0.6, h: 2.2 },
   ring: { x: -29, z: 22.4, across: 'z', half: 0.8, h: 2.25, y: PIT },
   nave: { x: -33.1, z: 17.6, across: 'x', half: 0.8, h: 2.25, y: PIT },
@@ -76,24 +95,53 @@ export const WAYS = {
   map: { x: -11.9, z: 28.6, across: 'x', half: 0.8, h: 2.25, y: PIT },
   hush: { x: -7.2, z: 31.1, across: 'z', half: 0.8, h: 2.25, y: PIT },
   test: { x: -35.6, z: 32.7, across: 'z', half: 0.8, h: 2.25, y: PIT },
-  // This one is glass, like those of the cells, and what opens in it is only a part of it. And this one is never opened.
+  // This one is glass, and what opens in it is only a part of it. And this one is never opened.
   fifth: { x: -27.1, z: 36.9, across: 'x', half: 1.55, h: 2.7, y: PIT },
   lift: { x: -51.1, z: 30.5, across: 'x', half: 0.8, h: 2.25, y: PIT },
 } as const satisfies Record<string, Way>;
-/** The ceiling of the hall has come down between the second cell and the third, and whoever wants to go on has to go round. */
+/** The ceiling of the hall has come down half way along, and whoever wants to go on has to go round. */
 export const FALL = { x: -27.2, half: 0.95 } as const;
 /** What stands at the bottom of it all, and is broken. */
 export const RING = { x: -29, z: 27, y: 1.4, r: 1.2 } as const;
-/** What the room before the cells looks at them through. */
-export const WINDOW = { x: -18.3, z: 3.2, half: 1.35, y0: 0.95, y1: 2.05 } as const;
+/** What the first room looks along it through. */
+export const WINDOW = { x: -18.3, z: 4.35, half: 0.75, y0: 0.95, y1: 2.05 } as const;
 
-/** Where the machine looks into the last cell, from its middle, and how high. */
-export const PORT = { x: -0.95, y: 1.32, r: 0.13 } as const;
+/** What each of the four has to look out of, and how high that is. What is out there is three metres deep. */
+export const PANE = { z: 19.4, half: 0.8, y0: 0.95, y1: 2.05 } as const;
+export const PANES = { pane_diamonds: pane('diamonds'), pane_clubs: pane('clubs'), pane_hearts: pane('hearts'), pane_spades: pane('spades') } as const;
+function pane(s: Suit): Way { return { x: CELLS[s].x, z: PANE.z, across: 'z', half: PANE.half, h: PANE.y1 }; }
+
+/** Something of each of them, in the shape of its own sign: where it has been left lying, and where it belongs. Heights over the floor. */
+export interface Spot { x: number; y: number; z: number; yaw: number; /** Head down, or near enough. */ roll?: number }
+export const BELONGS: Readonly<Record<Suit, { left: Spot; home: Spot }>> = {
+  diamonds: { left: { x: -16.6, y: 1.72, z: 22.33, yaw: Math.PI }, home: { x: -15.4, y: 1.5, z: 17.5, yaw: -Math.PI / 2 } },
+  clubs: { left: { x: -4.75, y: 0.09, z: 18.55, yaw: 0.6 }, home: { x: -13.2, y: 0.985, z: 19.2, yaw: 0 } },
+  hearts: { left: { x: -12.78, y: 0.47, z: 10.62, yaw: -Math.PI / 2 }, home: { x: -11.58, y: 0.55, z: 18.86, yaw: Math.PI } },
+  spades: { left: { x: -9.5, y: 0.34, z: 8.75, yaw: 0.35, roll: 2.9 }, home: { x: -5.8, y: 1.45, z: 17.5, yaw: -Math.PI / 2 } },
+};
+/** The board they played on: three by three, and how far one square is from the next. */
+export const NOUGHTS = { x: -6.2, y: 1.5, z: 7.8, step: 0.34 } as const;
+/** What throws balls, and how high they come out of it. */
+export const PITCHER = { x: -2.75, y: 1.12, z: 10.4 } as const;
+/** The seat that hangs, from where; the mirror; what puts the sun out; the sun. */
+export const SWING = { x: -3.9, z: 8.75, long: 2.62 } as const;
+export const BASIN_AT = { x: -5.6, z: 16.75, y: 1.5 } as const;
+export const SUN_SWITCH = { x: -0.4, z: 18.4, y: 1.35 } as const;
+export const SHAM_SUN = { x: -9.2, y: 2.62, z: 22.15 } as const;
+/** The table they ate at, and its five places: where each sits, and which way they face. The last is the one nobody has sat in. */
+export const TABLE = { x: -14.7, z: 10.6, w: 2.3, d: 1 } as const;
+export const PLACES: readonly { x: number; z: number; yaw: number }[] = [{ x: -15.3, z: 9.95, yaw: 0 }, { x: -14.1, z: 9.95, yaw: 0 }, { x: -15.3, z: 11.25, yaw: Math.PI }, { x: -14.1, z: 11.25, yaw: Math.PI }, { x: -12.95, z: 10.6, yaw: -Math.PI / 2 }];
+/** What there is to see by, there. Heights over the floor. */
+export const HOME_LAMPS: readonly { x: number; z: number; y: number; on: 'cord' | 'wall'; yaw?: number; power: number }[] = [
+  { x: -14.7, z: 10.6, y: 1.95, on: 'cord', power: 10 }, ...SUITS.map((s) => ({ x: CELLS[s].x + 1.5, z: 16.1, y: 1.7, on: 'wall' as const, yaw: -Math.PI / 2, power: 2.4 })),
+  { x: -9.4, z: 7.7, y: 2.3, on: 'wall', yaw: 0, power: 4.2 }, { x: -2, z: 11.9, y: 2.3, on: 'wall', yaw: -Math.PI / 2, power: 4.2 }, { x: -0.4, z: 16.4, y: 1.95, on: 'wall', yaw: -Math.PI / 2, power: 2.2 },
+];
+export const HOME_TUBES: readonly { x: number; z: number; y: number; power: number }[] = [{ x: -16, z: 14, y: 2.5, power: 3 }, { x: -10.4, z: 14, y: 2.5, power: 3 }, { x: -4.8, z: 14, y: 2.5, power: 3 }, { x: -6.6, z: 10.2, y: 3.3, power: 8 }, { x: -3.8, z: 17, y: 2.5, power: 4.5 }];
 
 /** Tubes under the ceiling of the hall, their height above its floor; the first has gone out. */
-export const TUBES: readonly { x: number; z: number; y: number }[] = [-20.9, -25.1, -29.3, -33.5].map((x) => ({ x, z: 4.2, y: 4.2 }));
+export const TUBES: readonly { x: number; z: number; y: number }[] = [-20.9, -25.1, -29.3, -33.5].map((x) => ({ x, z: 4.8, y: 3.3 }));
 /** The lamps of the stairs, on their walls, and of the room with the window. */
-export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2, z: 4.65, y: 0.95 }, { x: -10.7, z: 5.75, y: 0.1 }, { x: -14.3, z: 4.2, y: DOWN + 1.86 }, { x: -16.7, z: 3.2, y: DOWN + 1.86 }];
+export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2, z: 4.65, y: 0.95 }, { x: -10.7, z: 5.75, y: 0.1 }, { x: -14.3, z: 4.2, y: DOWN + 1.86 }, { x: -16.7, z: 4, y: DOWN + 1.86 }];
 
 /** Those of what is behind: lamps with a shade, or on a wall, and tubes. Heights from the origin. */
 export const DEEP_LAMPS: readonly { x: number; z: number; y: number; on: 'cord' | 'wall' }[] = [
@@ -147,13 +195,10 @@ const drawn = (): Uint8Array => {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = x0 + (i + 0.5) / 10, z = z0 + (j + 0.5) / 10; if (seeThrough(x, z)) out[j * w + i] = 1; }
   return out;
 };
-const isCell = (id: AreaId | null): id is Suit => id !== null && (SUITS as readonly string[]).includes(id);
-export const cellAt = (x: number, z: number, more = 0): Suit | null => { const id = areaAt(x, z, more); return isCell(id) ? id : null; };
 /** The passage of the bend, the part of it that is here. */
 const inBend = (x: number, z: number): boolean => ([LEGS.sill, LEGS.bend, lead] as const).some((l) => x > Math.min(l.from[0], l.to[0]) - l.w - 0.02 && x < Math.max(l.from[0], l.to[0]) + (l === lead ? 0.02 : l.w + 0.02) && z > Math.min(l.from[1], l.to[1]) - l.w - 0.02 && z < Math.max(l.from[1], l.to[1]) + l.w + 0.02);
-const inFront = (x: number, z: number): boolean => z > CELL.z1 - 0.05 && z < AREAS.hall.z0 + 0.05 && SUITS.some((s) => Math.abs(x - CELLS[s].x) < CELL.front);
 
-const seeThrough = (x: number, z: number): boolean => areaAt(x, z) !== null || Object.values(WAYS).some((w) => inWay(w, x, z)) || (Math.abs(x - WINDOW.x) < 0.15 && Math.abs(z - WINDOW.z) < WINDOW.half) || inFront(x, z) || inBend(x, z);
+const seeThrough = (x: number, z: number): boolean => areaAt(x, z) !== null || Object.values(WAYS).some((w) => inWay(w, x, z)) || (Math.abs(x - WINDOW.x) < 0.15 && Math.abs(z - WINDOW.z) < WINDOW.half) || Object.values(PANES).some((w) => inWay(w, x, z)) || inBend(x, z);
 /** Nothing but air, or glass, between two points? */
 export const inSight = (ax: number, az: number, bx: number, bz: number): boolean => {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.12)), plan = (PLAN.at ??= drawn());

@@ -37,7 +37,7 @@ Un mundo nuevo añade los suyos a `TRACE_IDS`.
 ## Fases
 
 1. The Hills (el despertar, el prado y una sola casa), y las siete herramientas (hecho).
-2. Dos zonas nuevas, por encargo del autor (2026-12-25): un laboratorio abandonado bajo el sótano, tras la puerta azul, y un bosque con alguien dentro, al que se sube desde él (hecho). El laboratorio se amplió hacia abajo por encargo del autor (2026-12-29): lo que buscaban allí, y lo que tenían preparado (hecho). El bosque, ampliado por encargo del autor (2026-12-29).
+2. Dos zonas nuevas, por encargo del autor (2026-12-25): un laboratorio abandonado bajo el sótano, tras la puerta azul, y un bosque con alguien dentro, al que se sube desde él (hecho). El laboratorio se amplió hacia abajo por encargo del autor (2026-12-29): lo que buscaban allí, y lo que tenían preparado (hecho). Ese mismo día, donde vivían los cuatro, en lugar de las celdas (hecho). El bosque, ampliado por encargo del autor (2026-12-29).
    Y el instituto, solo en medio de un campo seco, por encargo del autor (2026-12-26): se llega a pie desde el bosque, cuando ya no queda nadie en él (hecho). Dentro hay alguien de tres cabezas, por encargo del autor (2026-12-27), que no es ninguno de los que escaparon (hecho). Y hay un rastro de alguien que se escondió de él antes, elegido por el autor el mismo día, sin decir de quién es (hecho). Lo que dejó guía a quien viene después: un hilo rojo, tres bordados y cómo se vence a los tres, también por encargo del autor (hecho).
 3. The Nursery y The Neighborhood.
 4. The Waterpark y The Fair.

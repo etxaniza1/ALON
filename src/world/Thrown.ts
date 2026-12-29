@@ -9,17 +9,17 @@ import { createToolMaterial } from '../rendering/toolMaterial.ts';
 import type { Zone } from './Zone.ts';
 
 /** What can be thrown, by the name of its model in `bag.glb`; that of the hall is the one of the school, years later. */
-export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'hall_chair' | 'steel_ball' | 'sun_ray';
+export type Loose = 'back_chair' | 'back_blue_chair' | 'back_ball' | 'back_clock' | 'school_chair' | 'hall_chair' | 'soft_ball' | 'sun_ray';
 type Box = { at: readonly [number, number, number]; half: readonly [number, number, number] };
 const T = CONFIG.rebound;
 
 /** What each is like to the touch: its middle above where it stands, the boxes it is made of about that, and its weight. */
 const CHAIR = { middle: 0.45, weight: 5, boxes: [{ at: [0, -0.22, 0], half: [0.2, 0.23, 0.2] }, { at: [0, 0.24, -0.19], half: [0.19, 0.24, 0.03] }] as readonly Box[], sound: 'clatter' as const, rate: 1 };
-const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[]; sound: 'clatter' | 'knock' | 'clank'; rate: number }> = {
+const LIKE: Record<Loose, { middle: number; weight: number; boxes: readonly Box[]; sound: 'clatter' | 'knock'; rate: number }> = {
   back_chair: CHAIR, back_blue_chair: CHAIR, school_chair: { ...CHAIR, middle: 0.42, rate: 1.15 }, hall_chair: { ...CHAIR, middle: 0.42, rate: 0.95 },
   back_ball: { middle: 0, weight: 0.6, boxes: [{ at: [0, 0, 0], half: [0.1, 0.1, 0.1] }], sound: 'knock', rate: 0.8 },
   back_clock: { middle: 0.21, weight: 3, boxes: [{ at: [0, 0, 0], half: [0.25, 0.2, 0.08] }], sound: 'clatter', rate: 1.3 },
-  steel_ball: { middle: 0, weight: 1.4, boxes: [{ at: [0, 0, 0], half: [0.045, 0.045, 0.045] }], sound: 'clank', rate: 1 },
+  soft_ball: { middle: 0, weight: 0.3, boxes: [{ at: [0, 0, 0], half: [0.055, 0.055, 0.055] }], sound: 'knock', rate: 1.3 },
   sun_ray: { middle: 0, weight: 1.2, boxes: [{ at: [0, 0, 0], half: [0.09, 0.09, 0.09] }], sound: 'knock', rate: 1.5 },
 };
 
