@@ -73,7 +73,7 @@ def make():
         c = g.mix(g.math('MULTIPLY', g.step(g.noise(g.world, (1.6, 1.6, .7), 4), .5, .7), .45), c, tuple(q * .5 for q in dark))
         if green: c, h = moss(g, c, h, green)
         g.done(c, h, deep)
-    wood('old', (.075, .062, .05), (.19, .165, .138), (.36, .33, .29)); wood('fresh', (.12, .08, .045), (.27, .19, .115), (.42, .32, .21), 0); wood('dark', (.022, .018, .015), (.06, .05, .042), (.13, .115, .10), .2)
+    wood('old', (.075, .062, .05), (.19, .165, .138), (.36, .33, .29)); wood('fresh', (.12, .08, .045), (.27, .19, .115), (.42, .32, .21), 0); wood('peeled', (.30, .235, .15), (.56, .47, .33), (.74, .66, .50), 0); wood('dark', (.022, .018, .015), (.06, .05, .042), (.13, .115, .10), .2)
     # bark that is coming off, over wood that has gone grey
     g = Graph('pole'); tone, crack, h = grain(g); c = g.ramp(tone, (.3, (.10, .085, .07)), (.7, (.36, .33, .29))); k = g.step(g.noise(g.loc, (1.3, 7, 7), 5, .6, .3), .50, .54); v = g.scale(g.loc, (9, 34, 34)); b = g.cells(v, (1, 1, 1)); bk = g.ramp(g.noise(g.loc, (14, 50, 50), 5), (.3, (.028, .022, .018)), (.7, (.13, .105, .085)))
     c = g.mix(g.math('MULTIPLY', crack, g.math('SUBTRACT', 1, k)), c, (.02, .016, .013)); c = g.mix(k, c, g.mix(g.step(b, .12, 0), bk, (.012, .01, .008))); h = g.math('ADD', g.math('MULTIPLY', h, .5), g.math('MULTIPLY', k, g.math('ADD', 1.2, g.step(b, 0, .25)))); c, h = moss(g, c, h, .35); g.done(c, h, .006)
