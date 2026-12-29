@@ -154,7 +154,7 @@ Encargo del autor (2026-12-29): el laboratorio tiene que ser mucho más ancho, c
 
 Junto a la salida hay una caja con cuatro luces, una por palo, y otra igual al pie del pozo. Empiezan apagadas, y cada una se enciende al terminar lo suyo. No hay llaves, flechas ni orden escrito: las puertas llevan su palo encima.
 
-1. **♦, el motor.** Una rueda lo arranca. De los cinco interruptores, los cuatro con palo se caen a los segundos que dice la hoja; el que no tiene nada aguanta. Vuelve la luz y se abren dos puertas.
+1. **♦, el motor.** Una rueda lo arranca. Con el motor parado no aguanta ninguno: al caerse, el motor da un tirón, algo suena en la rueda y el protagonista lo dice. De los cinco interruptores, los cuatro con palo se caen a los segundos que dice la hoja; el que no tiene nada aguanta, y al caerse dos distintos el protagonista se fija en él. Vuelve la luz y se abren dos puertas.
 2. **La aguja.** Con luz, la grande y las doce pequeñas de las paredes dan vueltas y se paran apuntando a quien juega, vaya donde vaya. En realidad apuntan un poco por detrás de su espalda.
 3. **♣, la balsa.** Tres ruedas la vacían por tramos, y cada una solo se alcanza cuando ha bajado el agua de la anterior. Debajo hay un gorro pintado en toda la pared y cuatro sillas. Mientras se está en el fondo, alguien sale mojado y se va hasta debajo de la aguja.
 4. **♥, la sala muda.** Se llega por los archivadores (119 búsquedas; en una, alguien se rio) y por una mesa con las colinas, donde todos los hilos van a la casa. Hay que sentarse y estarse quieto unos 25 s mientras algo se acerca por detrás. Mirar alrededor lo retrasa. A los 80 s acaba igual, y se puede uno levantar cuando quiera. Al volverse hay otra silla.

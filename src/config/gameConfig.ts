@@ -100,6 +100,8 @@ export const CONFIG = {
   search: {
     /** How long each switch of the engine holds before it falls: the four with a sign. The one without never does. */
     holds: [4, 7, 9, 1.1],
+    /** How many different ones have to fall before anything is said about it. */
+    enough: 2,
     /** How long the engine takes to get going, and the light, by steps, to come: when, and how much of it there is then. */
     starts: 4.5,
     light: [[0.5, 0.3], [1.5, 0.62], [2.7, 1]],

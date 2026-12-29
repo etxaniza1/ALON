@@ -81,6 +81,9 @@ export class Search {
   private lit = -1;
   /** Which switch is up, and for how much longer. */
   private held: { i: number; left: number } | null = null;
+  /** Which of the four have let go with the engine running, and how much of a turn it still has from a try without it. */
+  private readonly dropped = new Set<number>();
+  private kick = 0;
   private yaw = 0.7;
   private dip = 0.32;
   private pointed = 0;
@@ -278,15 +281,31 @@ export class Search {
   }
   private fall(heavy = true): void {
     if (!this.held) return;
-    const z = BOARD.z + (this.held.i - 2) * BOARD.step;
-    this.levers[this.held.i]!.goal = this.throwOf(false);
+    const { i } = this.held, z = BOARD.z + (i - 2) * BOARD.step;
+    this.levers[i]!.goal = this.throwOf(false);
     this.held = null;
+    if (heavy) this.lost(i);
     this.at('clank', BOARD.x, BOARD.y, z, heavy ? 0.9 : 0.4, 0.7);
+  }
+  /** What it has to say about one that would not stay: where it comes from, or that there is another. */
+  private lost(i: number): void {
+    if (this.spin >= S.starts) {
+      this.dropped.add(i);
+      if (this.dropped.size >= S.enough) this.say('labFalls');
+      return;
+    }
+    if (this.fuel) return;
+    // It would, if it could. First the engine, and then what it is waiting for, over there.
+    this.kick = 1;
+    this.at('far_metal', ENGINE.x, 1, ENGINE.z, 0.8, 0.9, 4, 0.25);
+    this.at('valve', FUEL.x, FUEL.y, FUEL.z, 0.7, 1.3, 4, 1.1);
+    this.say('labIdle');
   }
   private burn(dt: number): void {
     const { light, spin } = this;
     if (this.fuel) this.spin = Math.min(S.starts, spin + dt);
-    this.part('rotor').rotation.x += dt * 17 * (this.spin / S.starts) ** 2;
+    this.part('rotor').rotation.x += dt * (17 * (this.spin / S.starts) ** 2 + 2.4 * this.kick);
+    this.kick = Math.max(0, this.kick - dt / 1.2);
     this.engine?.setVolume(this.fuel ? 0.55 * (this.spin / S.starts) : 0, 0.2);
     if (this.held && (this.held.left -= dt) <= 0) this.fall();
     if (this.power) {

@@ -87,6 +87,8 @@ export const LINES = {
   woodBelow: { file: 'voice/wood_below.mp3', caption: 'sayWoodBelow' },
   woodDeep: { file: 'voice/wood_deep.mp3', caption: 'sayWoodDeep' },
   labPoints: { file: 'voice/lab_points.mp3', caption: 'sayLabPoints' },
+  labIdle: { file: 'voice/lab_idle.mp3', caption: 'sayLabIdle' },
+  labFalls: { file: 'voice/lab_falls.mp3', caption: 'sayLabFalls' },
   labSame: { file: 'voice/lab_same.mp3', caption: 'sayLabSame' },
   labNever: { file: 'voice/lab_never.mp3', caption: 'sayLabNever' },
   trioLaugh: { file: 'voice/trio_laugh.mp3', caption: 'sayTrioLaugh', him: true },
