@@ -61,6 +61,7 @@ import { SCHOOL_Y, UP as STOREY_UP, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
 import { House } from '../world/hills/House.ts';
 import { HOUSE, MIRROR, ROOMS, WAY_ON } from '../world/hills/houseSite.ts';
+import { SIGN } from '../world/hills/hints/layout.ts';
 import { HillsZone } from '../world/hills/HillsZone.ts';
 import { SITE } from '../world/hills/site.ts';
 import { Thrown, type Guard } from '../world/Thrown.ts';
@@ -172,7 +173,7 @@ export class Game {
     const audio = new AudioEngine(!isTouchDevice());
     const parts = [0, 0];
     const report = (i: number) => (f: number): void => { parts[i] = f; onProgress(parts[0]! * 0.6 + parts[1]! * 0.3); };
-    const [physics] = await Promise.all([PhysicsWorld.create(), assets.loadAll(report(0)), audio.prepare(report(1)), document.fonts.load('44px Andika', 'Population')]);
+    const [physics] = await Promise.all([PhysicsWorld.create(), assets.loadAll(report(0), QUALITY[settings.quality].skin), audio.prepare(report(1)), document.fonts.load('44px Andika', 'Population')]);
     const field = HeightField.generate();
     onProgress(0.95);
     const game = new Game(host, { save, assets, settings, audio, physics, field });
@@ -200,7 +201,7 @@ export class Game {
     setMeadow(p.assets.texture('meadow'), p.assets.texture('lawn'), p.assets.texture('clouds'), touch ? 2 : 8);
     this.sun = new SunLight(scene, profile.shadowSize);
 
-    this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile });
+    this.hills = new HillsZone({ scene, camera, renderer: this.renderer, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, field: p.field, quality: profile, rng: this.rng });
     this.world.register(this.hills);
     this.world.go('hills');
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
@@ -237,7 +238,7 @@ export class Game {
     this.messages = new Messages({
       physics: p.physics,
       root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
-      floor: (of) => ({ house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y, storey: CORRIDOR_Y + STOREY_UP })[of],
+      floor: (of) => ({ sign: p.field.height(SIGN.x, SIGN.z), house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y, storey: CORRIDOR_Y + STOREY_UP })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
@@ -556,6 +557,7 @@ export class Game {
       void this.audio.unlock().then(() => {
         this.ambience.start();
         this.hills.house.startSounds();
+        this.hills.hints.startSounds();
         if (this.mode === 'title') this.audio.fadeMaster(0.6, 3);
       });
       window.removeEventListener('pointerdown', wake);
@@ -853,6 +855,7 @@ export class Game {
     this.director.reset();
     this.entities.dismissAll();
     this.hills.house.reset();
+    this.hills.begin(this.save.memory.runs);
     this.ambience.setWind(1, 0.2);
     this.visited.clear();
     this.trail.reset();
@@ -1216,6 +1219,7 @@ export class Game {
     if (this.sinceSpread > 1) { this.sinceSpread = 0; this.spread(false); this.rehang(); }
     this.observer.refresh();
     this.beside();
+    if (c.zone === 'hills') this.hills.attend(dt, c.station, this.observer);
     if (c.zone === 'lab') this.lab.attend(dt, p.feet, this.renderer.camera.position);
     if (c.zone === 'forest') this.forest.attend(dt, p.feet, this.observer);
     this.recover(dt);

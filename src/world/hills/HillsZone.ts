@@ -4,6 +4,7 @@ import type { AudioEngine } from '../../audio/AudioEngine.ts';
 import type { QualityProfile } from '../../config/quality.ts';
 import type { EventBus } from '../../core/EventBus.ts';
 import { lerp } from '../../core/math.ts';
+import type { Rng } from '../../core/rng.ts';
 import type { InteractionSystem } from '../../interactions/InteractionSystem.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { createTerrainMaterial } from '../../rendering/materials.ts';
@@ -11,6 +12,10 @@ import { NIGHT, SOIL_SPAN, shared } from '../../rendering/shared.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import { createGrassTexture } from '../../rendering/textures.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
+import type { Observer } from '../../entities/Entity.ts';
+import { Hints } from './hints/Hints.ts';
+import { Horizon } from './hints/Horizon.ts';
+import { worn } from './hints/layout.ts';
 import { House } from './House.ts';
 import { HOUSE, WAY_ON, soil } from './houseSite.ts';
 import { GrassField } from './GrassField.ts';
@@ -25,7 +30,7 @@ import { TerrainView } from './TerrainView.ts';
 
 export interface HillsServices {
   scene: Scene; camera: PerspectiveCamera; renderer: Renderer; assets: AssetLoader; audio: AudioEngine;
-  events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; field: HeightField; quality: QualityProfile;
+  events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; field: HeightField; quality: QualityProfile; rng: Rng;
 }
 
 /** Where nothing grows, one texel per metre around the origin. */
@@ -33,9 +38,9 @@ const createSoilTexture = (): DataTexture => {
   const data = new Uint8Array(SOIL_SPAN * SOIL_SPAN * 2), half = SOIL_SPAN / 2;
   for (let j = 0; j < SOIL_SPAN; j++)
     for (let i = 0; i < SOIL_SPAN; i++) {
-      const [bare, earth] = soil(i + 0.5 - half, j + 0.5 - half), k = (j * SOIL_SPAN + i) * 2;
-      data[k] = bare * 255;
-      data[k + 1] = earth * 255;
+      const x = i + 0.5 - half, z = j + 0.5 - half, [bare, earth] = soil(x, z), [trodden, open] = worn(x, z), k = (j * SOIL_SPAN + i) * 2;
+      data[k] = Math.max(bare, trodden) * 255;
+      data[k + 1] = Math.max(earth, open) * 255;
     }
   const t = new DataTexture(data, SOIL_SPAN, SOIL_SPAN, RGFormat);
   t.minFilter = t.magFilter = LinearFilter;
@@ -43,7 +48,7 @@ const createSoilTexture = (): DataTexture => {
   return t;
 };
 
-/** The Hills: a meadow without end, and one house. */
+/** The Hills: a meadow without end, and one house. A few things stand about, and there is more beyond, which nobody gets to. */
 export class HillsZone implements Zone {
   readonly id = 'hills' as const;
   readonly passages: readonly Passage[];
@@ -51,6 +56,8 @@ export class HillsZone implements Zone {
   readonly house: House;
   readonly letter: Letter;
   readonly unseen: Unseen;
+  readonly hints: Hints;
+  readonly horizon: Horizon;
   /** 0 when the air stands still. Set by the game from the ambience. */
   wind = 1;
   private readonly root = new Group();
@@ -75,7 +82,9 @@ export class HillsZone implements Zone {
     s.interactions.add(this.letter);
     this.passages = [{ id: 'blue', to: 'corridor', position: new Vector3(WAY_ON.x, SITE.base + HOUSE.cellar + 1, WAY_ON.z) }];
     this.unseen = new Unseen(s.assets, s.field);
-    this.outdoors.add(this.unseen.group, this.letter.mesh);
+    this.hints = new Hints(s);
+    this.horizon = new Horizon(s.field, s.rng, s.assets);
+    this.outdoors.add(this.unseen.group, this.letter.mesh, this.hints.group, this.horizon.group);
     this.root.add(this.outdoors, this.house.group);
     this.setQuality(s.quality);
 
@@ -111,6 +120,20 @@ export class HillsZone implements Zone {
   exit(): void {
     this.root.removeFromParent();
     for (const t of this.screens) t.set(false, false);
+    this.hints.phone.reset();
+  }
+
+  /** As it is at the beginning, for whoever has begun here so many times before. */
+  begin(runs: number): void {
+    this.hints.reset();
+    this.horizon.reset();
+    this.horizon.grow(runs);
+  }
+
+  /** What there is out there minds what they do. */
+  attend(dt: number, station: string | null, o: Observer): void {
+    this.hints.attend(dt, station, o.indoors, this.house.television);
+    this.horizon.attend(dt, o);
   }
 
   /** Off the graphics card, but not out of memory: it is all sent there again on the way back. */
@@ -121,6 +144,7 @@ export class HillsZone implements Zone {
   update(dt: number, player: Vector3): void {
     this.collider.update(player.x, player.z);
     this.house.update(dt, player);
+    this.hints.update(dt, player);
   }
 
   /** Scenery that depends on the final camera of this frame. */
@@ -130,12 +154,14 @@ export class HillsZone implements Zone {
     this.outdoors.visible = House.room(eye) === null || eye.y > SITE.base - 0.3;
     if (!this.outdoors.visible) return;
     this.terrain.update(eye.x, eye.z);
+    this.hints.posts.follow(eye.x, eye.z);
+    this.horizon.follow(eye);
     for (const g of this.grass) g.update(eye.x, eye.z, camera);
   }
 
   get floor(): number { return SITE.base + HOUSE.floor; }
   get screens(): Television[] { return [this.house.television]; }
-  station(id: string): Station | null { return this.house.stations.get(id) ?? null; }
+  station(id: string): Station | null { return this.house.stations.get(id) ?? (id === this.hints.chair.id ? this.hints.chair : null); }
   picture(index: number): HTMLCanvasElement | null { return this.house.pictures[index]?.canvas ?? null; }
   floorAt(x: number, z: number): number { return this.field.height(x, z); }
   size(): number { return 0; }

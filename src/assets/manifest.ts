@@ -5,6 +5,10 @@ export const MANIFEST = {
     /** The blue door, and the first of what is behind it. */
     gate: 'models/gate.glb',
     bag: 'models/bag.glb',
+    /** What there is to be found round the house. */
+    hints: 'models/hints.glb',
+    /** And what is seen from there, beyond the last hill. */
+    horizon: 'models/horizon.glb',
   },
   /** Fetched once the title is there. */
   later: {

@@ -30,6 +30,24 @@ Los valores están en `CONFIG.director` y `RARITY`.
 | `second_shadow` | Una sombra de más | Andando, pasados 4 minutos | 2 |
 | `stuck_cloud` | Las nubes corren y una no | Fuera | 1 |
 | `other_letter` | La carta dice otra cosa | Haberla leído y estar lejos | 2 |
+| `phone_rings` | Suena un teléfono en un poste del prado, nueve veces | Haber visto la casa, pasados 200 s, a menos de 160 m | 2 |
+
+## Lo que hay por The Hills (`src/world/hills/hints/`)
+
+Encargo del autor (2026-12-29): The Hills es mucho más que la casa. Lo demás no se puede visitar, pero se tiene que notar que está. Cada cosa deja una pregunta y ninguna se contesta. Qué cosas son lo eligió Claude; el autor aún no ha dado su opinión.
+
+| Qué | Dónde | Qué se puede hacer |
+|---|---|---|
+| Un cartel con la población. El número va en una chapa, y debajo hay otras | De camino a la casa | Levantarlas una a una; al rato caen solas. Detrás del cartel hay algo escrito |
+| Ocho estacas y una cuerda alrededor de donde se despierta, abiertas hacia la casa | El punto de partida | Leer la etiqueta que cuelga de una |
+| Una silla de cara a la casa, sin hierba debajo | El prado, delante | Sentarse. A los 7 s se enciende el televisor de la casa, y dentro muestra lo que se ve desde la silla |
+| Cuatro respiraderos, uno con cada palo, justo encima de las celdas. Uno está cortado | Al oeste de la casa | Mirar. De los otros tres sale aire |
+| Una línea de postes numerados que no empieza ni acaba, y da luz a la casa | De un lado a otro del mundo | Seguirla. En el poste siguiente al de la casa hay un teléfono: «Descolgar» y «Colgar» |
+| Una escalera enorme sin terminar y un pueblo de casas iguales a medio hacer | En el horizonte | Nada: no se acercan nunca. Cada partida hay una casa terminada más. De noche hay una ventana encendida, que se apaga si se la mira fijamente |
+
+- Al teléfono no hay nadie. Solo si se coge cuando suena se oye algo: la primera vez, alguien que no llega a decir la palabra; la segunda, pasos en la hierba. El cable es corto.
+- Los respiraderos salen de `lab/layout.ts`: si las celdas se mueven, se mueven con ellas.
+- `check:play --only=hints` lo prueba todo.
 
 ## Acontecimientos tras la puerta azul
 
@@ -204,7 +222,7 @@ Frases cortas a mano, fuera del paso. No explican nada, no dicen quién las ha e
 |---|---|
 | Con la linterna (ahora no está en el juego) | Lo guardado: tres sitios del pasillo y dos del instituto |
 | Con el espejo, de espaldas (también con la cámara y los prismáticos, que ahora no están) | En la casa, del revés para que el espejo las ponga del derecho: pasillo, escalera del sótano, dormitorio, baño y fachada. En el laboratorio, la pared del fondo de la última celda. En lo guardado: un marco vacío, el final del pasillo y el salón de actos |
-| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Laboratorio: la primera celda y el final de la salida. Las demás, en lo guardado |
+| A simple vista | Sótano: una raya por cada partida empezada, y una frase junto a la puerta azul. Prado: detrás del cartel. Laboratorio: la primera celda y el final de la salida. Las demás, en lo guardado |
 
 - Algunas dicen otra cosa cuando se han leído y se ha dejado el lugar más de un minuto. Nunca cambian con el jugador cerca. En la partida siguiente ya dicen lo segundo.
 - El borrador las quita. Al rato, donde estaban, hay una respuesta. Si se borra también, no vuelve.
