@@ -47,7 +47,7 @@ const BROKEN: readonly Wing[] = ['core', 'lock', 'field', 'class'];
 const RIVEN = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
   // Doors are there from both sides of them, whatever else is.
   if (name.startsWith('leaf_')) return name.startsWith('leaf_class') ? 'leaves' : undefined;
-  const known: Partial<Record<string, Wing>> = { glow: 'core', float: 'core', prints: 'core', gate: 'lock', count: 'lock', cannon: 'field', target: 'field', score: 'field', slide: 'class', study: 'class' }, [kind = '', which = ''] = name.split('_'), id = kind === 'sheet' ? which : known[kind] ?? areaAt(p.x, p.z, 0.05);
+  const known: Partial<Record<string, Wing>> = { glow: 'core', float: 'core', prints: 'core', pod: 'core', gate: 'lock', count: 'lock', cannon: 'field', target: 'field', score: 'field', slide: 'class', study: 'class' }, [kind = '', which = ''] = name.split('_'), id = kind === 'sheet' ? which : known[kind] ?? areaAt(p.x, p.z, 0.05);
   return id !== null && id in WINGS ? (id as Wing) : undefined;
 };
 const TRIED = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
@@ -77,7 +77,7 @@ const INSIDE = WAYS.watch.x;
 /**
  * World 02: what is under the cellar. A corridor that has fallen in half way along. Round it there are the scales four of
  * them stood on, where they lived (`Home`), a hole with a sign for each of them on its floor, what was written down, and at the bottom
- * a ring that somebody walked into. And from there on, what all of it was for (`Search`). It is left once both have been seen to.
+ * a ring, and four empty places round it. And from there on, what all of it was for (`Search`). It is left once both have been seen to.
  */
 export class LabZone implements Zone {
   readonly id = 'lab' as const;
@@ -124,8 +124,8 @@ export class LabZone implements Zone {
   private readonly day: Color;
   private readonly noon: Color;
   private beat = 0;
-  /** What there is to hear by the ring has been heard, this time down here. */
-  private rung = false;
+  /** What there is to hear by the ring, since one came near it. */
+  private rung = 0;
   /** By the way out, one for each; and the last of the other four, down there. */
   private lamps!: Record<Suit, Mesh>;
   private last: Mesh | null = null;
@@ -300,7 +300,7 @@ export class LabZone implements Zone {
     OWN_TUBES.forEach((t, i) => { if (i % 3 === 0) add('hum', t.x, PIT - DOWN + t.y, t.z, 0.16, 1.5 + 0.04 * i, 2.4); });
     this.search?.enter();
     this.rift?.enter();
-    this.rung = false;
+    this.rung = 0;
   }
   exit(): void {
     this.search?.exit();
@@ -318,7 +318,7 @@ export class LabZone implements Zone {
   /** The lamp at the bottom goes like something that is alive. */
   private pulse(dt: number, player: Vector3): void {
     const before = this.beat;
-    this.beat = (this.beat + dt / 1.35) % 1;
+    this.beat = (this.beat + (dt * (this.rift?.light.rate ?? 1)) / 1.35) % 1;
     const knock = (at: number, k: number): number => { const d = this.beat - at; return d < 0 ? 0 : k * Math.exp(-d * 9) * Math.min(1, d * 30); }, soft = comfort.noFlashes ? 0.25 : 1;
     const heart = this.rift?.light.heart ?? 1;
     this.light.beyond.copy(this.bright.beyond).multiplyScalar(0.42 + soft * (knock(0, 0.75) + knock(0.24, 0.5)));
@@ -352,8 +352,9 @@ export class LabZone implements Zone {
     riven.outside.copy(up ? this.noon : bright.outside).multiplyScalar(up ? field.light.floods : rift.light.portal);
     tried.beyond.copy(tried.lamps).multiplyScalar(trial.light.booth);
     for (const v of this.far) v.setVolume(0.16 * search.light.tubes, 0.2);
-    // From where there is only a wall: a bell, a long way off, that has nothing to do with this place.
-    if (!this.rung && areaAt(player.x, player.z) === 'core' && Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) < 6) { this.rung = true; this.s.audio.play('jingle', { bus: 'indoor', group: 'effects', position: { x: PORTAL.x, y: LAB_Y + CORE + 2, z: PORTAL.z + 6 }, volume: 0.4, near: 3, echo: 1, rate: 0.94 }); }
+    // Under the one overhead there is another that beats, not in time with it: for as long as one stands there, and from where one stands.
+    if (areaAt(player.x, player.z) !== 'core' || rift.light.rate !== 1 || Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) > 6) this.rung = 0;
+    else { const before = this.rung % 1.9; this.rung += dt; if (this.rung < 16 && this.rung > 1.9 && this.rung % 1.9 < before) for (const delay of [0, 0.3]) this.s.audio.play('far_thud', { bus: 'indoor', group: 'effects', position: { x: player.x, y: player.y + 0.2, z: player.z }, volume: delay ? 0.2 : 0.3, near: 1.5, rate: 1.35, echo: 0, delay }); }
   }
 
   update(dt: number, player: Vector3): void { if (this.doors) for (const d of Object.values(this.doors)) d.update(dt, player); this.search?.update(dt, player); this.home?.update(dt, player); this.trial?.update(dt, player); this.field?.update(dt, player); this.study?.update(dt, player); }

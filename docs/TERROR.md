@@ -130,7 +130,7 @@ Encargo del autor (2026-12-27). Cinco naipes arriba a la izquierda, a la vista d
 
 ## El laboratorio (`src/world/lab/`)
 
-Un pasillo que se ha hundido a la mitad, y nada más hasta la salida (encargo del autor, 2026-12-29: antes había cuatro celdas y una máquina). Se rodea por la sala donde los pesaban, con sus alturas marcadas en la pared, un pozo con un palo pintado en cada cuarto del suelo y el centro vacío, archivadores (uno sin nombre) y, abajo del todo, un aro roto con huellas descalzas que llegan y no vuelven. Junto al aro se oye, una vez, un timbre lejano. Nadie dice qué pasó: no se explica ni aquí ni en los papeles.
+Un pasillo que se ha hundido a la mitad, y nada más hasta la salida (encargo del autor, 2026-12-29: antes había cuatro celdas y una máquina). Se rodea por la sala donde los pesaban, con sus alturas marcadas en la pared, un pozo con un palo pintado en cada cuarto del suelo y el centro vacío, archivadores (uno sin nombre) y, abajo del todo, un aro roto con cuatro puestos vacíos alrededor. Nadie dice qué pasó: no se explica ni aquí ni en los papeles.
 
 La salida se abre con las dos mitades hechas, en cualquier orden: lo que buscaban, abajo, y lo que era de cada uno, arriba. Con una sola, la última luz de la caja parpadea.
 
@@ -180,7 +180,9 @@ Zen da las pistas con lo que dice: «It won't fall while I'm looking», «I'm no
 
 Encargo del autor (2026-12-30): la sala del aro roto, mucho más grande y mejor, porque es de las partes más importantes. Qué pasa en ella lo eligió Claude, y no se explica.
 
-Desde el pie del pozo se baja por una escalinata a una nave con un aro reventado, trozos de cosas parados en el aire, algo que late en lo alto y, delante de todo, una tarima para una sola persona. Uno se puede subir cuando quiera. Antes de haber visto lo de detrás de la quinta celda, una de sus ocho luces lo intenta y se apaga. Después se encienden las ocho y el aro se abre; alguien viene andando desde el otro lado y, justo cuando llega, todo se apaga. En la oscuridad unos pasos pasan de largo, y al volver la luz hay huellas que salen. Bajarse antes lo corta, y se puede repetir. Esto es lo que ahora pide la salida por esta mitad. Los números están en `CONFIG.rift.portal`.
+Desde el pie del pozo se baja por una escalinata a una nave con un aro reventado, trozos de cosas parados en el aire, algo que late en lo alto y, delante de todo, una tarima para una sola persona. Uno se puede subir cuando quiera. Antes de haber visto lo de detrás de la quinta celda, una de sus ocho luces lo intenta y se apaga. Después se encienden las ocho y el aro se abre, pero no aguanta.
+
+Por encargo del autor (2026-12-30), lo que se hizo allí **salió mal**: no se abrió ningún paso. Alrededor de la tarima hay cuatro puestos (`PODS`), uno por palo, vacíos y abiertos desde dentro, cada uno a su manera: el ♦ lleno de cristales, el ♣ reventado por raíces, el ♠ cortado de un lado a otro y el ♥ como agua que se ha parado. Al subirse, los cuatro letreros se encienden, el latido de arriba se acelera y los puestos ceden uno detrás de otro; con cada uno el aro pierde fuerza, hasta que revienta. En la oscuridad cuatro se van, cada uno hacia una pared, y solo queda un latido: el de quien está subido. Al volver la luz hay cuatro rastros que empiezan descalzos y acaban en otra cosa, y ninguno va a la puerta. La hoja de la mesa y la del despacho de arriba lo insinúan; ninguna lo cuenta. Cerca del aro, sin subirse, ya se oye un segundo latido que no va con el de la lámpara. Bajarse antes lo corta, y se puede repetir. Esto es lo que ahora pide la salida por esta mitad. Los números están en `CONFIG.rift.portal`.
 
 ### Lo que no se podía dejar suelto (`Rift.ts`)
 
@@ -328,7 +330,7 @@ Encargo del autor (2026-12-27): tiene que saberse o sentirse qué hay que hacer,
 
 ### Los tres
 
-Encargo del autor (2026-12-27): alguien de tres cabezas. **No es ninguno de los que escaparon del laboratorio.** Una solo ve, otra solo oye y otra solo habla y ríe. Lo demás se eligió al hacerlo: a ninguno lo terminó nadie, y se han cosido entre sí. No se explica, y sus nombres no salen nunca.
+Encargo del autor (2026-12-27): alguien de tres cabezas. **No es ninguno de los que estuvieron en el laboratorio.** Una solo ve, otra solo oye y otra solo habla y ríe. Lo demás se eligió al hacerlo: a ninguno lo terminó nadie, y se han cosido entre sí. No se explica, y sus nombres no salen nunca.
 
 Casi todo el tiempo son tres cuerpos, cada uno por su lado (`src/entities/trio/Trio.ts`, números en `CONFIG.trio`). Con cada uno hay que portarse de otra manera. A ninguno se le vence por separado: con el golpe de cerca solo se echa atrás un momento.
 

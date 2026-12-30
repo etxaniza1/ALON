@@ -160,6 +160,11 @@ export const LAST = { x0: -40.8, x1: -38.6, z0: 2.9, z1: 5.1 } as const;
 /** What stands at the bottom of it all, and is broken: its middle, how high that is over the floor, and how wide it is. And what stood in front of it, for somebody to stand on. */
 export const PORTAL = { x: -22.4, z: 42.6, y: 3.3, r: 2.75, gap: [0.663, 1.292] } as const;
 export const PLINTH = { x: -22.4, z: 39.6, h: 0.42 } as const;
+/** Four more stood round it, each of them looking at that one; and which way each went: from where on the floor, and to where. */
+export const PODS: Readonly<Record<Suit, { x: number; z: number; from: readonly [number, number]; to: readonly [number, number] }>> = {
+  diamonds: { x: -17.4, z: 43.8, from: [-16.6, 43.2], to: [-14.2, 46.9] }, clubs: { x: -27.4, z: 43.8, from: [-26.4, 44], to: [-26.4, 46.4] },
+  hearts: { x: -17.4, z: 38.2, from: [-18, 39.6], to: [-11.9, 41] }, spades: { x: -27.4, z: 40, from: [-28.3, 40.6], to: [-32.9, 41.4] },
+};
 /** Over all of it, what beats. */
 export const HEART = { x: -25.4, z: 36.6, y: PIT + 5.6 } as const;
 /** Three gates one after another, the last of them no longer shut by anything; where one is weighed before the first, and where it says how many there are between that and the next. */
