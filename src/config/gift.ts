@@ -1,4 +1,5 @@
 import type { LookId, PoseId } from '../entities/jester/acting.ts';
+import type { FaceId } from './faces.ts';
 import type { LineId } from './voice.ts';
 
 /** The scene in the bathroom. Seconds from its beginning, metres, and radians. */
@@ -46,11 +47,10 @@ export const GIFT = {
   shakes: [[28.7, 30.6], [36.2, 37.2]],
   /** He comes nearer, to say what is not said aloud; and at the end, to shut their eyes. */
   nearer: [[42.5, 43.4], [46.7, 47.7]], last: 0.46,
-  /** What the player's own face does in the mirrors: brows up, their inner ends, brows together, lips parted, their corners down; the eyes wide, and what is in the middle of them small. */
+  /** What the player's own face does in the mirrors, from when on. */
   feels: [
-    [0, 0.5, 0.35, 0, 0.35, 0, 0.55, 0.5], [1.9, 0.65, 0.4, 0, 0.55, 0, 0.8, 0.7], [3, 0.2, 0.5, 0.35, 0, 0.35, 0.15, 0], [6, 0, 0.35, 0.45, 0, 0.3, 0, 0],
-    [6.85, 0.75, 0.45, 0, 0.75, 0, 1, 1], [80, 0, 0.35, 0.25, 0, 0.2, 0.05, 0],
-  ] as readonly (readonly [number, number, number, number, number, number, number, number])[],
+    [0, 'surprised'], [2.6, 'puzzled'], [4.6, 'wary'], [6.55, 'surprised'], [10.4, 'wary'], [14.1, 'puzzled'], [26.2, 'curious'], [40, 'wary'], [55.6, 'curious'], [66.8, 'surprised'], [69.35, 'hurt'], [71.6, 'puzzled'], [80, 'plain'],
+  ] as readonly (readonly [number, FaceId])[],
   /** And when they blink: just before they see him, and at the end. */
   winks: [6.7, 84.6],
   /** His hand comes up with nothing in it, and then there is a card. */

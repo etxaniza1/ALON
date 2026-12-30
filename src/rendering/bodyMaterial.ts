@@ -1,5 +1,4 @@
 import { DoubleSide, MeshLambertMaterial, Vector3, type Color, type MeshStandardMaterial } from 'three';
-import { BODY } from '../config/body.ts';
 import { CEL, type CelLook } from '../config/cel.ts';
 import { GLSL_CEL, GLSL_CEL_SUN, celUniforms } from './cel.ts';
 import { HAND_INK, type HandInk } from './handInk.ts';
@@ -15,25 +14,14 @@ export interface BodyLighting {
 }
 const LAMP = { value: new Vector3(-0.35, 0.85, 0.4) };
 
-/** What the player's brows do: up, their inner ends more, and together. The rest of their face is in the shapes of the model. */
-export interface Face { brows: { value: Vector3 }; /** How many of its own units go into a metre. */ units: { value: number } }
-
-/** The skin goes along with the brows. Metres, from between the feet. */
-const BROWS = /* glsl */ `
-  uniform vec3 uBrows;
-  vec2 moved(vec2 p) {
-    float side = abs(p.x), inner = 1.0 - smoothstep(0.018, 0.062, side), brow = exp(-pow((p.y - ${BODY.brow}) / 0.0115, 2.0)) * (1.0 - smoothstep(0.07, 0.085, side));
-    return vec2(-brow * smoothstep(0.004, 0.02, side) * 0.004 * uBrows.z * inner * sign(p.x), brow * (0.006 * uBrows.x + 0.008 * uBrows.y * (inner - 0.25) - 0.005 * uBrows.z * inner));
-  }`;
-
 /**
  * The player's own clothes, skin and hair, in two flat tones. One material for both worlds: walking through a door
  * only moves `indoors`, and nothing is compiled again.
  */
-export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLighting, face: Face | null = null, ink: HandInk | null = null, look: CelLook = CEL.skin): MeshLambertMaterial => {
+export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLighting, ink: HandInk | null = null, look: CelLook = CEL.skin): MeshLambertMaterial => {
   const m = new MeshLambertMaterial({ map: source.map, color: source.color, side: DoubleSide });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, celUniforms(look), { uAround: light.around, uIndoors: light.indoors, uLamp: light.lamp ?? LAMP }, face && { uBrows: face.brows, uUnits: face.units });
+    Object.assign(s.uniforms, shared, celUniforms(look), { uAround: light.around, uIndoors: light.indoors, uLamp: light.lamp ?? LAMP });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld, vEdge; attribute vec4 edge; uniform vec3 uSunDirection;')
       .replace('#include <defaultnormal_vertex>', `#include <defaultnormal_vertex>
@@ -79,14 +67,6 @@ export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLigh
         outgoingLight = applyAir(outgoingLight, distance(vWorld, cameraPosition));
         #include <opaque_fragment>`);
   };
-  if (face) {
-    const dress = m.onBeforeCompile;
-    m.onBeforeCompile = (s, gl) => {
-      dress(s, gl);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `attribute vec3 front; uniform float uUnits;\n${BROWS}\n#include <common>`).replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (front.z > 0.03) transformed.xy += moved(front.xy) * uUnits;`);
-    };
-  }
   if (ink) {
     const dress = m.onBeforeCompile;
     m.onBeforeCompile = (s, gl) => {
@@ -96,6 +76,6 @@ export const createBodyMaterial = (source: MeshStandardMaterial, light: BodyLigh
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHand;\n${HAND_INK}`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.004, 0.003, 0.006), inkOn(vHand));');
     };
   }
-  m.customProgramCacheKey = () => (face ? 'body-face' : ink ? 'body-ink' : 'body');
+  m.customProgramCacheKey = () => (ink ? 'body-ink' : 'body');
   return m;
 };

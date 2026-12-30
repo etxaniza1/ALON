@@ -87,7 +87,7 @@ export class Jester {
       if (!(o instanceof SkinnedMesh)) return;
       const from = o.material as MeshStandardMaterial;
       // What is inside his mouth is in the shade of it.
-      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light, null, null, from.name === 'Boca' ? CEL.teeth : CEL.jester)); if (from.name !== 'Boca') drawn.push(o); }
+      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light, null, from.name === 'Boca' ? CEL.teeth : CEL.jester)); if (from.name !== 'Boca') drawn.push(o); }
       else { const eyes = createEyes(o); o.material = eyes.material; this.lids = eyes.lids; }
       if (o.morphTargetDictionary && o.morphTargetInfluences?.length) { this.mouths.push(o); this.mouth = o.morphTargetDictionary; }
       o.frustumCulled = false;

@@ -10,8 +10,6 @@ export const HAND = {
 
 /** How the player's body moves with them. Metres, seconds and radians. */
 export const BODY = {
-  /** Before anything has moved, too: the height of the brows. */
-  brow: 1.5095,
   /** Between one blink and the next, at the least and at the most, and how long it takes. */
   blink: { least: 2.2, most: 5.5, takes: 0.2 },
   /** Eyes are never quite still: how much they move, of all they can, and for how long they look at one place. */

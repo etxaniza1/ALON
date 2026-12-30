@@ -197,7 +197,7 @@ export class Gift {
     if (this.at(G.lowered[0], before)) own('cloth', 0.25);
     this.aside = still ? 0 : G.head * (smoothstep(...G.aside, t) - smoothstep(G.drop, G.round + 0.15, t));
 
-    this.feel(t, dt);
+    this.feel(t);
     this.perform(t, before, dt);
     this.deal(t, before);
     this.hold(t);
@@ -289,14 +289,10 @@ export class Gift {
     if (now !== null) getUp(camera, W.keys, now, W.at.x, W.at.z, W.yaw, () => FLOOR);
   }
 
-  /** What there is to see of it in the player's own face. Every part of it goes there at its own pace: the eyes first. */
-  private feel(t: number, dt: number): void {
-    const { body: { brows: { value: v }, eyes, mouth } } = this, [, brow, inner, frown, gape, down, wide, small] = latest(G.feels, t);
-    v.set(damp(v.x, brow, 11, dt), damp(v.y, inner, 9, dt), damp(v.z, frown, 8, dt));
-    mouth.gape = damp(mouth.gape, gape, 8, dt);
-    mouth.down = damp(mouth.down, down, 6, dt);
-    eyes.wide = damp(eyes.wide, wide, 16, dt);
-    eyes.small = damp(eyes.small, small, 10, dt);
+  /** What there is to see of it in the player's own face. */
+  private feel(t: number): void {
+    const { eyes } = this.body;
+    this.body.mood = latest(G.feels, t)[1];
     // They do not blink whenever they like in front of him.
     eyes.shut = G.winks.reduce((shut, when) => Math.max(shut, blinking((t - when) / BLINK)), 0);
     eyes.held = true;

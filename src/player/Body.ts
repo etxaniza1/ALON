@@ -1,5 +1,6 @@
-import { AnimationMixer, BufferAttribute, BufferGeometry, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { AnimationMixer, BufferGeometry, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
+import { FACES, SHAPES, type FaceId } from '../config/faces.ts';
 import type { Clothes } from '../config/settings.ts';
 import type { Lips } from '../config/lips.ts';
 import { CONFIG } from '../config/gameConfig.ts';
@@ -25,6 +26,9 @@ type Arms = keyof typeof ARMS;
 const FIRM = 25;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0);
 
+/** Where the light of a room comes from, and where from when they look into a glass: from over it, for their face to be seen. */
+const OVERHEAD = new Vector3(-0.35, 0.85, 0.4), GLASS = new Vector3(0.32, 0.55, 0.8);
+
 /** Where the elbow goes, seen from the front of the model. */
 const OUTWARD = new Vector3(-0.5, -1, -0.35);
 
@@ -48,21 +52,10 @@ const shadeOf = (m: SkinnedMesh): SkinnedMesh => {
   return shade;
 };
 
-/** Where each point of the face was before anything moved, in metres, and how many units of the mesh that is. */
-const measure = (m: SkinnedMesh, units: { value: number }): void => {
-  const { position } = m.geometry.attributes, p = new Vector3(), out = new Float32Array(position!.count * 3);
-  let low = 0, high = 0;
-  for (let i = 0; i < position!.count; i++) {
-    out.set(m.getVertexPosition(i, p).toArray(), i * 3);
-    if (position!.getY(i) < position!.getY(low)) low = i;
-    if (position!.getY(i) > position!.getY(high)) high = i;
-  }
-  units.value = (position!.getY(high) - position!.getY(low)) / (out[high * 3 + 1]! - out[low * 3 + 1]!);
-  m.geometry.setAttribute('front', new BufferAttribute(out, 3));
-};
-
 /** How far down a lid is, from 0 to 1 of a blink: it falls faster than it rises. */
 export const blinking = (k: number): number => (k <= 0 || k >= 1 ? 0 : k < 0.35 ? smoothstep(0, 0.35, k) : 1 - smoothstep(0.5, 1, k));
+
+const LID = /^(abiertos|parpado|guino)/, MOUTH = /^(abre|ancha|redonda|junta|grita|dientes|firme|baja|sonrisa)/;
 
 const shape = (m: SkinnedMesh | null | undefined, to: Record<string, number>): void => {
   for (const name in to) { const i = m?.morphTargetDictionary?.[name]; if (i !== undefined) m!.morphTargetInfluences![i] = to[name]!; }
@@ -111,14 +104,14 @@ interface Suit {
 /** The player's own body: what they see on looking down, what throws their shadow, what mirrors show. */
 export class Body {
   readonly group = new Group();
-  readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
+  readonly light = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 }, lamp: { value: OVERHEAD.clone() } } satisfies BodyLighting;
   /** The mark over the first knuckle of their right hand and what is drawn on the back of it: 0 without, 1 with it. */
   readonly ink: HandInk = { mark: { value: 0 }, tattoo: { value: 0 }, power: { value: 0 } };
-  /** What their face shows, for mirrors: see `Face`. The eyes, how wide, how shut, and how small what is in the middle of them; `held` while somebody else decides when they blink. */
-  readonly brows = { value: new Vector3() };
-  readonly eyes = { wide: 0, shut: 0, small: 0, held: false };
-  /** Lips parted in surprise, and their corners down. */
-  readonly mouth = { gape: 0, down: 0 };
+  /** What their face shows, for mirrors, and how much of each of its shapes there is by now. */
+  mood: FaceId = 'plain';
+  private readonly shows = Object.fromEntries(SHAPES.map(([n]) => [n, 0])) as Record<string, number>;
+  /** How shut the eyes are; `held` while somebody else decides when they blink. */
+  readonly eyes = { shut: 0, held: false };
   /** What they look at, from side to side and up and down, and for how long yet. */
   private readonly dart = { x: 0, y: 0, toX: 0, toY: 0, wait: 0 };
   private blink = 3;
@@ -152,7 +145,7 @@ export class Body {
   worn: Clothes = 'uniform';
   /** Pictures that more than one way of dressing has in common, by the name of what is drawn with them. */
   private readonly skins = new Map<string, MeshStandardMaterial>();
-  private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion() };
+  private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion(), lamp: new Vector3() };
 
   constructor(model: Group) {
     model.traverse((o) => { if ((o as Bone).isBone) this.bones[o.name] = o as Bone; });
@@ -165,6 +158,8 @@ export class Body {
     const clip = (name: string): AnimationClip => {
       const c = model.animations.find((a) => a.name === name);
       if (!c) throw new Error(`The body does not know "${name}"`);
+      // They were made when the face had fewer shapes, and would write nothing at all where the others are.
+      c.tracks = c.tracks.filter((t) => !t.name.endsWith('morphTargetInfluences'));
       return c;
     };
     const ready = (c: AnimationClip): AnimationAction => { const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); return a; };
@@ -180,15 +175,15 @@ export class Body {
   /** Makes a model ready to be drawn as them. */
   private fit(model: Group): Suit {
     const own: SkinnedMesh[] = [];
-    const sleeve: SkinnedMesh[] = [], sleeveShade: SkinnedMesh[] = [], pieces: Suit['pieces'] = [], units = { value: 1 }, root = new Group();
+    const sleeve: SkinnedMesh[] = [], sleeveShade: SkinnedMesh[] = [], pieces: Suit['pieces'] = [], root = new Group();
     let cheek: SkinnedMesh | null = null, eyeballs: SkinnedMesh | null = null;
     model.traverse((o) => { if (o instanceof SkinnedMesh) own.push(o); });
     own[0]!.parent!.add(root);
     for (const m of own) root.add(m);
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
-      const given = m.material as MeshStandardMaterial, from = this.skins.get(given.name) ?? given, key = `${from.uuid} ${Object.keys(CEL).find((k) => CEL[k as keyof typeof CEL] === looksOf(m.name))}`, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(key)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units } : null, face ? null : this.ink, looksOf(m.name));
-      if (face) { cheek = m; measure(m, units); } else made.set(key, material);
+      const given = m.material as MeshStandardMaterial, from = this.skins.get(given.name) ?? given, key = `${from.uuid} ${Object.keys(CEL).find((k) => CEL[k as keyof typeof CEL] === looksOf(m.name))}`, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(key)) ?? createBodyMaterial(from, this.light, face ? null : this.ink, looksOf(m.name));
+      if (face) cheek = m; else made.set(key, material);
       this.skins.set(from.name, from);
       m.material = material;
       outline(m.geometry);
@@ -274,22 +269,35 @@ export class Body {
 
   /** Nobody keeps their eyes open for ever, nor on one point. A lid that comes down comes from wherever it was. */
   private face(dt: number, [open, wide, round, bite, press]: Readonly<Lips>): void {
-    const { eyes, mouth, dart, time } = this, { least, most, takes } = BODY.blink, D = BODY.darts;
+    const { eyes, dart, time } = this, { least, most, takes } = BODY.blink, D = BODY.darts;
     if ((this.blink -= dt) < -takes) this.blink = least + (most - least) * (0.5 + 0.5 * Math.sin(time * 7.3));
     const shut = Math.max(eyes.shut, eyes.held ? 0 : blinking(-this.blink / takes));
     if ((dart.wait -= dt) < 0) { dart.wait = lerp(D.least, D.most, 0.5 + 0.5 * Math.sin(time * 5.1)); dart.toX = D.by * Math.sin(time * 11.7); dart.toY = D.by * 0.6 * Math.sin(time * 8.9); }
     dart.x = damp(dart.x, dart.toX, 45, dt);
     dart.y = damp(dart.y, dart.toY, 45, dt);
-    const says = clamp01((open + wide + round + bite + press) * 1.6), gape = mouth.gape * (1 - says);
-    shape(this.suit.cheek, { parpadeo: shut, abiertos: eyes.wide * (1 - shut), abre: open * 0.95 + gape * 0.55, ancha: wide * 0.8, redonda: Math.min(1, round * 0.85 + gape * 0.3), muerde: bite, junta: press, pena: mouth.down * (1 - 0.6 * says) });
-    shape(this.suit.eyeballs, { pequeno: eyes.small, lado: dart.x, alto: dart.y });
+    const wanted: Readonly<Record<string, number>> = FACES[this.mood], now = this.shows, says = 1 - 0.75 * clamp01((open + wide + round + bite + press) * 1.6), look = {} as Record<string, number>;
+    for (const [n, fast] of SHAPES) {
+      const k = now[n] = damp(now[n]!, wanted[n] ?? 0, fast, dt);
+      // A lid that is down has nowhere else to go, and a mouth that speaks does little else.
+      look[n] = k * (LID.test(n) ? 1 - shut : MOUTH.test(n) ? says : 1);
+    }
+    const lids = Math.max(shut, look.parpadeo ?? 0);
+    Object.assign(look, { parpadeo: lids, abiertos: (look.abiertos ?? 0) * (1 - lids), abre: open * 0.95 + (look.abre ?? 0), ancha: wide * 0.8 + (look.ancha ?? 0), redonda: Math.min(1, round * 0.85 + (look.redonda ?? 0)), muerde: bite, junta: Math.max(press, look.junta ?? 0) });
+    shape(this.suit.cheek, look);
+    shape(this.suit.eyeballs, { pequeno: look.pequeno ?? 0, lado: dart.x + (look.lado ?? 0), alto: dart.y + (look.alto ?? 0) });
+  }
+
+  /** The light on them, when they look at themselves. `yaw` is where they look. */
+  lit(dt: number, looking: boolean, yaw: number): void {
+    const to = this.v.lamp;
+    if (looking) to.set(-Math.sin(yaw) * GLASS.z + Math.cos(yaw) * GLASS.x, GLASS.y, -Math.cos(yaw) * GLASS.z - Math.sin(yaw) * GLASS.x); else to.copy(OVERHEAD);
+    this.light.lamp.value.lerp(to, 1 - Math.exp(-3 * dt));
   }
 
   /** As if nothing had happened. */
   calm(): void {
-    this.brows.value.set(0, 0, 0);
-    Object.assign(this.eyes, { wide: 0, shut: 0, small: 0, held: false });
-    this.mouth.gape = this.mouth.down = 0;
+    this.mood = 'plain';
+    Object.assign(this.eyes, { shut: 0, held: false });
   }
 
   /** The right arm holds what they carry. Their own eyes are given another arm for that. */

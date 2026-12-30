@@ -44,6 +44,8 @@ export class Reflection {
     this.eye.rotation.y = Math.PI;
   }
 
+  sharpen(k: number): void { for (const t of [this.target, this.other]) t?.setSize(Math.round(288 * k), Math.round(368 * k)); }
+
   /** Before anybody comes near it: nothing of what it shows is left to be made ready then. */
   async warm(renderer: Renderer, zone: () => Zone): Promise<void> {
     await renderer.readyFor(this.target);
