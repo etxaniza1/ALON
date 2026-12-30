@@ -17,6 +17,7 @@ import { chair } from './schoolThings.ts';
 import { AREAS } from '../../src/world/school/layout.ts';
 import { buildSchool } from './school.ts';
 import { buildSearch } from './search.ts';
+import { buildRift } from './rift.ts';
 import { buildTrial } from './trial.ts';
 import { buildShades } from './shades.ts';
 
@@ -88,5 +89,11 @@ if (!only || only === 'trial') {
   const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 20, rays: process.argv.includes('--draft') ? 16 : 72 });
   every.forEach((n, i) => { n.light = light[i]; });
   writeGlb(`${OUT}/trial.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
+}
+if (!only || only === 'rift') {
+  const { statics, moving, solids, lights } = buildRift(), slim = (n: GlbNode): GlbNode => (n.error ? thin(n) : n), still = statics.map(slim), every = [...still, ...moving.map(slim)];
+  const light = await bakeLight(still.map((n) => n.mesh), every.slice(still.length).map((n) => n.mesh), { lights, ground: 'none', doorZ: Infinity, reach: 20, rays: process.argv.includes('--draft') ? 16 : 72 });
+  every.forEach((n, i) => { n.light = light[i]; });
+  writeGlb(`${OUT}/rift.glb`, [...every, ...solids.map((n) => ({ ...n, name: `collider_${n.name}`, error: 0, positionOnly: true }))], true);
 }
 if (!only || only === 'bag') writeGlb(`${OUT}/bag.glb`, [...buildBag(), ...buildShades(), { name: 'school_chair', mesh: chair, error: 0.001 }, { name: 'soft_ball', mesh: softBall }], 32768);

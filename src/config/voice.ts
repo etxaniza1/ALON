@@ -90,7 +90,6 @@ export const LINES = {
   labIdle: { file: 'voice/lab_idle.mp3', caption: 'sayLabIdle' },
   labFalls: { file: 'voice/lab_falls.mp3', caption: 'sayLabFalls' },
   labSame: { file: 'voice/lab_same.mp3', caption: 'sayLabSame' },
-  labNever: { file: 'voice/lab_never.mp3', caption: 'sayLabNever' },
   labWatched: { file: 'voice/lab_watched.mp3', caption: 'sayLabWatched' },
   labFar: { file: 'voice/lab_far.mp3', caption: 'sayLabFar' },
   labHouse: { file: 'voice/lab_house.mp3', caption: 'sayLabHouse' },

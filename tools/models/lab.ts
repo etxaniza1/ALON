@@ -1,4 +1,4 @@
-import { ABOVE, AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, RING, SEEKERS, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area } from '../../src/world/lab/layout.ts';
+import { ABOVE, AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, SEEKERS, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area } from '../../src/world/lab/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
@@ -9,7 +9,7 @@ import { brick, pipe, pitch, roll, sheetY, wallFace, type Hole } from './solid.t
 
 /** Under the cellar: stairs, a room with a window, the passage behind it, and what is round that. */
 export const made = crafted('lab.bin.gz');
-const found = crafted('search.bin.gz');
+const found = crafted('search.bin.gz'), rift = crafted('rift.bin.gz');
 
 // Patterns of its own: 7 its walls, tiled as high as one can reach, 8 its floor, 10 what is only concrete. See `kind` in src/rendering/corridorMaterial.ts
 export const WALL: Look = { color: '#ffffff', pattern: 7 }, FLOOR: Look = { color: '#ffffff', pattern: 8 }, RAW: Look = { color: '#9b9a92', pattern: 10 }, EARTH: Look = { color: '#7a6f60', pattern: 11 };
@@ -81,11 +81,11 @@ const shells = (step: number): Record<Shell, Mesh> => {
   return {
     stairs: merge(room(AREAS.stairs, FLOOR, RAW, { x1: null, x0: [through(w.watch)] }, step, RAW), flight()),
     watch: merge(room(AREAS.watch, FLOOR, WALL, { x1: [through(w.watch)], x0: [through(w.hall), look] }, step, RAW), sill()),
-    hall: room(AREAS.hall, FLOOR, WALL, { z1: [gap(w.ward.x, w.ward.half, w.ward.h), gap(w.back.x, w.back.half, w.back.h)], x1: [through(w.hall), look], x0: [through(w.out)] }, step, RAW),
+    hall: room(AREAS.hall, FLOOR, WALL, { z0: [gap(w.field.x, w.field.half, w.field.h)], z1: [gap(w.ward.x, w.ward.half, w.ward.h), gap(w.back.x, w.back.half, w.back.h)], x1: [through(w.hall), look], x0: [through(w.out)] }, step, RAW),
     ward: room(AREAS.ward, FLOOR, WALL, { z0: [gap(w.ward.x, w.ward.half, w.ward.h)], z1: [gap(w.gallery.x, w.gallery.half, w.gallery.h)], x1: [through(w.home)] }, step, RAW),
     archive: room(AREAS.archive, FLOOR, WALL, { z0: [gap(w.back.x, w.back.half, w.back.h)], z1: [gap(w.archive.x, w.archive.half, w.archive.h)] }, step, RAW),
     pit: hollow(step),
-    ring: room(AREAS.ring, RAW, RAW, { x1: [{ a0: w.stacks.z - w.stacks.half, a1: w.stacks.z + w.stacks.half, y0: PIT, y1: PIT + w.stacks.h }], z0: [gap(w.ring.x, w.ring.half, PIT - DOWN + w.ring.h, PIT - DOWN)] }, step, RAW),
+    ring: room(AREAS.ring, RAW, RAW, { x1: [{ a0: w.stacks.z - w.stacks.half, a1: w.stacks.z + w.stacks.half, y0: PIT, y1: PIT + w.stacks.h }], z0: [gap(w.ring.x, w.ring.half, PIT - DOWN + w.ring.h, PIT - DOWN)], z1: [gap(w.core.x, w.core.half, PIT - DOWN + w.core.h, PIT - DOWN)] }, step, RAW),
     out: room(AREAS.out, RAW, RAW, { x1: [through(w.out)], x0: null }, step, RAW),
   };
 };
@@ -94,7 +94,7 @@ const hollow = (step: number): Mesh => {
   const { gallery: g, pit: p, flight: s, ring } = AREAS, w = WAYS, { from, one, steps, rise } = FLIGHT;
   return merge(
     sheetY(g.x0, g.x1, g.z0, g.z1, DOWN, 1, RAW, step), sheetY(p.x0, s.x1, p.z0, p.z1, PIT, 1, RAW, step), sheetY(g.x0, g.x1, g.z0, p.z1, g.top, -1, RAW, step),
-    wallFace('x', g.z0, 1, g.x0, g.x1, DOWN, g.top, RAW, [gap(w.gallery.x, w.gallery.half, w.gallery.h), gap(w.archive.x, w.archive.half, w.archive.h)], step), wallFace('x', g.z1, 1, p.x0, s.x0, PIT, DOWN, RAW, [], step),
+    wallFace('x', g.z0, 1, g.x0, g.x1, DOWN, g.top, RAW, [gap(w.gallery.x, w.gallery.half, w.gallery.h), gap(w.archive.x, w.archive.half, w.archive.h)], step), wallFace('x', g.z1, 1, p.x0, s.x0, PIT, DOWN, RAW, [gap(w.class.x, w.class.half, PIT - DOWN + w.class.h, PIT - DOWN)], step),
     wallFace('x', p.z1, -1, p.x0, s.x1, PIT, p.top, RAW, [{ a0: w.ring.x - w.ring.half, a1: w.ring.x + w.ring.half, y0: PIT, y1: PIT + w.ring.h }], step),
     ...[1, -1].flatMap((d) => { const x = d > 0 ? g.x0 : s.x1; return [wallFace('z', x, d as 1 | -1, g.z0, g.z1, DOWN, g.top, RAW, [], step), wallFace('z', x, d as 1 | -1, g.z1, p.z1, PIT, p.top, RAW, d > 0 ? [{ a0: w.nave.z - w.nave.half, a1: w.nave.z + w.nave.half, y0: PIT, y1: PIT + w.nave.h }] : [], step)]; }),
     brick(s.x0, s.x1, PIT, DOWN, g.z1, from, RAW, 0, 0.4), ...Array.from({ length: steps - 1 }, (_, i) => merge(brick(s.x0, s.x1, PIT, DOWN - rise * (i + 1), from + one * i, from + one * (i + 1), RAW, 0, 0.4), brick(s.x0 + 0.01, s.x1 - 0.01, DOWN - rise * (i + 1) - 0.03, DOWN - rise * (i + 1) + 0.003, from + one * (i + 1) - 0.05, from + one * (i + 1) + 0.004, STEEL, 0.002, 0.4))),
@@ -213,22 +213,23 @@ export const buildLab = (): LabParts => {
   DEEP_TUBES.forEach((t) => { pit.add(pipe([[t.x - 0.5, g.top, t.z], [t.x - 0.5, g.top - 1.2, t.z]], 0.006, STEEL, 5), 0, 0, 0, 0, false).add(pipe([[t.x + 0.5, g.top, t.z], [t.x + 0.5, g.top - 1.2, t.z]], 0.006, STEEL, 5), 0, 0, 0, 0, false).add(T.tubeLamp, t.x, t.z, 0, g.top - 1.2, false); shine(t.x, g.top - 1.44, t.z, 0.3, 16, 1); });
   // Each had a quarter of the floor. The middle was for nobody.
   const M = { x: -27.6, z: 18.2 }; pit.add(made('deep_mark'), M.x, M.z, 0, PIT, false);
-  pit.add(set(made('crystals_a'), 0, 0, 0, 0, 1.7), -23.6, 15.2, 0.4, PIT).add(set(made('crystals_b'), 0, 0, 0, 0, 1.6), -24.9, 14.5, 2, PIT).add(onWall(set(made('crystals_a'), 0, 0, 0, 0, 1.5)), -25.6, g.z1, 0, PIT + 2.4, false).add(made('crystals_c'), -25.2, 16.4, 1, PIT, false).add(onWall(set(made('crystals_b'), 0, 0, 0, 0, 1.5)), -25.5, g.z1, 0, PIT + 2.5, false);
-  pit.add(made('vines'), g.x0, 14.9 + 0.3, E, PIT, false).add(made('heave'), g.x0 + 0.75, 15.0, 0, PIT).add(set(made('vines'), 0, 0, 0, 0, 1.25), -30.6, g.z1, S, PIT, false);
-  pit.add(set(made('cuts_a'), 0, 0, 0, 0, 1.9), -24.5, bottom.z1, N, PIT + 0.2, false).add(set(made('cuts_b'), 0, 0, 0, 0, 2.2), -22.3, bottom.z1, N, PIT - 0.8, false).add(set(made('cuts_a'), 0, 0, 0, 0, 1.6), -22.4, 17.5, W, PIT - 0.2, false);
-  pit.add(made('deep_ripple'), g.x0, 21, E, PIT + 1.75, false);
+  pit.add(set(made('crystals_a'), 0, 0, 0, 0, 1.7), -23.1, 14.7, 0.4, PIT).add(set(made('crystals_b'), 0, 0, 0, 0, 1.5), -23.0, 16.2, 2, PIT).add(onWall(set(made('crystals_a'), 0, 0, 0, 0, 1.5)), -23.3, g.z1, 0, PIT + 2.6, false).add(made('crystals_c'), -23.9, 15.7, 1, PIT, false).add(onWall(set(made('crystals_b'), 0, 0, 0, 0, 1.5)), -23.2, g.z1, 0, PIT + 2.7, false);
+  pit.add(made('vines'), g.x0, 14.9 + 0.3, E, PIT, false).add(made('heave'), g.x0 + 0.75, 15.0, 0, PIT).add(set(made('vines'), 0, 0, 0, 0, 1.25), -31, g.z1, S, PIT, false);
   const fallen = (x: number, z: number, yaw: number, lean: number): void => { pit.add(over(pitch(lift(merge(made('gun_stand_bare'), made('gun')), 1.32, -0.62), lean)), x, z, yaw, PIT); };
   fallen(-31.4, 20.4, 1.9, 1.45); fallen(-24.9, 17.4, 3.4, 1.5);
+  pit.add(set(made('cuts_a'), 0, 0, 0, 0, 1.9), -24.5, bottom.z1, N, PIT + 0.2, false).add(set(made('cuts_b'), 0, 0, 0, 0, 2.2), -22.3, bottom.z1, N, PIT - 0.8, false).add(set(made('cuts_a'), 0, 0, 0, 0, 1.6), -22.4, 17.5, W, PIT - 0.2, false);
+  pit.add(made('deep_ripple'), g.x0, 21, E, PIT + 1.75, false);
   // Its door went the same way as whoever it was: into the room behind.
   ring.add(set(made('lining_out'), 0, 0, S), WAYS.ring.x, WAYS.ring.z, 0, PIT, 'exact').add(over(pitch(made('out_a'), E - 0.03)), WAYS.ring.x + 0.9, 24.6, 0.35, PIT, false).add(roll(made('out_b'), 0.05), WAYS.ring.x + 0.86, WAYS.ring.z + 0.16, -1.9, PIT);
 
   // --- the bottom of it all
-  const r0 = A.ring; ring.add(made('sign_hearts'), r0.x1, WAYS.stacks.z, W, PIT + 2.72, false);
-  ring.add(made('deep_ring'), RING.x, RING.z, 0, PIT + RING.y, false).add(over(pitch(made('deep_piece'), 1.4)), RING.x + 1.9, RING.z - 1.4, 0.8, PIT).add(set(made('deep_prints'), 0, 0, N), RING.x + 0.1, RING.z - 3.45, 0, PIT, false).add(made('deep_folded'), RING.x - 1.9, RING.z - 1.5, 0.5, PIT, false);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const a = 0.35 + i * 0.6, x = RING.x + s * 1.42 * Math.sin(a), y = PIT + RING.y - 1.42 * Math.cos(a); ring.solid.push(brick(x - 0.2, x + 0.2, i ? y - 0.45 : PIT, i ? y + 0.45 : PIT + 0.15, RING.z - 0.15, RING.z + 0.15, RAW, 0)); }
-  ring.add(made('drawers'), r0.x1 - 0.32, 24, W, PIT).add(over(pitch(made('stool'), 1.35)), RING.x + 2.6, 25.4, 0.4, PIT).add(made('console'), r0.x0 + 0.4, 27.4, E, PIT).add(made('heart_light'), RING.x, RING.z - 1.2, 0, r0.top, false).add(made('deep_ripple'), RING.x, r0.z1, N, PIT + 1.85, false);
-  shine(RING.x, r0.top - 0.14, RING.z - 1.2, 0.09, 8, 3);
-  for (let x = -32; x < -25; x += 2) ring.add(made('cables'), x, r0.z1, N, PIT + 3.7, false);
+  const r0 = A.ring; ring.add(made('sign_hearts'), WAYS.core.x, r0.z1, N, PIT + 3.72, false);
+  ring.add(made('drawers'), r0.x1 - 0.32, 24, W, PIT).add(made('drawers_shut'), r0.x1 - 0.32, 24.5, W, PIT).add(over(pitch(made('stool'), 1.35)), -26.8, 25.2, 0.4, PIT).add(made('console'), r0.x0 + 0.4, 24.6, E, PIT).add(made('stool'), -31.7, 24.4, 1, PIT).add(made('heart_light'), -29, 26.4, 0, r0.top, false).add(rift('watch_eye'), r0.x0, 23.2, E, PIT + 2.9, false).add(T.speaker, r0.x0, 29.8, E, PIT + 3, false);
+  // What shut the way on: it came through here.
+  ring.add(over(pitch(rift('core_leaf'), E - 0.02)), -31.5, 26.4, 0.16, PIT + 0.02).add(pitch(rift('core_leaf'), 0.2), r0.x1 - 0.72, 29.62, W, PIT);
+  for (const [x, z, k] of [[-28.6, 29.8, 3], [-27.4, 28.6, 2], [-29.6, 25.2, 3], [-26.2, 27.4, 3]] as const) ring.add(rift(`lump_${k}`), x, z, x * 3, PIT + 0.07, false);
+  shine(-29, r0.top - 0.14, 26.4, 0.09, 8, 3);
+  for (let x = -32; x < -25; x += 2) ring.add(made('cables'), x, r0.z1, N, PIT + 3.95, false);
 
   // --- what was written down
   const f = A.archive, files = made('drawers_shut');
@@ -246,6 +247,7 @@ export const buildLab = (): LabParts => {
   DEEP_LAMPS.forEach((l) => {
     const lot = l.y < DOWN - 3 ? (l.z > 22.4 ? ring : pit) : l.on === 'wall' ? pit : l.x > -26 ? ward : archive;
     if (l.on === 'cord') { lot.add(T.made('pendant_green'), l.x, l.z, 0, l.y, false); shine(l.x, l.y - 0.03, l.z, 0.07, l.x > -26 ? 9 : 7, 0); return; }
+    if (l.z === A.gallery.z1) { lot.add(made('wall_lamp'), l.x, l.z, S, l.y, false); shine(l.x, l.y, l.z + 0.13, 0.09, 4.6, 0); return; }
     const s = l.x > -26 ? -1 : 1; lot.add(made('wall_lamp'), l.x, l.z, s > 0 ? E : W, l.y, false); shine(l.x + s * 0.13, l.y, l.z, 0.09, 4.6, 0);
   });
 

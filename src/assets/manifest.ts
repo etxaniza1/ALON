@@ -26,6 +26,7 @@ export const MANIFEST = {
     search: 'models/search.glb',
     /** And behind the last of its cells. */
     trial: 'models/trial.glb',
+    rift: 'models/rift.glb',
     /** Who is in the wood up the stairs. */
     sunBody: 'models/sun.glb',
     /** What others left up there, and what they found. */
