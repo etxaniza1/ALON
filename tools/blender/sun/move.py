@@ -39,7 +39,7 @@ def zero():
     p = dict(hips=V(0, 0, 0), hipr=V(0, 0, 0), trunk=V(0, 0, 0), neck=V(0, 0, 0), head=V(0, 0, 0), jaw=0., stir=1., grip=0., torn=0.)
     for k, m in (('I', 1), ('D', -1)):
         p[f'foot{k}'] = V(.17 * m, 0, 0); p[f'footr{k}'] = V(0, 6 * m, 0); p[f'toe{k}'] = 0.; p[f'knee{k}'] = V(.10 * m, 0, 1); p[f'clav{k}'] = V(0, 0, 0)
-        p[f'hand{k}'] = V(.62 * m, .86, .10); p[f'elbow{k}'] = V(.45 * m, .0, -1); p[f'wrist{k}'] = V(0, 0, 0); p[f'curl{k}'] = V(18, 18, 18, 18, 10); p[f'spread{k}'] = 0.; p[f'aim{k}'] = np.zeros(6)   # where its fingers point and its palm looks, in the world; nothing: it hangs from the wrist
+        p[f'hand{k}'] = V(.62 * m, .86, .10); p[f'elbow{k}'] = V(.45 * m, .0, -1); p[f'wrist{k}'] = V(0, 0, 0); p[f'curl{k}'] = V(18, 18, 18, 18, 10); p[f'spread{k}'] = 0.; p[f'poke{k}'] = np.zeros(4); p[f'aim{k}'] = np.zeros(6)   # where its fingers point and its palm looks, in the world; nothing: it hangs from the wrist
     return p
 
 
@@ -107,8 +107,8 @@ def keyed(keys, dur):
     return at
 
 
-# how it stands when nothing happens: knees soft, folded forward, its face still upright
-STAND = dict(hips=V(0, -.10, -.05), hipr=V(8, 0, 0), trunk=V(26, 0, 0), neck=V(-4, 0, 0), head=V(2, 0, 13), footI=V(.19, 0, .06), footD=V(-.17, 0, -.10), handI=V(.44, .74, .28), handD=V(-.42, .70, .20), elbowI=V(.7, 0, -1), elbowD=V(-.7, 0, -1), wristI=V(8, 0, -30), wristD=V(8, 0, -30), curlI=V(16, 20, 24, 30, 12), curlD=V(22, 18, 20, 26, 14))
+# how it stands when nothing happens: all of its height, its back straight, its arms down by its sides, its face a little bent to whoever it is
+STAND = dict(hips=V(0, -.05, -.01), hipr=V(2, 0, 0), trunk=V(3, 0, 0), neck=V(2, 0, 0), head=V(9, 0, 10), footI=V(.19, 0, .06), footD=V(-.17, 0, -.08), handI=V(.47, .80, .12), handD=V(-.46, .77, .06), elbowI=V(.8, 0, -1), elbowD=V(-.8, 0, -1), wristI=V(6, 0, -30), wristD=V(6, 0, -30), curlI=V(16, 20, 24, 30, 12), curlD=V(22, 18, 20, 26, 14))
 W = 2 * math.pi
 
 
@@ -123,10 +123,12 @@ def stand(): p = zero(); p.update({k: v.copy() for k, v in STAND.items()}); retu
 def reposo(t):
     T = 8.; a = W * t / T; p = stand(); b = math.sin(2 * a); c = math.sin(a)
     # it breathes high in its chest, and its weight goes from one leg to the other
-    add(p, hips=V(.035 * c, -.006 * (1 + b), .012 * math.cos(a)), hipr=V(0, 2 * c, 1.6 * c), trunk=V(1.6 * b, -3 * c, -2.2 * c), clavI=V(0, 0, 2.5 * b), clavD=V(0, 0, -2.5 * b), neck=V(-1.5 * b, 0, 0))
+    add(p, hips=V(.035 * c, -.006 * (1 + b), .012 * math.cos(a)), hipr=V(0, 2 * c, 1.6 * c), trunk=V(1.6 * b, -7 * c, -3 * c), clavI=V(0, 0, 3.5 * b), clavD=V(0, 0, -3.5 * b), neck=V(-1.5 * b, 0, 0))
     # its head goes over slowly to the other side, and comes back all at once
-    q = (t / T) % 1; g = s_(.18, .62, q) - s_(.80, .835, q); p['head'] = V(2 + 1.5 * b, 5 * math.sin(a + 1) - 4 * g, 13 - 27 * g)
+    q = (t / T) % 1; g = s_(.18, .62, q) - s_(.80, .835, q); p['head'] = V(9 + 1.5 * b, 5 * math.sin(a + 1) - 4 * g, 12 - 30 * g)
     add(p, handI=V(.03 * c, .012 * b, .03 * math.sin(a - .7)), handD=V(.03 * c, .012 * b, .03 * math.sin(a - 1.2)))
+    # and now and then it looks at one of its hands, and tries the fingers
+    u = s_(.40, .50, q) - s_(.70, .79, q); p['handD'] = lerp(p['handD'], V(-.38, 1.72, .70), u); p['elbowD'] = lerp(p['elbowD'], V(-1, -.4, -.4), u); p['aimD'] = u * np.r_[V(.25, 1, .1), V(0, -.1, -1)]; p['head'] = p['head'] + u * V(10, -16, 0); p['curlD'] = p['curlD'] + u * V(*[22 * math.sin(W * t * 1.25 - .9 * i) for i in range(4)], 0)
     for k, ph in (('I', 0), ('D', 2.1)): p['curl' + k] = p['curl' + k] + V(*[10 * math.sin(2 * a + ph - .7 * i) for i in range(4)], 4 * math.sin(2 * a + ph))
     return p
 
@@ -146,9 +148,10 @@ def pace(ph, stance, stride, lift, floor=0.):
 ANDAR, CORRER = dict(T=2.0, v=1.25), dict(T=.80, v=5.6)
 
 
-def andar(t):
-    T, v = ANDAR['T'], ANDAR['v']; f = t / T; a = W * f; p = stand(); L = v * T
-    p['hips'] = V(-.055 * math.cos(a - .55), -.165 + .040 * math.cos(2 * a - .9), .02); p['hipr'] = V(10 + 2 * math.cos(2 * a), -10 * math.cos(a), -3.5 * math.sin(a)); p['trunk'] = V(27 + 2.5 * math.cos(2 * a - 1), 17 * math.cos(a - .25), 4 * math.sin(a - .3)); p['neck'] = V(-6, -4 * math.cos(a), 0); p['head'] = V(3 + 1.5 * math.cos(2 * a - 1.6), 0, 11 + 3 * math.sin(a - .8))
+def andar(t, T=ANDAR['T'], lean=3., low=0., twist=13., bob=1., arms=None):
+    """Upright, with long steps, and its arms swinging from the shoulder. `arms`: what those do instead."""
+    v = ANDAR['v']; f = t / T; a = W * f; p = stand(); L = v * T
+    p['hips'] = V(-.055 * math.cos(a - .55), -.115 - low + .036 * bob * math.cos(2 * a - .9), .01); p['hipr'] = V(2 + .4 * lean + 2 * math.cos(2 * a), -10 * math.cos(a), -3.5 * math.sin(a)); p['trunk'] = V(lean + 2 * math.cos(2 * a - 1), twist * math.cos(a - .25), 4 * math.sin(a - .3)); p['neck'] = V(0, -.25 * twist * math.cos(a), 0); p['head'] = V(9 + 1.5 * math.cos(2 * a - 1.6), 0, 8 + 4 * math.sin(a - .8))
     for k, m, o in (('I', 1, 0), ('D', -1, .5)):
         z, y, u = pace(f + o, .62, L, .20); ph = (f + o) % 1; p['foot' + k] = V(.135 * m, y, z); st = ph / .62
         if u < 0: pitch = -17 * (1 - s_(0, .13, st)) + 38 * s_(.68, 1, st) ** 1.4
@@ -157,7 +160,8 @@ def andar(t):
         # the heel stays over the toes it turns on, or the toes over the heel
         if pitch > 0: r = pitch * D; q = s.BALL - s.ANKLE; p['foot' + k] += V(0, 0, q[2]) - V(0, q[1] * math.cos(r) - q[2] * math.sin(r) - q[1], q[1] * math.sin(r) + q[2] * math.cos(r))
         elif u < 0 or u > .8: r = pitch * D; p['foot' + k][1] += .075 * math.sin(-r) * .55
-        c = math.cos(a + W * o - .35); p['hand' + k] = V((.41 + .03 * math.sin(a)) * m, .60 + .085 * c * c, .26 - .42 * c); p['wrist' + k] = V(14 + 16 * math.sin(a + W * o - .9), 0, -35); p['curl' + k] = V(*[20 + 5 * i + 9 * math.sin(a + W * o - 1.2 - .3 * i) for i in range(4)], 12); p['elbow' + k] = V(.55 * m, 0, -1); p['clav' + k] = V(0, -5 * c * m, 0)
+        c = math.cos(a + W * o - .35); p['hand' + k] = V((.40 + .03 * math.sin(a)) * m, .72 + .13 * c * c, .10 - .50 * c); p['wrist' + k] = V(10 + 16 * math.sin(a + W * o - .9), 0, -35); p['curl' + k] = V(*[18 + 5 * i + 9 * math.sin(a + W * o - 1.2 - .3 * i) for i in range(4)], 12); p['elbow' + k] = V(.55 * m, 0, -1); p['clav' + k] = V(0, -6 * c * m, 0)
+    if arms: arms(p, a)
     return p
 
 
@@ -201,9 +205,9 @@ buscar = (6.4, keyed([
 FREE = 1.62   # when it lets go of what it throws
 lanzar = (2.8, keyed([
     (0, STAND),
-    (.45, {'handD': V(-.62, 2.55, .42), 'elbowD': V(-1, -.4, -.5), 'curlD': V(10, 8, 10, 14, 5), 'wristD': V(-20, 0, 0), 'spreadD': 10, 'head': V(8, 4, 8)}),
-    (.70, {'handD': V(-.42, 2.98, .30), 'wristD': V(24, 0, 10), 'head': V(12, 8, -6), 'neck': V(2, 0, -5), 'trunk': V(28, 6, 0)}), (.84, {'curlD': GRIP, 'spreadD': 0, 'handD': V(-.42, 2.98, .30), 'grip': 0, 'torn': 0, 'jaw': 0, 'hips': STAND['hips']}),
-    (.98, {'handD': V(-.62, 2.86, .10), 'head': V(4, -14, 26), 'jaw': 16, 'grip': 1, 'torn': 1, 'trunk': V(18, -14, 0), 'footI': STAND['footI'], 'footrI': V(0, 6, 0)}),
+    (.45, {'handD': V(-.66, 2.80, .36), 'elbowD': V(-1, -.4, -.5), 'curlD': V(10, 8, 10, 14, 5), 'wristD': V(-20, 0, 0), 'spreadD': 10, 'head': V(8, 4, 8)}),
+    (.70, {'handD': V(-.45, 3.30, .18), 'wristD': V(24, 0, 10), 'head': V(12, 8, -6), 'neck': V(2, 0, -5), 'trunk': V(5, 6, 0)}), (.84, {'curlD': GRIP, 'spreadD': 0, 'handD': V(-.45, 3.30, .18), 'grip': 0, 'torn': 0, 'jaw': 0, 'hips': STAND['hips']}),
+    (.98, {'handD': V(-.66, 3.10, .06), 'head': V(4, -14, 26), 'jaw': 16, 'grip': 1, 'torn': 1, 'trunk': V(4, -14, 0), 'footI': STAND['footI'], 'footrI': V(0, 6, 0)}),
     (1.38, {'handD': V(-.74, 2.44, -.62), 'elbowD': V(-1, -.2, -.3), 'wristD': V(-34, 0, 30), 'head': V(-2, 0, 4), 'jaw': 8, 'trunk': V(6, -40, 6), 'hipr': V(2, -22, 0), 'hips': V(-.03, -.14, -.14), 'handI': V(.44, 1.70, .95), 'elbowI': V(1, -.4, 0), 'curlI': V(0, 0, 4, 8, 0), 'spreadI': 14, 'neck': V(2, 6, 0), 'footI': V(.20, .13, .30), 'footrI': V(-14, 6, 0)}),
     (1.52, {'handD': V(-.70, 2.62, .12), 'footI': V(.21, 0, .52), 'footrI': V(0, 6, 0)}),
     (FREE, {'handD': V(-.40, 2.44, 1.10), 'elbowD': V(-1, .2, -.1), 'wristD': V(12, 0, 10), 'curlD': V(44, 44, 44, 44, 20), 'grip': 1, 'trunk': V(34, 24, 0), 'hipr': V(14, 16, 0), 'hips': V(0, -.22, .20), 'jaw': 26, 'head': V(4, 0, 0), 'neck': V(-10, -8, 0)}),
@@ -364,7 +368,7 @@ LADO = dict(T=.72, v=1.6)
 def lado(t):
     """To its left with its face to whoever it is, and the other way when it is played backwards: one foot out and the other after it, never across. Only the hips and what is under them are used."""
     T, v = LADO['T'], LADO['v']; f = t / T; a = W * f; p = stand(); L = v * T
-    p['hips'] = V(.05 * math.cos(a - .4), -.17 + .045 * math.cos(2 * a - .9), 0); p['hipr'] = V(9, 0, -4 * math.sin(a - .3)); p['trunk'] = V(20, 0, 5 * math.sin(a - .6))
+    p['hips'] = V(.05 * math.cos(a - .4), -.12 + .045 * math.cos(2 * a - .9), 0); p['hipr'] = V(3, 0, -4 * math.sin(a - .3)); p['trunk'] = V(5, 0, 5 * math.sin(a - .6))
     for k, m, o in (('I', 1, 0), ('D', -1, .5)):
         x, y, u = pace(f + o, .56, L, .15); p['foot' + k] = V(.36 * m + x, y, .02 * m); p['footr' + k] = V(12 * math.sin(math.pi * max(0, u)), 12 * m, 0); p['knee' + k] = V(.35 * m, 0, 1); p['toe' + k] = 0.
     return p
@@ -376,8 +380,9 @@ TORN = ('Rayo%02d', None)
 
 if __name__ == '__main__':
     import bpy
+    from acts import MORE; CLIPS.update(MORE)
     from mathutils import Matrix, Vector
-    src, out, glb = sys.argv[1:4]; bpy.ops.wm.open_mainfile(filepath=src); rig = bpy.data.objects['Sol']; arm = rig.data; A = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])   # game to Blender
+    src, out, glb = sys.argv[1:4]; bpy.ops.wm.open_mainfile(filepath=src); [bpy.data.actions.remove(a) for a in list(bpy.data.actions)]; rig = bpy.data.objects['Sol']; arm = rig.data; A = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])   # game to Blender
     bones = {b.name: (b.parent.name if b.parent else None, A.T @ np.array(b.head_local), A.T @ np.array(b.tail_local)) for b in arm.bones}
     rest = {b.name: np.array(b.matrix_local.to_3x3()) for b in arm.bones}; rays = sorted({n[:-1] for n in bones if n.startswith('Rayo')})
     # the one it tears off is the one nearest to where its hand goes
