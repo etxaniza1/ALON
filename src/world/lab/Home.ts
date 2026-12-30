@@ -11,7 +11,7 @@ import { Slate, steamed } from '../../rendering/crayon.ts';
 import { createMessageMaterial } from '../../rendering/messageMaterial.ts';
 import { Door } from '../hills/Door.ts';
 import type { Loose, Thrower } from '../Thrown.ts';
-import { AREAS, BASIN_AT, BELONGS, CELL, CELLS, DOWN, HATCH, HOLLOW, LAB_Y, NOUGHTS, PITCHER, PLACES, RANGE, STALLS, SUITS, SUN_SWITCH, TABLE, WAYS, areaAt, floorOf, type AreaId, type Suit, type Way } from './layout.ts';
+import { AREAS, BASIN_AT, BELONGS, CELL, CELLS, DOWN, HATCH, HOLLOW, HUNG, LAB_Y, NOUGHTS, PITCHER, PLACES, RANGE, STALLS, SUITS, SUN_SWITCH, TABLE, WAYS, areaAt, floorOf, type AreaId, type Suit, type Way } from './layout.ts';
 import { answer, won } from './noughts.ts';
 import { Lid } from './Lid.ts';
 import type { SearchServices, Visitor } from './Search.ts';
@@ -113,7 +113,7 @@ export class Home implements Thrower {
     this.part = part;
     const { interactions, events, physics, audio } = s;
     const door = (id: HomeDoor): Door => {
-      const w: Way = WAYS[id], d = new Door(part(`leaf_${id}`), physics, audio, events, { id: `lab:${id === 'play' ? 'yard' : id}`, along: w.across === 'x' ? { x: 0, z: 1 } : { x: -1, z: 0 }, swing: 1.5, width: w.half * 2 - 0.024, height: w.h - 0.02, bus: 'indoor', leaf: 0.016, size: 0.45 });
+      const w: Way = WAYS[id], d = new Door(part(`leaf_${id}`), physics, audio, events, { id: `lab:${id === 'play' ? 'yard' : id}`, along: w.across === 'x' ? { x: 0, z: -HUNG[id].end } : { x: -HUNG[id].end, z: 0 }, swing: 1.5, to: (w.across === 'x') === HUNG[id].end < 0 ? HUNG[id].to : [HUNG[id].to[1], HUNG[id].to[0]], out: 0.13, width: w.half * 2 - 0.024, height: w.h - 0.02, bus: 'indoor', leaf: 0.016, size: 0.45 });
       interactions.add(d);
       return d;
     };
@@ -165,7 +165,7 @@ export class Home implements Thrower {
     thing(-17.92, 1.18, AREAS.laundry.z1 - 0.76, 0.24, () => (this.washing > 0 ? 'turnOff' : 'turnOn'), () => this.wash(this.washing > 0 ? 0 : H.washer.takes));
     thing(AREAS.mess.x0 + 0.66, 0.82, 14, 0.36, () => 'attempt', () => { this.at('chime', AREAS.mess.x0 + 0.4, 1, 14, 0.4, 0.5 * NOTES[this.pressed % 4]!, 1.6); this.pressed++; this.silent = 0; });
     thing(SUN_SWITCH.x - 0.08, SUN_SWITCH.y, SUN_SWITCH.z, 0.2, () => (this.lit ? 'turnOff' : 'turnOn'), () => this.shine());
-    for (const [x, y, z, lines] of [[AREAS.behind.x1 - 0.03, 1.45, 30.55, SUN_LINES], [27.6, 0.56, 34.6, WAVE_LINES]] as const) thing(x, y, z, 0.18, () => 'read', () => { audio.play('paper', { bus: 'player', volume: 0.6, echo: 0 }); events.emit('letter:read', { lines: [...lines], id: 'note' }); });
+    for (const [x, y, z, lines] of [[AREAS.behind.x1 - 0.03, 1.45, 30.55, SUN_LINES], [26.5, 0.56, 34.7, WAVE_LINES]] as const) thing(x, y, z, 0.18, () => 'read', () => { audio.play('paper', { bus: 'player', volume: 0.6, echo: 0 }); events.emit('letter:read', { lines: [...lines], id: 'note' }); });
     const last = PLACES[4]!;
     this.stations = [new Station(events, { id: FIFTH, label: 'sit', target: new Vector3(last.x, FLOOR + 0.46, last.z), size: 0.36, exit: new Vector3(last.x + 0.1, FLOOR, last.z + 0.8), yaw: last.yaw + Math.PI, eye: (out) => { out.set(last.x, FLOOR + 1.2, last.z); } })];
     for (const st of this.stations) interactions.add(st);

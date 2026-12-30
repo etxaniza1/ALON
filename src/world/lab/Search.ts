@@ -43,8 +43,6 @@ export class Search {
   readonly stations: readonly Station[];
   /** Tubes, from 0 to 1; where nothing is heard; and behind the last glass. */
   readonly light = { tubes: 0, hush: 1, fifth: 0 };
-  /** All but the last of the four have been found out. */
-  onArmed: () => void = () => {};
   /** One more lamp by the way out. */
   onLamp: (suit: Suit) => void = () => {};
   say: (line: LineId) => void = () => {};
@@ -487,9 +485,6 @@ export class Search {
     if (this.opened < 4) this.slide(smoothstep(2.6, 3.5, this.opened));
     if (!this.armed && this.opened >= 5) {
       this.armed = true;
-      // A long way up something has begun to look for somebody again.
-      this.at('servo', -33.5, 9, 6, 0.9, 0.7, 14);
-      this.onArmed();
     }
   }
   private slide(k: number): void {

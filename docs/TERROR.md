@@ -162,6 +162,20 @@ Junto a la salida hay una caja con cuatro luces, una por palo, y otra igual al p
 
 Hay cosas que pueden no verse: un cajón que se abre solo, una cinta con un chasquido que luego suena detrás, y un ascensor de cinco pisos que nunca llega. Los números están en `CONFIG.search`.
 
+### Detrás de la quinta celda (`Trial.ts`)
+
+Encargo del autor (2026-12-30): esa zona, mucho más grande, con zonas de experimento y más incógnitas. Qué hay lo eligió Claude. No se dice en ningún sitio para quién era.
+
+**Una sola regla, que se aprende sola: nada se mueve mientras se mira.** Una puerta sin tirador, en la celda, se abre al acercarse. Detrás, un ropero con batas cada vez más grandes y la última percha vacía, y una nave con la fachada de la casa de The Hills. Junto a ella, un poste con tres luces apagadas, una por prueba, en el orden que se quiera:
+
+1. **Lo que cae** (`drop`). Una palanca suelta una bola roja, que se queda en el aire mientras se la mira. Al apartar la vista, la primera cae, la segunda sube y la tercera no está.
+2. **Lo que está lejos** (`long`). Un pasillo que se repite cada cuatro metros: mirando al final no se llega nunca; de espaldas, sí. Al otro lado, un parque para uno solo.
+3. **Los que miraban** (`stood`). Una silla frente a un cristal, con cinco sillas vacías detrás. Cada vez que se aparta la vista, una se vuelve hacia quien está sentado.
+
+Con las tres se encienden los focos, uno a uno, y se abre la puerta de la casa. Dentro hay un cuarto pequeño donde alguien ha dormido. Entrar ahí es lo que ahora pide la salida por esta mitad. Una partida que ya tenía hechas las cartas lo conserva.
+
+Zen da las pistas con lo que dice: «It won't fall while I'm looking», «I'm not getting any closer». Hay además una sala de trabajo que se puede dejar sin ver. Los números están en `CONFIG.trial`.
+
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
 
 Un bosque viejo, de día, sin sol en el cielo. La luz la trae él: todas las sombras se alejan de donde está y giran cuando se mueve. Quien se fije sabe por dónde anda, hasta que él mismo la apaga. Es el sol de The Hills con cuerpo, por encargo del autor (2026-12-25). No se dice en ningún sitio.

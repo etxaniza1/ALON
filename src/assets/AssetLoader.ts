@@ -5,11 +5,11 @@ import { MANIFEST, type LaterKey, type LaterTexture, type ModelKey, type Texture
 
 /** The fingerprint changes with the files, so that a cached model never meets newer code. */
 declare const __ASSETS__: string;
-const url = (path: string): string => `${import.meta.env.BASE_URL}${path}?v=${__ASSETS__}`;
+export const assetUrl = (path: string): string => `${import.meta.env.BASE_URL}${path}?v=${__ASSETS__}`;
 
 /** A file that is not a model or a picture. */
 export const fetchFile = async (path: string): Promise<ArrayBuffer> => {
-  const r = await fetch(url(path));
+  const r = await fetch(assetUrl(path));
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   return r.arrayBuffer();
 };
@@ -31,13 +31,13 @@ export class AssetLoader {
     const tick = (): void => onProgress(++done / total);
     await Promise.all([
       ...models.map(async ([key, path]) => {
-        const { scene } = await gltf.loadAsync(url(path));
+        const { scene } = await gltf.loadAsync(assetUrl(path));
         await this.shrink(scene, most);
         this.models.set(key, scene);
         tick();
       }),
       ...textures.map(async ([key, path]) => {
-        const t = await images.loadAsync(url(path));
+        const t = await images.loadAsync(assetUrl(path));
         t.colorSpace = NoColorSpace;
         t.minFilter = LinearMipmapLinearFilter;
         t.magFilter = LinearFilter;
@@ -50,7 +50,7 @@ export class AssetLoader {
   /** Bring in a model that does not come with the rest. With `most`, no picture on it is larger than that. */
   async fetch(key: LaterKey, most = Infinity): Promise<void> {
     if (this.models.has(key)) return;
-    const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(MANIFEST.later[key]));
+    const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(MANIFEST.later[key]));
     scene.animations = animations;
     await this.shrink(scene, most);
     this.models.set(key, scene);
@@ -72,7 +72,7 @@ export class AssetLoader {
 
   async fetchTexture(key: LaterTexture): Promise<void> {
     if (this.textures.has(key)) return;
-    const t = await new TextureLoader().loadAsync(url(MANIFEST.laterTextures[key]));
+    const t = await new TextureLoader().loadAsync(assetUrl(MANIFEST.laterTextures[key]));
     t.minFilter = LinearMipmapLinearFilter;
     this.textures.set(key, t);
   }

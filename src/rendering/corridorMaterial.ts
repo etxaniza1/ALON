@@ -4,6 +4,7 @@ import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/l
 import { AREAS as LAB, BASIN, DOME, DOWN, FORT, HOLLOW, PIT, ROUND, SEESAW, STEPS, SWINGS } from '../world/lab/layout.ts';
 import { JOKER } from './joker.ts';
 import { AREAS, LANES, PANES, STAIRS, UP } from '../world/school/layout.ts';
+import { DAY_HIGH, DAY_WIDE, GLSL_SKINS } from './skins.ts';
 import { WORN, worn } from './worn.ts';
 import { glslMeadow } from './meadow.ts';
 import { GLSL_NOISE, GLSL_SURFACES, GLSL_TORCH, SUN_DIRECTION, shared } from './shared.ts';
@@ -105,12 +106,24 @@ export class LabLighting extends CorridorLighting {
 /** What the laboratory is lined with. The fifth cell has not been left as long as the rest. */
 const LINED = /* glsl */ `${JOKER}
   /** The floor that a wall stands on. */
-  float under(vec3 p) { return p.x > ${f(LAB.play.x0 - 0.1)} && p.z > ${f(LAB.play.z0 - 0.1)} ? ${f(HOLLOW)} : p.y < ${f(DOWN - 0.05)} || (p.z > 13.9 && p.x < ${f(LAB.lane.x0 - 0.1)}) ? ${f(PIT)} : ${f(DOWN)}; }
+  float under(vec3 p) { return p.x > ${f(LAB.play.x0 - 0.1)} && p.z > ${f(LAB.play.z0 - 0.1)} ? ${f(HOLLOW)} : p.y < ${f(DOWN - 0.05)} || (p.z > 13.9 && p.x < ${f(LAB.lane.x0 - 0.1)}) || p.z > 40.9 ? ${f(PIT)} : ${f(DOWN)}; }
   float spotless(vec3 p) { return 0.75 * step(${f(LAB.fifth.x0 - 0.02)}, p.x) * step(p.x, ${f(LAB.fifth.x1 + 0.02)}) * step(${f(LAB.fifth.z0 - 0.02)}, p.z); }
+  float wall(vec3 p, vec3 n) { return abs(n.x) > abs(n.z) ? p.z : p.x; }
+  /** One wall is not the next. */
+  float which(vec3 p, vec3 n) { return floor((abs(n.x) > abs(n.z) ? p.x : p.z) * 2.0 + 0.5) * 3.71 + (abs(n.x) > abs(n.z) ? 5.3 : 0.0); }
   vec3 concrete(vec3 p, vec3 n) {
-    float u = abs(n.x) > abs(n.z) ? p.z : p.x; vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(u, p.y);
-    float board = abs(fract(q.y * 1.6) - 0.5), run = vnoise(vec2(q.x * 5.0, q.y * 0.6));
-    return vec3(0.86 + 0.2 * vnoise(q * 1.7) + 0.12 * (vnoise(q * 23.0) - 0.5)) * mix(0.8, 1.0, smoothstep(0.5, 0.485, board)) * mix(vec3(1.0), vec3(0.72, 0.66, 0.56), smoothstep(0.62, 0.9, run) * 0.6);
+    vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(wall(p, n) + which(p, n), p.y); vec3 a = skin(q * M_CONCRETE, K_CONCRETE).rgb * 2.9;
+    // The same again, larger and turned, so that no eye finds where it begins anew.
+    a *= 0.62 + 0.42 * smoothstep(0.1, 0.55, skin(q.yx * M_CONCRETE * 0.31 + 0.37, K_CONCRETE).g);
+    float run = vnoise(vec2(q.x * 3.0, q.y * 0.5)); return a * mix(vec3(1.0), vec3(0.72, 0.66, 0.56), smoothstep(0.62, 0.9, run) * 0.5);
+  }
+  /** Paint on plaster: \`tint\` where it holds, and what is under it where it does not. \`much\` from 0 to 1. */
+  vec3 painted(vec3 tint, vec2 q, float much, out float gone) {
+    vec4 s = skin(q * M_PLASTER, K_PLASTER); float wide = 0.42 * (vnoise(q * 0.43 + 3.0) - 0.5) + 0.12 * (vnoise(q * 1.1 + 9.0) - 0.5), line = 0.235 + 0.12 * much, w = fwidth(s.a) * 0.7 + 0.004;
+    float hold = s.a + wide; gone = smoothstep(line + w, line - w, hold) * step(0.001, much);
+    float over = skin((q + vec2(-0.004, 0.006)) * M_PLASTER, K_PLASTER).a + wide, shade_ = smoothstep(line - 0.004, line + 0.012, over);
+    vec3 under = skin(q * M_BARE + 0.21, K_BARE).rgb * 1.55 * mix(1.0, 0.5, shade_), a = tint * s.rgb * 4.0 * (1.0 + 0.16 * smoothstep(line + 0.035, line, hold) * step(0.001, much));
+    return mix(a, under, gone);
   }
   /** Where water has stood for years, and what is painted under it. */
   vec3 drowned(vec3 a, vec3 p, vec3 n) {
@@ -154,52 +167,44 @@ const LINED = /* glsl */ `${JOKER}
     return mix(paper, ink, a * 0.88);
   }
   vec3 lined(vec3 p, vec3 n, inout float gloss) {
-    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - under(p), kept = spotless(p);
-    vec2 t = vec2(u, h) / 0.15, c = floor(t); float top = 2.1, r = hash12(c + 3.0);
-    float grime = (1.0 - kept) * (0.5 * smoothstep(0.55, 0.95, vnoise(vec2(u * 3.4, h * 0.5 + 9.0))) + 0.55 * smoothstep(0.7, 0.0, h) * vnoise(vec2(u * 2.0, h * 3.0)) + 0.25 * vnoise(vec2(u, h) * 1.2));
-    vec3 tile = vec3(0.78, 0.82, 0.8) * (0.93 + 0.1 * r), under = vec3(0.4, 0.39, 0.36) * (0.8 + 0.4 * vnoise(vec2(u, h) * 30.0));
-    float gone = (1.0 - kept) * step(r, 0.05 * smoothstep(0.45, 0.8, vnoise(vec2(u, h) * 0.9 + 20.0)) * 6.0) * step(h, top);
-    float crack = (1.0 - kept) * (1.0 - smoothstep(0.0, 0.02, abs(vnoise(vec2(u, h) * 2.3 + 4.0) - 0.5))) * smoothstep(0.55, 0.7, vnoise(vec2(u, h) * 0.7));
-    tile = mix(tile, vec3(0.3, 0.32, 0.31), joint(t, 0.022) * 0.75);
-    vec3 paint_ = vec3(0.6, 0.65, 0.61) * (0.92 + 0.12 * vnoise(vec2(u, h) * 1.4)); float flake = (1.0 - kept) * smoothstep(0.66, 0.69, vnoise(vec2(u, h) * 3.1 + 40.0));
-    vec3 a = mix(mix(tile, under, gone), mix(paint_, under * 1.4, flake), step(top, h));
+    float u = wall(p, n), h = p.y - under(p), kept = spotless(p), id = which(p, n), top = 2.1;
+    vec2 q = vec2(u + id, h), t = vec2(u, h) / 0.15, c = floor(t), dx = dFdx(t) / 8.0, dy = dFdy(t) / 8.0; float r = hash12(c + 3.0 + id);
+    float grime = (1.0 - kept) * (0.5 * smoothstep(0.55, 0.95, vnoise(vec2(q.x * 3.4, h * 0.5 + 9.0))) + 0.5 * smoothstep(0.7, 0.0, h) * vnoise(vec2(q.x * 2.0, h * 3.0)) + 0.2 * vnoise(q * 1.2)), gone = 0.0; vec3 a;
+    if (h < top) {
+      float bad = (1.0 - kept) * smoothstep(0.52, 0.86, vnoise(q * 0.55 + 20.0) + 0.16 * (vnoise(c * 0.6 + id) - 0.5)); vec4 s = r < bad * 0.8 ? dealt(t, K_CHIPPED, dx, dy, r) : dealt(t, K_TILE, dx, dy, r);
+      a = s.rgb * 0.98; gloss = s.a * mix(1.0, 0.3, clamp(grime * 1.6, 0.0, 1.0));
+    } else { a = painted(vec3(0.6, 0.65, 0.61), q, (1.0 - kept) * 0.75, gone); gloss = 0.08 * (1.0 - gone); }
     a = mix(a, vec3(0.1, 0.13, 0.13), step(abs(h - top), 0.018));
-    a *= mix(vec3(1.0), vec3(0.42, 0.36, 0.27), clamp(grime, 0.0, 0.85)) * (1.0 - 0.5 * crack);
-    gloss = step(h, top) * (1.0 - gone) * mix(0.6, 0.18, clamp(grime * 1.6, 0.0, 1.0));
-    return a;
+    return a * mix(vec3(1.0), vec3(0.46, 0.4, 0.31), clamp(grime, 0.0, 0.85));
   }
   /** Painted for somebody to live in: a colour as high as a table, cream above it, and years of hands. */
   vec3 lived(vec3 tint, vec3 p, vec3 n, inout float gloss) {
-    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - under(p); vec2 q = vec2(u + dot(n.xz, vec2(3.0, 7.0)), h);
-    vec3 low = tint * (0.86 + 0.2 * vnoise(q * vec2(1.7, 5.0))), high = vec3(0.7, 0.67, 0.56) * (0.9 + 0.13 * vnoise(q * vec2(0.8, 1.1)));
-    vec3 a = mix(low, high, step(1.05, h)); a = mix(tint * 0.45, a, smoothstep(0.014, 0.018, abs(h - 1.05)));
-    float run = smoothstep(0.6, 0.95, vnoise(vec2(q.x * 3.1, h * 0.4 + 9.0))), foot = smoothstep(0.5, 0.0, h) * vnoise(q * vec2(2.3, 4.0)), peel = 0.7 * vnoise(q * vec2(1.25, 1.6) + 40.0) + 0.2 * vnoise(q * 6.5 + 7.0) + 0.1 * vnoise(q * 21.0) + 0.06 * smoothstep(0.6, 0.0, h), flake = smoothstep(0.715, 0.72, peel), lip = smoothstep(0.69, 0.715, peel) * (1.0 - flake);
-    a *= mix(vec3(1.0), vec3(0.6, 0.53, 0.42), clamp(0.4 * run + 0.7 * foot, 0.0, 0.85)); a = mix(a * (1.0 - 0.3 * lip), vec3(0.47, 0.45, 0.4) * (0.72 + 0.2 * vnoise(q * 11.0) + 0.2 * vnoise(q * 70.0)), flake);
-    gloss = 0.22 * step(h, 1.05) * (1.0 - flake); return mix(vec3(0.2, 0.19, 0.17), a, smoothstep(0.09, 0.095, h));
+    float u = wall(p, n), h = p.y - under(p), gone; vec2 q = vec2(u + which(p, n), h);
+    vec3 paint_ = mix(tint * 0.45, mix(tint, vec3(0.7, 0.67, 0.56), step(1.05, h)), smoothstep(0.014, 0.018, abs(h - 1.05))), a = painted(paint_, q, 0.62 + 0.3 * smoothstep(0.6, 0.0, h), gone);
+    float run = smoothstep(0.6, 0.95, vnoise(vec2(q.x * 3.1, h * 0.4 + 9.0))), foot = smoothstep(0.5, 0.0, h) * vnoise(q * vec2(2.3, 4.0));
+    a *= mix(vec3(1.0), vec3(0.6, 0.53, 0.42), clamp(0.35 * run + 0.7 * foot, 0.0, 0.85));
+    gloss = 0.22 * step(h, 1.05) * (1.0 - gone); return mix(vec3(0.2, 0.19, 0.17) * skin(vec2(u, h) * M_BOARDS, K_BOARDS).rgb * 4.0, a, smoothstep(0.09, 0.095, h));
   }
-  /** A day out of doors, by somebody who had been told about one: on boards, with a brush as wide as a hand. */
-  vec3 day(vec3 p, vec3 n) {
-    // Overhead as well, where there was a ceiling for it: boards of sky, side by side, and a stain where it has come through.
-    if (n.y < -0.5) {
-      vec2 q = p.xz; float brush = vnoise(q * vec2(1.6, 30.0)) - 0.5, puff = 0.62 * vnoise(q * vec2(0.34, 0.5) + 7.0) + 0.27 * vnoise(q * 1.3) + 0.11 * vnoise(q * 4.0);
-      vec3 a = mix(vec3(0.24, 0.46, 0.7) * (1.0 + 0.12 * brush), vec3(0.88, 0.87, 0.83) * (0.94 + 0.1 * brush), smoothstep(0.52, 0.66, puff));
-      vec2 e = abs(fract(q / vec2(2.44, 1.22)) - 0.5) * vec2(2.44, 1.22); a *= mix(1.0, 0.55, step(-0.008, max(e.x - 1.22, e.y - 0.61)));
-      float wet = vnoise(q * 0.7 + 30.0) + 0.1 * vnoise(q * 6.0); return a * mix(vec3(1.0), vec3(0.66, 0.56, 0.4), smoothstep(0.8, 0.84, wet) * (1.0 - 0.55 * smoothstep(0.85, 0.93, wet)));
-    }
-    float u = abs(n.x) > abs(n.z) ? p.z + 40.0 : p.x, h = p.y - under(p), brush = vnoise(vec2(u * 2.2, h * 34.0)) - 0.5;
-    vec3 a = mix(vec3(0.62, 0.74, 0.76), vec3(0.24, 0.46, 0.7), smoothstep(0.7, 3.2, h + 0.25 * brush)) * (1.0 + 0.1 * brush);
-    float puff = vnoise(vec2(u * 0.55 + 3.0, h * 1.5)) * 0.7 + 0.3 * vnoise(vec2(u * 2.1, h * 5.0)); a = mix(a, vec3(0.86, 0.85, 0.8), smoothstep(0.56, 0.62, puff) * smoothstep(1.5, 1.9, h));
-    for (int i = 0; i < 3; i++) {
-      float k = float(i), line = 1.32 - 0.24 * k + (0.2 - 0.03 * k) * sin(u * (0.55 + 0.23 * k) + 2.1 * k) + 0.05 * sin(u * 1.9 + k);
-      if (h < line) a = mix(vec3(0.37, 0.5, 0.33), vec3(0.2, 0.4, 0.1), k * 0.5) * (0.86 + 0.3 * vnoise(vec2(u * 3.0 + k * 7.0, h * 26.0)));
-      // One house. It is always there, and nobody is at the window.
-      if (i == 1) { vec2 q = vec2(u + 12.35, h - (1.32 - 0.24 + 0.17 * sin(-12.35 * 0.78 + 2.1) + 0.05 * sin(-12.35 * 1.9 + 1.0)) + 0.03); if (abs(q.x) < 0.13 && q.y > 0.0 && q.y < 0.14) a = vec3(0.8, 0.74, 0.6); if (q.y >= 0.14 && q.y < 0.25 && abs(q.x) < 0.17 - (q.y - 0.14) * 1.4) a = vec3(0.5, 0.17, 0.12); if (abs(q.x - 0.06) < 0.024 && abs(q.y - 0.085) < 0.024) a = vec3(0.1); }
-    }
-    vec2 e = abs(fract(vec2(u / 1.22, h / 2.44 + 0.02)) - 0.5); a *= mix(1.0, 0.5, step(0.4965, max(e.x, e.y * 1.0)));
-    float off = smoothstep(0.785, 0.8, vnoise(vec2(u, h) * 1.4 + 11.0) + 0.06 * vnoise(vec2(u, h) * 9.0)); a = mix(a, vec3(0.45, 0.33, 0.2) * (0.8 + 0.3 * vnoise(vec2(u * 3.0, h * 40.0))), off);
-    return a;
+  vec3 timber(vec2 q, vec3 tint) { return tint * skin(q * M_BOARDS, K_BOARDS).rgb * 4.0; }
+  /** A day out of doors, by somebody who had been told about one: on boards, side by side. It has come off in places. */
+  vec3 day(vec3 p, vec3 n, inout float gloss) {
+    bool up = n.y < -0.5; float h = p.y - under(p); vec2 q = up ? p.xz : vec2(abs(n.x) > abs(n.z) ? p.z + 40.0 : p.x, h), board = up ? vec2(2.44, 1.22) : vec2(1.22, 2.44), e = abs(fract((q + vec2(0.0, 0.05)) / board) - 0.5) * board;
+    vec3 a = up ? skin(q * M_SKY, K_SKY).rgb : texture2D(uDay, q / vec2(${f(DAY_WIDE)}, ${f(DAY_HIGH)})).rgb; if (!up) a *= a;
+    vec4 s = skin(q * M_PLASTER + 0.13, K_PLASTER); a *= 0.55 + 1.8 * s.g;
+    float wide = 0.36 * (vnoise(q * 0.37 + 11.0) - 0.5) + 0.1 * (vnoise(q * 1.3) - 0.5), edge_ = min(board.x * 0.5 - e.x, board.y * 0.5 - e.y), hold = s.a + wide + 0.10 * smoothstep(0.0, 0.12, edge_) - 0.05, w = fwidth(s.a) * 0.7 + 0.004, gone = smoothstep(0.235 + w, 0.235 - w, hold);
+    a = mix(a * (1.0 + 0.2 * smoothstep(0.27, 0.235, hold)), timber(q.yx, vec3(0.42, 0.29, 0.17)) * mix(1.0, 0.55, smoothstep(0.231, 0.247, skin((q + vec2(-0.004, 0.006)) * M_PLASTER + 0.13, K_PLASTER).a + wide)), gone);
+    float wet = vnoise(q * 0.7 + 30.0) + 0.1 * vnoise(q * 6.0); if (up) a *= mix(vec3(1.0), vec3(0.72, 0.62, 0.46), smoothstep(0.8, 0.84, wet) * (1.0 - 0.6 * smoothstep(0.85, 0.93, wet)));
+    float seam = smoothstep(0.0025, 0.0045 + fwidth(edge_), edge_); a *= mix(0.32, 1.0, seam);
+    // What holds each of them up.
+    vec2 k = abs(fract(vec2(q.x / board.x, (q.y + 0.05) / 0.61) + vec2(0.5, 0.0)) - 0.5) * vec2(board.x, 0.61); float nail = length(vec2(abs(k.x) - 0.035, k.y - 0.02)); a *= mix(0.45, 1.0, smoothstep(0.004, 0.006, nail));
+    gloss = 0.05; return a;
   }
   float along(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+  /** It comes on a roll. */
+  vec3 lawn(vec2 q) {
+    vec3 a = skin(q * M_TURF, K_TURF).rgb, b = skin(q.yx * M_TURF * 0.73 + 0.4, K_TURF).rgb; a = mix(a, b, 0.4) * 1.5; a *= (0.9 + 0.2 * step(0.5, fract(q.x / 2.4))) * (0.8 + 0.4 * vnoise(q * 0.7));
+    float seam = abs(fract(q.x / 1.2) - 0.5) * 1.2, bald = smoothstep(0.7, 0.86, vnoise(q * 0.8 + 4.0) + 0.6 * (a.g - 0.12)); a = mix(a, vec3(0.2, 0.19, 0.11) * (0.5 + 4.0 * b.g), bald * 0.7); return a * mix(0.5, 1.0, smoothstep(0.6, 0.592, seam));
+  }
   /** Where they played: grass by the metre, a way trodden by nobody that was laid out in one afternoon, and something softer wherever one might fall. */
   vec3 ground(vec3 p) {
     vec2 q = p.xz; float wob = 0.16 * (vnoise(q * 0.9) - 0.5), way = 1e3;
@@ -209,21 +214,19 @@ const LINED = /* glsl */ `${JOKER}
     vec2 w = abs(q - vec2(${f(SWINGS.x + SWINGS.step * 1.5)}, ${f(SWINGS.z)})) - vec2(2.0, 0.9); float soft_ = length(max(w, 0.0)) - 0.6;
     soft_ = min(soft_, min(length(q - vec2(${f(ROUND.x)}, ${f(ROUND.z)})) - 2.05, length(q - vec2(${f(DOME.x)}, ${f(DOME.z)})) - 2.1));
     w = abs(q - vec2(${f(FORT.x)}, ${f(FORT.z)})) - vec2(3.0, 1.0); soft_ = min(soft_, length(max(w, 0.0)) - 0.7); w = abs(q - vec2(${f(SEESAW.x)}, ${f(SEESAW.z)})) - vec2(1.5, 0.1); soft_ = min(soft_, length(max(w, 0.0)) - 0.7);
-    float blade = vnoise(q * vec2(90.0, 60.0)), nap = step(0.5, fract(q.x / 2.4)), seam = abs(fract(q.x / 1.2) - 0.5), bald = smoothstep(0.66, 0.8, vnoise(q * 0.8 + 4.0)) * 0.6;
-    vec3 a = vec3(0.13, 0.36, 0.1) * (0.6 + 0.7 * blade) * (0.86 + 0.2 * nap) * (0.85 + 0.3 * vnoise(q * 1.3)) * mix(0.45, 1.0, smoothstep(0.5, 0.494, seam)); a = mix(a, vec3(0.3, 0.31, 0.2) * (0.7 + 0.5 * blade), bald);
-    float grit = vnoise(q * 110.0); vec3 sand_ = vec3(0.66, 0.55, 0.38) * (0.8 + 0.3 * grit) * (0.9 + 0.2 * vnoise(q * 2.0)); a = mix(a, vec3(0.5, 0.47, 0.4), smoothstep(0.1, 0.09, way)); a = mix(a, sand_, step(way, 0.0));
-    vec3 rubber = mix(vec3(0.48, 0.2, 0.15), vec3(0.6, 0.3, 0.22), step(0.62, grit)) * (0.88 + 0.2 * vnoise(q * 1.1)); vec2 t = abs(fract(q * 1.0) - 0.5); rubber *= mix(0.6, 1.0, smoothstep(0.5, 0.488, max(t.x, t.y)));
-    return mix(a, rubber, smoothstep(0.012, 0.0, soft_));
+    vec3 a = lawn(q), sand_ = skin(q * M_PATH, K_PATH).rgb * (0.85 + 0.3 * vnoise(q * 0.6)), rubber = skin(q * M_RUBBER, K_RUBBER).rgb * 1.7 * (0.88 + 0.2 * vnoise(q * 1.1));
+    // A kerb of boards on edge, and what the feet have carried over it.
+    float grass_ = 0.05 * (skin(q * M_TURF * 1.7, K_TURF).g - 0.1); vec3 kerb = timber(q * vec2(1.0, 0.9), vec3(0.36, 0.29, 0.21)); a = mix(a, sand_ * 0.8, 0.5 * smoothstep(0.45, 0.1, way + 0.3 * vnoise(q * 9.0))); a *= mix(0.55, 1.0, smoothstep(0.04, 0.11, way + grass_)); a = mix(a, kerb, smoothstep(0.045, 0.04, way)); a = mix(a, sand_ * mix(0.6, 1.0, smoothstep(0.0, -0.07, way)), smoothstep(0.004, 0.0, way));
+    vec2 t = abs(fract(q) - 0.5); rubber *= mix(0.5, 1.0, smoothstep(0.5, 0.492, max(t.x, t.y))); a *= mix(0.6, 1.0, smoothstep(0.0, 0.06, soft_)); return mix(a, rubber, smoothstep(0.006, 0.0, soft_));
   }
   vec3 poured(vec3 p, inout float gloss) {
-    vec2 q = p.xz; float kept = spotless(p), chips = vnoise(q * 60.0), seam = abs(fract(q.x / 1.4) - 0.5);
-    vec3 a = vec3(0.42, 0.47, 0.44) * (0.92 + 0.12 * vnoise(q * 0.9)); a = mix(a, vec3(0.62, 0.64, 0.58), smoothstep(0.72, 0.8, chips) * 0.6); a = mix(a, vec3(0.2, 0.23, 0.22), smoothstep(0.74, 0.82, vnoise(q * 47.0 + 30.0)) * 0.6);
-    a *= mix(0.62, 1.0, smoothstep(0.5, 0.495, seam));
+    vec2 q = p.xz; float kept = spotless(p), seam = abs(fract(q.x / 1.4) - 0.5) * 1.4; vec4 s = skin(q * M_TERRAZZO, K_TERRAZZO); vec3 a = s.rgb * 0.95; a *= mix(0.55, 1.0, smoothstep(0.7, 0.695, seam));
     float stain = (1.0 - kept) * smoothstep(0.52, 0.85, vnoise(q * 0.8 + 3.0) * 0.7 + 0.35 * vnoise(q * 3.1)), wet = (1.0 - kept) * smoothstep(0.6, 0.72, vnoise(q * 0.55 + 14.0));
-    a *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), stain * 0.8) * mix(1.0, 0.62, wet);
-    gloss = mix(mix(0.45, 0.2, stain), 0.95, wet);
-    return a;
-  }`;
+    a *= mix(vec3(1.0), vec3(0.42, 0.36, 0.28), stain * 0.75) * mix(1.0, 0.62, wet);
+    gloss = mix(s.a * mix(1.0, 0.4, stain), 0.95, wet); return a;
+  }
+  /** Sawn from a trunk that lay along the first of three: its sides, and where it was cut across. */
+  vec3 sawn(vec3 p, vec3 n) { vec3 a = abs(n); vec2 q = a.x > a.y && a.x > a.z ? p.yz * vec2(0.35, 1.0) + 0.3 : a.y > a.z ? p.xz : p.xy; q += vec2(0.31, 0.17) * floor(dot(p.yz, vec2(3.0, 5.0)) * 0.7); return skin(q * M_BOARDS, K_BOARDS).rgb * (a.x > a.y && a.x > a.z ? 2.8 : 4.0); }`;
 
 const SUN = SUN_DIRECTION;
 /** The sun comes over the walls of the yard, and through the panes round it onto the floor behind them. */
@@ -272,16 +275,18 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
     },
     vertexShader: /* glsl */ `
       attribute vec4 _tint; attribute vec4 _misc; attribute vec4 _light;
-      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
+      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying vec3 vNo;
       uniform vec3 uShift;
       void main() {
+        // In metres of its own, whichever way it has been turned since.
+        vO = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vNo = normal;
         vTint = _tint.rgb * _tint.rgb; vMisc = _misc; vLight = _light;
         vec4 w = modelMatrix * vec4(position, 1.0);
         vWorld = w.xyz; vP = w.xyz - uShift; vN = mat3(modelMatrix) * normal;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP;
+      varying vec3 vTint; varying vec4 vMisc; varying vec4 vLight; varying vec3 vWorld; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying vec3 vNo;
       uniform vec3 uShift, uLamps, uTubes, uOutside, uBeyond; uniform vec2 uOut, uPassing;
       ${GLSL_NOISE} ${GLSL_SURFACES} ${GLSL_TORCH} ${glslMeadow(isTouchDevice())}
       ${school ? SUNSHINE + YEARS : ''}
@@ -304,7 +309,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
       float joint(vec2 t, float thick) { vec2 e = abs(fract(t) - 0.5); float f = max(fwidth(t.x), fwidth(t.y)); return mix(smoothstep(0.5 - thick - f, 0.5 - thick + f * 0.5 + 0.004, max(e.x, e.y)), thick * 4.0, smoothstep(0.12, 0.5, f)); }
       float edge(float d) { return smoothstep(0.0, 0.004 + fwidth(d), d); }
 
-      ${lab ? LINED : ''}
+      ${lab ? GLSL_SKINS + LINED : ''}
       // The hall upstairs, as it is upstairs.
       vec3 paper(float u, float h) {
         float stripe = smoothstep(0.42, 0.44, abs(fract(u * 5.5) - 0.5));
@@ -406,11 +411,18 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         else if (kind == 23) { float a = abs(p.z - 5.2), z = min(abs(a - 0.36), abs(a - 0.33)); albedo *= 0.8 + 0.3 * vnoise(p.xz * 60.0); albedo = mix(vec3(0.62, 0.52, 0.3), albedo, smoothstep(0.004, 0.008, z)); vec2 k = abs(fract(vec2(p.x * 2.4, a * 2.4 + 0.5)) - 0.5); albedo = mix(albedo, vec3(0.12, 0.16, 0.2), step(k.x + k.y, 0.2) * step(a, 0.28)); }
         #ifdef LAB
         else if (kind == 40) albedo = lived(vTint, p, n, gloss);
-        else if (kind == 41) { vec2 t = p.xz * 2.6, c = floor(t); float worn_ = smoothstep(0.55, 0.85, vnoise(p.xz * 0.9 + 5.0)); albedo = mix(vTint, vTint * 0.68 + 0.03, mod(c.x + c.y, 2.0)) * (0.9 + 0.14 * hash12(c)) * mix(1.0, 0.7, joint(t, 0.012)) * mix(vec3(1.0), vec3(0.7, 0.64, 0.54), worn_ * 0.7); gloss = 0.4 * (1.0 - worn_); }
-        else if (kind == 42) albedo = day(p, n);
+        else if (kind == 41) { vec4 s_ = skin(p.xz * M_LINO, K_LINO); float worn_ = smoothstep(0.55, 0.85, vnoise(p.xz * 0.9 + 5.0)); albedo = vTint * s_.rgb * 4.0 * mix(vec3(1.0), vec3(0.7, 0.64, 0.54), worn_ * 0.6); gloss = s_.a * (1.0 - 0.7 * worn_); }
+        else if (kind == 42) albedo *= day(p, n, gloss);
         else if (kind == 44) albedo = ground(p);
-        // It comes on a roll.
-        else if (kind == 43) { float blade = vnoise(p.xz * vec2(90.0, 60.0)), nap = step(0.5, fract(p.x / 2.4)); albedo = vec3(0.13, 0.36, 0.1) * (0.6 + 0.7 * blade) * (0.86 + 0.2 * nap) * (0.85 + 0.3 * vnoise(p.xz * 1.3)); float seam = abs(fract(p.x / 1.2) - 0.5); albedo *= mix(0.45, 1.0, smoothstep(0.5, 0.494, seam)); }
+        else if (kind == 43) albedo *= lawn(p.xz);
+        // Painted, metal and wood; a hedge, or what passes for one; and everything the house had, as it looks from nearer by.
+        else if (kind == 45) { vec4 s_ = skin(onto(vO, vNo) * M_ENAMEL, K_ENAMEL); albedo *= s_.rgb * 4.0; gloss *= s_.a * 1.8; }
+        else if (kind == 46) { vec3 b_ = sawn(vO.xyz, vNo); albedo *= mix(vec3(1.0), b_, 0.45) * mix(vec3(1.0), skin(onto(vO, vNo) * M_ENAMEL + 0.4, K_ENAMEL).rgb * 4.0, 0.7); }
+        else if (kind == 47) { vec4 s_ = skin(onto(vO, vNo) * M_LEAVES, K_LEAVES); albedo *= s_.rgb * 4.2; gloss = s_.a * 0.5; }
+        else if (kind == 16) albedo *= sawn(vO, vNo);
+        else if (kind == 19) albedo *= sawn(vO.yxz, vNo.yxz);
+        else if (kind == 20) albedo *= sawn(vO.zyx, vNo.zyx);
+        else if (kind == 17) albedo *= skin(onto(vO, vNo) * M_CLOTH, K_CLOTH).rgb * 4.0 * (0.9 + 0.2 * vnoise(vO.xy * 5.0 + vO.z * 4.0));
         #endif
         // Where on the sheet it is, is told by its colour.
         else if (kind >= 30) albedo = drawing(vTint.rg - 0.5, float(kind - 30));

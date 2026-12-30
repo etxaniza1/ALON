@@ -3,15 +3,16 @@ import math, os
 
 from kit import *
 import bmesh
+from joinery import cupboard, framed, hinge, knob, pegged, plate_, crowned, leaf, run
 from home import HOME, LAB, PI, SUITS, cloud, rnd, stamp, suit
 
 PARK = {
-    'paint_red': dict(color='#b23a2b', gloss=.45), 'paint_blue': dict(color='#3f76a8', gloss=.45), 'paint_yellow': dict(color='#dcae38', gloss=.45), 'paint_green': dict(color='#4d8455', gloss=.45), 'paint_white': dict(color='#e4dfd0', gloss=.4), 'paint_black': dict(color='#222428', gloss=.5),
+    'paint_red': dict(color='#b23a2b', pattern=45, gloss=.45), 'paint_blue': dict(color='#3f76a8', pattern=45, gloss=.45), 'paint_yellow': dict(color='#dcae38', pattern=45, gloss=.45), 'paint_green': dict(color='#4d8455', pattern=45, gloss=.45), 'paint_white': dict(color='#e4dfd0', pattern=46, gloss=.4), 'paint_black': dict(color='#222428', pattern=45, gloss=.5),
     'plank': dict(color='#b58350', pattern=16, gloss=.2), 'plank_dark': dict(color='#7c5634', pattern=16, gloss=.2), 'plank_pale': dict(color='#cfa673', pattern=16, gloss=.2), 'slide_steel': dict(color='#c2cbce', pattern=18, gloss=.9), 'steel_top': dict(color='#b4bcbd', pattern=18, gloss=.7), 'steel_body': dict(color='#8f999a', pattern=18, gloss=.45),
-    'pipe_grey': dict(color='#a39e92', gloss=.05), 'globe': dict(color='#ffe9bd', lampGlow=1.), 'sky_glow': dict(color='#fff0c6', lampGlow=1.), 'sand_wet': dict(color='#b39561', pattern=9), 'snail_shell': dict(color='#c8743a', gloss=.6), 'snail_line': dict(color='#7c3f1f', gloss=.6), 'snail_skin': dict(color='#d7c493', gloss=.5), 'fish_blue': dict(color='#3f86a0', gloss=.6), 'fish_pale': dict(color='#d8d6bd', gloss=.6),
+    'pipe_grey': dict(color='#a39e92', gloss=.05, pattern=9), 'trunk': dict(color='#6f4f35', pattern=16, gloss=.05), 'globe': dict(color='#ffe9bd', lampGlow=1.), 'sky_glow': dict(color='#fff0c6', lampGlow=1.), 'sand_wet': dict(color='#b39561', pattern=9), 'snail_shell': dict(color='#c8743a', gloss=.6), 'snail_line': dict(color='#7c3f1f', gloss=.6), 'snail_skin': dict(color='#d7c493', gloss=.5), 'fish_blue': dict(color='#3f86a0', gloss=.6), 'fish_pale': dict(color='#d8d6bd', gloss=.6),
     'enamel_cream': dict(color='#ddd3b8', gloss=.8), 'enamel_green': dict(color='#6f8f7d', gloss=.8), 'oven_glass': dict(color='#17191b', gloss=1.), 'pot_steel': dict(color='#aeb5b6', pattern=18, gloss=.9), 'pot_iron': dict(color='#26272a', gloss=.45), 'pot_blue': dict(color='#3b5f86', gloss=1.), 'pot_copper': dict(color='#b8713f', pattern=18, gloss=.8), 'rubber_seal': dict(color='#2a2b2c', gloss=.3),
-    'sheet_white': dict(color='#e9e6dc', pattern=17), 'sheet_blue': dict(color='#cfd6d8', pattern=17), 'wicker': dict(color='#b08a55', pattern=17), 'sack': dict(color='#b39c70', pattern=17), 'tin_side': dict(color='#b9bfbf', pattern=18, gloss=.7), 'label_plain': dict(color='#e7dfc8'), 'felt_blue': dict(color='#4d6a86', pattern=17), 'canvas': dict(color='#d8cba6', pattern=17), 'canvas_red': dict(color='#a9493d', pattern=17), 'bag_hide': dict(color='#6b3b2a', gloss=.5), 'tape': dict(color='#c9c3b0', pattern=17), 'press_paint': dict(color='#a9b8a8', gloss=.5), 'ward_paint': dict(color='#d5cfbd', gloss=.45), 'ward_in': dict(color='#8f8a7c'),
-    'leaf_pale': dict(color='#6f9a4e'), 'brick_red': dict(color='#a34c3a'), 'shingle': dict(color='#8a3f34', gloss=.15), 'paper_kite': dict(color='#e9e1c9'),
+    'sheet_white': dict(color='#e9e6dc', pattern=17), 'sheet_blue': dict(color='#cfd6d8', pattern=17), 'wicker': dict(color='#b08a55', pattern=17), 'sack': dict(color='#b39c70', pattern=17), 'tin_side': dict(color='#b9bfbf', pattern=18, gloss=.7), 'label_plain': dict(color='#e7dfc8'), 'felt_blue': dict(color='#4d6a86', pattern=17), 'canvas': dict(color='#d8cba6', pattern=17), 'canvas_red': dict(color='#a9493d', pattern=17), 'bag_hide': dict(color='#6b3b2a', gloss=.5), 'tape': dict(color='#c9c3b0', pattern=17), 'press_paint': dict(color='#a9b8a8', pattern=46, gloss=.5), 'ward_paint': dict(color='#d5cfbd', pattern=46, gloss=.45), 'ward_in': dict(color='#a08a68', pattern=16, gloss=.15),
+    'leaf_pale': dict(color='#7fa04e', pattern=47), 'crown': dict(color='#456d38', pattern=47), 'leaf_mid': dict(color='#55803f', pattern=47), 'leaf_deep': dict(color='#3f6a37', pattern=47), 'fence_red': dict(color='#a93a2c', pattern=46, gloss=.4), 'fence_blue': dict(color='#3f6f98', pattern=46, gloss=.4), 'bench_green': dict(color='#47714c', pattern=46, gloss=.35), 'brick_red': dict(color='#a34c3a'), 'shingle': dict(color='#8a3f34', gloss=.15), 'paper_kite': dict(color='#e9e1c9'),
 }
 S = {**LAB, **HOME, **PARK}
 made = []
@@ -151,16 +152,16 @@ man(.55, -.25, 1.25)
 t = new('cottage'); h = 1.15; X = .38; T_ = .035
 def wall(x0, x1, y0, y1, side):
     n = max(1, round((y1 - y0) / .16))
-    for i in range(n): a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n; s = box(x0, x1, a + .004, b, h - T_, h + (.010 if i % 2 else .004)); t.add(moved(s, (0, 0, 0), (0, side * PI / 2, 0)), 'paint_white' if side % 2 == 0 else 'enamel_cream', fine=.3)
+    for i in range(n): a, b = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n; s = box(x0, x1, a + .004, b, h - T_, h + (.010 if i % 2 else .004)); t.add(moved(s, (0, 0, 0), (0, side * PI / 2, 0)), 'paint_white' if side % 2 == 0 else 'paint_white', fine=.3)
 for x0, x1, y0, y1 in ((-h, -.98, 0, 1.92), (-.98, -.54, 0, .85), (-.98, -.54, 1.42, 1.92), (-.54, -X, 0, 1.92), (X, .54, 0, 1.92), (.54, .98, 0, .85), (.54, .98, 1.42, 1.92), (.98, h, 0, 1.92), (-X, X, 1.82, 1.92)): wall(x0, x1, y0, y1, 0)
 wall(-h, h, 0, 1.92, 2)
 for side in (1, 3): [wall(*q, side) for q in ((-h, -.4, 0, 1.92), (.4, h, 0, 1.92), (-.4, .4, 0, .85), (-.4, .4, 1.42, 1.92))]
-for a in range(4): t.add(moved(box(h - .05, h + .03, 0, 1.94, h - .05, h + .03), (0, 0, 0), (0, a * PI / 2, 0)), 'paint_blue', .008, 2, fine=.3)
+for a in range(4): t.add(moved(box(h - .05, h + .03, 0, 1.94, h - .05, h + .03), (0, 0, 0), (0, a * PI / 2, 0)), 'fence_blue', .008, 2, fine=.3)
 def frame(x0, x1, y0, y1, side, w=.045):
-    for q in ((x0 - w, x1 + w, y1, y1 + w), (x0 - w, x1 + w, y0 - w, y0), (x0 - w, x0, y0, y1), (x1, x1 + w, y0, y1)): t.add(moved(box(*q, h - .05, h + .025), (0, 0, 0), (0, side * PI / 2, 0)), 'paint_blue', .005, 1, fine=.3)
-for x in (-.76, .76): frame(x - .22, x + .22, .85, 1.42, 0); t.add(box(x - .010, x + .010, .85, 1.42, h - .02, h), 'paint_blue', .003, 1); t.add(box(x - .30, x + .30, .66, .80, h, h + .14), 'paint_red', .008, 2); [t.add(moved(cushion(.035, .03, .03, (0, 0, 0), 2.2, 10, 4), (x - .22 + .11 * i, .83 + .02 * (i % 2), h + .07)), ('plastic_red', 'plastic_yellow', 'plastic_white')[i % 3]) for i in range(5)]
-for side in (1, 3): frame(-.4, .4, .85, 1.42, side); t.add(moved(box(-.01, .01, .85, 1.42, h - .02, h), (0, 0, 0), (0, side * PI / 2, 0)), 'paint_blue', .003, 1)
-for q in ((-X - .05, -X, 0, 1.82), (X, X + .05, 0, 1.82), (-X - .05, X + .05, 1.82, 1.87)): t.add(box(*q, h - .06, h + .03), 'paint_blue', .005, 1, fine=.3)
+    for q in ((x0 - w, x1 + w, y1, y1 + w), (x0 - w, x1 + w, y0 - w, y0), (x0 - w, x0, y0, y1), (x1, x1 + w, y0, y1)): t.add(moved(box(*q, h - .05, h + .025), (0, 0, 0), (0, side * PI / 2, 0)), 'fence_blue', .005, 1, fine=.3)
+for x in (-.76, .76): frame(x - .22, x + .22, .85, 1.42, 0); t.add(box(x - .010, x + .010, .85, 1.42, h - .02, h), 'fence_blue', .003, 1); t.add(box(x - .30, x + .30, .66, .80, h, h + .14), 'fence_red', .008, 2); [t.add(moved(cushion(.035, .03, .03, (0, 0, 0), 2.2, 10, 4), (x - .22 + .11 * i, .83 + .02 * (i % 2), h + .07)), ('plastic_red', 'plastic_yellow', 'plastic_white')[i % 3]) for i in range(5)]
+for side in (1, 3): frame(-.4, .4, .85, 1.42, side); t.add(moved(box(-.01, .01, .85, 1.42, h - .02, h), (0, 0, 0), (0, side * PI / 2, 0)), 'fence_blue', .003, 1)
+for q in ((-X - .05, -X, 0, 1.82), (X, X + .05, 0, 1.82), (-X - .05, X + .05, 1.82, 1.87)): t.add(box(*q, h - .06, h + .03), 'fence_blue', .005, 1, fine=.3)
 for s in (-1, 1):
     for i in range(7): f = lambda k: (s * (1.42 - 1.42 * k), 1.80 + .86 * k); (x0, y0), (x1, y1) = f(i / 7 - .02), f((i + 1) / 7); t.add(loft([[(x0, y0 + .022, z), (x0, y0 + .050, z), (x1, y1 + .032, z), (x1, y1 + .004, z)] for z in (-1.40, 1.40)]), ('shingle', 'brick_red')[i % 2], .003, 1, sharp=30, fine=.4)
     t.add(loft([[(x, y, s * h + q) for x, y in ((-h, 1.92), (h, 1.92), (0, 2.63))] for q in (-.02, .02)]), 'paint_white', .003, 1, sharp=30, fine=.3)
@@ -168,19 +169,19 @@ t.add(box(-.09, .09, 2.10, 2.28, h, h + .035), 'paint_yellow', .010, 2)
 for i in range(4): t.add(moved(box(-.13, .13, 2.42 + .11 * i, 2.52 + .11 * i, -.13, .13), (.62, 0, -.4), (0, .02 * i, 0)), 'brick_red', .006, 1)
 # a table for two inside, and what they were having
 t.add(lathe([(.02, .44), (.30, .44), (.31, .452), (.30, .465), (0, .465)], 30, (-.35, 0, -.45)), 'paint_yellow', sharp=40); t.add(lathe([(.14, 0), (.13, .02), (.035, .05), (.035, .44)], 18, (-.35, 0, -.45)), 'plank', sharp=50)
-for x, z in ((-.35, .05), (.17, -.45)): t.add(lathe([(.15, .255), (.155, .27), (.15, .285), (0, .285)], 22, (x, 0, z)), 'paint_red', sharp=40); [t.add(tube([(x + .10 * math.cos(a), .26, z + .10 * math.sin(a)), (x + .135 * math.cos(a), 0, z + .135 * math.sin(a))], .014, 8), 'plank') for a in (0.4, 2.5, 4.6)]
+for x, z in ((-.35, .05), (.17, -.45)): t.add(lathe([(.15, .255), (.155, .27), (.15, .285), (0, .285)], 22, (x, 0, z)), 'fence_red', sharp=40); [t.add(tube([(x + .10 * math.cos(a), .26, z + .10 * math.sin(a)), (x + .135 * math.cos(a), 0, z + .135 * math.sin(a))], .014, 8), 'plank') for a in (0.4, 2.5, 4.6)]
 for x, z in ((-.35, -.29), (-.18, -.47)): t.add(lathe([(.030, .466), (.058, .472), (.060, .476), (0, .474)], 20, (x, 0, z)), 'bowl_white', sharp=60); t.add(lathe([(.014, .476), (.026, .490), (.030, .515), (.028, .515), (.022, .490), (0, .484)], 18, (x, 0, z)), 'bowl_white', sharp=60)
 t.add(lathe([(.030, .466), (.055, .49), (.058, .53), (.035, .565), (.030, .572), (.012, .580), (.012, .592), (0, .598)], 24, (-.46, 0, -.50)), 'bowl_white', sharp=60); t.add(tube(curve([(-.405, .505, -.50), (-.37, .52, -.50), (-.35, .56, -.50)], 4), [.012] * 4 + [.007] * 5, 8), 'bowl_white')
 t = new('cottage_door'); w = .752       # its hinge at 0, along +x
-for i in range(5): a = i * w / 5; t.add(box(a + .003, a + w / 5 - .001, .015, 1.80, -.014, .014), 'paint_red', .004, 1, fine=.3)
-for y in (.25, 1.45): t.add(box(.03, w - .03, y, y + .10, .014, .028), 'paint_blue', .004, 1, fine=.3); t.add(box(.03, w - .03, y, y + .10, -.028, -.014), 'paint_blue', .004, 1, fine=.3)
+for i in range(5): a = i * w / 5; t.add(box(a + .003, a + w / 5 - .001, .015, 1.80, -.014, .014), 'fence_red', .004, 1, fine=.3)
+for y in (.25, 1.45): t.add(box(.03, w - .03, y, y + .10, .014, .028), 'fence_blue', .004, 1, fine=.3); t.add(box(.03, w - .03, y, y + .10, -.028, -.014), 'fence_blue', .004, 1, fine=.3)
 for s in (-1, 1): t.add(ball(.028, (w - .07, .92, s * .045), 12), 'brass'); t.add(tube([(w - .07, .92, 0), (w - .07, .92, s * .04)], .010, 8), 'brass')
 
 # ---------------------------------------------------------------- and what stands about
 t = new('park_bench')
 for x in (-.68, .68): t.add(tube(curve([(x, 0, .22), (x, .22, .19), (x, .42, .20), (x, .44, .0), (x, .42, -.17), (x, .62, -.24), (x, .86, -.30)], 5), .022, 9), 'gun_paint'); t.add(tube(curve([(x, .40, -.13), (x, .20, -.22), (x, 0, -.27)], 4), .022, 9), 'gun_paint')
-for i in range(4): z = .175 - .105 * i; t.add(box(-.86, .86, .452, .480, z - .044, z + .044), 'paint_green', .007, 2, fine=.25)
-for i in range(3): y = .56 + .115 * i; t.add(moved(box(-.86, .86, -.044, .044, -.013, .013), (0, y, -.205 - .034 * i), (-.28, 0, 0)), 'paint_green', .007, 2, fine=.25)
+for i in range(4): z = .175 - .105 * i; t.add(box(-.86, .86, .452, .480, z - .044, z + .044), 'bench_green', .007, 2, fine=.25)
+for i in range(3): y = .56 + .115 * i; t.add(moved(box(-.86, .86, -.044, .044, -.013, .013), (0, y, -.205 - .034 * i), (-.28, 0, 0)), 'bench_green', .007, 2, fine=.25)
 t = new('lamp_post'); t.add(lathe([(.13, 0), (.13, .03), (.10, .06), (.075, .22), (.082, .25), (.05, .30), (.042, .9), (.036, 1.9), (.05, 1.93), (.05, 1.97), (.034, 2.0), (.034, 2.10), (.085, 2.16), (.095, 2.19), (0, 2.19)], 22), 'gun_paint', sharp=45, fine=.3); t.add(ball(.165, (0, 2.35, 0), 26), 'globe', sharp=80); t.add(lathe([(.10, 2.495), (.075, 2.53), (.02, 2.55), (.012, 2.60), (0, 2.605)], 22), 'gun_paint', sharp=45)
 # a clump of them, to be seen from further off
 t = new('clump'); t.add(cushion(.36, .02, .20, (0, .01, 0), 2.6, 14, 3), 'grass_felt', sharp=80)
@@ -189,28 +190,18 @@ for i in range(13):
     for k in range(2): t.add(moved(sheet(lambda u, v: ((v - .5) * .030 * math.sin(PI * min(1, u + .05)), .07 * u, .025 * u * u), 2, 1), (x, .03 + .04 * k, z), (0, k * 2.4 + i, 0)), 'plastic_leaf', sharp=80)
     q = [((.036 if j % 2 == 0 else .017) * math.cos(j / 10 * TAU), (.004 if j % 2 == 0 else 0), (.036 if j % 2 == 0 else .017) * math.sin(j / 10 * TAU)) for j in range(10)]; t.add(moved(loft([q, [(a * .2, .008, b * .2) for a, _, b in q]], (True, True)), (x + .01, h, z), (.6, i, 0)), ('plastic_red', 'plastic_yellow', 'plastic_white')[i % 3], sharp=60); t.add(moved(box(-.007, .007, .004, .014, -.007, .007), (x + .01, h, z), (.6, i, 0)), 'plastic_yellow' if i % 3 != 1 else 'toy_wood')
 # a tree, moulded and hung with leaves of cloth; whatever the season is
-def blob(at, r, seed, n=13, m=7):
-    '''A mass of leaves: round, and lumpy as such a mass is.'''
-    L = []
-    for k in range(m + 1):
-        b = -PI / 2 + PI * (k + .5) / (m + 1); ring = []
-        for i in range(n):
-            a = i / n * TAU; d = np.array([math.cos(b) * math.cos(a), math.sin(b) * .84, math.cos(b) * math.sin(a)])
-            q = r * (1 + .10 * math.sin(4 * a + 2.1 * k + seed) + .07 * math.sin(3 * a - 1.3 * k + seed * 2.3)); ring.append(tuple(np.array(at) + d * q))
-        L.append(ring)
-    return loft(L)
-def tree(name, seed, k):
-    t = new(name); P = curve([(0, 0, 0), (.03, .5, .01), (-.02, 1.1, .02), (.02, 1.7, 0), (.0, 2.25, 0)], 4); t.add(tube(P, [(.135 - .055 * min(1, i / 3)) * k * (1 - .35 * i / len(P)) for i in range(len(P))], 11), 'ply_trunk', sharp=80, fine=.35)
-    crown = [((0, 2.45, 0), .74), ((.52, 2.2, .10), .50), ((-.44, 2.28, .32), .52), ((-.18, 2.16, -.50), .50), ((.30, 2.72, -.26), .50), ((-.12, 3.0, .12), .46)]
-    for (x, y, z), _ in crown[1:4]: t.add(tube(curve([(0, 1.45 * k, 0), (x * .45 * k, 1.78 * k, z * .45 * k), (x * .8 * k, (y - .1) * k, z * .8 * k)], 4), [.045 * k, .043 * k, .04 * k, .037 * k, .034 * k, .031 * k, .028 * k, .026 * k, .024 * k], 6), 'ply_trunk', sharp=80)
-    for j, (at, r) in enumerate(crown):
-        c = np.array(at) * k; r *= k; t.add(blob(c, r, seed + j * 1.7), 'ply_leaf' if j % 2 == 0 else 'ply_leaf_dark', sharp=80)
-        for i in range(34):
-            b = math.asin(-.55 + 1.5 * (i + .5) / 34); a = i * 2.39996 + seed + j; d = np.array([math.cos(b) * math.cos(a), math.sin(b) * .84, math.cos(b) * math.sin(a)]); q = c + d * r * 1.02
-            if any(np.linalg.norm((q - np.array(o) * k) / np.array([1, .84, 1])) < s * k * .95 for m, (o, s) in enumerate(crown) if m != j): continue
-            L = (.17 + .07 * rnd(i + j * 40 + seed)) * k; t.add(moved(sheet(lambda u, v, L=L: ((v - .5) * L * .85 * math.sin(PI * min(1, u * .9 + .07)), .10 * L * math.sin(PI * v), (u - .35) * L), 3, 2), q, (.75 - b * .9 + .5 * rnd(i * 3 + j), PI / 2 - a + .8 * (rnd(i + 7 * j) - .5), 0)), ('ply_leaf_dark', 'ply_leaf', 'leaf_pale')[(i + j) % 3], sharp=80)
-    t.add(lathe([(.34, 0), (.34, .02), (.30, .03), (0, .03)], 30), 'ply_back', sharp=40)
-tree('tree_a', 1, 1.); tree('tree_b', 4, .82)
+def tree(name, seed, k, crown):
+    t = new(name); P = curve([(0, -.02, 0), (.02, .25, .01), (.04, .7, .01), (-.03, 1.25, .03), (.02, 1.8, 0), (.0, 2.3, 0)], 5); n = len(P)
+    f = lambda a, i: 1 + .16 * max(0, 1 - i / 5) * math.cos(a * 5 + seed) + .05 * math.sin(a * 3 + i * .5)
+    R = [(.155 * math.exp(-i / 2.2) + .098 - .045 * i / n) * k for i in range(n)]
+    t.add(loft([[(p[0] * k + r * f(a, i) * math.cos(a), p[1] * k, p[2] * k + r * f(a, i) * math.sin(a)) for a in np.arange(14) / 14 * TAU] for i, (p, r) in enumerate(zip(P, R))]), 'trunk', sharp=80, fine=.3)
+    for (x, y, z), _ in crown[1:5]: Q = curve([(0, 1.35, .02), (x * .35, 1.68, z * .35), (x * .85, y - .05, z * .85)], 5) * k; t.add(tube(Q, [(.052 - .0032 * i) * k for i in range(len(Q))], 8), 'trunk', sharp=80)
+    crowned(t, [(tuple(np.array(c) * k), r * k) for c, r in crown], seed, ('crown', 'leaf_mid', 'leaf_deep', 'leaf_pale', 'leaf_mid'), 'trunk')
+    # set in a ring of stone, with what has been put over its foot
+    for i in range(9): a, b = i / 9 * TAU + .02, (i + 1) / 9 * TAU - .02; t.add(loft([[(r * math.cos(q), y, r * math.sin(q)) for r, y in ((.36, 0), (.36, .075), (.46, .075), (.46, 0))] for q in np.linspace(a, b, 5)]), 'pipe_grey', .008, 2, sharp=40)
+    t.add(lathe([(.37, .035), (.25, .05), (0, .055)], 22), 'soil', one=(0, 1, 0), sharp=80)
+tree('tree_a', 1, 1., [((0, 2.55, 0), .72), ((.58, 2.30, .12), .50), ((-.50, 2.38, .36), .50), ((-.22, 2.24, -.56), .48), ((.34, 2.85, -.30), .50), ((-.14, 3.12, .14), .48)])
+tree('tree_b', 4, .82, [((0, 2.6, 0), .66), ((.50, 2.55, -.22), .46), ((-.46, 2.30, -.18), .50), ((.10, 2.28, .52), .48), ((-.24, 2.95, .20), .46), ((.16, 3.30, -.06), .40)])
 # little flags on a string, 6 long
 t = new('bunting'); sag = lambda x: -.34 * (1 - (x / 3) ** 2); t.add(tube([(x, sag(x), 0) for x in np.linspace(-3, 3, 31)], .004, 5), 'string')
 for i in range(19): x = -2.85 + .3167 * i; t.add(sheet(lambda u, v, x=x, i=i: (x + (u - .5) * .21 * (1 - v), sag(x + (u - .5) * .2) * (1 - v) + sag(x) * v - .25 * v, .025 * math.sin(v * 4 + i) * v), 4, 5), ('paint_red', 'canvas', 'paint_blue', 'paint_yellow', 'paint_green')[i % 5], sharp=80)
@@ -221,12 +212,26 @@ def porch(s, st):
     t.add(box(-.95, .95, 2.28, 2.37, .84, .93), 'paint_white', .006, 2, fine=.3)
     for k in (-1, 1):
         for i in range(6): f = lambda q: (k * (1.16 - 1.16 * q), 2.27 + .56 * q); (x0, y0), (x1, y1) = f(i / 6 - .02), f((i + 1) / 6); t.add(loft([[(x0, y0 + .015, z), (x0, y0 + .040, z), (x1, y1 + .026, z), (x1, y1, z)] for z in (0, 1.06)]), st, .003, 1, sharp=30, fine=.35)
-        t.add(box(k * .72 - .13, k * .72 + .13, 0, .24, .12, .34), 'terracotta', .02, 3); t.add(moved(cushion(.17, .15, .15, (0, 0, 0), 2.2, 16, 7), (k * .72, .38, .23)), 'ply_leaf', sharp=80); [t.add(moved(cushion(.022, .02, .022, (0, 0, 0), 2, 8, 4), (k * .72 + .15 * math.cos(j * 2.4), .36 + .03 * j, .23 + .14 * math.sin(j * 2.4))), 'plastic_white') for j in range(5)]
+        t.add(box(k * .72 - .13, k * .72 + .13, 0, .24, .12, .34), 'terracotta', .02, 3); crowned(t, [((k * .72, .37, .23), .150), ((k * .72 + .04, .45, .24), .10)], k + 3, ('crown', 'leaf_mid', 'leaf_pale', 'leaf_deep'), None, .12, 70, .055, step=2); [t.add(moved(cushion(.022, .02, .022, (0, 0, 0), 2, 8, 4), (k * .72 + .15 * math.cos(j * 2.4), .36 + .03 * j, .23 + .14 * math.sin(j * 2.4))), 'plastic_white') for j in range(5)]
     t.add(loft([[(x, y, z) for x, y in ((-1.0, 2.33), (1.0, 2.33), (0, 2.80))] for z in (.86, .885)]), 'paint_white', .003, 1, sharp=30, fine=.3); stamp(t, s, .13, .886, .894, (0, 2.50))
     t.add(box(-.42, .42, 0, .022, .16, .66), 'rope', .006, 2, fine=.2)
 for s in SUITS: porch(s, SU[s])
+# the way down: twelve steps of .18, .30 deep and 1.9 broad, from (0, 0) along +x; and the landing they go down from, 2 by 4, its middle at 0
+t = new('stairway'); B = .95
+for i in range(11):
+    x, y = .30 * i, -.18 * (i + 1); f = lambda z: [(x - .012, y - .042, z), (x - .012, y, z), (x + .318, y, z), (x + .330, y - .004, z), (x + .336, y - .013, z), (x + .336, y - .029, z), (x + .330, y - .038, z), (x + .318, y - .042, z)]
+    for z0, z1 in ((-B, -.02), (-.016, B)) if i % 3 == 1 else ((-B, B),): t.add(loft([f(z0), f(z1)]), ('plank', 'plank_pale', 'plank')[i % 3], sharp=30, fine=.24)
+    t.add(box(x - .004, x + .012, y - .002, y + .140, -B, B), 'fence_blue' if i % 2 else 'paint_yellow', .002, 1, fine=.24); t.add(loft([[(x + .012, y + a, z), (x + .030, y + a, z), (x + .012, y + a + .018, z)] for a in (0,) for z in (-B, B)]), 'plank_dark', sharp=30, fine=.3)
+    for z in (-B + .07, 0, B - .07): t.add(lathe([(.006, 0), (.0055, .0012), (0, .0016)], 8, (x + .29, y, z)), 'galvanised', sharp=60)
+t.add(box(3.296, 3.312, -2.158, -2.02, -B, B), 'fence_blue', .002, 1, fine=.24)
+for s_ in (-1, 1): t.add(loft([[(x, y, s_ * (B + .02) + q) for x, y in ((-.05, .03), (.06, .03), (3.40, -1.975), (3.40, -2.16), (3.20, -2.16), (-.05, -.30))] for q in (-.020, .020)]), 'plank_dark', .006, 2, sharp=30, fine=.35)
+t = new('landing')
+for i in range(12):
+    z = -2 + 4 * (i + .5) / 12; k = .9 * (rnd(i * 5) - .5); [t.add(box(a, b, -.038, 0, z - .1645, z + .1645), ('plank', 'plank_pale', 'plank')[(i * 5 + j) % 3], .003, 2, fine=.26) for j, (a, b) in enumerate(((-1, k - .0015), (k + .0015, 1.035)))]
+    for x in (-.93, k - .05, k + .05, .95): [t.add(lathe([(.0055, 0), (.005, .0010), (0, .0014)], 7, (x, 0, z + q)), 'galvanised', sharp=60) for q in (-.10, .10)]
+t.add(box(.985, 1.010, -.20, -.036, -2, 2), 'plank_dark', .004, 1, fine=.3)
 # boards to stand behind: a metre of them, and the post at its left
-t = new('rail_board'); t.add(box(-.05, .05, 0, 1.06, -.05, .05), 'plank_dark', .008, 2, fine=.3); t.add(box(0, 1, .94, 1.0, -.035, .035), 'paint_red', .008, 2, fine=.25); t.add(box(0, 1, .10, .16, -.02, .02), 'plank_dark', .004, 1, fine=.3)
+t = new('rail_board'); t.add(box(-.05, .05, 0, 1.06, -.05, .05), 'plank_dark', .008, 2, fine=.3); t.add(box(0, 1, .94, 1.0, -.035, .035), 'fence_red', .008, 2, fine=.25); t.add(box(0, 1, .10, .16, -.02, .02), 'plank_dark', .004, 1, fine=.3)
 for i in range(5): x = .145 + .178 * i; t.add(box(x - .055, x + .055, .05, .94, -.012, .012), 'paint_white', .005, 1, fine=.3)
 # what the day comes in by: 1.7 square, just under the ceiling, which is y = 0
 t = new('sky_light')
@@ -237,11 +242,11 @@ for q in (-.257, .257): t.add(box(q - .012, q + .012, -.075, -.05, -.77, .77), '
 
 # ---------------------------------------------------------------- a room of one's own
 t = new('wardrobe'); w, d, hh = .76, .60, 2.08      # its back at z = 0; it opens to +z
-for x in (-w, w - .025): t.add(box(x, x + .025, .08, hh, 0, d - .024), 'ward_paint', .003, 1, fine=.25)
-t.add(box(-w - .03, w + .03, hh, hh + .06, -.0, d + .03), 'ward_paint', .012, 3, fine=.25); t.add(box(-w - .015, w + .015, 0, .09, 0, d), 'ward_paint', .006, 2, fine=.25); t.add(box(-w + .025, w - .025, .09, hh, .0, .012), 'ward_in', fine=.2); t.add(box(-w + .025, w - .025, .085, .10, .01, d - .03), 'ward_in', fine=.2); t.add(box(-w + .025, w - .025, 1.72, 1.74, .01, d - .06), 'ward_in', .002, 1, fine=.2); t.add(tube([(-w + .02, 1.62, .30), (w - .02, 1.62, .30)], .014, 10), 'chrome', fine=.3)
+cupboard(t, w, d, hh, 'ward_paint', 'ward_in', [(.19, .95), (1.05, 1.98)])
+t.add(box(-w + .022, w - .022, 1.72, 1.738, .012, d - .06), 'ward_in', .002, 1, fine=.2); t.add(tube([(-w + .02, 1.62, .30), (w - .02, 1.62, .30)], .014, 10), 'chrome', fine=.3)
+for x in (-w + .02, w - .02): t.add(lathe([(.026, -.006), (.026, 0), (.016, .004)], 16, (x, 1.62, .30), 'x'), 'chrome', sharp=50)
 t = new('wardrobe_door'); q = w - .003     # hinge at 0, along +x, its face towards +z
-for sh in (box(0, .07, .10, 2.07, -.022, 0), box(q - .07, q, .10, 2.07, -.022, 0), box(.07, q - .07, .10, .20, -.022, 0), box(.07, q - .07, 1.97, 2.07, -.022, 0), box(.07, q - .07, .98, 1.06, -.022, 0)): t.add(sh, 'ward_paint', .004, 2, fine=.25)
-t.add(box(.06, q - .06, .19, 1.98, -.017, -.007), 'ward_paint', fine=.22); t.add(lathe([(.010, 0), (.008, .012), (.017, .022), (.015, .034), (0, .038)], 16, (q - .035, 1.02, 0), 'z'), 'brass', sharp=60)
+framed(t, .002, q, .112, 2.064, 0, 'ward_paint', [(.20, .94), (1.04, 1.97)]); knob(t, (q - .036, 1.00, 0)); plate_(t, q - .036, .93, 0); [hinge(t, .001, y, .002) for y in (.32, 1.10, 1.86)]
 def hanger(t, x, tilt=0): t.add(moved(tube(curve([(0, .0, 0), (.02, .05, 0), (0, .075, 0), (-.02, .06, 0)], 4), .0028, 6), (x, 1.565, .30), (0, PI / 2, 0)), 'galvanised'); t.add(moved(tube([(0, 0, 0), (-.20, -.09, 0), (.20, -.09, 0), (0, 0, 0)], .0065, 7), (x, 1.565, .30), (0, PI / 2 + tilt, 0)), 'toy_wood')
 def gown(t, x, st, long=.95, i=0): hanger(t, x); t.add(sheet(lambda u, v: (x + .055 * math.sin(u * TAU) * (.6 + .5 * v) + .008 * math.sin(u * 19 + v * 3 + i), 1.555 - .10 * abs(math.cos(u * TAU)) * (1 if v < .02 else 1) - long * v, .30 + (.205 + .03 * v) * math.cos(u * TAU)), 32, 12), st, sharp=80)
 t = new('kept_shut_hearts'); [gown(t, -.5 + .16 * i, 'sheet_white', .95, i) for i in range(5)]; [t.add(cushion(.20, .035, .16, (-.30 + .5 * (k // 3), .14 + .072 * (k % 3), .30), 5, 28, 5), ('quilt_rose', 'sheet_white', 'heart_cloth')[k % 3], sharp=80) for k in range(6)]
@@ -280,9 +285,19 @@ for i in range(44):
     for k in range(3 if L > .2 else 2): t.add(moved(sheet(lambda u, v, L=L: ((v - .5) * (.03 + .06 * L) * math.sin(PI * min(1, u * .92 + .06)), .01 * u, (.05 + .10 * L) * u), 4, 3), P[-1 - k * (1 if L > .2 else 0)], (-.35, a + k * 2.1 if L > .2 else a + k * PI, 0)), 'clover' if (i + k) % 2 else 'clover_pale', sharp=80)
 # blankets over a line, and cushions: whoever is in there cannot be seen, and cannot see
 t = new('tent')
-for x in (-.75, .75): [t.add(tube([(x, 0, s * .72), (x, 1.32, 0), (x, 1.40, -s * .045)], .016, 8), 'toy_wood') for s in (-1, 1)]
-t.add(tube([(-.95, 1.31, 0), (.95, 1.31, 0)], .015, 9), 'toy_wood')
-for s in (-1, 1): t.add(sheet(lambda u, v, s=s: (-.86 + 1.72 * u + .02 * math.sin(v * 6), 1.335 - 1.32 * v + .02 * math.sin(u * 9) * v, s * (.012 + .80 * v + .035 * math.sin(u * 15 + s) * v)), 26, 14, .006), 'quilt_rose' if s > 0 else 'sheet_white', sharp=80)
+for x in (-.75, .75): [t.add(tube(curve([(x, 0, s * .64), (x, .66, s * .33), (x, 1.32, 0), (x, 1.42, -s * .055)], 3), .015, 9), 'toy_wood') for s in (-1, 1)]; t.add(tube(np.array([(x + .021 * math.cos(a), 1.315 + .012 * math.sin(a * .5), .021 * math.sin(a)) for a in np.arange(30) / 10 * TAU]), .004, 5), 'string')
+t.add(tube([(-.95, 1.335, 0), (.95, 1.335, 0)], .014, 10), 'toy_wood'); [t.add(ball(.024, (x, 1.335, 0), 12), 'toy_red') for x in (-.955, .955)]
+# two blankets over one pole: they sag between what holds them, and lie down on the floor where they are too long
+def draped(s, st, x0, x1, long, seed):
+    def f(u, v):
+        x = x0 + (x1 - x0) * u; d = long * v; fall = 1.52; slack = .05 * math.sin(PI * min(1, d / fall)) * (.55 + .45 * math.sin(PI * u)); k = min(1, d / fall); y = 1.352 - 1.342 * k; z = s * (.016 + .80 * k ** 1.02 - slack)
+        fold = .030 * k * math.sin(u * 17 + seed + 1.3 * k) + .018 * k * math.sin(u * 31 + seed * 2.7)
+        if d > fall: e = d - fall; z += s * e; y = .012 + .010 * (1 + math.sin(u * 21 + seed)) * min(1, e * 8); fold *= .5
+        return x + .015 * math.sin(v * 5 + seed), y - .12 * abs(fold), z + s * (.022 + fold)
+    t.add(sheet(f, 44, 26, -.006 * s), st, sharp=80)
+    for v in (.004, .996): t.add(tube([f(u, v) for u in np.linspace(0, 1, 44)], .0055, 5), 'quilt_edge')
+    for u in (0, 1): t.add(tube([f(u, v) for v in np.linspace(0, 1, 26)], .0055, 5), 'quilt_edge')
+draped(1, 'quilt_rose', -.86, .80, 1.66, 1.); draped(-1, 'sheet_white', -.78, .88, 1.60, 4.)
 t.add(cushion(.62, .06, .52, (0, .07, 0), 4, 40, 6), 'heart_cloth', sharp=80); t.add(moved(cushion(.20, .07, .20, (0, 0, 0), 3, 30, 7, .02), (-.3, .19, -.1), (0, .4, .1)), 'quilt_edge', sharp=80); t.add(moved(cushion(.20, .07, .20, (0, 0, 0), 3, 30, 7, .02), (.28, .19, .15), (.1, 1., 0)), 'quilt_rose', sharp=80)
 # hung from the ceiling, 3 over the floor: struck so many times in one place that it has a dent as deep as a fist
 t = new('strung'); t.add(tube([(0, 0, 0), (0, -1.0, 0)], .012, 7), 'chain_iron', fine=.3); t.add(lathe([(.05, 0), (.05, -.02), (0, -.025)], 14), 'galvanised', sharp=40)
@@ -338,8 +353,7 @@ t.add(box(-1.05, 1.05, .20, .22, .06, .64), 'steel_body', .003, 1, fine=.25)
 for i in range(4): t.add(moved(lathe([(.05, 0), (.095, .012), (.10, .016), (.097, .018), (.05, .006), (0, .005)], 26), (.96, .92 + .012 * i, .36), (0, 0, 0)), 'bowl_white', sharp=60)
 # a cupboard as high as a man, for plates: 1.3 wide, open but for its doors
 t = new('press'); w, d = .65, .42
-for x in (-w, w - .022): t.add(box(x, x + .022, .08, 2.1, 0, d - .02), 'press_paint', .003, 1, fine=.25)
-t.add(box(-w - .02, w + .02, 2.1, 2.15, 0, d + .02), 'press_paint', .010, 2, fine=.25); t.add(box(-w, w, 0, .09, 0, d - .03), 'press_paint', .004, 1, fine=.25); t.add(box(-w + .02, w - .02, .09, 2.1, 0, .010), 'ward_in', fine=.2)
+cupboard(t, w, d, 2.1, 'press_paint', 'ward_in', [(.19, .95), (1.05, 2.0)])
 for y in (.09, .55, .98, 1.42, 1.80): t.add(box(-w + .02, w - .02, y, y + .018, .01, d - .04), 'press_paint', .002, 1, fine=.22)
 for j, y in enumerate((.108, .568, .998, 1.438)):
     for i in range(5):
@@ -347,8 +361,7 @@ for j, y in enumerate((.108, .568, .998, 1.438)):
         if j % 2: [t.add(lathe([(.05, 0), (.095, .012), (.095, .015), (.05, .005)][:4 if k == n - 1 else 3] + [(0, .005)] * (k == n - 1), 11, (x, y + .011 * k, .19)), 'bowl_white', sharp=60) for k in range(n)]
         else: [t.add(lathe([(.034, 0), (.078, .054), (.077, .058), (.045, .020), (0, .013)][:5 if k == 3 else 2], 11, (x, y + .018 * k, .19)), 'bowl_white', sharp=60) for k in range(4)]
 t = new('press_door'); q = w - .003
-for sh in (box(0, .05, .10, 2.09, -.020, 0), box(q - .05, q, .10, 2.09, -.020, 0), box(.05, q - .05, .10, .17, -.020, 0), box(.05, q - .05, 2.02, 2.09, -.020, 0)): t.add(sh, 'press_paint', .003, 1, fine=.25)
-t.add(box(.045, q - .045, .165, 2.025, -.015, -.007), 'press_paint', fine=.22); t.add(lathe([(.009, 0), (.007, .012), (.015, .020), (.013, .030), (0, .033)], 14, (q - .025, 1.05, 0), 'z'), 'chrome', sharp=60)
+framed(t, .002, q, .112, 2.084, 0, 'press_paint', [(.19, .95), (1.05, 2.0)], .020, .058); knob(t, (q - .028, 1.00, 0), 'chrome', .015); plate_(t, q - .028, .93, 0, 'chrome'); [hinge(t, .001, y, .002, 'chrome') for y in (.32, 1.10, 1.86)]
 # where it was handed through: a hole 1.5 wide from 1.0 to 1.84, in a wall that goes from z = -.1 to .1
 t = new('hatch_through')
 for s in (-1, 1): [t.add(box(*q, min(s * .095, s * .125), max(s * .095, s * .125)), 'cell_steel', .005, 2, fine=.3) for q in ((-.83, -.75, .93, 1.92), (.75, .83, .93, 1.92), (-.749, .749, 1.84, 1.92))]
@@ -381,7 +394,12 @@ def rack(name, left, s):
 for s, k in zip(SUITS, (.42, .30, .55, .16)): rack(f'rack_{s}', k, s)
 rack('rack_fifth', 1.1, None)
 t = new('sacks')
-for x, z, a, k in ((-.30, 0, .2, 1.), (.28, .04, -.3, .92), (.0, .02, 1.2, .8)): y = .0 if k > .85 else .34; t.add(moved(loft([level(egg(.24 * w * k, .17 * w * k, 2.8, 26), h * k) for w, h in ((.80, 0), (1.0, .06), (1.04, .22), (.98, .42), (.70, .54), (.28, .60), (.40, .66), (.36, .67))] if k > .85 else [level(egg(.28 * w, .19 * w, 3, 26), h) for w, h in ((.7, 0), (1, .05), (1.02, .11), (.8, .17), (.3, .19))]), (x, y + (.18 if k < .85 else 0), z), (0, a, 0)), 'sack', sharp=70)
+def sack(x, y, z, a, k, seed, tied=True):
+    prof = ((.62, 0), (.93, .025), (1.03, .10), (1.05, .20), (1.0, .32), (.90, .43), (.70, .51), (.42, .565), (.21, .59), (.19, .605), (.30, .635), (.40, .675), (.41, .690)); L = []
+    for w, h in prof: L.append([(lambda c, s, q: (x + q * .245 * w * k * math.cos(v + a) * c / max(abs(c), 1e-9) * abs(c), y + h * k + .006 * math.sin(v * 5 + seed) * (h > .02), z + q * .19 * w * k * math.sin(v + a)))(1, 1, 1 + (.035 + .11 * max(0, h - .42) / .27) * math.sin(v * (9 if h > .45 else 4) + seed + h * 5) + .02 * math.sin(v * 17 + h * 30)) for v in np.arange(36) / 36 * TAU])
+    t.add(loft(L), 'sack', sharp=80, fine=.12); r = .052 * k; t.add(tube([(x + r * math.cos(v) * 1.05, y + .598 * k + .006 * math.sin(v / 3), z + r * .82 * math.sin(v)) for v in np.linspace(0, 3 * TAU, 40)], .004, 5), 'string')
+sack(-.30, 0, 0, .2, 1., 0); sack(.27, 0, .05, -.3, .93, 2.)
+t.add(moved(cushion(.30, .085, .19, (0, 0, 0), 2.8, 34, 9, .01), (.02, .10, .36), (.05, .25, .0)), 'sack', sharp=80)
 t = new('crate')
 for a in range(4): [t.add(moved(box(-.29, .29, y, y + .085, .20, .215) if a % 2 == 0 else box(-.215, .215, y, y + .085, .275, .29), (0, 0, 0), (0, a * PI / 2, 0)), 'plank_pale', .003, 1, fine=.3) for y in (.02, .125, .23)]
 [t.add(box(x - .02, x + .02, .0, .33, z - .02, z + .02), 'plank_dark', .003, 1) for x in (-.255, .255) for z in (-.18, .18)]; t.add(box(-.275, .275, .02, .035, -.2, .2), 'plank_pale', fine=.25)
@@ -400,10 +418,8 @@ t = new('washer_glass'); t.add(lathe([(.275, 0), (.285, .02), (.275, .035), (.24
 # sheets on a line, 3 wide, its ends at 2.12
 def line(name, sheets):
     t = new(name); t.add(tube([(x, 2.12 - .05 * (1 - (x / 1.62) ** 2), 0) for x in np.linspace(-1.62, 1.62, 25)], .005, 5), 'string')
-    for i, (x0, x1, long, st) in enumerate(sheets):
-        t.add(sheet(lambda u, v, x0=x0, x1=x1, long=long, i=i: (x0 + (x1 - x0) * u + .02 * math.sin(v * 5 + i), 2.085 + .010 * math.cos(u * 34) - long * v, (.020 + .055 * v) * math.sin(u * (x1 - x0) * 11 + i + 1.5 * v) + .05 * v * math.sin(v * 3 + i)), 34, 18), st, sharp=80)
-        for u in (.02, .5, .98): x = x0 + (x1 - x0) * u; t.add(box(x - .008, x + .008, 2.045, 2.13, -.014, .014), 'toy_wood', .003, 1)
-line('line_a', [(-1.5, -.15, 1.72, 'sheet_white'), (.0, 1.45, 1.70, 'sheet_blue')]); line('line_b', [(-1.35, .10, 1.72, 'sheet_white'), (.30, .72, .82, 'quilt_rose'), (.90, 1.36, .78, 'quilt_green')])
+    for i, (x0, x1, long, st, n) in enumerate(sheets): pegged(t, x0, x1, 2.085, long, st, i + len(name) + x0, n)
+line('line_a', [(-1.5, -.15, 1.55, 'sheet_white', 4), (.0, 1.45, 1.50, 'sheet_blue', 4)]); line('line_b', [(-1.35, .10, 1.52, 'sheet_white', 4), (.30, .72, .82, 'quilt_rose', 2), (.90, 1.36, .78, 'quilt_green', 2)])
 t = new('basket'); t.add(loft([level(egg(.26 * k, .19 * k, 2.6, 30), y) for k, y in ((.86, 0), (.92, .10), (1, .28), (1.03, .30), (.99, .30), (.90, .12), (.84, .02))], (True, True)), 'wicker', sharp=60)
 for i in range(5): t.add(tube([tuple(q) for q in level(egg(.265 * (.88 + .025 * i), .195 * (.88 + .025 * i), 2.6, 30), .03 + .055 * i)], .008, 6, cap='loop'), 'wicker')
 t.add(moved(cushion(.21, .09, .15, (0, 0, 0), 2.6, 26, 6, .02), (0, .27, 0), (0, .3, .1)), 'sheet_white', sharp=80); t.add(moved(sheet(lambda u, v: (-.10 + .2 * u, .10 - .26 * v ** 1.4, .19 + .035 * v + .012 * math.sin(u * 12)), 10, 8), (.05, .20, 0)), 'sheet_white', sharp=80)
