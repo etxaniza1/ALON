@@ -54,6 +54,8 @@ export const CONFIG = {
   /** Where four of them lived. Metres and seconds. */
   /** What there is to play on. */
   yard: {
+    /** How far under the eyes of whoever sits on something that moves they are sitting. */
+    seat: 0.72,
     /** Seats that hang: how far they go by themselves, and with somebody; how long one swing takes and how slowly it stops; how far under the bar the eyes are; and after how long there is company. */
     swing: { wide: 0.27, rider: 0.42, takes: 2.7, stops: 5, eye: 1.27, company: 7 },
     /** Metres a second, how high the eyes are, and in how long it is somebody else's turn. */

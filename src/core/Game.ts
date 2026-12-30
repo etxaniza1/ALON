@@ -509,7 +509,7 @@ export class Game {
   private updateBody(dt: number): void {
     const { body, player, rig, station } = this;
     if (!body) return;
-    const seat = station && station.o.zoom === undefined ? station.position : null, eye = this.renderer.camera.position;
+    const seat = station && station.o.zoom === undefined ? (station.o.seat?.() ?? station.position) : null, eye = this.renderer.camera.position;
     const waking = this.opening?.time ?? this.gift?.waking ?? null, floor = waking === null ? rig.floor(player) : player.position.y - (this.opening ? 0.05 : 0);
     this.world.current.lightAt(this.bodyAt.set(eye.x, floor + 0.9, eye.z), this.bodyLight);
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));

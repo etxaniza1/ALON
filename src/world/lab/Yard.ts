@@ -44,23 +44,26 @@ export class Yard {
   /** Somebody else is waiting for the slide: seconds until it is their turn. */
   private next = 0;
   private readonly to = new Vector3();
+  private readonly under = new Vector3();
 
   constructor(part: (name: string) => Mesh, events: EventBus, interactions: InteractionSystem, at: Heard) {
     this.part = part;
     this.at = at;
+    // Whoever sits on something that moves goes along with it, and not only their eyes.
+    const along = (eye: (out: Vector3) => void) => ({ eye, seat: (): Vector3 => { eye(this.under); this.under.y -= Y.seat; return this.under; } });
     const swing = (i: number): Station => {
       const x = SWINGS.x + SWINGS.step * i;
-      return new Station(events, { id: `lab_swing_${i}`, label: 'sit', target: new Vector3(x, G + 0.62, SWINGS.z), size: 0.34, exit: new Vector3(x, G, SWINGS.z + 0.95), yaw: Math.PI, pitch: -0.05, eye: (out) => { const a = this.angle(i) * (comfort.stillCamera ? 0.25 : 1), r = SWINGS.y - Y.swing.eye; out.set(x, G + SWINGS.y - r * Math.cos(a), SWINGS.z - r * Math.sin(a)); } });
+      return new Station(events, { id: `lab_swing_${i}`, label: 'sit', target: new Vector3(x, G + 0.62, SWINGS.z), size: 0.34, exit: new Vector3(x, G, SWINGS.z + 0.95), yaw: Math.PI, pitch: -0.05, ...along((out) => { const a = this.angle(i) * (comfort.stillCamera ? 0.25 : 1), r = SWINGS.y - Y.swing.eye; out.set(x, G + SWINGS.y - r * Math.cos(a), SWINGS.z - r * Math.sin(a)); }) });
     };
     this.rides = (Object.keys(SLIDES) as SlideId[]).map((id) => {
       const { from, to } = SLIDES[id], top = new Vector3(from[0] + 0.12, LAB_Y + from[1] + 0.35, from[2]), ride: Ride = { id, t: 0, over: false, top, station: null as unknown as Station };
       ride.station = new Station(events, {
         id: `lab_slide_${id}`, label: 'slide', target: top.clone(), size: 0.42, exit: new Vector3(to[0] + 0.9, G, to[2]), yaw: -Math.PI / 2, pitch: -0.22, over: () => ride.over,
-        eye: (out) => { const u = this.along(ride); out.set(from[0] + (to[0] + 0.35 - from[0]) * u, LAB_Y + from[1] + (to[1] - from[1]) * bent(Math.min(1, u * 1.08)) + Y.slide.eye, from[2]); },
+        ...along((out) => { const u = this.along(ride); out.set(from[0] + (to[0] + 0.35 - from[0]) * u, LAB_Y + from[1] + (to[1] - from[1]) * bent(Math.min(1, u * 1.08)) + Y.slide.eye, from[2]); }),
       });
       return ride;
     });
-    const end = SEESAW.x - 1.42, saw = new Station(events, { id: 'lab_seesaw', label: 'sit', target: new Vector3(end, G + SEESAW.y + 0.1, SEESAW.z), size: 0.4, exit: new Vector3(end, G, SEESAW.z + 0.75), yaw: -Math.PI / 2, eye: (out) => { out.set(end, G + SEESAW.y - 1.42 * Math.sin(this.tilt()) + Y.seesaw.eye, SEESAW.z); } });
+    const end = SEESAW.x - 1.42, saw = new Station(events, { id: 'lab_seesaw', label: 'sit', target: new Vector3(end, G + SEESAW.y + 0.1, SEESAW.z), size: 0.4, exit: new Vector3(end, G, SEESAW.z + 0.75), yaw: -Math.PI / 2, ...along((out) => { out.set(end, G + SEESAW.y - 1.42 * Math.sin(this.tilt()) + Y.seesaw.eye, SEESAW.z); }) });
     this.stations = [...this.seats.map((_, i) => swing(i)), ...this.rides.map((r) => r.station), saw, ...BENCHES.map((b, i) => seat(events, `lab_bench_${i}`, new Vector3(b.x + 0.05 * Math.sin(b.yaw), G + 0.48, b.z + 0.05 * Math.cos(b.yaw)), b.yaw + Math.PI, G, 0.45))];
     for (const st of this.stations) interactions.add(st);
     const thing = (o: Omit<Interactable, 'label'>): void => interactions.add({ ...o, label: () => 'push' });
