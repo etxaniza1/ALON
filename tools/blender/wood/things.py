@@ -19,6 +19,16 @@ for i, (k, wide) in enumerate(SIGNS.items()):
 # ---------------------------------------------------------------- the tower, what is missing from it, and where they slept
 t = Piece('rung'); stick(t, (0, 0, -.31), (0, .004, .31), .036, 'peeled', 61, sides=12, step=.07, knots=2); 
 for e in (-1, 1): t.add(lash((0, 0, e * .235), (0, 0, 1), .024, 3, 5 + e, .005), 'rope')
+# a tin with its sides cut out and the end of a candle in it, and what it hangs from: a stake that was bent while it was green, and a peg in a trunk. Its origin is where it hangs
+t = Piece('lamp'); t.add(tube(curve([(-.052, -.115, 0), (-.05, -.05, 0), (-.016, -.004, 0), (.016, -.004, 0), (.05, -.05, 0), (.052, -.115, 0)], 5), .0035, 6), 'iron')
+t.add(lathe([(.002, -.095), (.022, -.097), (.026, -.112), (.076, -.142), (.080, -.148), (.074, -.150), (.02, -.122), (.002, -.120)], 16), 'iron'); t.add(lathe([(.002, -.352), (.070, -.352), (.074, -.346), (.074, -.318), (.070, -.316), (.069, -.340), (.002, -.341)], 16), 'iron')
+for k in range(6): a = k * TAU / 6 + .2; t.add(moved(board(.182, .017, .003, 500 + k, 4, .3), (0, 0, 0), (0, 0, PI / 2)), 'iron', (math.cos(a) * .0705, -.236, math.sin(a) * .0705), (0, PI / 2 - a, 0))
+t.add(lathe([(.074, -.232), (.0765, -.230), (.0765, -.222), (.074, -.220)], 16), 'iron')
+t.add(lathe([(.002, -.262), (.017, -.263), (.0225, -.268), (.024, -.285), (.0235, -.318), (.031, -.334), (.040, -.341), (.002, -.341)], 12), 'china'); t.add(tube([(0, -.264, 0), (.001, -.254, 0), (.004, -.247, .001)], .0022, 5), 'char')
+t = Piece('crook'); P = curve([(.02, -.35, 0), (-.015, .5, .015), (.01, 1.2, -.01), (0, 1.74, 0), (.05, 1.98, .005), (.18, 2.07, 0), (.31, 2.03, 0), (.385, 1.94, 0)], 7); t.add(tube(P, [.034 - .020 * k / (len(P) - 1) for k in range(len(P))], 9), 'pole', along='y')
+t.add(lash((.005, 1.30, -.008), (0, 1, 0), .024, 4, 3, .005), 'rope'); stick(t, (.0, 1.12, -.01), (-.10, 1.33, .03), .011, seed=521, sides=6, knots=0); t.add(tube(curve([(.352, 1.99, 0), (.360, 1.955, .012), (.36, 1.925, 0), (.348, 1.955, -.010), (.350, 1.992, 0)], 4), .0035, 5), 'rope')
+for k, (x, z) in enumerate(((.09, .03), (-.07, .06), (-.02, -.09), (.05, -.07))): t.add(stone((.075, .06, .07), 530 + k, 2), 'stone', (x, .01, z))
+t = Piece('peg'); t.add(pole([(-.16, -.015, 0), (.08, .01, .006), (.22, .035, 0), (.34, .095, 0)], .019, .012, 541, sides=8, step=.07, knots=1), 'pole', along='x'); t.add(tube(curve([(.235, .055, 0), (.24, .02, .012), (.24, -.006, 0), (.232, .02, -.010), (.233, .056, 0)], 4), .0035, 5), 'rope')
 t = Piece('tower'); leg = lambda x, z, y: A(x * (.95 - .35 * (y + .2) / 5.3), y, z * (.95 - .35 * (y + .2) / 5.3))
 for i, (x, z) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))): stick(t, leg(x, z, -.35), leg(x, z, 5.18), .083, seed=71 + i, r1=.058, sides=11, knots=6)
 def cross(a, b, s): stick(t, a, b, .042, seed=s, sides=8); [t.add(lash(q, b - a, .044, 4, s + n), 'rope') for n, q in enumerate((a + (b - a) * .035, b - (b - a) * .035))]
