@@ -25,7 +25,7 @@ export const open = async (options: { url?: string; width?: number; height?: num
   page.on('pageerror', (e) => problems.push(`exception: ${e.message} ${(e.stack ?? '').split('\n').slice(1, 6).join(' <')}`));
   page.on('requestfailed', (r) => problems.push(`request failed: ${r.url()}`));
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url()}`); });
-  await page.goto(`${options.url ?? server!.url}?debug`);
+  await page.goto(`${options.url ?? server!.url}?debug${process.env.CLOTHES ? `&clothes=${process.env.CLOTHES}` : ''}`);
   await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
   // Step by hand from here: the software renderer is far too slow to run live.
   await page.evaluate(async (q) => {
