@@ -1,4 +1,6 @@
-import { Color, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
+import { BackSide, Color, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
+import type { InkLook } from '../config/cel.ts';
+import { GLSL_CEL, GLSL_CEL_SUN, swell } from './cel.ts';
 import { GLSL_DAWN, dawn } from './lampGlow.ts';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 import { WORN, worn } from './worn.ts';
@@ -404,6 +406,10 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
         float gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6), deep = dot(texture2D(map, vMapUv, 5.0).rgb, L);
         burning = gold * smoothstep(0.0, -0.09, lum - deep) * 0.8;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012) + vec3(0.36, 0.33, 0.31) * lum * smoothstep(0.02, 0.5, lum), clamp(uWorn * 1.6, 0.0, 0.94));`} }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GLSL_CEL_SUN}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef USE_NORMALMAP
+        normal = normalize(mix(nonPerturbedNormal, normal, 0.3));
+      #endif`);
     // What is modelled of them is not to be seen either: there it is only round.
     if (first) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRound;').replace('#include <skinnormal_vertex>', /* glsl */ `#include <skinnormal_vertex>
@@ -414,13 +420,16 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
         vRound = normalMatrix * dome; }`);
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(mix(normal, normalize(vRound), plain));');
     }
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uWorn, uBurn, uTime; uniform vec3 uGold; ${last ? 'uniform sampler2D uLast;' : ''} ${first ? 'varying vec3 vRound; uniform sampler2D uFirst; uniform float uKind, uEyes;' : ''}`).replace('outgoingLight = woodAir(', /* glsl */ `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uWorn, uBurn, uTime; uniform vec3 uGold; ${GLSL_CEL} ${last ? 'uniform sampler2D uLast;' : ''} ${first ? 'varying vec3 vRound; uniform sampler2D uFirst; uniform float uKind, uEyes;' : ''}`).replace('outgoingLight = woodAir(', /* glsl */ `
       { float lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), gold = smoothstep(0.02, 0.2, diffuseColor.r - diffuseColor.b * 1.6);
         // What it gives it gives forwards: the light behind it is only how it reaches everything else.
         vec3 n = inverseTransformDirection(normal, viewMatrix), toEye = normalize(cameraPosition - vWorld);
-        outgoingLight += diffuseColor.rgb * mix(vec3(1.0, 0.94, 0.84), vec3(0.95, 1.0, 1.04), uWorn) * uGlow * (0.25 + 1.05 * max(0.0, dot(n, normalize(toEye + vec3(-0.35, 0.55, 0.1)))));
+        outgoingLight += diffuseColor.rgb * mix(vec3(1.0, 0.94, 0.84), vec3(0.95, 1.0, 1.04), uWorn) * uGlow * mix(0.45, 1.15, celStep(dot(n, normalize(toEye + vec3(-0.35, 0.55, 0.1))), 0.42));
         outgoingLight += diffuseColor.rgb * uGold * uGlow * (1.0 - uWorn) * ${face ? '0.5 * gold' : '1.6 * gold * smoothstep(0.0, 0.12, lum)'};
         outgoingLight += vec3(1.5, 0.34, 0.04) * (burning * uBurn + lit_ * 1.4) * (0.75 + 0.25 * sin(uTime * 2.1 + vWorld.y * 3.0)) + looks * 1.6; }
       outgoingLight = woodAir(`);
   });
 };
+
+/** The line round whoever is in the wood: it goes into the same air as they do. */
+export const createWoodInk = (look: InkLook): MeshLambertMaterial => wood('ink', new MeshLambertMaterial({ color: new Color(...look.colour), side: BackSide }), {}, (s) => swell(s, look));

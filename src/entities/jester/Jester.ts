@@ -2,7 +2,9 @@ import { AnimationMixer, type AnimationAction, type Bone, LoopOnce, LoopRepeat, 
 import { comfort } from '../../config/comfort.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { damp, lerp, smoothstep } from '../../core/math.ts';
+import { CEL, INK } from '../../config/cel.ts';
 import { createBodyMaterial, type BodyLighting } from '../../rendering/bodyMaterial.ts';
+import { inked } from '../../rendering/cel.ts';
 import { TWICE_LAYER, VOID_LAYER } from '../../rendering/layers.ts';
 import type { Renderer } from '../../rendering/Renderer.ts';
 import type { Mirror } from '../../tools/uses/lenses.ts';
@@ -80,15 +82,17 @@ export class Jester {
   private readonly own = new Map<Bone, Quaternion>();
 
   constructor(model: Group) {
+    const drawn: SkinnedMesh[] = [];
     model.traverse((o) => {
       if (!(o instanceof SkinnedMesh)) return;
       const from = o.material as MeshStandardMaterial;
       // What is inside his mouth is in the shade of it.
-      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light)); }
+      if (from.map) { if (from.name === 'Boca') from.color.setScalar(0.3); o.material = polish(createBodyMaterial(from, this.light, null, null, from.name === 'Boca' ? CEL.teeth : CEL.jester)); if (from.name !== 'Boca') drawn.push(o); }
       else { const eyes = createEyes(o); o.material = eyes.material; this.lids = eyes.lids; }
       if (o.morphTargetDictionary && o.morphTargetInfluences?.length) { this.mouths.push(o); this.mouth = o.morphTargetDictionary; }
       o.frustumCulled = false;
     });
+    for (const m of drawn) inked(m, INK.jester);
     model.traverse((o) => { if (ACTING.has(o.name)) { this.bones.set(o.name, o as Bone); this.own.set(o as Bone, o.quaternion.clone()); } });
     for (const side of SIDES) {
       const arm = this.arms[side], names = ['Arm', 'ForeArm', 'Hand', ...FINGERS.flatMap((f) => [1, 2, 3].map((n) => `Hand${f}${n}`))];

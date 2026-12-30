@@ -406,8 +406,9 @@ export class Game {
 
   /** Without it the game goes on all the same: nothing but looking down would tell. */
   private async embody(assets: AssetLoader): Promise<void> {
-    try { await assets.fetch('zen'); } catch { return; }
-    const body = new Body(assets.figure('zen'));
+    const who = new URLSearchParams(location.search).get('clothes') === 'trial' ? 'zenTrial' : 'zen';
+    try { await assets.fetch(who); } catch { return; }
+    const body = new Body(assets.figure(who));
     this.renderer.scene.add(body.group);
     this.interactions.used = () => body.reach();
     this.events.on('player:land', ({ speed }) => body.land(speed));

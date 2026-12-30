@@ -7,8 +7,7 @@ export const polish = (m: MeshLambertMaterial): MeshLambertMaterial => {
     dress(s, gl);
     s.fragmentShader = s.fragmentShader.replace('outgoingLight = applyAir(', `
       vec3 toEye = normalize(cameraPosition - vWorld);
-      float edge = pow(1.0 - max(0.0, dot(nWorld, toEye)), 3.0), gloss = pow(max(0.0, dot(nWorld, normalize(toEye + normalize(uLamp)))), 14.0);
-      outgoingLight += roomLight * (0.1 * edge + 0.14 * gloss) * vec3(1.0, 0.96, 0.92) * uIndoors;
+      outgoingLight += uAround * 0.03 * celStep(dot(nWorld, normalize(toEye + normalize(uLamp))), 0.935) * lamped * vec3(1.0, 0.97, 1.05) * uIndoors;
       outgoingLight = applyAir(`);
   };
   m.customProgramCacheKey = () => 'body-polished';

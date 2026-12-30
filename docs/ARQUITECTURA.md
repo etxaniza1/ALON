@@ -42,6 +42,7 @@ El protagonista tiene cuerpo (`Body.ts`, ajustes en `config/body.ts`). Su nombre
 - `Lesson` (`src/cinema/`) es la segunda escena del bufón. `Game.turn()` la empieza en `LAST` (`lab/layout.ts`), da igual cómo sea el sitio porque no se ve, y al acabar `Game.learn(true)` deja cortar; se guarda en `changes.cut`. A una partida que ya estuviera en el bosque o en el instituto sin haberla visto le sale allí mismo (`late`).
 - `Body.ink` (tres valores, de 0 a 1) pinta en el dorso de la mano derecha la marca del nudillo, el dibujo del centro y lo que trepa por el índice (`src/rendering/handInk.ts`); sitios y tamaños, en `HAND`. Lo llevan el cuerpo y la mano que se ve en primera persona. `Toolbox.bare` levanta esa mano sin nada en ella.
 - `zen.glb` llega mientras se ve el título. Si no llega, se juega igual, con la sombra sencilla de antes.
+- `zen-trial.glb` es el mismo cuerpo con otra ropa, para que el autor compare. Solo se descarga con `?clothes=trial` en la dirección; sin eso no cambia nada. Las capturas y pruebas la usan con `CLOTHES=trial`. Cuando el autor elija, se queda uno de los dos. Los dos llevan el cuello 3 cm más corto que el modelo original: se consigue bajando el hueso `Cabeza`, sin tocar la malla.
 
 `check:play --only=body` mide que los pies no patinen. `npm run shots -- zen_run` lo enseña desde fuera.
 
