@@ -24,6 +24,14 @@ La casa lleva calculada la luz indirecta con cuatro rebotes, en cuatro partes qu
 
 La que queda (`public/models/creatures/`), que hoy no está puesta en ningún sitio, se generó con Tripo a partir de descripciones propias, con la cuenta del autor. No se usa Tripo sin que el autor lo pida.
 
+## Cómo se dibujan los personajes
+
+Todos (Zen, el bufón, el sol del bosque y los del instituto) van con cel shading, por encargo del autor (2026-12-30): dos tonos planos con el borde nítido y un reborde negro. El escenario, no. Los colores y el grosor de la línea están en `src/config/cel.ts`; el dibujo, en `src/rendering/cel.ts`.
+
+- El reborde es la misma malla otra vez, del revés y un poco más ancha: `inked(malla, INK.algo)`. Comparte puntos, huesos, gestos y capas con la original, así que se ve donde se ve ella. Cuesta dibujarla dos veces.
+- La cara y el pelo de Zen reciben la luz casi como una bola (`rounded`), para que la sombra salga limpia. El pelo es negro, nunca violeta ni azul (encargo del autor).
+- Las texturas del bufón, del sol y de los del instituto están repintadas en tonos planos con `tools/blender/cel/flat.py` y puestas con `swap.mjs`. Si se vuelve a sacar uno de esos modelos con su `pack.mjs`, hay que pasarlas otra vez: `flat.py cara.png --at 16 --by 38 --soft .2 --tones 6` (las otras caras y el cuerpo del sol, parecido; los del instituto, `--at 9 --by 30 --soft .22`; el bufón, `--greys`).
+
 ## Quien hay en el bosque
 
 Su cuerpo se modela, se le ponen los huesos y se anima con código de Blender (`tools/blender/sun/`): `shape.py` y `face.py` la forma, `build.py` los 106 huesos y la piel, `move.py` y `acts.py` las sesenta animaciones (`acts.py`, las de cada fase, los gestos y cómo se hace los ojos, con la punta del dedo calculada sobre la cara; del paso lateral, `Lado`, solo se usan las piernas, debajo de cualquier otra), y `pack.mjs` saca el `sun.glb` del juego. No se usó Tripo. La cara es una imagen generada con ElevenLabs a partir de la de un sol que se asomaba a las ventanas de The Hills (retirado el 2026-12-30), y otras dos generadas a partir de esa y llevadas a los mismos ojos, boca y rayos: la del principio, amable y a la que se le han quitado los ojos y la nariz (`public/textures/forest/kind.webp`), y la de la última fase (`worn.webp`).

@@ -3,7 +3,9 @@ import { BODY } from '../config/body.ts';
 import type { Lips } from '../config/lips.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
+import { CEL, INK, type CelLook, type InkLook } from '../config/cel.ts';
 import { createBodyMaterial, type BodyLighting } from '../rendering/bodyMaterial.ts';
+import { inked, outline, rounded } from '../rendering/cel.ts';
 import { measureHand, type HandInk } from '../rendering/handInk.ts';
 import { BODY_LAYER, HEAD_LAYER } from '../rendering/layers.ts';
 import { Arm, partArms, withOnly, type Grip, type Side } from './arm.ts';
@@ -64,6 +66,12 @@ export const blinking = (k: number): number => (k <= 0 || k >= 1 ? 0 : k < 0.35 
 const shape = (m: SkinnedMesh | null | undefined, to: Record<string, number>): void => {
   for (const name in to) { const i = m?.morphTargetDictionary?.[name]; if (i !== undefined) m!.morphTargetInfluences![i] = to[name]!; }
 };
+
+/** How each part of the player is drawn, and the line round it. */
+const looksOf = (name: string): CelLook => (name === 'Zen_pelo' ? CEL.hair : name === 'Zen_ojos' ? CEL.eyes : /cabeza|manos/.test(name) ? CEL.skin : CEL.cloth);
+const lineOf = (name: string): InkLook | null => (name === 'Zen_ojos' ? null : name === 'Zen_pelo' ? INK.hair : name === 'Zen_cabeza' ? INK.head : name.startsWith('Zen_manos') ? INK.hands : INK.cloth);
+/** Of their head, in metres. */
+const MIDDLE = new Vector3(0, 1.5, -0.02);
 
 export interface BodyState {
   player: PlayerController;
@@ -143,9 +151,11 @@ export class Body {
     });
     const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
     for (const m of own) {
-      const from = m.material as MeshStandardMaterial, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(from)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units: this.units } : null, face ? null : this.ink);
-      if (face) { this.cheek = m; measure(m, this.units); } else made.set(from, material);
+      const from = m.material as MeshStandardMaterial, key = `${from.uuid} ${Object.keys(CEL).find((k) => CEL[k as keyof typeof CEL] === looksOf(m.name))}`, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(key)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units: this.units } : null, face ? null : this.ink, looksOf(m.name));
+      if (face) { this.cheek = m; measure(m, this.units); } else made.set(key, material);
       m.material = material;
+      outline(m.geometry);
+      if (m.name === 'Zen_cabeza') rounded(m, MIDDLE, 0.72, 0.8); else if (m.name === 'Zen_pelo') rounded(m, MIDDLE, 0.62);
       m.receiveShadow = true;
       m.frustumCulled = false;
       if (m.name === 'Zen_ojos') this.eyeballs = m;
@@ -164,6 +174,8 @@ export class Body {
       this.sleeveShade.push(shadeOf(arm));
       m.geometry = withOnly(m.geometry, [...parts.rest, ...parts.L]);
     }
+    // Round what is left of each, now that the arms are apart.
+    for (const m of [...own, ...this.sleeve]) { const line = lineOf(m.name); if (line) inked(m, line); }
     this.rightArm = new Arm(this.bones, 'R');
     this.group.add(model);
     this.group.visible = false;
@@ -264,6 +276,7 @@ export class Body {
       m.frustumCulled = false;
       skin.push(m);
       root.add(m);
+      inked(m, lineOf(p.from.name)!);
     }
     return { arm: new Arm(bones, side), root, skin };
   }
