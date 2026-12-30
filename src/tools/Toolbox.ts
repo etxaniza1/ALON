@@ -1,6 +1,7 @@
 import { Color, Euler, Group, Object3D, Quaternion, Vector3, type Mesh, type Scene, type ShaderMaterial, type Texture } from 'three';
 import type { AssetLoader } from '../assets/AssetLoader.ts';
 import { POINT } from '../config/power.ts';
+import type { Clothes } from '../config/settings.ts';
 import type { StringId } from '../config/strings.ts';
 import { damp, lerp } from '../core/math.ts';
 import type { InputState } from '../input/InputState.ts';
@@ -35,6 +36,8 @@ export class Toolbox {
   private readonly light = new Color(1, 1, 1);
   /** Which way that light comes from, seen from the eye. */
   private readonly from = new Vector3(-0.45, 0.8, 0.5).normalize();
+  /** Those of each way of dressing they have had on. */
+  private readonly sleeves = new Map<Clothes, { right: LooseArm; left: LooseArm }>();
   private arms: { right: LooseArm; left: LooseArm } | null = null;
   /** The same things again, for the hand that mirrors show. */
   private readonly doubles = new Map<ToolId, Group>();
@@ -101,9 +104,13 @@ export class Toolbox {
 
   /** From now on there are hands to hold them. */
   handOver(body: Body): void {
+    if (this.arms) this.arms.right.root.visible = this.arms.left.root.visible = false;
+    const had = this.sleeves.get(body.worn);
+    if (had) { this.arms = had; return; }
     const made = new Map<Texture | null, ShaderMaterial>();
     const material = (map: Texture | null): ShaderMaterial => { const m = made.get(map) ?? createHandMaterial(map, this.light, this.from, body.ink); made.set(map, m); return m; };
     this.arms = { right: body.loose('R', material), left: body.loose('L', material) };
+    this.sleeves.set(body.worn, this.arms);
     const { renderer } = this.kit, roots = [this.arms.right.root, this.arms.left.root];
     renderer.near.add(...roots);
     renderer.warmNear();
