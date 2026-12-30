@@ -124,7 +124,8 @@ export class Hidden {
     const c = Math.cos(PLACES[id].yaw), d = Math.sin(PLACES[id].yaw), px = placeX(id), pz = placeZ(id);
     return swell(px + x * c + z * d, pz - x * d + z * c) - swell(px, pz);
   }
-  private has(bit: number): boolean { return (this.freed & (1 << bit)) !== 0; }
+  /** Is that light out of where it was hidden? */
+  has(bit: number): boolean { return (this.freed & (1 << bit)) !== 0; }
   private sound(id: Parameters<AudioEngine['play']>[0], at: Vector3 | { x: number; y: number; z: number }, o: Parameters<AudioEngine['play']>[1] = {}): void { this.s.audio.play(id, { ...OUT, position: at, ...o }); }
   private later(t: number, go: () => void): void { this.due.push({ t, go }); }
   /** Something that can be done there. */

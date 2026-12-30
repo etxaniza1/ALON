@@ -74,7 +74,7 @@ const GAIT: Partial<Record<Clip, keyof typeof PACE>> = { Andar: 'walk', Acechar:
 /** When it has it, of catching one, and when what comes back meets its hand, of sending it off again. Those of `move.py`. */
 const CAUGHT = 0.42, BATS = 0.36;
 /** What it is doing. While it wants company: it waits, gets up, talks, plays, sits down by them, asks, hides its face and shows it again. Away it is nowhere to be seen, though the light still comes from there. In the dark it goes `out`, and `loom`s from somewhere else. */
-export type Act = 'leap' | 'dodge' | 'away' | 'glimpse' | 'sit' | 'greet' | 'chat' | 'toss' | 'catch' | 'follow' | 'settle' | 'ask' | 'hide' | 'show' | 'out' | 'loom' | 'rise' | 'bat' | 'turn' | 'come' | 'roar' | 'stand' | 'throw' | 'charge' | 'swipe' | 'taunt' | 'back' | 'search' | 'struck' | 'fall' | 'gone';
+export type Act = 'leap' | 'dodge' | 'away' | 'sit' | 'greet' | 'chat' | 'toss' | 'catch' | 'follow' | 'settle' | 'ask' | 'hide' | 'show' | 'out' | 'loom' | 'rise' | 'bat' | 'turn' | 'come' | 'roar' | 'stand' | 'throw' | 'charge' | 'swipe' | 'taunt' | 'back' | 'search' | 'struck' | 'fall' | 'gone';
 
 /** Whether its face is lit by itself. */
 /** When a hand gets to it: while it is after something else, or has just missed. */
@@ -109,8 +109,8 @@ export class Stalker implements Thrower {
   /** Whether it is angry, ever since, and how many of its own it has got back. */
   up = false;
   hits = 0;
-  /** What burns in the wood before that: where the light comes from meanwhile, and how much of the day is left. `there`: nothing else is burning, and it is where it was torn from. `dark`: one has gone out, and where the next will burn somebody is standing. */
-  readonly lead = { x: MOUTH.x, z: MOUTH.z + 60, day: 1, there: false, dark: false };
+  /** What burns in the wood before that: where the light comes from meanwhile, and how much of the day is left. `there`: nothing else is burning, and it is where it was torn from. Until then nobody is to be seen. */
+  readonly lead = { x: MOUTH.x, z: MOUTH.z + 60, day: 1, there: false };
   /** How much of the night there is where it is: 0 by day, 1 when nothing gives any light but itself. */
   night = 0;
   /** `how` it hurts, 0 to 1. */
@@ -303,7 +303,7 @@ export class Stalker implements Thrower {
   /** Where whoever is with it cannot help looking: its face, while it is there to be seen and once it has been. */
   get eyed(): Vector3 | null {
     const { act } = this;
-    if (!this.group.visible || act === 'sit' || act === 'glimpse' || act === 'out' || act === 'fall' || act === 'back' || (act === 'loom' && this.watched < 0.15) || this.unwatched > 0.8 || this.far() > CONFIG.camera.follows.far) return null;
+    if (!this.group.visible || act === 'sit' || act === 'out' || act === 'fall' || act === 'back' || (act === 'loom' && this.watched < 0.15) || this.unwatched > 0.8 || this.far() > CONFIG.camera.follows.far) return null;
     return this.mouth;
   }
   /** What gives off the light in its hand, for the scene. */
@@ -624,7 +624,7 @@ export class Stalker implements Thrower {
     this.night = night > this.night ? Math.min(night, this.night + dt / S.dark.comes) : damp(this.night, night, 0.6, dt);
     const day = act === 'turn' && this.phase === 2 ? 0.3 : p.day;
     light.strength = damp(light.strength, act === 'gone' ? 1 : down ? (night ? 0.05 : 0.12) : voice.saying === 'sunMyself' ? 0.02 : this.up ? day : angry ? (act === 'show' && skin.eyes.value > 0 && skin.eyes.value < 1 ? S.kind.digs : S.kind.dims) : this.met > 0 || act === 'greet' ? 1 : this.lead.day, down ? 0.7 : 0.9, dt);
-    const own = act === 'fall' ? (kind ? 0.4 : 0.05) : act === 'glimpse' ? 0.2 : !this.up ? (angry ? 0.12 : p.glow) : blind ? (act === 'out' ? 0 : act === 'loom' ? (this.close ? S.dark.face : 0.015) : act === 'throw' ? 0.06 : act === 'rise' ? 0.02 : act === 'roar' ? S.dark.face : act === 'charge' || act === 'swipe' ? 0.3 : 0.05) : act === 'throw' || act === 'roar' ? p.glow * 2 : p.glow;
+    const own = act === 'fall' ? (kind ? 0.4 : 0.05) : !this.up ? (angry ? 0.12 : p.glow) : blind ? (act === 'out' ? 0 : act === 'loom' ? (this.close ? S.dark.face : 0.015) : act === 'throw' ? 0.06 : act === 'rise' ? 0.02 : act === 'roar' ? S.dark.face : act === 'charge' || act === 'swipe' ? 0.3 : 0.05) : act === 'throw' || act === 'roar' ? p.glow * 2 : p.glow;
     this.glow.value = damp(this.glow.value, own, act === 'out' || (act === 'loom' && this.close) || (blind && act === 'roar') ? 11 : 3, dt);
     this.burns(dt, blind);
     // It changes while it is down, no faster than it can be watched. And at the end there is something of the first left.
@@ -636,7 +636,7 @@ export class Stalker implements Thrower {
     if (angry) air.setRGB(damp(air.r, r, 0.5, dt), damp(air.g, g, 0.5, dt), damp(air.b, b, 0.5, dt)); else air.setRGB(1, 1, 1);
     if (down || act === 'out' || act === 'loom') return;
     // It gets to where it is going without being seen, but the light has to go all the way round.
-    const from = this.up || this.act !== 'away' && this.act !== 'glimpse' ? this.at : this.lead, to = Math.atan2(from.x - this.player.x, from.z - this.player.z), off = turnTo(light.yaw, to), most = S.swing * dt;
+    const from = this.up || this.act !== 'away' ? this.at : this.lead, to = Math.atan2(from.x - this.player.x, from.z - this.player.z), off = turnTo(light.yaw, to), most = S.swing * dt;
     light.yaw += Math.max(-most, Math.min(most, off * Math.min(1, dt * 3)));
   }
 
@@ -764,12 +764,6 @@ export class Stalker implements Thrower {
         if (!this.up) {
           if (this.lead.there) this.sit(o);
           else if (this.met > 0) { if (this.t > 1) this.sit(o); }
-          else if (this.lead.dark && !comfort.calm && Math.hypot(this.lead.x - player.x, this.lead.z - player.z) > S.glimpse) {
-            at.set(this.lead.x, GROUND_Y, this.lead.z);
-            this.yaw = Math.atan2(player.x - at.x, player.z - at.z);
-            this.go('glimpse');
-            this.play('Contento', 0, 2);
-          }
           return;
         }
         if (this.t < this.until || this.safe()) return;
@@ -783,10 +777,6 @@ export class Stalker implements Thrower {
         this.play(STANDS[this.phase]!, 0);
         return;
       }
-      case 'glimpse':
-        // It is not there any more when there is light to see it by.
-        if (!this.lead.dark || d < S.glimpse) this.go('away');
-        return;
       case 'out': {
         if (this.safe()) { this.go('away', S.again[0]); return; }
         if (!this.placed) { if (this.t < 0.4) return; if (!this.stand(o)) { if (this.t > S.dark.nowhere) this.go('away', 0); else this.until = Math.max(this.until, this.t + 0.8); return; } this.placed = true; this.step = 0; if (this.close) this.play('Buscar', 0, S.dark.stoops); else this.rests(0); return; }

@@ -1,8 +1,9 @@
-import { Group, Mesh, Sprite, SpriteMaterial, Vector3, type MeshLambertMaterial } from 'three';
+import { Group, Mesh, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type MeshLambertMaterial } from 'three';
 import type { AudioEngine, Voice } from '../../audio/AudioEngine.ts';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import { createSunSkin, ember } from '../../rendering/forestMaterial.ts';
+import { createDawn, dawn } from '../../rendering/lampGlow.ts';
 import { smear } from '../../rendering/smear.ts';
 import { GROUND_Y, HUB, MOUTH, SUITS, TRAIL, nearest, swell } from './layout.ts';
 
@@ -29,6 +30,8 @@ export class Trail {
   /** Something has come between it and them. Seconds of that still to go. */
   private crossed = 0;
   private readonly rays: Mesh[] = [];
+  /** How warm the sky is over it. */
+  private readonly sky = new Mesh(new PlaneGeometry(2, 1).translate(0, 0.5, 0), createDawn());
   private readonly halo: Sprite;
   private readonly hot = { value: 0 };
   private readonly audio: AudioEngine;
@@ -60,11 +63,12 @@ export class Trail {
       this.root.add(g);
     });
     this.halo = new Sprite(new SpriteMaterial({ map: smear(), depthWrite: false, fog: false, toneMapped: false }));
-    this.root.add(this.halo);
+    this.sky.frustumCulled = false; this.sky.renderOrder = -1;
+    this.root.add(this.halo, this.sky);
   }
 
-  /** One has just gone out, and where the next will be somebody is standing. */
-  get dark(): boolean { return this.wait > 0 && this.wait < T.rest + T.lingers - 0.5 && (T.dark as readonly number[]).includes(this.out); }
+  /** One has just gone out, and where the next will be somebody is walking. Nobody is to be seen there. */
+  private get dark(): boolean { return this.wait > 0 && (T.dark as readonly number[]).includes(this.out); }
   /** It is burning, and for them to see. */
   get burns(): boolean { return this.heat >= 1 && this.wait <= 0 && this.out < TRAIL.length && !this.carried; }
   cross(seconds: number): void { this.crossed = seconds; }
@@ -75,7 +79,7 @@ export class Trail {
     this.out = Math.min(TRAIL.length, Math.max(0, Math.floor(out)));
     this.heat = 1; this.wait = this.crossed = 0; this.left = this.out > HUB ? 1e3 : 0; this.carried = null;
   }
-  hush(): void { this.voice?.stop(0.4); this.voice = null; ember.value.w = 0; }
+  hush(): void { this.voice?.stop(0.4); this.voice = null; ember.value.w = dawn.value.w = 0; }
 
   update(dt: number, player: Vector3): void {
     this.t += dt;
@@ -89,7 +93,9 @@ export class Trail {
     const now = this.rays[this.out], { halo, at } = this;
     if (now) at.copy(now.parent!.position);
     if (this.wait > 0) {
+      const was = this.wait, due = this.dark;
       this.wait -= dt;
+      if (due && now) for (const [n, left] of T.steps.entries()) if (was > left && this.wait <= left) this.audio.play('step_grass', { bus: 'outdoor', group: 'effects', position: at, volume: 1, rate: 0.62 + 0.03 * n, near: 13, echo: 0.5 });
       // It is heard from where it will be, before it is seen.
       if (this.wait <= 0 && now) this.audio.play('far_thud', { bus: 'outdoor', group: 'effects', position: at, volume: 0.9, rate: 1.3, near: 14, echo: 0.6 });
     } else if (now) this.heat = Math.min(1, this.heat + dt / T.comes);
@@ -103,6 +109,10 @@ export class Trail {
     halo.material.opacity = how;
     const { carried } = this, lit = how * (this.crossed > 0 ? 0.12 : 1);
     if (this.crossed > 0) halo.material.opacity *= 0.1;
+    // All of the wood has it to go by, for as long as there is a light to get to.
+    const { near, far: off, bright } = CONFIG.dawn, dx = at.x - player.x, dz = at.z - player.z, l = Math.max(0.01, Math.hypot(dx, dz));
+    this.sky.visible = how > 0.01;
+    dawn.value.set(dx / l, dz / l, smoothstep(off, near, l), bright * how * smoothstep(near * 0.25, near, l));
     if (carried) ember.value.set(carried.x, carried.y + 0.3, carried.z, 2.6); else ember.value.set(at.x, at.y + 0.3, at.z, (this.out === HUB ? 2.4 : 1.5) * lit);
     if (how > 0.3 && far < 40) this.voice ??= this.audio.play('hum', { bus: 'outdoor', group: 'effects', position: at, volume: 0, rate: 0.55, loop: true, near: 3, echo: 0.2 });
     else if (this.voice) { this.voice.stop(0.4); this.voice = null; }

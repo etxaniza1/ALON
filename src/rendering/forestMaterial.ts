@@ -1,4 +1,5 @@
 import { Color, DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector3, Vector4, type IUniform, type MeshStandardMaterial, type Texture, type Wrapping } from 'three';
+import { GLSL_DAWN, dawn } from './lampGlow.ts';
 import { GLSL_NOISE, GLSL_TORCH, shared } from './shared.ts';
 import { WORN, worn } from './worn.ts';
 
@@ -16,16 +17,18 @@ const chance = { value: chances() };
 const NOISE = GLSL_NOISE.replace(/float vnoise[\s\S]*$/, /* glsl */ `uniform sampler2D uChance;
   float vnoise(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uChance, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }`);
 /** Every row ends in the same bright air as is behind it, long before the trees do. */
-const AIR = /* glsl */ `
-  uniform vec3 uHaze, uAir; uniform float uGloom; uniform float uSeen, uVeil; uniform vec4 uEmber; uniform vec2 uAsh;
-  vec3 warm(vec3 c, vec3 at) { vec3 r = at - uEmber.xyz; return c * vec3(1.0, 0.52, 0.13) * uEmber.w / (0.35 + dot(r, r)); }
+const AIR = /* glsl */ `${GLSL_DAWN}
+  uniform vec3 uHaze, uAir; uniform float uGloom; uniform float uSeen, uVeil; uniform vec4 uEmber, uLantern; uniform vec2 uAsh;
+  vec3 warm(vec3 c, vec3 at) { vec3 r = at - uEmber.xyz, l = at - uLantern.xyz; return c * (vec3(1.0, 0.52, 0.13) * uEmber.w / (0.35 + dot(r, r)) + vec3(1.0, 0.6, 0.24) * uLantern.w / (0.25 + dot(l, l))); }
   /** 1 where it is all charcoal. */
   float charred(vec3 at) { return 1.0 - smoothstep(13.0, 34.0, distance(at.xz, uAsh) + 7.0 * (vnoise(at.xz * 0.23) - 0.5)); }
-  vec3 woodAir(vec3 c, float d) { return mix(c, mix(uHaze * 1.12, vec3(0.69, 0.71, 0.735) * uAir, smoothstep(0.0, 0.6, (vWorld.y - cameraPosition.y) / d)), uVeil * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
+  vec3 woodAir(vec3 c, float d) { vec3 way = (vWorld - cameraPosition) / d; vec4 lit = dawn(way); return mix(c, mix(mix(uHaze * 1.12, vec3(0.69, 0.71, 0.735) * uAir, smoothstep(0.0, 0.6, way.y)), lit.rgb, lit.a), uVeil * pow(smoothstep(uSeen * 0.28, uSeen, d), 1.25)); }`;
 /** Bark and stone keep a little of it. */
 const FADED = 'c = mix(vec3(l), c, 0.35) * 0.95;';
 /** What still burns, for everything round it: where, and how brightly. And the middle of what has burnt already. */
 export const ember: { value: Vector4 } = { value: new Vector4(0, -999, 0, 0) };
+/** The candle nearest to them, the same way. */
+export const lantern: { value: Vector4 } = { value: new Vector4(0, -999, 0, 0) };
 export const ash: { value: Vector2 } = { value: new Vector2(1e4, 1e4) };
 /** How far the trees go, for all of it. */
 export const seen: { value: number } = { value: 110 };
@@ -38,7 +41,7 @@ type Edit = (s: { vertexShader: string; fragmentShader: string; uniforms: Record
 /** `grey`: what is left of its colour `c`, of brightness `l`. */
 const wood = (key: string, m: MeshLambertMaterial, own: Record<string, IUniform>, edit: Edit, grey = ''): MeshLambertMaterial => {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uAsh: ash, uChance: chance, uGloom: gloom, uWorn: worn }, own);
+    Object.assign(s.uniforms, shared, { uSeen: seen, uVeil: veil, uEmber: ember, uLantern: lantern, uDawn: dawn, uAsh: ash, uChance: chance, uGloom: gloom, uWorn: worn }, own);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
