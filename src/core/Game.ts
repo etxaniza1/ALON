@@ -55,7 +55,7 @@ import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
 import { ForestZone } from '../world/forest/ForestZone.ts';
 import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
-import { AREAS as LAB_AREAS, DOWN, LAB_Y } from '../world/lab/layout.ts';
+import { AREAS as LAB_AREAS, DOWN, LAB_Y, LAST } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { SCHOOL_Y, UP as STOREY_UP, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -207,7 +207,6 @@ export class Game {
     this.lab = new LabZone({ scene, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by) });
     this.world.register(this.lab);
     this.lab.say = (line) => this.speech.say(line);
-    this.lab.onHit = () => { this.rig.land(6); this.audio.play('knock', { bus: 'player', group: 'effects', volume: 0.7, rate: 0.55 }); };
     this.forest = new ForestZone({ scene, camera, assets: p.assets, audio: p.audio, events: this.events, physics: p.physics, interactions: this.interactions, quality: profile, rng: this.rng, bring: (what, mesh) => this.thrown.bring(what, mesh), toss: (what, from, to, speed, by) => this.thrown.toss(what, from, to, speed, this.world.current, by), voice: () => this.speech });
     this.world.register(this.forest);
     this.forest.taken = () => this.station?.id ?? null;
@@ -454,20 +453,21 @@ export class Game {
     this.touch.setVisible(false);
   }
 
-  /** With the wood behind them, in the middle of the way to what comes next: there he is again. */
-  private turn(): void {
+  /** On the way out from under the cellar, before there is anybody to be afraid of: there he is again. */
+  private turn(dt: number): void {
     const { id } = this.world.current, { feet } = this.player;
-    if (this.power.cuts || !this.given || !this.forest.stalker?.over || this.mode !== 'play' || this.station || this.life.down !== null) return;
-    if (id === 'forest') this.forest.wayAt(feet, this.pass); else if (id === 'school' && this.school.dry) this.school.wayAt(this.pass); else return;
-    const { across, along } = LESSON.turn;
-    if (Math.abs(feet.x - this.pass.x) > across || Math.abs(feet.z - this.pass.z) > along || Math.abs(feet.y - this.pass.y) > 1.5) return;
+    if (this.power.cuts || !this.given || this.mode !== 'play' || this.station || this.life.down !== null) return;
+    if (id === 'lab') { if (feet.x < LAST.x0 || feet.x > LAST.x1 || feet.z < LAST.z0 || feet.z > LAST.z1 || Math.abs(feet.y - LAB_Y - DOWN) > 1) return; this.late = 0; }
+    // Gone past before he was there: a game from when he came further on, or one in which he took his time to load.
+    else if (this.late < 0 || (id !== 'forest' && !(id === 'school' && this.school.dry)) || (this.late += dt) < LESSON.late) return;
     // With nobody to tell them, they know.
     if (!this.lesson) { if (!this.expected) this.learn(true); return; }
     this.thrown.clear();
     this.watch();
-    this.lesson.begin(this.pass.x);
+    this.lesson.begin();
   }
-  private readonly pass = new Vector3();
+  /** For how long they have been past it without him, or -1. */
+  private late = -1;
   private learnt(): void {
     this.learn(true);
     this.mode = 'play';
@@ -905,6 +905,8 @@ export class Game {
     else if (c.zone === 'hills' && !c.changes.house) this.player.teleport(START.x, this.field.height(START.x, START.z) + 0.05, START.z);
     // From when it had one floor: other things stand in its back rooms now.
     else if (c.zone === 'hills' && c.changes.house === 1 && c.y > SITE.base - 0.3 && this.hills.placeAt(new Vector3(c.x, c.y, c.z)) !== 'garden' && c.z < -0.4 && Math.abs(c.x) < HOUSE.x) this.player.teleport(0.05, SITE.base + HOUSE.floor + 0.05, -2.4);
+    // There were cells along the corridor under the cellar, and where they were there is only wall.
+    else if (c.zone === 'lab' && !this.lab.stands(c.x, c.z)) this.player.teleport(-19.6, LAB_Y + DOWN + 0.05, 5.4);
     else this.player.teleport(c.x, c.y + 0.05, c.z);
     this.player.yaw = c.yaw;
     this.rig.face(c.yaw, c.pitch);
@@ -919,13 +921,7 @@ export class Game {
     this.tools.restore(c.changes);
     this.give(c.changes.gift === 1);
     this.learn(c.changes.cut === 1);
-    // Whoever went through before he was there for the second time stands in the passage again, and meets him.
-    if (this.given && !this.power.cuts && below === 'school' && !lost && this.school.dry && this.forest.stalker?.over) {
-      this.school.wayAt(this.pass);
-      this.player.teleport(this.pass.x, this.pass.y + 0.05, this.pass.z + 1);
-      this.player.yaw = Math.PI;
-      this.rig.face(Math.PI, 0);
-    }
+    this.late = below === 'forest' || below === 'school' ? 0 : -1;
     const b = this.hills.house;
     b.frontDoor.set(c.changes.frontDoor ?? 0);
     b.bedroomDoor.set(c.changes.bedroomDoor ?? 0.3);
@@ -1110,7 +1106,8 @@ export class Game {
         this.ask(lesson.asks);
       } else if (any && this.gift!.time > 1 && seen.gift) this.gift!.skip(); else this.gift!.update(dt);
       input.reset();
-      this.world.update(dt, player.feet);
+      // While there is nothing else, nothing else goes on: nobody comes nearer in the meantime.
+      if (!lesson?.on || !this.renderer.empty) this.world.update(dt, player.feet);
       this.physics.step(dt || STEP);
       this.time += dt;
       rig.update(dt, player, this.settings);
@@ -1153,7 +1150,7 @@ export class Game {
       else if ((primary || wield) && able) { if (this.tools.held) this.tools.use(); else this.power.press(); }
       this.tools.control(input);
       this.direct(dt);
-      this.turn();
+      this.turn(dt);
     }
   }
 
@@ -1210,7 +1207,7 @@ export class Game {
     c.sinceEntity = this.time - this.lastEntity;
     if (c.place && !this.visited.has(c.place)) {
       this.visited.add(c.place);
-      if (c.place === 'lab:hall' || c.place === 'lab:spades' || c.place === 'lab:nave' || c.place === 'lab:tank' || c.place === 'lab:fifth' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
+      if (c.place === 'lab:hall' || c.place === 'lab:play' || c.place === 'lab:garden' || c.place === 'lab:nave' || c.place === 'lab:tank' || c.place === 'lab:fifth' || c.place === 'forest:mouth' || c.place === 'corridor:between' || c.place === 'corridor:school' || c.place === 'school:road' || c.place === 'school:yard' || c.place === 'school:hall') this.photoWanted = c.place;
       if (c.place === 'corridor:between' || c.place === 'lab:hall') this.speech.say('place', VOICE.after.place);
       // The small chair, and the grass.
       if (c.place === 'cellar') this.contamination.touch('chairs');

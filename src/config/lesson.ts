@@ -1,10 +1,10 @@
 import type { LookId, PoseId } from '../entities/jester/acting.ts';
 import type { LineId } from './voice.ts';
 
-/** The second time, in the turn of the passage under the bank. Seconds from its beginning, metres, and radians. */
+/** The second time, on the way out from under the cellar. Seconds from its beginning, metres, and radians. */
 export const LESSON = {
-  /** How near the middle of the turn they have to be: across it, and along it. */
-  turn: { across: 0.7, along: 2.3 },
+  /** Whoever is already past it when they go on with a game from before meets him where they are, once their eyes are open. */
+  late: 2.5,
   /** Out of nothing, a snap of somebody's fingers, and there is nothing at all. Then, from one moment to the next, there he is. */
   snap: 0.12, there: 1.25,
   says: [['again', 2], ['things', 4.1], ['closer', 8.6]] as readonly (readonly [LineId, number])[],
