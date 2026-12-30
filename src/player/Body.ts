@@ -246,7 +246,8 @@ export class Body {
     group.worldToLocal(v.shoulder.setFromMatrixPosition(brazo.matrixWorld));
     group.worldToLocal(v.at.copy(h.at));
     arm.hold(h.grip, v.at, v.turn.copy(h.turn).premultiply(v.own), v.shoulder, OUTWARD);
-    h.thing.position.copy(h.at);
+    // Their arm is only so long: what it does not reach comes to the hand, and not the other way round.
+    h.thing.position.copy(v.shoulder.sub(arm.origin).applyQuaternion(v.own.invert())).add(h.at);
     h.thing.quaternion.copy(h.turn);
   }
 

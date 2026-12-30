@@ -1,8 +1,8 @@
-import { Group, InstancedMesh, Matrix4, Mesh, Vector3, type MeshLambertMaterial } from 'three';
+import { Group, Mesh, Vector3, type MeshLambertMaterial } from 'three';
 import type { AssetLoader } from '../../../assets/AssetLoader.ts';
 import type { AudioEngine, Voice } from '../../../audio/AudioEngine.ts';
 import { HINTS } from '../../../config/hills.ts';
-import { LABEL_LINES, SIGN_LINES, type StringId } from '../../../config/strings.ts';
+import { SIGN_LINES, type StringId } from '../../../config/strings.ts';
 import type { EventBus } from '../../../core/EventBus.ts';
 import { damp } from '../../../core/math.ts';
 import type { InteractionSystem } from '../../../interactions/InteractionSystem.ts';
@@ -10,11 +10,9 @@ import { seat, type Station } from '../../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../../physics/PhysicsWorld.ts';
 import { createHintMaterial } from '../../../rendering/hintMaterial.ts';
 import { boards, numeral, suitPlate } from '../../../rendering/lettering.ts';
-import { pip } from '../../../rendering/pip.ts';
-import { Wires } from '../../../rendering/wire.ts';
 import type { HeightField } from '../HeightField.ts';
 import type { Television } from '../Television.ts';
-import { CHAIR, LABELLED, OPENED, PHONE, SIGN, STAKES, VENTS, postAt, stakeAt } from './layout.ts';
+import { CHAIR, OPENED, PHONE, SIGN, VENTS, postAt } from './layout.ts';
 import { Phone } from './Phone.ts';
 import { Posts } from './Posts.ts';
 
@@ -60,7 +58,6 @@ export class Hints {
     interactions.add(this.phone);
 
     this.plates = this.sign(part, material);
-    this.stakes(material);
 
     // Somebody has sat here often enough for nothing to grow. The house is right in front.
     const y = field.height(CHAIR.x, CHAIR.z), yaw = Math.atan2(CHAIR.x, CHAIR.z - 4);
@@ -105,29 +102,6 @@ export class Hints {
       use: () => { this.lifted++; this.sinceLift = 0; audio.play('clank', { bus: 'outdoor', position: { x, y: top, z }, volume: 0.22, rate: 1.7, near: 1.5 }); },
     });
     return all;
-  }
-
-  private stakes(material: MeshLambertMaterial): void {
-    const { assets, field, interactions, events, audio } = this.s, { n, h } = STAKES, at = Array.from({ length: n }, (_, i) => { const p = stakeAt(i); return { ...p, y: field.height(p.x, p.z) }; });
-    const stakes = new InstancedMesh(assets.mesh('hints', 'stake').geometry, material, n), m = new Matrix4(), lean = new Matrix4(), string = new Wires(n - 1, 0.0028, '#d8cfb4');
-    at.forEach((p, i) => stakes.setMatrixAt(i, m.makeRotationY(p.a).multiply(lean.makeRotationX(0.09 * Math.sin(i * 3.7))).setPosition(p.x, p.y, p.z)));
-    stakes.castShadow = stakes.receiveShadow = true;
-    stakes.computeBoundingSphere();
-    for (let i = 1; i < n; i++) { const a = at[i - 1]!, b = at[i]!; string.hang(i - 1, new Vector3(a.x, a.y + h - 0.1, a.z), new Vector3(b.x, b.y + h - 0.1, b.z), 0.05 + 0.05 * (i % 3)); }
-    this.group.add(stakes, string.mesh);
-
-    // It hangs on the inside, towards whoever was lying there.
-    const p = at[LABELLED]!, label = new Group(), paper = new Mesh(assets.mesh('hints', 'label').geometry, material), mark = pip(0.075, '#26262c', 0.85);
-    paper.castShadow = paper.receiveShadow = true;
-    mark.position.set(0, -0.085, 0.002);
-    label.add(paper, mark);
-    label.position.set(p.x - Math.sin(p.a) * 0.045, p.y + h - 0.1, p.z - Math.cos(p.a) * 0.045);
-    label.rotation.y = p.a + Math.PI;
-    this.group.add(label);
-    interactions.add({
-      position: new Vector3(label.position.x, label.position.y - 0.08, label.position.z), size: 0.2, label: (): StringId => 'read',
-      use: () => { audio.play('paper', { bus: 'player', volume: 0.5, echo: 0 }); events.emit('letter:read', { lines: [...LABEL_LINES], id: 'note' }); },
-    });
   }
 
   /** Air comes up through three of them. */

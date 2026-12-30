@@ -108,9 +108,8 @@ export const SUN_LINES = ['sun on   07:00', 'sun off   19:00', 'do not wave back
 export const WAVE_LINES = ['♦  waves', '♣  waves', '♥  waves', '♠  has stopped'] as const;
 export const DAYS_LINES = ['day 1'] as const;
 
-/** On the way to the house, by hand on boards; under the second, what there is of them hangs. And on a label, where somebody was lying. */
+/** On the way to the house, by hand on boards; under the second, what there is of them hangs. */
 export const SIGN_LINES = ['THE HILLS', 'Population'] as const;
-export const LABEL_LINES = ['Here.', '', 'Do not wake.'] as const;
 
 /** The sheet in the wardrobe. */
 export const NOTE_LINES = ['Population: 0'] as const;
