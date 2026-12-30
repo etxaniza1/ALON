@@ -1,4 +1,4 @@
-import type { QualityLevel, Settings } from '../config/settings.ts';
+import type { Clothes, QualityLevel, Settings } from '../config/settings.ts';
 import { setLanguage, t, type StringId } from '../config/strings.ts';
 import { h } from './dom.ts';
 import { canFullscreen, isFullscreen, shortcutsHeld } from './fullscreen.ts';
@@ -110,6 +110,7 @@ export class Menu {
     };
     const percent = (v: number): string => `${Math.round(v * 100)}%`;
     choice<QualityLevel>('graphics', [['low', t('low')], ['medium', t('medium')], ['high', t('high')]], s.quality, (v) => { s.quality = v; });
+    choice<Clothes>('clothes', [['uniform', t('uniform')], ['trial', t('trial')]], s.clothes, (v) => { s.clothes = v; });
     slider('sensitivity', 'sensitivity', 0.2, 3, 0.05, (v) => v.toFixed(2));
     choice('invertY', [['no', t('off')], ['yes', t('on')]], s.invertY ? 'yes' : 'no', (v) => { s.invertY = v === 'yes'; });
     slider('headBob', 'headBob', 0, 1, 0.05, percent);

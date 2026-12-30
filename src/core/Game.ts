@@ -94,6 +94,7 @@ export class Game {
   readonly rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
   readonly renderer: Renderer;
   readonly settings: Settings;
+  private readonly assets: AssetLoader;
   readonly save: SaveSystem;
   readonly audio: AudioEngine;
   readonly ambience: Ambience;
@@ -185,6 +186,7 @@ export class Game {
     this.audio = p.audio;
     this.physics = p.physics;
     this.field = p.field;
+    this.assets = p.assets;
     this.quality = p.settings.quality;
     const profile = QUALITY[this.quality], touch = isTouchDevice();
 
@@ -406,9 +408,8 @@ export class Game {
 
   /** Without it the game goes on all the same: nothing but looking down would tell. */
   private async embody(assets: AssetLoader): Promise<void> {
-    const who = new URLSearchParams(location.search).get('clothes') === 'trial' ? 'zenTrial' : 'zen';
-    try { await assets.fetch(who); } catch { return; }
-    const body = new Body(assets.figure(who));
+    try { await assets.fetch('zen'); } catch { return; }
+    const body = new Body(assets.figure('zen'));
     this.renderer.scene.add(body.group);
     this.interactions.used = () => body.reach();
     this.events.on('player:land', ({ speed }) => body.land(speed));
@@ -416,6 +417,22 @@ export class Game {
     this.tools.handOver(body);
     this.power.handOver(body.ink);
     this.body = body;
+    await this.dress();
+  }
+
+  /** In what the settings say. The game goes on in what they have on until the rest has arrived. */
+  private async dress(): Promise<void> {
+    const { body, assets, settings: { clothes } } = this;
+    if (!body || body.worn === clothes) return;
+    if (!body.has(clothes)) {
+      try { await assets.fetch('zenTrial'); } catch { return; }
+      if (!body.has(clothes)) body.add(clothes, assets.figure('zenTrial'));
+      // They may have thought better of it.
+      if (this.settings.clothes !== clothes) return;
+    }
+    body.wear(clothes);
+    this.renderer.warm(body.group);
+    this.tools.handOver(body);
   }
 
   private async invite(assets: AssetLoader): Promise<void> {
@@ -585,6 +602,7 @@ export class Game {
   private applySettings(): void {
     this.save.saveSettings(this.settings);
     this.applyComfort();
+    void this.dress();
     if (this.settings.quality !== this.quality) {
       this.quality = this.settings.quality;
       const q = QUALITY[this.quality];

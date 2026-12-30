@@ -1,5 +1,6 @@
 import { AnimationMixer, BufferAttribute, BufferGeometry, Color, Group, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3, type AnimationAction, type AnimationClip, type Bone, type Material, type MeshLambertMaterial, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { BODY } from '../config/body.ts';
+import type { Clothes } from '../config/settings.ts';
 import type { Lips } from '../config/lips.ts';
 import { CONFIG } from '../config/gameConfig.ts';
 import { angleDelta, clamp, clamp01, damp, lerp, smoothstep } from '../core/math.ts';
@@ -96,6 +97,17 @@ export interface Holding { grip: Grip; at: Vector3; turn: Quaternion; /** For mi
 /** An arm of its own, to be drawn with what it holds in front of everything else. */
 export interface LooseArm { arm: Arm; root: Group; skin: SkinnedMesh[] }
 
+/** Everything of them that is drawn, dressed in one way: the bones underneath are always the same ones. */
+interface Suit {
+  readonly root: Group;
+  readonly cheek: SkinnedMesh | null;
+  readonly eyeballs: SkinnedMesh | null;
+  /** The right arm as the player's eyes see it, and what throws its shadow when they are given another. */
+  readonly sleeve: SkinnedMesh[];
+  readonly sleeveShade: SkinnedMesh[];
+  readonly pieces: { from: SkinnedMesh; L: BufferGeometry; R: BufferGeometry }[];
+}
+
 /** The player's own body: what they see on looking down, what throws their shadow, what mirrors show. */
 export class Body {
   readonly group = new Group();
@@ -109,10 +121,7 @@ export class Body {
   readonly mouth = { gape: 0, down: 0 };
   /** What they look at, from side to side and up and down, and for how long yet. */
   private readonly dart = { x: 0, y: 0, toX: 0, toY: 0, wait: 0 };
-  private eyeballs: SkinnedMesh | null = null;
-  private readonly units = { value: 1 };
   private blink = 3;
-  private cheek: SkinnedMesh | null = null;
   /** Which way the feet point. */
   yaw = 0;
   private readonly mixer: AnimationMixer;
@@ -137,45 +146,18 @@ export class Body {
   private readonly last = new Vector3();
   private fresh = true;
   private readonly rightArm: Arm;
-  /** The right arm as the player's eyes see it, and what throws its shadow when they are given another. */
-  private readonly sleeve: SkinnedMesh[] = [];
-  private readonly sleeveShade: SkinnedMesh[] = [];
-  private readonly pieces: { from: SkinnedMesh; L: BufferGeometry; R: BufferGeometry }[] = [];
+  private readonly suits = new Map<Clothes, Suit>();
+  private suit: Suit;
+  /** What they have on. */
+  worn: Clothes = 'uniform';
+  /** Pictures that more than one way of dressing has in common, by the name of what is drawn with them. */
+  private readonly skins = new Map<string, MeshStandardMaterial>();
   private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion() };
 
   constructor(model: Group) {
-    const own: SkinnedMesh[] = [];
-    model.traverse((o) => {
-      if (o instanceof SkinnedMesh) own.push(o);
-      else if ((o as Bone).isBone) this.bones[o.name] = o as Bone;
-    });
-    const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
-    for (const m of own) {
-      const from = m.material as MeshStandardMaterial, key = `${from.uuid} ${Object.keys(CEL).find((k) => CEL[k as keyof typeof CEL] === looksOf(m.name))}`, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(key)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units: this.units } : null, face ? null : this.ink, looksOf(m.name));
-      if (face) { this.cheek = m; measure(m, this.units); } else made.set(key, material);
-      m.material = material;
-      outline(m.geometry);
-      if (m.name === 'Zen_cabeza') rounded(m, MIDDLE, 0.72, 0.8); else if (m.name === 'Zen_pelo') rounded(m, MIDDLE, 0.62);
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      if (m.name === 'Zen_ojos') this.eyeballs = m;
-      if (HEAD.has(m.name)) { m.layers.set(HEAD_LAYER); shadeOf(m); continue; }
-      m.castShadow = true;
-      m.layers.set(BODY_LAYER);
-      const parts = partArms(m);
-      if (!parts.R.length) continue;
-      measureHand(m);
-      this.pieces.push({ from: m, L: withOnly(m.geometry, parts.L), R: withOnly(m.geometry, parts.R) });
-      const arm = alike(m, withOnly(m.geometry, parts.R), material);
-      arm.name = `${m.name}_R`;
-      arm.receiveShadow = arm.castShadow = true;
-      arm.layers.set(BODY_LAYER);
-      this.sleeve.push(arm);
-      this.sleeveShade.push(shadeOf(arm));
-      m.geometry = withOnly(m.geometry, [...parts.rest, ...parts.L]);
-    }
-    // Round what is left of each, now that the arms are apart.
-    for (const m of [...own, ...this.sleeve]) { const line = lineOf(m.name); if (line) inked(m, line); }
+    model.traverse((o) => { if ((o as Bone).isBone) this.bones[o.name] = o as Bone; });
+    this.suit = this.fit(model);
+    this.suits.set(this.worn, this.suit);
     this.rightArm = new Arm(this.bones, 'R');
     this.group.add(model);
     this.group.visible = false;
@@ -193,6 +175,70 @@ export class Body {
       this.arms[n] = ready(c);
     }
     for (const n of [...Object.keys(BODY.back), 'Cabeza', ...Object.keys(this.bones).filter((b) => /_R$/.test(b) && ARM.test(b))]) this.before.set(this.bones[n]!, this.bones[n]!.quaternion.clone());
+  }
+
+  /** Makes a model ready to be drawn as them. */
+  private fit(model: Group): Suit {
+    const own: SkinnedMesh[] = [];
+    const sleeve: SkinnedMesh[] = [], sleeveShade: SkinnedMesh[] = [], pieces: Suit['pieces'] = [], units = { value: 1 }, root = new Group();
+    let cheek: SkinnedMesh | null = null, eyeballs: SkinnedMesh | null = null;
+    model.traverse((o) => { if (o instanceof SkinnedMesh) own.push(o); });
+    own[0]!.parent!.add(root);
+    for (const m of own) root.add(m);
+    const made = new Map<unknown, ReturnType<typeof createBodyMaterial>>();
+    for (const m of own) {
+      const given = m.material as MeshStandardMaterial, from = this.skins.get(given.name) ?? given, key = `${from.uuid} ${Object.keys(CEL).find((k) => CEL[k as keyof typeof CEL] === looksOf(m.name))}`, face = m.name === 'Zen_cabeza', material = (face ? undefined : made.get(key)) ?? createBodyMaterial(from, this.light, face ? { brows: this.brows, units } : null, face ? null : this.ink, looksOf(m.name));
+      if (face) { cheek = m; measure(m, units); } else made.set(key, material);
+      this.skins.set(from.name, from);
+      m.material = material;
+      outline(m.geometry);
+      if (m.name === 'Zen_cabeza') rounded(m, MIDDLE, 0.72, 0.8); else if (m.name === 'Zen_pelo') rounded(m, MIDDLE, 0.62);
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      if (m.name === 'Zen_ojos') eyeballs = m;
+      if (HEAD.has(m.name)) { m.layers.set(HEAD_LAYER); shadeOf(m); continue; }
+      m.castShadow = true;
+      m.layers.set(BODY_LAYER);
+      const parts = partArms(m);
+      if (!parts.R.length) continue;
+      measureHand(m);
+      pieces.push({ from: m, L: withOnly(m.geometry, parts.L), R: withOnly(m.geometry, parts.R) });
+      const arm = alike(m, withOnly(m.geometry, parts.R), material);
+      arm.name = `${m.name}_R`;
+      arm.receiveShadow = arm.castShadow = true;
+      arm.layers.set(BODY_LAYER);
+      sleeve.push(arm);
+      sleeveShade.push(shadeOf(arm));
+      m.geometry = withOnly(m.geometry, [...parts.rest, ...parts.L]);
+    }
+    // Round what is left of each, now that the arms are apart.
+    for (const m of [...own, ...sleeve]) { const line = lineOf(m.name); if (line) inked(m, line); }
+    return { root, cheek, eyeballs, sleeve, sleeveShade, pieces };
+  }
+
+  has(clothes: Clothes): boolean { return this.suits.has(clothes); }
+
+  /** The same body dressed in another way. It is made ready on its own bones, at rest, and then given theirs. */
+  add(clothes: Clothes, model: Group): void {
+    const suit = this.fit(model), theirs = new Map<Skeleton, Skeleton>();
+    suit.root.traverse((m) => {
+      if (!(m instanceof SkinnedMesh)) return;
+      const was = m.skeleton, now = theirs.get(was) ?? new Skeleton(was.bones.map((b) => this.bones[b.name]!), was.boneInverses);
+      theirs.set(was, now);
+      m.bind(now, m.bindMatrix);
+    });
+    suit.root.visible = false;
+    this.suit.root.parent!.add(suit.root);
+    this.suits.set(clothes, suit);
+  }
+
+  wear(clothes: Clothes): void {
+    const suit = this.suits.get(clothes);
+    if (!suit) return;
+    this.suit.root.visible = false;
+    suit.root.visible = true;
+    this.suit = suit;
+    this.worn = clothes;
   }
 
   /** A hand goes out towards something. */
@@ -235,8 +281,8 @@ export class Body {
     dart.x = damp(dart.x, dart.toX, 45, dt);
     dart.y = damp(dart.y, dart.toY, 45, dt);
     const says = clamp01((open + wide + round + bite + press) * 1.6), gape = mouth.gape * (1 - says);
-    shape(this.cheek, { parpadeo: shut, abiertos: eyes.wide * (1 - shut), abre: open * 0.95 + gape * 0.55, ancha: wide * 0.8, redonda: Math.min(1, round * 0.85 + gape * 0.3), muerde: bite, junta: press, pena: mouth.down * (1 - 0.6 * says) });
-    shape(this.eyeballs, { pequeno: eyes.small, lado: dart.x, alto: dart.y });
+    shape(this.suit.cheek, { parpadeo: shut, abiertos: eyes.wide * (1 - shut), abre: open * 0.95 + gape * 0.55, ancha: wide * 0.8, redonda: Math.min(1, round * 0.85 + gape * 0.3), muerde: bite, junta: press, pena: mouth.down * (1 - 0.6 * says) });
+    shape(this.suit.eyeballs, { pequeno: eyes.small, lado: dart.x, alto: dart.y });
   }
 
   /** As if nothing had happened. */
@@ -248,8 +294,8 @@ export class Body {
 
   /** The right arm holds what they carry. Their own eyes are given another arm for that. */
   private carry(h: Holding | null): void {
-    for (const m of this.sleeve) m.layers.set(h ? HEAD_LAYER : BODY_LAYER);
-    for (const m of this.sleeveShade) m.visible = h !== null;
+    for (const m of this.suit.sleeve) m.layers.set(h ? HEAD_LAYER : BODY_LAYER);
+    for (const m of this.suit.sleeveShade) m.visible = h !== null;
     if (!h) return;
     const { v, rightArm: arm, group } = this, brazo = this.bones.Brazo_R!;
     brazo.updateWorldMatrix(true, false);
@@ -268,7 +314,7 @@ export class Body {
     const root = new Group(), bones: Record<string, Bone> = {}, top = this.bones[`Brazo_${side}`]!.clone(true), skin: SkinnedMesh[] = [];
     top.traverse((b) => { b.quaternion.identity(); bones[b.name] = b as Bone; });
     root.add(top);
-    for (const p of this.pieces) {
+    for (const p of this.suit.pieces) {
       // Each has its own idea of where the bones were when it was made.
       const skeleton = new Skeleton(p.from.skeleton.bones.map((b) => bones[b.name] ?? top), p.from.skeleton.boneInverses);
       const m = new SkinnedMesh(p[side], material((p.from.material as MeshLambertMaterial).map));
