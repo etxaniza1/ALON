@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEGS } from '../src/world/corridor/layout.ts';
-import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, HOME_LAMPS, HOME_TUBES, LAMPS, LEVELS, PIT, PLACES, RING, SEEKERS, SHORES, STAIRS, SUITS, TANK, TUBES, WAYS, WHEELS, areaAt, floorHeight, inSight, tankAt } from '../src/world/lab/layout.ts';
+import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, FORT, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, LAMPS, LEVELS, PIT, PLACES, RING, SEEKERS, SHORES, SLIDES, STAIRS, STEPS, SUITS, TANK, TUBES, WAYS, WHEELS, areaAt, floorHeight, floorOf, inSight, playAt, tankAt } from '../src/world/lab/layout.ts';
 import { answer, won } from '../src/world/lab/noughts.ts';
 
 type Id = keyof typeof AREAS;
@@ -34,7 +34,8 @@ describe('what is under the cellar', () => {
     expect(floorHeight(STAIRS.from + 0.1, 5.2)).toBeCloseTo(0);
     let before = 0;
     for (let x = STAIRS.from; x > STAIRS.to; x -= 0.1) { const y = floorHeight(x, 5.2); expect(before - y).toBeLessThan(0.1); expect(y).toBeLessThanOrEqual(before); before = y; }
-    for (const s of SUITS) expect(floorHeight(CELLS[s].x, 17)).toBe(DOWN);
+    for (const s of SUITS) expect(floorHeight(CELLS[s].x, 29)).toBe(HOLLOW);
+    for (const [x, z] of [[-13, 11], [-3, 12], [-8, 17.5], [-14, 20], [0, 20], [3, 17]] as const) expect(floorHeight(x, z)).toBe(DOWN);
   });
 
   it('has a room on each side of every door', () => {
@@ -42,16 +43,32 @@ describe('what is under the cellar', () => {
   });
 
   it('has a room for each suit, and nothing seen from one to another', () => {
-    for (const s of SUITS) { expect(areaAt(CELLS[s].x, 17)).toBe(s); expect(inSight(CELLS[s].x, 17, CELLS[s].x, 14)).toBe(true); expect(inSight(CELLS[s].x, 17, CELLS[s].x, 21)).toBe(true); }
-    expect(inSight(CELLS.hearts.x, 17, CELLS.spades.x, 17)).toBe(false);
-    expect(inSight(-10.5, 21, -14, 17)).toBe(false);
+    for (const s of SUITS) { expect(areaAt(CELLS[s].x, 29)).toBe(s); expect(inSight(CELLS[s].x, 29, CELLS[s].x, 23)).toBe(true); expect(inSight(CELLS[s].x, 29, CELLS[s].x, 35)).toBe(true); }
+    expect(inSight(CELLS.hearts.x, 29, CELLS.spades.x, 29)).toBe(false);
+    expect(inSight(CELLS.hearts.x, 37, CELLS.clubs.x, 28)).toBe(false);
   });
 
   it('is a plain corridor to the way out, with the way to where they lived behind it', () => {
     for (const z of [2.8, 1, -2]) for (let x = AREAS.hall.x0; x < AREAS.hall.x1; x += 0.5) expect(areaAt(x, z)).toBeNull();
-    for (const [w, a, b] of [['home', 'ward', 'mess'], ['arch', 'mess', 'play']] as const) { expect(areaAt(WAYS[w].x - 0.5, WAYS[w].z)).toBe(a); expect(areaAt(WAYS[w].x + 0.5, WAYS[w].z)).toBe(b); }
-    for (const l of [...HOME_LAMPS, ...HOME_TUBES]) { const id = areaAt(l.x, l.z, 0.01); expect(id).not.toBeNull(); expect(DOWN + l.y).toBeLessThanOrEqual(AREAS[id!].top); }
+    for (const [w, a, b] of [['home', 'ward', 'mess'], ['pass', 'mess', 'kitchen'], ['play', 'lane', 'play'], ['bath', 'play', 'bath']] as const) { expect(areaAt(WAYS[w].x - 0.5, WAYS[w].z)).toBe(a); expect(areaAt(WAYS[w].x + 0.5, WAYS[w].z)).toBe(b); }
+    for (const l of [...HOME_LAMPS, ...HOME_TUBES]) { const id = areaAt(l.x, l.z, 0.01); expect(id).not.toBeNull(); expect(floorOf(id!) + l.y).toBeLessThanOrEqual(AREAS[id!].top + 1e-6); }
     expect(PLACES.length).toBe(SUITS.length + 1);
+  });
+
+  it('is as large as what it is for: a park to play in, and rooms one can walk about in', () => {
+    const size = (id: Id): number => (AREAS[id].x1 - AREAS[id].x0) * (AREAS[id].z1 - AREAS[id].z0);
+    expect(size('play')).toBeGreaterThan(400); expect(size('mess')).toBeGreaterThan(80); expect(size('kitchen')).toBeGreaterThan(80); expect(size('bath')).toBeGreaterThan(60);
+    for (const s of SUITS) expect(size(s)).toBeGreaterThan(36);
+  });
+
+  it('goes down to where they played by its steps, and there is somebody to look through the wall at', () => {
+    const z = (STEPS.z0 + STEPS.z1) / 2; let before = playAt(STEPS.landing.x1 - 0.1, z); expect(before).toBe(DOWN);
+    for (let x = STEPS.landing.x1; x < 10; x += 0.05) { const y = playAt(x, z); expect(before - y).toBeLessThan(STEPS.rise + 1e-6); expect(y).toBeLessThanOrEqual(before); before = y; }
+    expect(before).toBe(HOLLOW);
+    for (const q of Object.values(SLIDES)) { expect(areaAt(q.from[0], q.from[2])).toBe('play'); expect(areaAt(q.to[0], q.to[2])).toBe('play'); expect(q.from[1]).toBeGreaterThan(q.to[1] + 1); }
+    for (const h of HORSES) expect(areaAt(h.x, h.z)).toBe('play');
+    expect(HOLLOW + FORT.y + 1.8).toBeLessThan(AREAS.play.top); expect(FORT.count * FORT.rise).toBeCloseTo(FORT.y);
+    expect(inSight(HATCH.x - 1, HATCH.z, HATCH.x + 1, HATCH.z)).toBe(true); expect(inSight(HATCH.x - 1, HATCH.z + 1.5, HATCH.x + 1, HATCH.z + 1.5)).toBe(false);
   });
 
   it('has something of each of them somewhere else, within reach, and a place for it in their own room', () => {

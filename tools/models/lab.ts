@@ -33,7 +33,7 @@ export const room = (a: Area, floor: Look, walls: Look, holes: Partial<Record<Si
  * The way out of the last of the four rooms: two strokes through its ceiling that meet at both ends, and what was between
  * them down on the floor. In the axes of the cell, from its middle.
  */
-export const CUT = { x: 0.3, z: 17.1, wide: 0.5, long: 1.02, deep: 0.62 } as const;
+export const CUT = { x: 0.3, z: 30, wide: 0.5, long: 1.02, deep: 0.62 } as const;
 const outline = (n: number, k = 1): [number, number][] => Array.from({ length: n * 2 }, (_, i) => { const u = i <= n ? -1 + (2 * i) / n : 1 - (2 * (i - n)) / n; return [(i <= n ? 1 : -1) * CUT.wide * (1 - u * u) * k, u * CUT.long * k]; });
 /** One flat piece between two lines of as many points, facing `n`. */
 const strip = (a: readonly [number, number, number][], b: readonly [number, number, number][], look: Look, facing: (i: number) => [number, number, number]): Mesh => {

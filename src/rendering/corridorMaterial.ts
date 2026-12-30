@@ -1,7 +1,7 @@
 import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { isTouchDevice } from '../config/settings.ts';
 import { CORRIDOR_Y, END, LEGS, LEG_IDS, ROOM, TURNS } from '../world/corridor/layout.ts';
-import { AREAS as LAB, BASIN, DOWN, PIT } from '../world/lab/layout.ts';
+import { AREAS as LAB, BASIN, DOME, DOWN, FORT, HOLLOW, PIT, ROUND, SEESAW, STEPS, SWINGS } from '../world/lab/layout.ts';
 import { JOKER } from './joker.ts';
 import { AREAS, LANES, PANES, STAIRS, UP } from '../world/school/layout.ts';
 import { WORN, worn } from './worn.ts';
@@ -105,7 +105,7 @@ export class LabLighting extends CorridorLighting {
 /** What the laboratory is lined with. The fifth cell has not been left as long as the rest. */
 const LINED = /* glsl */ `${JOKER}
   /** The floor that a wall stands on. */
-  float under(vec3 p) { return p.y < ${f(DOWN - 0.05)} || (p.z > 13.9 && p.x < ${f(LAB.lane.x0 - 0.1)}) ? ${f(PIT)} : ${f(DOWN)}; }
+  float under(vec3 p) { return p.x > ${f(LAB.play.x0 - 0.1)} && p.z > ${f(LAB.play.z0 - 0.1)} ? ${f(HOLLOW)} : p.y < ${f(DOWN - 0.05)} || (p.z > 13.9 && p.x < ${f(LAB.lane.x0 - 0.1)}) ? ${f(PIT)} : ${f(DOWN)}; }
   float spotless(vec3 p) { return 0.75 * step(${f(LAB.fifth.x0 - 0.02)}, p.x) * step(p.x, ${f(LAB.fifth.x1 + 0.02)}) * step(${f(LAB.fifth.z0 - 0.02)}, p.z); }
   vec3 concrete(vec3 p, vec3 n) {
     float u = abs(n.x) > abs(n.z) ? p.z : p.x; vec2 q = abs(n.y) > 0.6 ? p.xz : vec2(u, p.y);
@@ -170,7 +170,7 @@ const LINED = /* glsl */ `${JOKER}
   }
   /** Painted for somebody to live in: a colour as high as a table, cream above it, and years of hands. */
   vec3 lived(vec3 tint, vec3 p, vec3 n, inout float gloss) {
-    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - ${f(DOWN)}; vec2 q = vec2(u + dot(n.xz, vec2(3.0, 7.0)), h);
+    float u = abs(n.x) > abs(n.z) ? p.z : p.x, h = p.y - under(p); vec2 q = vec2(u + dot(n.xz, vec2(3.0, 7.0)), h);
     vec3 low = tint * (0.86 + 0.2 * vnoise(q * vec2(1.7, 5.0))), high = vec3(0.7, 0.67, 0.56) * (0.9 + 0.13 * vnoise(q * vec2(0.8, 1.1)));
     vec3 a = mix(low, high, step(1.05, h)); a = mix(tint * 0.45, a, smoothstep(0.014, 0.018, abs(h - 1.05)));
     float run = smoothstep(0.6, 0.95, vnoise(vec2(q.x * 3.1, h * 0.4 + 9.0))), foot = smoothstep(0.5, 0.0, h) * vnoise(q * vec2(2.3, 4.0)), peel = 0.7 * vnoise(q * vec2(1.25, 1.6) + 40.0) + 0.2 * vnoise(q * 6.5 + 7.0) + 0.1 * vnoise(q * 21.0) + 0.06 * smoothstep(0.6, 0.0, h), flake = smoothstep(0.715, 0.72, peel), lip = smoothstep(0.69, 0.715, peel) * (1.0 - flake);
@@ -179,7 +179,14 @@ const LINED = /* glsl */ `${JOKER}
   }
   /** A day out of doors, by somebody who had been told about one: on boards, with a brush as wide as a hand. */
   vec3 day(vec3 p, vec3 n) {
-    float u = abs(n.x) > abs(n.z) ? p.z + 40.0 : p.x, h = p.y - ${f(DOWN)}, brush = vnoise(vec2(u * 2.2, h * 34.0)) - 0.5;
+    // Overhead as well, where there was a ceiling for it: boards of sky, side by side, and a stain where it has come through.
+    if (n.y < -0.5) {
+      vec2 q = p.xz; float brush = vnoise(q * vec2(1.6, 30.0)) - 0.5, puff = 0.62 * vnoise(q * vec2(0.34, 0.5) + 7.0) + 0.27 * vnoise(q * 1.3) + 0.11 * vnoise(q * 4.0);
+      vec3 a = mix(vec3(0.24, 0.46, 0.7) * (1.0 + 0.12 * brush), vec3(0.88, 0.87, 0.83) * (0.94 + 0.1 * brush), smoothstep(0.52, 0.66, puff));
+      vec2 e = abs(fract(q / vec2(2.44, 1.22)) - 0.5) * vec2(2.44, 1.22); a *= mix(1.0, 0.55, step(-0.008, max(e.x - 1.22, e.y - 0.61)));
+      float wet = vnoise(q * 0.7 + 30.0) + 0.1 * vnoise(q * 6.0); return a * mix(vec3(1.0), vec3(0.66, 0.56, 0.4), smoothstep(0.8, 0.84, wet) * (1.0 - 0.55 * smoothstep(0.85, 0.93, wet)));
+    }
+    float u = abs(n.x) > abs(n.z) ? p.z + 40.0 : p.x, h = p.y - under(p), brush = vnoise(vec2(u * 2.2, h * 34.0)) - 0.5;
     vec3 a = mix(vec3(0.62, 0.74, 0.76), vec3(0.24, 0.46, 0.7), smoothstep(0.7, 3.2, h + 0.25 * brush)) * (1.0 + 0.1 * brush);
     float puff = vnoise(vec2(u * 0.55 + 3.0, h * 1.5)) * 0.7 + 0.3 * vnoise(vec2(u * 2.1, h * 5.0)); a = mix(a, vec3(0.86, 0.85, 0.8), smoothstep(0.56, 0.62, puff) * smoothstep(1.5, 1.9, h));
     for (int i = 0; i < 3; i++) {
@@ -189,8 +196,24 @@ const LINED = /* glsl */ `${JOKER}
       if (i == 1) { vec2 q = vec2(u + 12.35, h - (1.32 - 0.24 + 0.17 * sin(-12.35 * 0.78 + 2.1) + 0.05 * sin(-12.35 * 1.9 + 1.0)) + 0.03); if (abs(q.x) < 0.13 && q.y > 0.0 && q.y < 0.14) a = vec3(0.8, 0.74, 0.6); if (q.y >= 0.14 && q.y < 0.25 && abs(q.x) < 0.17 - (q.y - 0.14) * 1.4) a = vec3(0.5, 0.17, 0.12); if (abs(q.x - 0.06) < 0.024 && abs(q.y - 0.085) < 0.024) a = vec3(0.1); }
     }
     vec2 e = abs(fract(vec2(u / 1.22, h / 2.44 + 0.02)) - 0.5); a *= mix(1.0, 0.5, step(0.4965, max(e.x, e.y * 1.0)));
-    float off = smoothstep(0.735, 0.75, vnoise(vec2(u, h) * 1.4 + 11.0) + 0.06 * vnoise(vec2(u, h) * 9.0)); a = mix(a, vec3(0.45, 0.33, 0.2) * (0.8 + 0.3 * vnoise(vec2(u * 3.0, h * 40.0))), off);
+    float off = smoothstep(0.785, 0.8, vnoise(vec2(u, h) * 1.4 + 11.0) + 0.06 * vnoise(vec2(u, h) * 9.0)); a = mix(a, vec3(0.45, 0.33, 0.2) * (0.8 + 0.3 * vnoise(vec2(u * 3.0, h * 40.0))), off);
     return a;
+  }
+  float along(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+  /** Where they played: grass by the metre, a way trodden by nobody that was laid out in one afternoon, and something softer wherever one might fall. */
+  vec3 ground(vec3 p) {
+    vec2 q = p.xz; float wob = 0.16 * (vnoise(q * 0.9) - 0.5), way = 1e3;
+    way = min(way, along(q, vec2(8.2, 17.45), vec2(12.0, 18.1))); way = min(way, along(q, vec2(12.0, 18.1), vec2(20.4, 18.7))); way = min(way, along(q, vec2(20.4, 18.7), vec2(24.4, 22.8))); way = min(way, along(q, vec2(24.4, 22.8), vec2(26.6, 23.7)));
+    way = min(way, along(q, vec2(5.0, 24.7), vec2(24.6, 24.5))); way = min(way, along(q, vec2(12.0, 18.1), vec2(11.8, 24.5))); way = min(way, along(q, vec2(9.6, 17.6), vec2(7.4, 13.8))); way = min(way, along(q, vec2(20.4, 18.7), vec2(20.6, 13.0)));
+    way = min(way - 0.72, max(q.x - 9.4, max(${f(STEPS.landing.z0)} - q.y, q.y - ${f(STEPS.landing.z1)}))) + wob;
+    vec2 w = abs(q - vec2(${f(SWINGS.x + SWINGS.step * 1.5)}, ${f(SWINGS.z)})) - vec2(2.0, 0.9); float soft_ = length(max(w, 0.0)) - 0.6;
+    soft_ = min(soft_, min(length(q - vec2(${f(ROUND.x)}, ${f(ROUND.z)})) - 2.05, length(q - vec2(${f(DOME.x)}, ${f(DOME.z)})) - 2.1));
+    w = abs(q - vec2(${f(FORT.x)}, ${f(FORT.z)})) - vec2(3.0, 1.0); soft_ = min(soft_, length(max(w, 0.0)) - 0.7); w = abs(q - vec2(${f(SEESAW.x)}, ${f(SEESAW.z)})) - vec2(1.5, 0.1); soft_ = min(soft_, length(max(w, 0.0)) - 0.7);
+    float blade = vnoise(q * vec2(90.0, 60.0)), nap = step(0.5, fract(q.x / 2.4)), seam = abs(fract(q.x / 1.2) - 0.5), bald = smoothstep(0.66, 0.8, vnoise(q * 0.8 + 4.0)) * 0.6;
+    vec3 a = vec3(0.13, 0.36, 0.1) * (0.6 + 0.7 * blade) * (0.86 + 0.2 * nap) * (0.85 + 0.3 * vnoise(q * 1.3)) * mix(0.45, 1.0, smoothstep(0.5, 0.494, seam)); a = mix(a, vec3(0.3, 0.31, 0.2) * (0.7 + 0.5 * blade), bald);
+    float grit = vnoise(q * 110.0); vec3 sand_ = vec3(0.66, 0.55, 0.38) * (0.8 + 0.3 * grit) * (0.9 + 0.2 * vnoise(q * 2.0)); a = mix(a, vec3(0.5, 0.47, 0.4), smoothstep(0.1, 0.09, way)); a = mix(a, sand_, step(way, 0.0));
+    vec3 rubber = mix(vec3(0.48, 0.2, 0.15), vec3(0.6, 0.3, 0.22), step(0.62, grit)) * (0.88 + 0.2 * vnoise(q * 1.1)); vec2 t = abs(fract(q * 1.0) - 0.5); rubber *= mix(0.6, 1.0, smoothstep(0.5, 0.488, max(t.x, t.y)));
+    return mix(a, rubber, smoothstep(0.012, 0.0, soft_));
   }
   vec3 poured(vec3 p, inout float gloss) {
     vec2 q = p.xz; float kept = spotless(p), chips = vnoise(q * 60.0), seam = abs(fract(q.x / 1.4) - 0.5);
@@ -385,6 +408,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         else if (kind == 40) albedo = lived(vTint, p, n, gloss);
         else if (kind == 41) { vec2 t = p.xz * 2.6, c = floor(t); float worn_ = smoothstep(0.55, 0.85, vnoise(p.xz * 0.9 + 5.0)); albedo = mix(vTint, vTint * 0.68 + 0.03, mod(c.x + c.y, 2.0)) * (0.9 + 0.14 * hash12(c)) * mix(1.0, 0.7, joint(t, 0.012)) * mix(vec3(1.0), vec3(0.7, 0.64, 0.54), worn_ * 0.7); gloss = 0.4 * (1.0 - worn_); }
         else if (kind == 42) albedo = day(p, n);
+        else if (kind == 44) albedo = ground(p);
         // It comes on a roll.
         else if (kind == 43) { float blade = vnoise(p.xz * vec2(90.0, 60.0)), nap = step(0.5, fract(p.x / 2.4)); albedo = vec3(0.13, 0.36, 0.1) * (0.6 + 0.7 * blade) * (0.86 + 0.2 * nap) * (0.85 + 0.3 * vnoise(p.xz * 1.3)); float seam = abs(fract(p.x / 1.2) - 0.5); albedo *= mix(0.45, 1.0, smoothstep(0.5, 0.494, seam)); }
         #endif
@@ -433,7 +457,7 @@ export const createCorridorMaterial = (light: CorridorLighting, shift = new Vect
         float picture = windowIn(r);
         if (kind == 18) color = light * mix(albedo, vec3(1.0), fres * 0.6) * (0.14 + metalSees(r, gloss, picture));
         else color += light * gloss * (fres * 0.32 + 0.16 * smoothstep(0.82, 0.97, r.y) + (kind == 1 ? 0.0 : 0.4 * gloss * picture));
-        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z > 31.15 && p.x > ${f(LAB.fifth.x0 - 0.1)} ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? (p.z > ${f(LAB.garden.z0)} && p.z < ${f(LAB.garden.z1)} && p.x > ${f(LAB.garden.x0)} ? uOutside * 1.3 : uLamps * 0.95) : p.z > 22.0 && p.y < ${f(DOWN - 1)} ? uBeyond * 1.6 : vec3(1.7);
+        ${lab ? `vec3 own = vTint.b > vTint.r * 0.8 ? (p.z > 31.15 && p.x > ${f(LAB.fifth.x0 - 0.1)} ? uOutside : uTubes) * 1.2 : vTint.g > 0.2 ? (p.z > ${f(LAB.garden.z0)} && p.z < ${f(LAB.garden.z1)} && p.x > ${f(LAB.garden.x0)} || p.x > ${f(LAB.play.x0)} && p.z < ${f(LAB.play.z1)} && p.y > ${f(HOLLOW + 3.6)} ? uOutside * 1.3 : uLamps * 0.95) : p.z > 22.0 && p.y < ${f(DOWN - 1)} ? uBeyond * 1.6 : vec3(1.7);
         if (kind == 27) color += vTint * (0.035 + 0.25 * fres);` : ''}
         color += vTint * vMisc.x * ${lab ? 'own' : school ? '(vTint.b < vTint.r * 0.8 ? uLamps * 1.1 : uTubes * 1.15)' : '(s > 31.2 ? uTubes * 1.15 : uLamps * 0.95)'} * mix(0.02, 1.0, on);
         if (kind == 3) color = meadow(p, cameraPosition - uShift);
