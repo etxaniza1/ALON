@@ -16,19 +16,19 @@ import { Door } from '../hills/Door.ts';
 import type { Television } from '../hills/Television.ts';
 import type { Loose, Thrower } from '../Thrown.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { AREAS, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, PANES, PIT, RING, SEAT, SHAM_SUN, SUITS, TUBES, WAYS, areaAt, floorHeight, inSight, type AreaId, type Suit, type Way } from './layout.ts';
+import { AREAS, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, PANES, PIT, RING, SEAT, SHAM_SUN, SKY_LIGHTS, SUITS, TUBES, WAYS, areaAt, floorHeight, floorOf, inSight, type AreaId, type Suit, type Way } from './layout.ts';
 import { Home, roomOf } from './Home.ts';
 import { DEEP_WAYS, Search, type Visitor } from './Search.ts';
 
 export interface LabServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; toss(what: Loose, from: Vector3, to: Vector3, speed: number, by: Thrower): void }
 
-const FLOOR = LAB_Y + DOWN, OPENINGS = { ...WAYS, ...PANES } as const;
+const FLOOR = LAB_Y + DOWN, OPENINGS = { ...WAYS, ...PANES, hatch: HATCH } as const;
 /** The rooms behind the hall, by what stands in them, and the ways one sees them by. */
 const WINGS = {
   ward: ['ward', 'gallery', 'home'], archive: ['back', 'archive'], pit: ['gallery', 'archive', 'ring', 'nave'], ring: ['ring', 'stacks'],
   nave: ['nave', 'plant', 'tank', 'test'], plant: ['plant'], tank: ['tank'], lift: ['lift'], stacks: ['stacks', 'map'], map: ['map', 'hush'], hush: ['hush'], test: ['test', 'fifth'], fifth: ['fifth'],
-  mess: ['home', 'arch', 'mess'], play: ['arch', 'play'], lane: ['mess', 'play', ...SUITS, 'bath', 'behind'], diamonds: ['diamonds', 'pane_diamonds'], clubs: ['clubs', 'pane_clubs'], hearts: ['hearts', 'pane_hearts'], spades: ['spades', 'pane_spades'],
-  bath: ['bath'], behind: ['behind', 'garden'], garden: ['garden', 'pane_diamonds', 'pane_clubs', 'pane_hearts', 'pane_spades'],
+  mess: ['home', 'pass', 'hatch', 'mess'], kitchen: ['pass', 'hatch', 'galley'], lane: ['mess', 'galley', 'laundry', 'larder', 'play'], laundry: ['laundry'], larder: ['larder'], play: ['play', ...SUITS, 'bath'], diamonds: ['diamonds', 'pane_diamonds'], clubs: ['clubs', 'pane_clubs'], hearts: ['hearts', 'pane_hearts'], spades: ['spades', 'pane_spades'],
+  bath: ['bath', 'behind'], behind: ['behind', 'garden'], garden: ['garden', 'pane_diamonds', 'pane_clubs', 'pane_hearts', 'pane_spades'],
 } as const satisfies Partial<Record<AreaId, readonly (keyof typeof OPENINGS)[]>>;
 type Wing = keyof typeof WINGS;
 const wingOf = (id: AreaId | null): Wing | null => (id === 'gallery' || id === 'flight' ? 'pit' : id !== null && id in WINGS ? (id as Wing) : null);
@@ -233,7 +233,7 @@ export class LabZone implements Zone {
     this.s.scene.add(this.root);
     const add = (id: 'hum' | 'room', x: number, y: number, z: number, volume: number, rate: number, near: number, tubes = false): void => { this.voices.push({ voice: this.s.audio.play(id, { bus: 'indoor', group: 'ambience', loop: true, position: { x, y: FLOOR + y, z }, volume, near, rate }), volume, tubes }); };
     TUBES.forEach((t, i) => { if (i) add('hum', t.x, t.y, t.z, 0.15, 1.6 + 0.05 * i, 1.8, true); });
-    HOME_TUBES.forEach((t, i) => add('hum', t.x, t.y, t.z, 0.1, 1.72 + 0.06 * i, 1.6));
+    HOME_TUBES.forEach((t, i) => { if (i % 2 === 0) add('hum', t.x, t.y + floorOf(areaAt(t.x, t.z)!) - DOWN, t.z, 0.1, 1.72 + 0.03 * i, 1.6); });
     // Something still turns, somewhere behind the pipes.
     add('room', -27, 3.7, 6.5, 0.5, 0.7, 4);
     DEEP_TUBES.forEach((t, i) => add('hum', t.x, 2.2, t.z, 0.18, 1.5 + 0.07 * i, 2.4, true));
@@ -302,10 +302,10 @@ export class LabZone implements Zone {
         return Math.hypot(eye.x - w.x, eye.z - w.z) < 1;
       }));
     }
-    const home = eye.y > FLOOR ? roomOf(areaAt(eye.x, eye.z, 0.15)) : null;
+    const home = eye.y > LAB_Y + HOLLOW ? roomOf(areaAt(eye.x, eye.z, 0.15)) : null;
     this.inner.visible = this.wings.mess.visible || home !== null || this.wings.ward.visible || SUITS.some((id) => this.home?.where[id] === 1);
     this.leaves.visible = home === null && (eye.z > 12 && LOW.some((id) => this.wings[id].visible) || eye.z > 13.8);
-    if (eye.z > 14.2 || (home !== null && (home !== 'mess' || !this.home?.ajar('home')))) this.near.visible = this.deep.visible = false;
+    if ((home === null && eye.z > 14.2) || (home !== null && (home !== 'mess' || !this.home?.ajar('home')))) this.near.visible = this.deep.visible = false;
   }
 
   lightAt(p: Vector3, out: Color): Color {
@@ -325,7 +325,7 @@ export class LabZone implements Zone {
       const { lived } = this, lamps = HOME_LAMPS.filter((l) => areaAt(l.x, l.z, 0.05) === id), tubes = HOME_TUBES.filter((t) => areaAt(t.x, t.z, 0.05) === id), window = SUITS.find((s) => s === id);
       if (lamps.length) add(lived.lamps, 0.08 + 0.36 * Math.max(...lamps.map((l) => near(l.x, l.z, 4.5))));
       if (tubes.length) add(lived.tubes, 0.1 + 0.3 * Math.max(...tubes.map((t) => near(t.x, t.z, 5.5))));
-      if (id === 'garden') add(lived.outside, 0.4 + 0.35 * near(SHAM_SUN.x, SHAM_SUN.z, 7)); else if (window) add(lived.outside, 0.4 * near(PANES[`pane_${window}`].x, PANES[`pane_${window}`].z, 3.6));
+      if (id === 'garden') add(lived.outside, 0.4 + 0.35 * near(SHAM_SUN.x, SHAM_SUN.z, 7)); else if (id === 'play') add(lived.outside, 0.3 + 0.2 * Math.max(...SKY_LIGHTS.map((l) => near(l.x, l.z, 6)))); else if (window) add(lived.outside, 0.4 * near(PANES[`pane_${window}`].x, PANES[`pane_${window}`].z, 3.6));
       return out;
     }
     if (id === 'watch') add(light.lamps, 0.22 + 0.4 * Math.max(near(LAMPS[2]!.x, LAMPS[2]!.z, 2.6), near(LAMPS[3]!.x, LAMPS[3]!.z, 2.6)));
@@ -337,10 +337,10 @@ export class LabZone implements Zone {
     else add(light.tubes, 0.12 + 0.42 * Math.max(...TUBES.slice(1).map((t) => near(t.x, t.z, 4.5))));
     return out;
   }
-  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : 'tile'; }
+  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' || id === 'larder' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : id === 'play' ? (p.y > LAB_Y + HOLLOW + 0.4 ? 'wood' : 'grass') : 'tile'; }
   enclosure(): number { return 1; }
   opening(): number { return 0; }
-  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' ? 1 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
+  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' || id === 'play' ? 1 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
   placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.1); return id ? `lab:${id}` : 'lab:passage'; }
   floorAt(x: number, z: number): number { return LAB_Y + floorHeight(x, z); }
   clear(a: Vector3, b: Vector3): boolean { return inSight(a.x, a.z, b.x, b.z); }

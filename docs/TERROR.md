@@ -150,14 +150,16 @@ La salida se abre con las dos mitades hechas, en cualquier orden: lo que buscaba
 
 ### Donde vivían (`Home.ts`)
 
-Encargo del autor (2026-12-29): cuartos separados para los cuatro palos, una zona de juegos, un comedor, un baño y lo que se pudiera añadir. Qué hay en cada sitio y qué ocurre lo eligió Claude.
+Encargo del autor (2026-12-29): cuartos separados para los cuatro palos, una zona de juegos, un comedor, un baño y lo que se pudiera añadir. Qué hay en cada sitio y qué ocurre lo eligió Claude. El 2026-12-30 pidió que todo fuera mucho más amplio, con la zona de juegos como un parque de niños: ahora es una sala de 24 por 18 metros, con césped de rollo, caminos, árboles de mentira y el cielo pintado también en el techo, y los cuartos dan a ella con su porche cada uno. La cocina, la lavandería y la despensa son de entonces.
 
 - **Lo que falta.** En cada cuarto se ve la marca de algo con la forma de su palo. Está en otra parte, a la vista: ♥ un cojín en la quinta silla del comedor, ♠ una pala boca abajo en el arenero, ♣ una planta en la ducha y ♦ una cometa contra el cielo pintado. Se cogen, van en la mano izquierda y cada una solo se deja en su sitio. En el pasillo se enciende la luz de ese palo.
 - **Lo que contesta.** Al dejar cada una, algo responde una vez: golpes al otro lado de la pared, pájaros, un balón que alguien suelta, pasos por el jardín. Con las cuatro, en el comedor se han levantado de la mesa, y se oye.
-- **El jardín.** Las ventanas dan a un día de tres metros de fondo, pintado en tablas. Se entra por detrás del baño, y ahí está también el interruptor que apaga el sol. Quien lo apaga oye pasos hasta que lo enciende.
+- **El jardín.** Las ventanas dan a un día de cinco metros de fondo, pintado en tablas. Se entra por detrás del baño, y ahí está también el interruptor que apaga el sol. Quien lo apaga oye pasos hasta que lo enciende.
+- **El parque.** Hay columpios, dos toboganes, balancín, tiovivo, dos bichos con muelle, una bóveda de barras, un tubo por el que se pasa agachado, un arenero y una casa pequeña en la que se entra. Menos la bóveda, todo se usa, y casi todo tiene a alguien más: el columpio de al lado empieza a moverse al rato de sentarse en uno; el balancín, que había bajado con quien se sienta, sube; el tiovivo lo para alguien en cuanto no se mira; y después de tirarse, se oye que le toca a otro. No se ve a nadie nunca.
+- **La cocina y lo demás.** La persiana entre la cocina y el comedor se sube y se baja; a quien se sienta en la quinta silla se la levantan un poco desde dentro. El fogón, el grifo y la lavadora funcionan. Al piano le contesta una quinta nota. En la despensa hay cinco estanterías, una por palo y otra sin nada en las latas. En el baño, de cuatro puertas hay una con el pestillo echado: si se intenta abrir, llaman desde dentro, y al volver está abierta y vacía. El armario del ♥ no se queda abierto mucho tiempo.
 - **Lo que sigue solo.** El columpio se mueve cuando no hay nadie y se va parando al entrar. El caballito, mientras no se mira. En la pizarra, alguien juega al tres en raya: contesta solo cuando se aparta la vista, y nunca pierde.
 - **Lo que se usa.** Una máquina lanza pelotas blandas, por si se quieren devolver: no hacen daño, y con tres se encienden sus luces. El grifo empaña el espejo, y sale lo que alguien dibujó en él. En la quinta silla se puede uno sentar.
-- Los números están en `CONFIG.home`.
+- Los números están en `CONFIG.home` y `CONFIG.yard`.
 
 ### Lo que buscaban (`Search.ts`)
 

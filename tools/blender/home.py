@@ -97,17 +97,17 @@ for x in (-.17, .17):
     for z in (-.14, .13): t.add(lathe([(.012, 0), (.018, .06)], 10, (x, 0, z)), 'toy_wood', sharp=40)
 
 # ---------------------------------------------------------------- the window each has, from both sides: 1.6 by 1.1 between .95 and 2.05, its wall from z = -.1 to .1, the room at -z
-t = new('sham_window')
-for f in (-1, 1): mould(t, .80, .55, [(.075, f * .098), (.075, f * .118), (.062, f * .126), (.012, f * .122), (0, f * .112), (0, f * .02)], 'sash', (0, 1.5), face=f, fine=.3)
-for x0, x1, y0, y1 in ((-.80, -.755, .95, 2.05), (.755, .80, .95, 2.05), (-.80, .80, .95, .995), (-.80, .80, 2.005, 2.05), (-.02, .02, .95, 2.05), (-.80, .80, 1.62, 1.655)): t.add(box(x0, x1, y0, y1, -.022, .022), 'sash', .004, 2, fine=.25)
-t.add(box(-.90, .90, .925, .955, -.31, -.02), 'sash', .008, 3, fine=.25)
-for x in (-.7, .7): t.add(loft([[(x + q, y, z) for y, z in ((.925, -.10), (.925, -.27), (.905, -.27), (.78, -.10))] for q in (-.012, .012)]), 'galvanised', .002, 1)
-t.add(tube([(-.98, 2.17, -.19), (.98, 2.17, -.19)], .010, 10), 'galvanised', fine=.4)
-for x in (-.9, .9): t.add(tube([(x, 2.17, -.10), (x, 2.17, -.19)], .007, 8), 'galvanised')
+t = new('sham_window'); WW = 1.2
+for f in (-1, 1): mould(t, WW, .55, [(.075, f * .098), (.075, f * .118), (.062, f * .126), (.012, f * .122), (0, f * .112), (0, f * .02)], 'sash', (0, 1.5), face=f, fine=.3)
+for x0, x1, y0, y1 in ((-WW, -WW + .045, .95, 2.05), (WW - .045, WW, .95, 2.05), (-WW, WW, .95, .995), (-WW, WW, 2.005, 2.05), (-.42, -.38, .95, 2.05), (.38, .42, .95, 2.05), (-WW, WW, 1.62, 1.655)): t.add(box(x0, x1, y0, y1, -.022, .022), 'sash', .004, 2, fine=.25)
+t.add(box(-WW - .1, WW + .1, .925, .955, -.31, -.02), 'sash', .008, 3, fine=.25)
+for x in (-WW + .1, WW - .1): t.add(loft([[(x + q, y, z) for y, z in ((.925, -.10), (.925, -.27), (.905, -.27), (.78, -.10))] for q in (-.012, .012)]), 'galvanised', .002, 1)
+t.add(tube([(-WW - .18, 2.17, -.19), (WW + .18, 2.17, -.19)], .010, 10), 'galvanised', fine=.4)
+for x in (-WW - .1, WW + .1): t.add(tube([(x, 2.17, -.10), (x, 2.17, -.19)], .007, 8), 'galvanised')
 for s in (-1, 1):
-    drape = lambda u, v, s=s: (s * (.93 - (.30 + .05 * math.sin(v * 3)) * u * (1 - .28 * math.exp(-((v - .42) * 5) ** 2))), 2.165 - 1.36 * v, -.19 + .032 * math.sin(u * 27 + v * 1.4 * s) * (.55 + .45 * v))
+    drape = lambda u, v, s=s: (s * (WW + .13 - (.38 + .05 * math.sin(v * 3)) * u * (1 - .28 * math.exp(-((v - .42) * 5) ** 2))), 2.165 - 1.36 * v, -.19 + .032 * math.sin(u * 27 + v * 1.4 * s) * (.55 + .45 * v))
     t.add(sheet(drape, 40, 12), 'curtain', sharp=80)
-    for i in range(7): t.add(tube([(s * (.92 - .045 * i), 2.17 + .017 * math.cos(a), -.19 + .017 * math.sin(a)) for a in np.arange(10) / 10 * TAU], .0025, 5, cap='loop'), 'galvanised')
+    for i in range(7): t.add(tube([(s * (WW + .12 - .058 * i), 2.17 + .017 * math.cos(a), -.19 + .017 * math.sin(a)) for a in np.arange(10) / 10 * TAU], .0025, 5, cap='loop'), 'galvanised')
 
 # ---------------------------------------------------------------- where they ate: five places. The table is 2.3 by 1
 t = new('mess_table'); t.add(loft([level(rect(1.15, .50, .06, 5), y) for y in (.715, .75)]), 'laminate', .004, 2, sharp=35, fine=.18); t.add(loft([level(rect(1.155, .505, .065, 5), y) for y in (.724, .741)], (False, False)), 'brushed', sharp=60, one='out')

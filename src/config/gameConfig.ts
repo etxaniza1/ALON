@@ -83,6 +83,17 @@ export const CONFIG = {
     fades: { unseen: 4, after: 12 },
   },
   /** Where four of them lived. Metres and seconds. */
+  /** What there is to play on. */
+  yard: {
+    /** Seats that hang: how far they go by themselves, and with somebody; how long one swing takes and how slowly it stops; how far under the bar the eyes are; and after how long there is company. */
+    swing: { wide: 0.27, rider: 0.42, takes: 2.7, stops: 5, eye: 1.27, company: 7 },
+    /** Metres a second, how high the eyes are, and in how long it is somebody else's turn. */
+    slide: { speed: 2.7, eye: 0.72, next: 6 },
+    seesaw: { wide: 0.31, eye: 0.78, quick: 1.9, waits: 3.4, takes: 7 },
+    /** What goes round: how much faster with every push (radians a second), at most, how slowly it stops, and how long it has to be out of sight to be held. */
+    round: { push: 1.3, most: 3, stops: 11, held: 2.2, least: 0.25 },
+    horse: { wide: 0.2, takes: 0.55, stops: 1.6, rocks: 0.13 },
+  },
   home: {
     /** Something of theirs, in one hand: how far off, to the left, under the eyes; how much smaller it looks there; how slowly it follows. */
     held: { far: 0.5, aside: 0.27, under: 0.23, each: 0.13, size: { diamonds: 0.3, clubs: 0.55, hearts: 0.5, spades: 0.55 }, lag: 11 },
@@ -92,11 +103,17 @@ export const CONFIG = {
     pitcher: { balls: 8, every: 2.7, first: 1.6, speed: 6.5, under: 0.25, enough: 3 },
     /** Whoever plays against one only does it unseen, and needs a moment. How far off to one side (cosine) one has to look. */
     noughts: { thinks: 1.3, unseen: 0.35, wipes: 3 },
-    /** The seat that hangs: how far it goes when there is nobody, how long one swing takes, and how slowly it stops. */
-    swing: { wide: 0.27, takes: 3.1, stops: 5 },
-    rocker: { wide: 0.13, takes: 1.1 },
     /** The mirror over the basins: how long the tap has to run, and how long it takes to clear. */
     steam: { after: 2.5, comes: 7, goes: 45 },
+    /** The kitchen: how far its shutter goes up, how far by itself, and how quickly. And how long after the fourth key there is a fifth. */
+    shutter: { up: 0.8, alone: 0.3, quick: 2.6 },
+    piano: 1.3,
+    /** A machine that washes: how fast it turns, and for how long. */
+    washer: { quick: 3.2, takes: 24 },
+    /** Whoever is behind the door that does not open: how long they take to answer. */
+    stall: 1.5,
+    /** After being left open, how long until a cupboard in a tidy room is shut again. */
+    tidy: 8,
     /** How long one has to have sat in the fifth chair. */
     fifth: 5,
   },

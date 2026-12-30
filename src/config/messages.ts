@@ -14,7 +14,7 @@ export interface MessageSpec {
   says: StringId | 'count';
   then?: StringId;
   from: readonly [number, number];
-  floor: 'house' | 'sign' | 'upper' | 'cellar' | 'lab' | 'corridor' | 'school' | 'storey';
+  floor: 'house' | 'sign' | 'upper' | 'cellar' | 'lab' | 'hollow' | 'corridor' | 'school' | 'storey';
   yaw: number; y: number; width: number;
   ink?: 'chalk' | 'pencil';
   /** Written for the mirror, back to front. */
@@ -37,8 +37,8 @@ export const MESSAGES = {
   /** By the blue door, for whoever has tried it. */
   under: { zone: 'hills', how: 'plain', says: 'msgUnder', from: [2, -2.35], floor: 'cellar', yaw: W, y: 1.35, width: 0.95, ink: 'chalk' },
   // Under the cellar. In the room of the first, and in that of the last, for whoever holds a mirror up in there.
-  eye: { zone: 'lab', how: 'plain', says: 'msgEye', from: [-16.9, 17.6], floor: 'lab', yaw: W, y: 1.5, width: 0.95, ink: 'pencil' },
-  back: { zone: 'lab', how: 'lens', says: 'msgBack', from: [-7.3, 16.2], floor: 'lab', yaw: N, y: 2.38, width: 1.5, ink: 'pencil', mirrored: true },
+  eye: { zone: 'lab', how: 'plain', says: 'msgEye', from: [5.2, 29.6], floor: 'hollow', yaw: W, y: 1.5, width: 0.95, ink: 'pencil' },
+  back: { zone: 'lab', how: 'lens', says: 'msgBack', from: [23.7, 28.4], floor: 'hollow', yaw: N, y: 2.38, width: 1.5, ink: 'pencil', mirrored: true },
   /** On the way out, before the stairs. */
   stop: { zone: 'lab', how: 'plain', says: 'msgStop', then: 'msgStopped', from: [-39.6, 4], floor: 'lab', yaw: 0, y: 1.42, width: 1, ink: 'chalk' },
   // What came before: the hall that turns into a school, and the school. Put away.

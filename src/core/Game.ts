@@ -55,7 +55,7 @@ import { CORRIDOR_Y, END } from '../world/corridor/layout.ts';
 import { ForestZone } from '../world/forest/ForestZone.ts';
 import { CLIMB, GROUND_Y, MOUTH, inStairs } from '../world/forest/layout.ts';
 import { LabZone } from '../world/lab/LabZone.ts';
-import { AREAS as LAB_AREAS, DOWN, LAB_Y, LAST } from '../world/lab/layout.ts';
+import { AREAS as LAB_AREAS, DOWN, HOLLOW, LAB_Y, LAST } from '../world/lab/layout.ts';
 import { SchoolZone } from '../world/school/SchoolZone.ts';
 import { SCHOOL_Y, UP as STOREY_UP, areaAt } from '../world/school/layout.ts';
 import { HeightField, START } from '../world/hills/HeightField.ts';
@@ -238,7 +238,7 @@ export class Game {
     this.messages = new Messages({
       physics: p.physics,
       root: (zone) => (zone === 'hills' ? this.hills.group : this[zone].ready ? this[zone].root : null),
-      floor: (of) => ({ sign: p.field.height(SIGN.x, SIGN.z), house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, corridor: CORRIDOR_Y, school: CORRIDOR_Y, storey: CORRIDOR_Y + STOREY_UP })[of],
+      floor: (of) => ({ sign: p.field.height(SIGN.x, SIGN.z), house: this.hills.floor, upper: SITE.base + HOUSE.upper, cellar: SITE.base + HOUSE.cellar, lab: LAB_Y + DOWN, hollow: LAB_Y + HOLLOW, corridor: CORRIDOR_Y, school: CORRIDOR_Y, storey: CORRIDOR_Y + STOREY_UP })[of],
     });
     this.messages.onRead = (id, words) => {
       if (words && translated() && this.settings.subtitles) this.speech.translate(words);
@@ -1132,7 +1132,7 @@ export class Game {
         this.accumulator = 0;
         this.world.update(dt, player.feet);
         this.physics.step(dt || STEP);
-        if (leaving) this.rise();
+        if (leaving || this.station.o.over?.()) this.rise();
       } else this.simulate(dt);
       this.time += dt;
       input.takeAny();

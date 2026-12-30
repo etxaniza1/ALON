@@ -11,7 +11,7 @@ const es = {
   powerKeys: 'clic izquierdo levantar el dedo', cutKeys: 'clic derecho o R cortar',
   keys: 'WASD moverse · ratón mirar · Mayús correr · {crouch} agacharse · Espacio saltar · E interactuar · clic o Q usar lo que llevas · rueda o 1 sacarlo y guardarlo · F pantalla completa · Esc pausa',
   crouchKeys: 'Ctrl o C',
-  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse', attempt: 'Probar', lift: 'Levantar', pickUp: 'Descolgar', hangUp: 'Colgar', useKey: 'Usar la llave', turn: 'Girar', turnOver: 'Dar la vuelta', mark: 'Dibujar', play: 'Escuchar',
+  read: 'Leer', open: 'Abrir', close: 'Cerrar', turnOn: 'Encender', turnOff: 'Apagar', put: 'Dejar', sit: 'Sentarse', slide: 'Tirarse', look: 'Mirar', push: 'Empujar', take: 'Coger', stand: 'Levantarse', attempt: 'Probar', lift: 'Levantar', pickUp: 'Descolgar', hangUp: 'Colgar', useKey: 'Usar la llave', turn: 'Girar', turnOver: 'Dar la vuelta', mark: 'Dibujar', play: 'Escuchar',
   dig: 'Cavar', pull: 'Arrancar', climb: 'Subir', down: 'Bajar',
   // On planks in the wood, by four who went through it before.
   fourSit: 'Cuatro luces, una cada uno.\nMientras no ardan, se queda sentado.', fourUp: 'Nunca mira\nhacia arriba.', fourRest: 'La dejamos con el resto.\nEs la que está caliente.', fourUnder: 'Bajo el agua\nno puede llamarlo.', fourGlass: 'Se asoma a las ventanas.\nEsta casa no tiene ♥', fourCount: 'Hemos contado cinco.',
@@ -48,7 +48,7 @@ const en: Record<StringId, string> = {
   powerKeys: 'left click raise your finger', cutKeys: 'right click or R cut',
   keys: 'WASD move · mouse look · Shift run · {crouch} crouch · Space jump · E interact · click or Q use what you carry · wheel or 1 take it out or put it away · F full screen · Esc pause',
   crouchKeys: 'Ctrl or C',
-  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up', attempt: 'Try', lift: 'Lift', pickUp: 'Pick up', hangUp: 'Hang up', useKey: 'Use the key', turn: 'Turn', turnOver: 'Turn over', mark: 'Draw', play: 'Listen',
+  read: 'Read', open: 'Open', close: 'Close', turnOn: 'Turn on', turnOff: 'Turn off', put: 'Put down', sit: 'Sit', slide: 'Slide', look: 'Look', push: 'Push', take: 'Take', stand: 'Stand up', attempt: 'Try', lift: 'Lift', pickUp: 'Pick up', hangUp: 'Hang up', useKey: 'Use the key', turn: 'Turn', turnOver: 'Turn over', mark: 'Draw', play: 'Listen',
   dig: 'Dig', pull: 'Pull out', climb: 'Climb', down: 'Climb down',
   fourSit: 'Four lights, one for each of us.\nWhile they are out, it stays sitting.', fourUp: 'It never\nlooks up.', fourRest: 'We left it with the rest.\nIt is the warm one.', fourUnder: 'Under water\nit cannot call.', fourGlass: 'It looks in at windows.\nThis house has none ♥', fourCount: 'We counted five.',
   sayWoodFour: 'Four stones. Four marks.', sayWoodDrawn: 'Nobody finished any of these.', sayWoodFront: "There's no house behind it.", sayWoodBelow: "Somebody's knocking. From below.", sayWoodDeep: 'How far down does it go?',
