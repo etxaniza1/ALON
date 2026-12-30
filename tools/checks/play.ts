@@ -237,7 +237,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await start(page, true);
     await page.evaluate('alon.beyond()');
     const r = await run<Record<string, unknown>>(page, `const out = {}, heard = [], w = (id) => { g.context.time = g.time; return g.director.pool.find((e) => e.id === id).weight(g.context); }, play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id + ' ' + (o?.position ? o.position.x.toFixed(0) + ',' + o.position.z.toFixed(0) : '')); return play(id, o); }; g.time = 500;
-      alon.at('school', -54.5, 47, Math.PI); g.input.moveY = 0.7; alon.run(5); out.walk = w('across_yard') > 0; heard.length = 0; out.across = alon.force('across_yard'); alon.run(1.5); g.input.moveY = 0; alon.run(1.3); out.far = heard.some((h) => /^step_tile -3[5-7]/.test(h)); alon.run(3); out.stops = g.director.current === null;
+      alon.at('school', -54.5, 47, Math.PI); g.input.moveY = 0.7; alon.run(5); out.walk = w('across_yard') > 0; heard.length = 0; g.director.stop(g.context); out.across = alon.force('across_yard'); alon.run(1.5); g.input.moveY = 0; alon.run(1.3); out.far = heard.some((h) => /^step_tile -3[5-7]/.test(h)); alon.run(3); out.stops = g.director.current === null;
       alon.at('school', -60, 49.5, 0); alon.run(3); out.speaker = w('loudspeaker') > 0; heard.length = 0; out.loud = alon.force('loudspeaker'); alon.run(6); out.said = heard.filter((h) => /^(switch|breath) -61,47/.test(h)).length === 3; out.above = w('overhead') > 0; heard.length = 0; out.over = alon.force('overhead'); alon.run(12); out.chairs = heard.filter((h) => h.startsWith('scrape')).length >= 3 && g.director.current === null; g.audio.play = play; return out`);
     for (const [k, v] of Object.entries(r)) check(k, v === true, v);
   },
