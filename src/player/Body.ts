@@ -26,6 +26,9 @@ type Arms = keyof typeof ARMS;
 const FIRM = 25;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0);
 
+/** Where the light of a room comes from, and where from when they look into a glass: from over it, for their face to be seen. */
+const OVERHEAD = new Vector3(-0.35, 0.85, 0.4), GLASS = new Vector3(0.32, 0.55, 0.8);
+
 /** Where the elbow goes, seen from the front of the model. */
 const OUTWARD = new Vector3(-0.5, -1, -0.35);
 
@@ -101,7 +104,7 @@ interface Suit {
 /** The player's own body: what they see on looking down, what throws their shadow, what mirrors show. */
 export class Body {
   readonly group = new Group();
-  readonly light: BodyLighting = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 } };
+  readonly light = { around: { value: new Color(1, 1, 1) }, indoors: { value: 0 }, lamp: { value: OVERHEAD.clone() } } satisfies BodyLighting;
   /** The mark over the first knuckle of their right hand and what is drawn on the back of it: 0 without, 1 with it. */
   readonly ink: HandInk = { mark: { value: 0 }, tattoo: { value: 0 }, power: { value: 0 } };
   /** What their face shows, for mirrors, and how much of each of its shapes there is by now. */
@@ -142,7 +145,7 @@ export class Body {
   worn: Clothes = 'uniform';
   /** Pictures that more than one way of dressing has in common, by the name of what is drawn with them. */
   private readonly skins = new Map<string, MeshStandardMaterial>();
-  private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion() };
+  private readonly v = { at: new Vector3(), shoulder: new Vector3(), turn: new Quaternion(), own: new Quaternion(), lamp: new Vector3() };
 
   constructor(model: Group) {
     model.traverse((o) => { if ((o as Bone).isBone) this.bones[o.name] = o as Bone; });
@@ -282,6 +285,13 @@ export class Body {
     Object.assign(look, { parpadeo: lids, abiertos: (look.abiertos ?? 0) * (1 - lids), abre: open * 0.95 + (look.abre ?? 0), ancha: wide * 0.8 + (look.ancha ?? 0), redonda: Math.min(1, round * 0.85 + (look.redonda ?? 0)), muerde: bite, junta: Math.max(press, look.junta ?? 0) });
     shape(this.suit.cheek, look);
     shape(this.suit.eyeballs, { pequeno: look.pequeno ?? 0, lado: dart.x + (look.lado ?? 0), alto: dart.y + (look.alto ?? 0) });
+  }
+
+  /** The light on them, when they look at themselves. `yaw` is where they look. */
+  lit(dt: number, looking: boolean, yaw: number): void {
+    const to = this.v.lamp;
+    if (looking) to.set(-Math.sin(yaw) * GLASS.z + Math.cos(yaw) * GLASS.x, GLASS.y, -Math.cos(yaw) * GLASS.z - Math.sin(yaw) * GLASS.x); else to.copy(OVERHEAD);
+    this.light.lamp.value.lerp(to, 1 - Math.exp(-3 * dt));
   }
 
   /** As if nothing had happened. */
