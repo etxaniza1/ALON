@@ -18,6 +18,9 @@ export class Life {
     return true;
   }
 
+  /** Seconds since they were last hit. */
+  get ago(): number { return this.since; }
+
   /** True at the moment to put them back where they came in: nobody is looking. */
   update(dt: number): boolean {
     this.since += dt;

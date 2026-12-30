@@ -29,6 +29,7 @@ import type { Station } from '../interactions/Station.ts';
 import { PhysicsWorld } from '../physics/PhysicsWorld.ts';
 import { Body } from '../player/Body.ts';
 import { CameraRig } from '../player/CameraRig.ts';
+import { Mood } from '../player/mood.ts';
 import { Life } from '../player/Life.ts';
 import { Opening, START_YAW } from '../player/Opening.ts';
 import { PlayerController } from '../player/PlayerController.ts';
@@ -161,6 +162,7 @@ export class Game {
   private gone: number | null = null;
   /** How long they have been looking at themselves. */
   private facing = 0;
+  private readonly mood = new Mood();
   private readonly up = new Vector3();
   private readonly bodyAt = new Vector3();
   private readonly bodyLight = new Color();
@@ -188,6 +190,7 @@ export class Game {
     this.field = p.field;
     this.assets = p.assets;
     this.quality = p.settings.quality;
+    this.reflection.sharpen(QUALITY[this.quality].glass);
     const profile = QUALITY[this.quality], touch = isTouchDevice();
 
     this.renderer = new Renderer(host, true);
@@ -532,6 +535,10 @@ export class Game {
     this.world.current.lightAt(this.bodyAt.set(eye.x, floor + 0.9, eye.z), this.bodyLight);
     body.light.around.value.lerp(this.bodyLight, 1 - Math.exp(-6 * dt));
     body.light.indoors.value = damp(body.light.indoors.value, this.outdoors ? this.world.enclosure : 1, 8, dt);
+    // A scene that has their face in it says what is on it.
+    const { life, power, speech } = this, looking = this.facing > 0 || this.tools.held === 'mirror', mood = this.mood.update(dt, { hit: life.ago, left: life.left, raised: power.busy, cutting: power.cutting, running: player.speed > CONFIG.player.run * 0.85, speaking: speech.own.some((v) => v > 0.05), looking });
+    if (!this.gift?.on) body.mood = mood;
+    body.lit(dt, looking, rig.yaw);
     body.update(dt, {
       player, floor, yaw: rig.yaw, pitch: rig.pitch, seat, waking, reading: this.mode === 'reading', aside: this.gift?.aside ?? 0, lips: this.speech.own,
       holding: this.tools.inHand(),
@@ -608,6 +615,7 @@ export class Game {
       const q = QUALITY[this.quality];
       this.renderer.setMaxPixelRatio(q.maxPixelRatio);
       this.sun.setShadowSize(q.shadowSize);
+      this.reflection.sharpen(q.glass);
       this.hills.setQuality(q);
       this.forest.setQuality(q);
       this.school.setQuality(q);
