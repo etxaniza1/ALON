@@ -89,6 +89,8 @@ export const AREAS = {
   long: { x0: -66, x1: -34.2, z0: 66.6, z1: 69, y: PIT, top: PIT + 2.8 },
   still: { x0: -84.2, x1: -66.2, z0: 59, z1: 77, y: PIT, top: PIT + 5.4 },
   nest: { x0: -27, x1: -21, z0: 78.4, z1: 84.4, y: PIT, top: PIT + 2.6 },
+  // At the foot of the stairs, behind the wall: where they were taught. It lies under what they were weighed and written down in, and whoever asks for it says how high they are.
+  class: { x0: -32.6, x1: -23.2, z0: 4.6, z1: 13.6, y: PIT, top: PIT + 4.2 },
 } as const satisfies Record<string, Area>;
 export type AreaId = keyof typeof AREAS;
 export const AREA_IDS = Object.keys(AREAS) as AreaId[];
@@ -139,6 +141,7 @@ export const WAYS = {
   long: { x: -34.1, z: 67.8, across: 'x', half: 0.8, h: 2.25, y: PIT },
   still: { x: -66.1, z: 67.8, across: 'x', half: 1.2, h: 2.8, y: PIT },
   nest: { x: -24, z: 78.3, across: 'z', half: 0.5, h: 2.1, y: PIT },
+  class: { x: -27.9, z: 13.7, across: 'z', half: 0.8, h: 2.25, y: PIT },
 } as const satisfies Record<string, Way>;
 /**
  * How the doors of where they lived are hung: at which end of their way (1 is towards +x or +z), and how far they
@@ -161,8 +164,9 @@ export const PLINTH = { x: -22.4, z: 39.6, h: 0.42 } as const;
 export const HEART = { x: -25.4, z: 36.6, y: PIT + 5.6 } as const;
 /** Three gates one after another, the last of them no longer shut by anything; where one is weighed before the first, and where it says how many there are between that and the next. */
 export const GATES = { x: -35.4, z: [36.4, 41.4, 45.4], half: 0.8, h: 2.25, plate: 34.7, button: { x: -34.1, z: 35.5 }, dial: { x: -34.22, y: 1.75 } } as const;
-/** Where they learned: at the foot of the stairs, four desks and somebody in front of them. `z` is where the pictures are thrown. */
-export const STUDY = { desks: [[-28.7, 17.2], [-26.5, 17.2], [-28.7, 18.9], [-26.5, 18.9]], teacher: { x: -25, z: 15 }, screen: { x: -27.9, y: 2, z: 13.83 }, projector: { x: -27.6, z: 20.6 } } as const;
+/** Where they learned: four desks and somebody in front of them. `z` is where the pictures are thrown. */
+export const STUDY = { desks: [[-29, 8], [-26.8, 8], [-29, 9.7], [-26.8, 9.7]], teacher: { x: -25, z: 5.9 }, screen: { x: -27.9, y: 2, z: 4.63 }, projector: { x: -27.9, z: 11.3 } } as const;
+export const CLASS_TUBES: readonly { x: number; z: number; y: number; power: number }[] = [-30.3, -25.5].flatMap((x) => [7.2, 11].map((z) => ({ x, z, y: PIT + 3.4, power: 7 })));
 /** Where they fought: what is thrown at one, and from how high; where that is begun; those that stand about there, one of them not at first. */
 export const CANNONS: readonly { x: number; z: number; y: number }[] = [-32.4, -27.7, -23].map((x) => ({ x, z: -19.2, y: 1.6 }));
 export const START = { x: -27.7, z: -3 } as const;
@@ -282,6 +286,8 @@ export const LAMPS: readonly { x: number; z: number; y: number }[] = [{ x: -9.2,
 /** Those of what is behind: lamps with a shade, or on a wall, and tubes. Heights from the origin. */
 export const DEEP_LAMPS: readonly { x: number; z: number; y: number; on: 'cord' | 'wall' }[] = [
   { x: -23.6, z: 9.2, y: DOWN + 1.95, on: 'cord' }, { x: -28.2, z: 9.6, y: DOWN + 1.86, on: 'cord' }, { x: -21, z: 16.5, y: DOWN + 0.4, on: 'wall' }, { x: -21, z: 21.2, y: PIT + 2.1, on: 'wall' }, { x: -33, z: 25, y: PIT + 2.2, on: 'wall' },
+  // On each side of the door of where they were taught.
+  { x: -29.5, z: 13.8, y: PIT + 2.3, on: 'wall' }, { x: -26.3, z: 13.8, y: PIT + 2.3, on: 'wall' },
 ];
 export const DEEP_TUBES: readonly { x: number; z: number }[] = [{ x: -30, z: 15.6 }, { x: -25.4, z: 19.6 }];
 
@@ -322,7 +328,10 @@ export const ABOVE = 4;
 export const stairAt = (x: number): number => DOWN * clamp01((STAIRS.from - x) / (STAIRS.from - STAIRS.to));
 
 const inside = (a: Area, x: number, z: number, more: number): boolean => x >= a.x0 - more && x <= a.x1 + more && z >= a.z0 - more && z <= a.z1 + more;
-export const areaAt = (x: number, z: number, more = 0): AreaId | null => { for (const id of AREA_IDS) if (inside(AREAS[id], x, z, more)) return id; return null; };
+/** Whether somebody as high as that, there, is in the one room that lies under others. */
+const below = (x: number, z: number, y: number, more = 0): boolean => y < AREAS.class.top + 0.3 && inside(AREAS.class, x, z, more);
+/** Which room that is. `y`, from the origin, is only asked for where there may be one under another: without it, it is the upper one. */
+export const areaAt = (x: number, z: number, more = 0, y = Infinity): AreaId | null => { if (below(x, z, y, more)) return 'class'; for (const id of AREA_IDS) if (id !== 'class' && inside(AREAS[id], x, z, more)) return id; return null; };
 const inWay = (w: Way, x: number, z: number): boolean => { const u = w.across === 'z' ? x - w.x : z - w.z, v = w.across === 'z' ? z - w.z : x - w.x; return Math.abs(u) < w.half && Math.abs(v) < 0.2; };
 /** Which room a point is in is asked hundreds of times over: the plan, drawn once on squares of 10 cm. 0 is wall. */
 const PLAN = { x0: -86, z0: -20, w: 1220, h: 1050, at: null as Uint8Array | null };
@@ -335,16 +344,22 @@ const drawn = (): Uint8Array => {
 const inBend = (x: number, z: number): boolean => ([LEGS.sill, LEGS.bend, lead] as const).some((l) => x > Math.min(l.from[0], l.to[0]) - l.w - 0.02 && x < Math.max(l.from[0], l.to[0]) + (l === lead ? 0.02 : l.w + 0.02) && z > Math.min(l.from[1], l.to[1]) - l.w - 0.02 && z < Math.max(l.from[1], l.to[1]) + l.w + 0.02);
 
 const seeThrough = (x: number, z: number): boolean => areaAt(x, z, -0.001) !== null || Object.values(WAYS).some((w) => inWay(w, x, z)) || (Math.abs(x - WINDOW.x) < 0.15 && Math.abs(z - WINDOW.z) < WINDOW.half) || Object.values(PANES).some((w) => inWay(w, x, z)) || inWay(GLASS, x, z) || inWay(HATCH, x, z) || inBend(x, z);
-/** Nothing but air, or glass, between two points? */
-export const inSight = (ax: number, az: number, bx: number, bz: number): boolean => {
+/** And from the room under those, or into it: only by its door. */
+const seeUnder = (x: number, z: number): boolean => inside(AREAS.class, x, z, -0.001) || inWay(WAYS.class, x, z) || (z > AREAS.pit.z0 && seeThrough(x, z));
+/** Nothing but air, or glass, between two points? `under`: one of them is in the room that lies under others, or in its door. */
+export const inSight = (ax: number, az: number, bx: number, bz: number, under = false): boolean => {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.12)), plan = (PLAN.at ??= drawn());
   for (let i = 0; i <= n; i++) {
     const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
     const u = Math.floor((x - PLAN.x0) * 10), v = Math.floor((z - PLAN.z0) * 10);
+    if (under) { if (!seeUnder(x, z)) return false; continue; }
     if (u < 0 || v < 0 || u >= PLAN.w || v >= PLAN.h ? !seeThrough(x, z) : !plan[v * PLAN.w + u]) return false;
   }
   return true;
 };
+
+/** The same, for two points that know how high they are, from the origin. */
+export const between = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, y0 = 0): boolean => inSight(a.x, a.z, b.x, b.z, below(a.x, a.z, a.y - y0) || below(b.x, b.z, b.y - y0));
 
 /** And along those into the hole. */
 export const flightAt = (z: number): number => Math.max(PIT, DOWN - FLIGHT.rise * Math.max(0, Math.ceil((z - FLIGHT.from) / FLIGHT.one)));

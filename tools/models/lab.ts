@@ -1,4 +1,4 @@
-import { ABOVE, AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, SEEKERS, STAIRS, STUDY, SUITS, TUBES, WAYS, WINDOW, type Area } from '../../src/world/lab/layout.ts';
+import { ABOVE, AREAS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FLIGHT, LAMPS, PIT, SEEKERS, STAIRS, SUITS, TUBES, WAYS, WINDOW, type Area } from '../../src/world/lab/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
@@ -94,7 +94,7 @@ const hollow = (step: number): Mesh => {
   const { gallery: g, pit: p, flight: s, ring } = AREAS, w = WAYS, { from, one, steps, rise } = FLIGHT;
   return merge(
     sheetY(g.x0, g.x1, g.z0, g.z1, DOWN, 1, RAW, step), sheetY(p.x0, s.x1, p.z0, p.z1, PIT, 1, RAW, step), sheetY(g.x0, g.x1, g.z0, p.z1, g.top, -1, RAW, step),
-    wallFace('x', g.z0, 1, g.x0, g.x1, DOWN, g.top, RAW, [gap(w.gallery.x, w.gallery.half, w.gallery.h), gap(w.archive.x, w.archive.half, w.archive.h)], step), wallFace('x', g.z1, 1, p.x0, s.x0, PIT, DOWN, RAW, [], step),
+    wallFace('x', g.z0, 1, g.x0, g.x1, DOWN, g.top, RAW, [gap(w.gallery.x, w.gallery.half, w.gallery.h), gap(w.archive.x, w.archive.half, w.archive.h)], step), wallFace('x', g.z1, 1, p.x0, s.x0, PIT, DOWN, RAW, [gap(w.class.x, w.class.half, PIT - DOWN + w.class.h, PIT - DOWN)], step),
     wallFace('x', p.z1, -1, p.x0, s.x1, PIT, p.top, RAW, [{ a0: w.ring.x - w.ring.half, a1: w.ring.x + w.ring.half, y0: PIT, y1: PIT + w.ring.h }], step),
     ...[1, -1].flatMap((d) => { const x = d > 0 ? g.x0 : s.x1; return [wallFace('z', x, d as 1 | -1, g.z0, g.z1, DOWN, g.top, RAW, [], step), wallFace('z', x, d as 1 | -1, g.z1, p.z1, PIT, p.top, RAW, d > 0 ? [{ a0: w.nave.z - w.nave.half, a1: w.nave.z + w.nave.half, y0: PIT, y1: PIT + w.nave.h }] : [], step)]; }),
     brick(s.x0, s.x1, PIT, DOWN, g.z1, from, RAW, 0, 0.4), ...Array.from({ length: steps - 1 }, (_, i) => merge(brick(s.x0, s.x1, PIT, DOWN - rise * (i + 1), from + one * i, from + one * (i + 1), RAW, 0, 0.4), brick(s.x0 + 0.01, s.x1 - 0.01, DOWN - rise * (i + 1) - 0.03, DOWN - rise * (i + 1) + 0.003, from + one * (i + 1) - 0.05, from + one * (i + 1) + 0.004, STEEL, 0.002, 0.4))),
@@ -214,13 +214,11 @@ export const buildLab = (): LabParts => {
   // Each had a quarter of the floor. The middle was for nobody.
   const M = { x: -27.6, z: 18.2 }; pit.add(made('deep_mark'), M.x, M.z, 0, PIT, false);
   pit.add(set(made('crystals_a'), 0, 0, 0, 0, 1.7), -23.1, 14.7, 0.4, PIT).add(set(made('crystals_b'), 0, 0, 0, 0, 1.5), -23.0, 16.2, 2, PIT).add(onWall(set(made('crystals_a'), 0, 0, 0, 0, 1.5)), -23.3, g.z1, 0, PIT + 2.6, false).add(made('crystals_c'), -23.9, 15.7, 1, PIT, false).add(onWall(set(made('crystals_b'), 0, 0, 0, 0, 1.5)), -23.2, g.z1, 0, PIT + 2.7, false);
-  pit.add(made('vines'), g.x0, 14.9 + 0.3, E, PIT, false);
+  pit.add(made('vines'), g.x0, 14.9 + 0.3, E, PIT, false).add(made('heave'), g.x0 + 0.75, 15.0, 0, PIT).add(set(made('vines'), 0, 0, 0, 0, 1.25), -31, g.z1, S, PIT, false);
+  const fallen = (x: number, z: number, yaw: number, lean: number): void => { pit.add(over(pitch(lift(merge(made('gun_stand_bare'), made('gun')), 1.32, -0.62), lean)), x, z, yaw, PIT); };
+  fallen(-31.4, 20.4, 1.9, 1.45); fallen(-24.9, 17.4, 3.4, 1.5);
   pit.add(set(made('cuts_a'), 0, 0, 0, 0, 1.9), -24.5, bottom.z1, N, PIT + 0.2, false).add(set(made('cuts_b'), 0, 0, 0, 0, 2.2), -22.3, bottom.z1, N, PIT - 0.8, false).add(set(made('cuts_a'), 0, 0, 0, 0, 1.6), -22.4, 17.5, W, PIT - 0.2, false);
   pit.add(made('deep_ripple'), g.x0, 21, E, PIT + 1.75, false);
-  // And that is where they were taught: with their backs to the door it was all for.
-  const K = STUDY, board = K.screen; pit.add(rift('books_high'), -31.7, g.z1, S, PIT).add(rift('books_high'), -25.2, g.z1, S, PIT).add(rift('book_ladder'), -30.9, g.z1, S, PIT).add(rift('books_low'), -22.42, 18.9, W, PIT).add(rift('screen_'), board.x, g.z1, S, PIT + board.y, false).add(rift('projector'), K.projector.x, K.projector.z, 0, PIT).add(rift('globe_stand'), -29.7, 14.7, 0.5, PIT);
-  K.desks.forEach(([x, z], i) => { pit.add(T.desk, x, z, N, PIT).add(T.chair, x, z + 0.62, N + 0.12 * (i - 1.5), PIT).add(rift('exercise_book'), x - 0.02, z, N + 0.05 * (i - 1), PIT + 0.765, false).add(rift('desk_lamp'), x + 0.2, z - 0.14, N, PIT + 0.765, false); shine(x + 0.2, PIT + 1.03, z - 0.19, 0.08, 1.5, 0); });
-  const teach = K.teacher; pit.add(T.teacherDesk, teach.x, teach.z, S, PIT).add(T.chair, teach.x + 0.1, teach.z - 0.62, 0.2, PIT).add(rift('desk_lamp'), teach.x + 0.42, teach.z - 0.05, S, PIT + 0.77, false).add(made('folders'), teach.x - 0.45, teach.z, 0.3, PIT + 0.77, false).add(T.bin, teach.x - 1.05, teach.z - 0.5, 0, PIT); shine(teach.x + 0.42, PIT + 1.03, teach.z, 0.08, 1.8, 0);
   // Its door went the same way as whoever it was: into the room behind.
   ring.add(set(made('lining_out'), 0, 0, S), WAYS.ring.x, WAYS.ring.z, 0, PIT, 'exact').add(over(pitch(made('out_a'), E - 0.03)), WAYS.ring.x + 0.9, 24.6, 0.35, PIT, false).add(roll(made('out_b'), 0.05), WAYS.ring.x + 0.86, WAYS.ring.z + 0.16, -1.9, PIT);
 
@@ -249,6 +247,7 @@ export const buildLab = (): LabParts => {
   DEEP_LAMPS.forEach((l) => {
     const lot = l.y < DOWN - 3 ? (l.z > 22.4 ? ring : pit) : l.on === 'wall' ? pit : l.x > -26 ? ward : archive;
     if (l.on === 'cord') { lot.add(T.made('pendant_green'), l.x, l.z, 0, l.y, false); shine(l.x, l.y - 0.03, l.z, 0.07, l.x > -26 ? 9 : 7, 0); return; }
+    if (l.z === A.gallery.z1) { lot.add(made('wall_lamp'), l.x, l.z, S, l.y, false); shine(l.x, l.y, l.z + 0.13, 0.09, 4.6, 0); return; }
     const s = l.x > -26 ? -1 : 1; lot.add(made('wall_lamp'), l.x, l.z, s > 0 ? E : W, l.y, false); shine(l.x + s * 0.13, l.y, l.z, 0.09, 4.6, 0);
   });
 
@@ -270,8 +269,6 @@ export const buildLab = (): LabParts => {
       ...SUITS.map((s, i): GlbNode => { const z = WAYS.out.z - (-0.45 + 0.3 * i); return { name: `lamp_${s}`, mesh: set(made(`lamp_${s}`), h.x0, z, E, Y + 2.72) }; }),
       ...SEEKERS.slice(0, ABOVE).map((k, i): GlbNode => ({ name: `seek_${i}`, mesh: set(found('seek_needle'), k.x, k.z, k.yaw, k.y), pivot: [k.x, k.y, k.z] })),
       { name: 'sheet_heart', mesh: set(made('sheet_table'), -28.42, 9.62, E + 0.1, Y + 0.771) },
-      ...Array.from({ length: 7 }, (_, i): GlbNode => ({ name: `slide_${i}`, mesh: set(rift(`slide_${i}`), STUDY.screen.x, A.gallery.z1, S, PIT + STUDY.screen.y) })),
-      { name: 'study_teacher', mesh: set(made('sheet_table'), STUDY.teacher.x - 0.05, STUDY.teacher.z + 0.02, S + 0.08, PIT + 0.771) }, { name: 'study_task', mesh: set(made('sheet_table'), STUDY.desks[1][0] - 0.24, STUDY.desks[1][1] + 0.06, N - 0.2, PIT + 0.771) },
       { name: 'sheet', mesh: set(made('sheet_table'), -14.35, w.z0 + 0.55, 0.12, Y + 0.771) },
     ],
     solids: [

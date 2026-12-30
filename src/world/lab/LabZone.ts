@@ -17,7 +17,7 @@ import { Door } from '../hills/Door.ts';
 import type { Television } from '../hills/Television.ts';
 import type { Loose, Thrower } from '../Thrown.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { AREAS, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, GLASS, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, OWN_LAMPS, OWN_TUBES, PANES, PIT, PORTAL, CORE, FIELD_TUBES, HEART, RIFT_LAMPS, SEAT, SHAM_SUN, SKY_LIGHTS, SUITS, TUBES, WAYS, areaAt, floorHeight, floorOf, inSight, type AreaId, type Suit, type Way } from './layout.ts';
+import { AREAS, CLASS_TUBES, CORE, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, FIELD_TUBES, GLASS, HATCH, HEART, HOLLOW, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, OWN_LAMPS, OWN_TUBES, PANES, PIT, PORTAL, RIFT_LAMPS, SEAT, SHAM_SUN, SKY_LIGHTS, SUITS, TUBES, WAYS, areaAt, between, floorHeight, floorOf, inSight, type AreaId, type Suit, type Way } from './layout.ts';
 import { Home, roomOf } from './Home.ts';
 import { DEEP_WAYS, Search, type Visitor } from './Search.ts';
 import { Trial } from './Trial.ts';
@@ -30,7 +30,7 @@ export interface LabServices { scene: Scene; assets: AssetLoader; audio: AudioEn
 const FLOOR = LAB_Y + DOWN, OPENINGS = { ...WAYS, ...PANES, hatch: HATCH, glass: GLASS } as const;
 /** The rooms behind the hall, by what stands in them, and the ways one sees them by. */
 const WINGS = {
-  ward: ['ward', 'gallery', 'home'], archive: ['back', 'archive'], pit: ['gallery', 'archive', 'ring', 'nave'], ring: ['ring', 'stacks', 'core'], core: ['core'], field: ['field'],
+  ward: ['ward', 'gallery', 'home'], archive: ['back', 'archive'], pit: ['gallery', 'archive', 'ring', 'nave', 'class'], class: ['class'], ring: ['ring', 'stacks', 'core'], core: ['core'], field: ['field'],
   nave: ['nave', 'plant', 'tank', 'lock'], lock: ['lock', 'test'], plant: ['plant'], tank: ['tank'], lift: ['lift'], stacks: ['stacks', 'map'], map: ['map', 'hush'], hush: ['hush'], test: ['test', 'fifth'], fifth: ['fifth', 'cloak'],
   cloak: ['cloak', 'trial'], trial: ['trial', 'glass', 'booth', 'drop', 'work', 'long', 'nest'], booth: ['glass', 'booth'], drop: ['drop'], work: ['work'], long: ['long', 'still'], still: ['still'], nest: ['nest'],
   mess: ['home', 'pass', 'hatch', 'mess'], kitchen: ['pass', 'hatch', 'galley'], lane: ['mess', 'galley', 'laundry', 'larder', 'play'], laundry: ['laundry'], larder: ['larder'], play: ['play', ...SUITS, 'bath'], diamonds: ['diamonds', 'pane_diamonds'], clubs: ['clubs', 'pane_clubs'], hearts: ['hearts', 'pane_hearts'], spades: ['spades', 'pane_spades'],
@@ -42,10 +42,12 @@ const wingOf = (id: AreaId | null): Wing | null => (id === 'gallery' || id === '
 const LOW: readonly Wing[] = ['nave', 'plant', 'tank', 'lift', 'stacks', 'map', 'hush', 'test', 'fifth'];
 /** And to the third, which has its own as well. */
 const OWN: readonly Wing[] = ['cloak', 'trial', 'booth', 'drop', 'work', 'long', 'still', 'nest'];
-/** What it was all built round, the gates beside it, and where they fought: the fifth. */
-const BROKEN: readonly Wing[] = ['core', 'lock', 'field'];
-const RIVEN = (name: string, p: Vector3): Wing | undefined => {
-  const known: Partial<Record<string, Wing>> = { glow: 'core', float: 'core', prints: 'core', gate: 'lock', count: 'lock', cannon: 'field', target: 'field', score: 'field', leaf: 'field' }, [kind = '', which = ''] = name.split('_'), id = kind === 'sheet' ? which : known[kind] ?? areaAt(p.x, p.z, 0.05);
+/** What it was all built round, the gates beside it, where they fought, and where they were taught: the fifth. */
+const BROKEN: readonly Wing[] = ['core', 'lock', 'field', 'class'];
+const RIVEN = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
+  // Doors are there from both sides of them, whatever else is.
+  if (name.startsWith('leaf_')) return name.startsWith('leaf_class') ? 'leaves' : undefined;
+  const known: Partial<Record<string, Wing>> = { glow: 'core', float: 'core', prints: 'core', gate: 'lock', count: 'lock', cannon: 'field', target: 'field', score: 'field', slide: 'class', study: 'class' }, [kind = '', which = ''] = name.split('_'), id = kind === 'sheet' ? which : known[kind] ?? areaAt(p.x, p.z, 0.05);
   return id !== null && id in WINGS ? (id as Wing) : undefined;
 };
 const TRIED = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
@@ -161,7 +163,7 @@ export class LabZone implements Zone {
       m.material = model === 'gate' ? passage : clear ? glass : model === 'search' ? below : model === 'home' ? lived : model === 'trial' ? tried : model === 'rift' ? riven : material;
       if (clear) m.renderOrder = 2;
       // What is behind the first door is not drawn from the stairs while it is shut, nor the room of the window from the far end.
-      const wing = /^(?:set|shell)_([a-z]+)$/.exec(name)?.[1], mine = wing && wing in WINGS ? (wing as Wing) : model === 'home' ? LIVED(name, m.position) : model === 'search' ? PLACED(name, m.position) : model === 'trial' ? TRIED(name, m.position) : model === 'rift' ? RIVEN(name, m.position) : /^(slide|study)_/.test(name) ? 'pit' : /^seek_[123]$/.test(name) ? (['hall', 'hall', 'pit'] as const)[Number(name.at(-1)) - 1] : undefined;
+      const wing = /^(?:set|shell)_([a-z]+)$/.exec(name)?.[1], mine = wing && wing in WINGS ? (wing as Wing) : model === 'home' ? LIVED(name, m.position) : model === 'search' ? PLACED(name, m.position) : model === 'trial' ? TRIED(name, m.position) : model === 'rift' ? RIVEN(name, m.position) : /^seek_[123]$/.test(name) ? (['hall', 'hall', 'pit'] as const)[Number(name.at(-1)) - 1] : undefined;
       (mine === 'inner' ? this.inner : mine === 'leaves' ? this.leaves : mine && mine !== 'hall' ? this.wings[mine] : model === 'gate' || /stairs|leaf_watch/.test(name) ? this.root : /watch$|sheet/.test(name) ? this.near : this.deep).add(m);
     }
     this.root.add(this.near, this.deep, this.leaves, this.inner, ...Object.values(this.wings));
@@ -244,6 +246,7 @@ export class LabZone implements Zone {
     this.trial?.save(into);
     this.rift?.save(into);
     this.field?.save(into);
+    this.study?.save(into);
     this.home?.save(into);
   }
   restore(from: Readonly<Record<string, number>>): void {
@@ -255,6 +258,7 @@ export class LabZone implements Zone {
     this.trial?.restore(from, from['lab:over'] === 1);
     this.rift?.restore(from, from['lab:over'] === 1);
     this.field?.restore(from);
+    this.study?.restore(from);
     this.home?.restore(from, from['lab:over'] === 1);
     this.told();
     if (from['lab:over'] !== 1) return;
@@ -290,6 +294,7 @@ export class LabZone implements Zone {
     // And something larger, further down.
     add('room', PORTAL.x, CORE - DOWN + 3, PORTAL.z, 0.8, 0.42, 7);
     FIELD_TUBES.forEach((t, i) => { if (i % 2 === 0) add('hum', t.x, t.y - DOWN, t.z, 0.16, 1.55 + 0.04 * i, 2.4); });
+    CLASS_TUBES.forEach((t, i) => { if (i % 2 === 0) add('hum', t.x, t.y - DOWN, t.z, 0.13, 1.62 + 0.04 * i, 2); });
     // The tubes of the other half only hum once they give any light.
     for (const t of [FAR_TUBES[1]!, FAR_TUBES[4]!, FAR_TUBES[8]!, FAR_TUBES[10]!, FAR_TUBES[13]!]) this.far.push(this.s.audio.play('hum', { bus: 'indoor', group: 'ambience', loop: true, position: { x: t.x, y: LAB_Y + t.y, z: t.z }, volume: 0, near: 2.6, rate: 1.45 }));
     OWN_TUBES.forEach((t, i) => { if (i % 3 === 0) add('hum', t.x, PIT - DOWN + t.y, t.z, 0.16, 1.5 + 0.04 * i, 2.4); });
@@ -351,33 +356,33 @@ export class LabZone implements Zone {
     if (!this.rung && areaAt(player.x, player.z) === 'core' && Math.hypot(player.x - PORTAL.x, player.z - PORTAL.z) < 6) { this.rung = true; this.s.audio.play('jingle', { bus: 'indoor', group: 'effects', position: { x: PORTAL.x, y: LAB_Y + CORE + 2, z: PORTAL.z + 6 }, volume: 0.4, near: 3, echo: 1, rate: 0.94 }); }
   }
 
-  update(dt: number, player: Vector3): void { if (this.doors) for (const d of Object.values(this.doors)) d.update(dt, player); this.search?.update(dt, player); this.home?.update(dt, player); this.trial?.update(dt, player); this.field?.update(dt, player); }
+  update(dt: number, player: Vector3): void { if (this.doors) for (const d of Object.values(this.doors)) d.update(dt, player); this.search?.update(dt, player); this.home?.update(dt, player); this.trial?.update(dt, player); this.field?.update(dt, player); this.study?.update(dt, player); }
 
   updateView(eye: Vector3): void {
     if (!this.doors) return;
     this.near.visible = eye.x < INSIDE + 0.3 && eye.x > AREAS.hall.x0 - 1 || this.doors.watch.amount > 0;
     this.deep.visible = eye.x < INSIDE + 0.3 || this.doors.watch.amount > 0;
     // Nor is any room behind the hall that cannot be seen into, nor the hall from down in the hole.
-    if (Math.hypot(eye.x - this.looked.x, eye.z - this.looked.z) > 0.05 || this.home?.moving || this.trial?.moving || this.field?.moving || DEEP_WAYS.some((id) => this.search?.moves(id))) {
+    if (Math.hypot(eye.x - this.looked.x, eye.z - this.looked.z) > 0.05 || Math.abs(eye.y - this.looked.y) > 1 || this.home?.moving || this.trial?.moving || this.field?.moving || this.study?.moving || DEEP_WAYS.some((id) => this.search?.moves(id))) {
       this.looked.copy(eye);
-      const at = areaAt(eye.x, eye.z, 0.15), mine = wingOf(at);
+      const at = areaAt(eye.x, eye.z, 0.15, eye.y - LAB_Y), mine = wingOf(at);
       for (const id of Object.keys(WINGS) as Wing[]) this.wings[id].visible = mine === id || (at !== null && at !== 'stairs' && WINGS[id].some((way) => {
-        if (this.search?.ajar(way) === false || this.home?.ajar(way) === false || this.trial?.ajar(way) === false || this.field?.ajar(way) === false) return false;
+        if (this.search?.ajar(way) === false || this.home?.ajar(way) === false || this.trial?.ajar(way) === false || this.field?.ajar(way) === false || this.study?.ajar(way) === false) return false;
         // Through a window, only from the room it is in, or from out there, or with its door open.
         if (way.startsWith('pane_') && at !== 'garden' && at !== way.slice(5) && this.home?.ajar(way.slice(5)) === false) return false;
         const w: Way = OPENINGS[way], n = 6;
-        for (let i = 0; i <= n; i++) { const d = (w.half - 0.03) * ((2 * i) / n - 1); if (inSight(eye.x, eye.z, w.x + (w.across === 'z' ? d : 0), w.z + (w.across === 'x' ? d : 0))) return true; }
+        for (let i = 0; i <= n; i++) { const d = (w.half - 0.03) * ((2 * i) / n - 1); if (inSight(eye.x, eye.z, w.x + (w.across === 'z' ? d : 0), w.z + (w.across === 'x' ? d : 0), at === 'class' || way === 'class')) return true; }
         return Math.hypot(eye.x - w.x, eye.z - w.z) < 1;
       }));
     }
-    const home = eye.y > LAB_Y + HOLLOW ? roomOf(areaAt(eye.x, eye.z, 0.15)) : null;
+    const taught = areaAt(eye.x, eye.z, 0.15, eye.y - LAB_Y) === 'class', home = !taught && eye.y > LAB_Y + HOLLOW ? roomOf(areaAt(eye.x, eye.z, 0.15)) : null;
     this.inner.visible = this.wings.mess.visible || home !== null || this.wings.ward.visible || SUITS.some((id) => this.home?.where[id] === 1);
-    this.leaves.visible = home === null && (eye.z > 12 && LOW.some((id) => this.wings[id].visible) || eye.z > 13.8);
-    if ((home === null && eye.z > 14.2) || (home !== null && (home !== 'mess' || !this.home?.ajar('home')))) this.near.visible = this.deep.visible = false;
+    this.leaves.visible = home === null && (eye.z > 12 && LOW.some((id) => this.wings[id].visible) || eye.z > 13.8 || taught);
+    if (taught || (home === null && eye.z > 14.2) || (home !== null && (home !== 'mess' || !this.home?.ajar('home')))) this.near.visible = this.deep.visible = false;
   }
 
   lightAt(p: Vector3, out: Color): Color {
-    const { light } = this, id = areaAt(p.x, p.z, 0.3), near = (x: number, z: number, r: number): number => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
+    const { light } = this, id = areaAt(p.x, p.z, 0.3, p.y - LAB_Y), near = (x: number, z: number, r: number): number => Math.max(0, 1 - Math.hypot(p.x - x, p.z - z) / r);
     out.setRGB(0.02, 0.021, 0.024);
     const add = (c: Color, k: number): void => { out.r += c.r * k; out.g += c.g * k; out.b += c.b * k; };
     if (!id || id === 'stairs') { add(light.lamps, id ? 0.2 + 0.35 * Math.max(near(LAMPS[0]!.x, LAMPS[0]!.z, 3), near(LAMPS[1]!.x, LAMPS[1]!.z, 3)) : 0.42); return out; }
@@ -401,6 +406,7 @@ export class LabZone implements Zone {
       if (glows.length) add(riven.lamps, 0.04 + 0.32 * Math.max(...glows.map((l) => near(l.x, l.z, 5))));
       if (id === 'core') { add(riven.beyond, 0.1 + 0.35 * near(HEART.x, HEART.z, 8)); add(riven.outside, 0.15 + 0.7 * near(PORTAL.x, PORTAL.z, 11)); }
       if (id === 'field') { add(riven.tubes, 0.14 + 0.3 * Math.max(...FIELD_TUBES.map((t) => near(t.x, t.z, 6.5)))); add(riven.outside, 0.45); }
+      if (id === 'class') add(riven.tubes, 0.16 + 0.3 * Math.max(...CLASS_TUBES.map((t) => near(t.x, t.z, 5))));
       return out;
     }
     if (roomOf(id)) {
@@ -413,23 +419,23 @@ export class LabZone implements Zone {
     if (id === 'watch') add(light.lamps, 0.22 + 0.4 * Math.max(near(LAMPS[2]!.x, LAMPS[2]!.z, 2.6), near(LAMPS[3]!.x, LAMPS[3]!.z, 2.6)));
     else if (id === 'out') add(light.lamps, 0.5 * near(-37.2, 4.8, 4));
     else if (id === 'ward' || id === 'archive' || id === 'ring') {
-      add(light.lamps, 0.16 + 0.4 * Math.max(...DEEP_LAMPS.map((l) => near(l.x, l.z, 4.2))));
+      add(light.lamps, 0.16 + 0.4 * Math.max(...DEEP_LAMPS.slice(0, 5).map((l) => near(l.x, l.z, 4.2))));
       if (id === 'ring') add(light.beyond, 0.5 * near(-29, 26.4, 6));
-    } else if (id === 'gallery' || id === 'pit' || id === 'flight') { add(light.tubes, 0.2 + 0.3 * Math.max(...DEEP_TUBES.map((t) => near(t.x, t.z, 7)))); add(light.lamps, 0.3 * Math.max(...DEEP_LAMPS.slice(2, 4).map((l) => near(l.x, l.z, 3)))); }
+    } else if (id === 'gallery' || id === 'pit' || id === 'flight') { add(light.tubes, 0.2 + 0.3 * Math.max(...DEEP_TUBES.map((t) => near(t.x, t.z, 7)))); add(light.lamps, 0.3 * Math.max(...DEEP_LAMPS.filter((l) => l.y !== PIT + 2.2).slice(2).map((l) => near(l.x, l.z, 3)))); }
     else add(light.tubes, 0.12 + 0.42 * Math.max(...TUBES.slice(1).map((t) => near(t.x, t.z, 4.5))));
     return out;
   }
-  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'core' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' || id === 'larder' || id === 'drop' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : id === 'still' || (id === 'field' && p.y < FLOOR - 1.2) ? 'sand' : id === 'trial' && Math.abs(p.x + 24) < 6 && p.z > 67.45 && p.z < 75 ? 'grass' : id === 'play' ? (p.y > LAB_Y + HOLLOW + 0.4 ? 'wood' : 'grass') : 'tile'; }
+  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2, p.y - LAB_Y); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'core' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' || id === 'larder' || id === 'drop' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : id === 'still' || (id === 'field' && p.y < FLOOR - 1.2) ? 'sand' : id === 'trial' && Math.abs(p.x + 24) < 6 && p.z > 67.45 && p.z < 75 ? 'grass' : id === 'play' ? (p.y > LAB_Y + HOLLOW + 0.4 ? 'wood' : 'grass') : 'tile'; }
   enclosure(): number { return 1; }
   opening(): number { return 0; }
-  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' || id === 'play' || id === 'trial' || id === 'still' || id === 'core' || id === 'field' ? 1 : id === 'drop' ? 0.85 : id === 'long' ? 0.7 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
-  placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.1); return id ? `lab:${id}` : 'lab:passage'; }
+  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3, p.y - LAB_Y); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' || id === 'play' || id === 'trial' || id === 'still' || id === 'core' || id === 'field' ? 1 : id === 'drop' ? 0.85 : id === 'long' ? 0.7 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
+  placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.1, p.y - LAB_Y); return id ? `lab:${id}` : 'lab:passage'; }
   floorAt(x: number, z: number): number { return LAB_Y + floorHeight(x, z); }
-  clear(a: Vector3, b: Vector3): boolean { return inSight(a.x, a.z, b.x, b.z); }
+  clear(a: Vector3, b: Vector3): boolean { return between(a, b, LAB_Y); }
   /** Whether there is anywhere to stand there. Walls have been moved. */
-  stands(x: number, z: number): boolean { return inSight(x, z, x, z); }
+  stands(x: number, y: number, z: number): boolean { const p = { x, y, z }; return between(p, p, LAB_Y); }
   /** Whether a hand gets there: what is on a wall is in it, for the plan. */
-  reaches(eye: Vector3, at: Vector3): boolean { const dx = at.x - eye.x, dz = at.z - eye.z, l = Math.hypot(dx, dz), k = Math.max(0, 1 - 0.32 / Math.max(l, 0.33)); return inSight(eye.x, eye.z, eye.x + dx * k, eye.z + dz * k); }
+  reaches(eye: Vector3, at: Vector3): boolean { const dx = at.x - eye.x, dz = at.z - eye.z, l = Math.hypot(dx, dz), k = Math.max(0, 1 - 0.32 / Math.max(l, 0.33)); return between(eye, { x: eye.x + dx * k, y: at.y, z: eye.z + dz * k }, LAB_Y); }
   station(id: string): Station | null { return this.stations.get(id) ?? null; }
   picture(): HTMLCanvasElement | null { return null; }
   wrap(feet: Vector3): { dx: number; dz: number } | null { const dx = this.trial?.wrap(feet) ?? 0; return dx ? { dx, dz: 0 } : null; }

@@ -192,7 +192,7 @@ Encargo del autor (2026-12-30): un campo de batalla. Está detrás del pasillo d
 
 ### Donde se estudiaba (`Study.ts`)
 
-Encargo del autor (2026-12-30): al pie de las escaleras del pozo, delante de la sala del aro. Cuatro pupitres, en los que se puede uno sentar, y un proyector con seis imágenes. Tras la última, que está vacía, el proyector pone otra él solo: esa misma sala, ahora. Los números están en `CONFIG.study`.
+Encargo del autor (2026-12-30): al pie de las escaleras del pozo hay una puerta en la pared, y detrás la clase, frente a la sala del aro. Cuatro pupitres, en los que se puede uno sentar, y un proyector con seis imágenes. Tras la última, que está vacía, el proyector pone otra él solo: esa misma sala, ahora. Los números están en `CONFIG.study`.
 
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
 

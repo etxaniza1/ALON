@@ -932,7 +932,7 @@ export class Game {
     // From when it had one floor: other things stand in its back rooms now.
     else if (c.zone === 'hills' && c.changes.house === 1 && c.y > SITE.base - 0.3 && this.hills.placeAt(new Vector3(c.x, c.y, c.z)) !== 'garden' && c.z < -0.4 && Math.abs(c.x) < HOUSE.x) this.player.teleport(0.05, SITE.base + HOUSE.floor + 0.05, -2.4);
     // There were cells along the corridor under the cellar, and where they were there is only wall.
-    else if (c.zone === 'lab' && !this.lab.stands(c.x, c.z)) this.player.teleport(-19.6, LAB_Y + DOWN + 0.05, 5.4);
+    else if (c.zone === 'lab' && !this.lab.stands(c.x, c.y, c.z)) this.player.teleport(-19.6, LAB_Y + DOWN + 0.05, 5.4);
     else this.player.teleport(c.x, c.y + 0.05, c.z);
     this.player.yaw = c.yaw;
     this.rig.face(c.yaw, c.pitch);

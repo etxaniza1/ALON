@@ -31,7 +31,7 @@ describe('what is under the cellar', () => {
   it('goes on from the passage, and no two rooms are in the same place', () => {
     expect(areaAt(-7.6, 5.2)).toBe('stairs');
     expect(AREAS.stairs.x1).toBeLessThanOrEqual(LEGS.bend.from[0]);
-    for (const a of ids) for (const b of ids) if (a < b) { const p = AREAS[a], q = AREAS[b]; expect(p.x0 < q.x1 && q.x0 < p.x1 && p.z0 < q.z1 && q.z0 < p.z1).toBe(false); }
+    for (const a of ids) for (const b of ids) if (a < b) { const p = AREAS[a], q = AREAS[b]; expect(p.x0 < q.x1 && q.x0 < p.x1 && p.z0 < q.z1 && q.z0 < p.z1 && !(a === 'class' && p.top < q.y - 0.5) && !(b === 'class' && q.top < p.y - 0.5)).toBe(false); }
   });
 
   it('goes down evenly, and stays down', () => {
@@ -73,7 +73,10 @@ describe('what is under the cellar', () => {
     // Under the ground of the wood, wherever that is lowest.
     expect(AREAS.field.top).toBeLessThan(GROUND - 0.4); expect(AREAS.core.top).toBeLessThan(GROUND - 0.4);
     for (const t of [...TARGETS, OWN_TARGET, START]) expect(areaAt(t.x, t.z, -0.5)).toBe('field');
-    expect(STUDY.desks).toHaveLength(SUITS.length); for (const [x, z] of STUDY.desks) expect(areaAt(x, z, -1)).toBe('pit');
+    expect(STUDY.desks).toHaveLength(SUITS.length); for (const [x, z] of STUDY.desks) expect(areaAt(x, z, -1, PIT + 1)).toBe('class');
+    // It lies under others, and neither is seen from the other.
+    expect(areaAt(-29, 9, 0, DOWN)).toBe('archive'); expect(areaAt(-29, 9)).toBe('archive'); expect(AREAS.class.top).toBeLessThan(DOWN - 0.5);
+    expect(inSight(-28, 9, -28, 18, true)).toBe(true); expect(inSight(-25, 9, -25, 18, true)).toBe(false); expect(inSight(-28, 9, -28, 2, true)).toBe(false);
   });
 
   it('is a plain corridor to the way out, with the way to where they lived behind it', () => {

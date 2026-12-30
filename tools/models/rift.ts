@@ -1,4 +1,4 @@
-import { AREAS, ARENA, BROAD, CANNONS, CORE, DOWN, FIELD_FLOODS, FIELD_TUBES, GATES, HEART, OWN_TARGET, PIT, PLINTH, PORTAL, RIFT_LAMPS, SCORE, STAND, START, SUITS, TARGETS, WAYS, areaAt, type Way } from '../../src/world/lab/layout.ts';
+import { AREAS, ARENA, BROAD, CANNONS, CLASS_TUBES, CORE, DOWN, FIELD_FLOODS, FIELD_TUBES, GATES, HEART, OWN_TARGET, PIT, PLINTH, PORTAL, RIFT_LAMPS, SCORE, STAND, START, STUDY, SUITS, TARGETS, WAYS, areaAt, type Way } from '../../src/world/lab/layout.ts';
 import { FLOATS } from '../../src/world/lab/floats.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
@@ -9,11 +9,11 @@ import { merge, type Look, type Mesh } from './mesher.ts';
 import * as T from './schoolThings.ts';
 import { brick, pipe, pitch, sheetY, wallFace, type Hole } from './solid.ts';
 
-/** What it was all built round, the gates beside it, and a floor to fight on. */
+/** What it was all built round, the gates beside it, and a floor to fight on, and where they were taught. */
 const made = crafted('rift.bin.gz'), big = crafted('park.bin.gz');
 const A = AREAS, STEP = 0.4, FAIR = 0.002;
 const SOIL: Look = { color: '#8d8069', pattern: 11 };
-export const RIFT_ROOMS = ['core', 'lock', 'field'] as const;
+export const RIFT_ROOMS = ['core', 'lock', 'field', 'class'] as const;
 type Room = (typeof RIFT_ROOMS)[number];
 
 const LIGHTS: BakeLight[] = [];
@@ -31,6 +31,7 @@ const shells = (step: number): Record<Room, Mesh> => {
       ...([[c.x0, 1], [c.x1, -1]] as const).flatMap(([x, d]) => [banded('z', x, d, b.ledge, c.z1, CORE, c.top), wallFace('z', x, d, c.z0, b.ledge, PIT, c.top, RAW, [], step)]),
       ...Array.from({ length: b.count - 1 }, (_, i) => merge(brick(b.x0, b.x1, CORE, PIT - b.rise * (i + 1), b.ledge + b.one * i, b.ledge + b.one * (i + 1), RAW, 0, 0.4), brick(b.x0 + 0.01, b.x1 - 0.01, PIT - b.rise * (i + 1) - 0.03, PIT - b.rise * (i + 1) + 0.003, b.ledge + b.one * (i + 1) - 0.05, b.ledge + b.one * (i + 1) + 0.004, STEEL, 0.002, 0.4))),
     ),
+    class: room(A.class, FLOOR, WALL, { z1: [gap(w.class)] }, step, RAW),
     lock: room(A.lock, FLOOR, WALL, { z0: [gap(w.lock)], z1: [gap(w.test)] }, step, RAW),
     field: merge(
       room(f, SOIL, RAW, { z1: [gap(w.field)] }, step, RAW),
@@ -43,7 +44,7 @@ export interface RiftParts { statics: GlbNode[]; moving: GlbNode[]; solids: GlbN
 
 export const buildRift = (): RiftParts => {
   LIGHTS.length = 0;
-  const seen = shells(STEP), lots: Record<Room, Lot> = { core: new Lot(), lock: new Lot(), field: new Lot() }, { core, lock, field } = lots, moving: GlbNode[] = [];
+  const seen = shells(STEP), lots: Record<Room, Lot> = { core: new Lot(), lock: new Lot(), field: new Lot(), class: new Lot() }, { core, lock, field, class: taught } = lots, moving: GlbNode[] = [];
   const block = (lot: Lot, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => { lot.solid.push(brick(x0, x1, y0, y1, z0, z1, RAW, 0, 50)); };
   const move = (name: string, m: Mesh, x: number, y: number, z: number, yaw = 0, error: number | undefined = FAIR): void => { moving.push({ name, mesh: set(m, x, z, yaw, y), pivot: [x, y, z], ...(error ? { error } : {}) }); };
   const onWall = (m: Mesh): Mesh => pitch(m, E);
@@ -120,6 +121,24 @@ export const buildRift = (): RiftParts => {
   for (let x = -35; x < -20; x += 2) field.add(lab('duct'), x, -18.7, 0, f.top - 0.4, false).add(lab('cables'), x, f.z1, N, DOWN + 3.2, false);
   // Its doors open into it.
   { const g = WAYS.field; moving.push({ name: 'leaf_field_frame', mesh: set(lab('lining_out'), g.x, g.z, S, DOWN) }); field.solid.push(set(lab('lining_out'), g.x, g.z, S, DOWN)); for (const [n, s] of [['out_a', -1], ['out_b', 1]] as const) { const x = g.x + s * g.half; moving.push({ name: `leaf_field_${n.at(-1)}`, mesh: set(lab(n), x, g.z, S, DOWN), pivot: [x, DOWN, g.z], error: FAIR }); } }
+
+  // --- where they were taught: with their backs to the door
+  { const r = A.class, K = STUDY, g = WAYS.class, Y = PIT;
+    taught.add(made('books_high'), -31.2, r.z0, S, Y).add(made('books_high'), -24.6, r.z0, S, Y).add(made('book_ladder'), -30.4, r.z0, S, Y).add(made('books_low'), r.x1, 8.4, W, Y).add(made('books_low'), r.x1, 10.4, W, Y).add(made('screen_'), K.screen.x, r.z0, S, Y + K.screen.y, false).add(made('projector'), K.projector.x, K.projector.z, 0, Y).add(made('globe_stand'), -29.6, 5.5, 0.5, Y);
+    K.desks.forEach(([x, z], i) => { taught.add(T.desk, x, z, N, Y).add(T.chair, x, z + 0.62, N + 0.12 * (i - 1.5), Y).add(made('exercise_book'), x - 0.02, z, N + 0.05 * (i - 1), Y + 0.765, false).add(made('desk_lamp'), x + 0.2, z - 0.14, N, Y + 0.765, false); shine(x + 0.2, Y + 1.03, z - 0.19, 0.08, 1.5, 0); });
+    const t = K.teacher; taught.add(T.teacherDesk, t.x, t.z, S, Y).add(T.chair, t.x + 0.1, t.z - 0.62, 0.2, Y).add(made('desk_lamp'), t.x + 0.42, t.z - 0.05, S, Y + 0.77, false).add(lab('folders'), t.x - 0.45, t.z, 0.3, Y + 0.77, false).add(T.bin, t.x - 1.05, t.z - 0.4, 0, Y); shine(t.x + 0.42, Y + 1.03, t.z, 0.08, 1.8, 0);
+    for (let i = 0; i < 7; i++) move(`slide_${i}`, made(`slide_${i}`), K.screen.x, Y + K.screen.y, r.z0, S, 0);
+    move('study_teacher', lab('sheet_table'), t.x - 0.05, Y + 0.771, t.z + 0.02, S + 0.08, 0); move('study_task', lab('sheet_table'), K.desks[1][0] - 0.24, Y + 0.771, K.desks[1][1] + 0.06, N - 0.2, 0);
+    // Along the walls: what they hung up as they came in, what they had to learn, and what has got in since.
+    taught.add(T.hooks, -30.6, r.z1, N, Y, false).add(T.lockers(2), -24.6, r.z1 - 0.21, N, Y).add(T.board, r.x0, 8.6, E, Y + 1.6, false).add(T.clock, r.x1, 6.4, W, Y + 2.6, false).add(T.speaker, r.x0, 5.4, E, Y + 3, false).add(T.radiator, r.x0, 11.4, E, Y).add(made('watch_eye'), r.x1, 12.8, W, Y + 3, false);
+    SUITS.forEach((k, i) => { taught.add(made(`flag_${k}`), i % 2 ? r.x1 - 0.45 : r.x0 + 0.45, i < 2 ? 12.7 : 6.6, i % 2 ? W : E, Y); });
+    taught.add(set(lab('vines'), 0, 0, 0, 0, 1.2), r.x0, 13, E, Y, false).add(lab('crystals_c'), -23.9, 12.6, 1, Y, false);
+    for (const z of [7.6, 10.6]) taught.add(brick(r.x0, r.x1, r.top - 0.4, r.top, z - 0.18, z + 0.18, RAW, 0.015, 0.4), 0, 0, 0, 0, false);
+    for (const o of CLASS_TUBES) { taught.add(T.tubeLamp, o.x, o.z, 0, o.y, false); for (const dx of [-0.5, 0.5]) taught.add(pipe([[o.x + dx, o.y, o.z], [o.x + dx, r.top, o.z]], 0.006, STEEL, 5), 0, 0, 0, 0, false); shine(o.x, o.y - 0.24, o.z, 0.3, o.power, 1); }
+    for (const s of [-1.6, 1.6]) shine(g.x + s, Y + 2.3, g.z + 0.6, 0.12, 3.6, 0); shine(-27.6, Y + 4, 17, 0.4, 9, 1);
+    // Its doors open into it.
+    moving.push({ name: 'leaf_class_frame', mesh: set(lab('lining_out'), g.x, g.z, S, Y) }); taught.solid.push(set(lab('lining_out'), g.x, g.z, S, Y));
+    for (const [n, s] of [['out_a', -1], ['out_b', 1]] as const) { const x = g.x + s * g.half; moving.push({ name: `leaf_class_${n.at(-1)}`, mesh: set(lab(n), x, g.z, S, Y), pivot: [x, Y, g.z], error: FAIR }); } }
 
   // --- what there is to see by
   const lotAt = (x: number, z: number): Lot => { const id = areaAt(x, z, 0.01); if (!id || !(id in lots)) throw new Error(`a lamp in a wall: ${x}, ${z}`); return lots[id as Room]; };
