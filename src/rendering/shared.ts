@@ -1,4 +1,4 @@
-import { Color, Vector2, Vector3, Vector4, type Texture } from 'three';
+import { Color, Vector2, Vector3, Vector4, type DataArrayTexture, type Texture } from 'three';
 
 /** How many far, painted-on ground shadows the terrain shader can hold. */
 export const MAX_BLOBS = 26;
@@ -35,6 +35,9 @@ export const shared = {
   uMeadow: { value: null as Texture | null },
   uLawn: { value: null as Texture | null },
   uClouds: { value: null as Texture | null },
+  /** What the laboratory is lined with, and the day that is painted there (`skins.ts`). */
+  uSkins: { value: null as DataArrayTexture | null },
+  uDay: { value: null as Texture | null },
   /** The torch in the hand: where it is, where it points, and how bright (0 when it is off). */
   uTorchAt: { value: new Vector3() },
   uTorchTo: { value: new Vector3(0, 0, -1) },

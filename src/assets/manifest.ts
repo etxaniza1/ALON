@@ -24,6 +24,8 @@ export const MANIFEST = {
     home: 'models/home.glb',
     /** And what is further down, too. */
     search: 'models/search.glb',
+    /** And behind the last of its cells. */
+    trial: 'models/trial.glb',
     /** Who is in the wood up the stairs. */
     sunBody: 'models/sun.glb',
     /** What others left up there, and what they found. */

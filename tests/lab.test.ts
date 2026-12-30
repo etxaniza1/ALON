@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../src/config/gameConfig.ts';
 import { LEGS } from '../src/world/corridor/layout.ts';
-import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, FORT, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, LAMPS, LEVELS, PIT, PLACES, RING, SEEKERS, SHORES, SLIDES, STAIRS, STEPS, SUITS, TANK, TUBES, WAYS, WHEELS, areaAt, floorHeight, floorOf, inSight, playAt, tankAt } from '../src/world/lab/layout.ts';
+import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, FLOODS, FORT, FRONT, GLASS, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, LAMPS, LEVELS, LONE, LONG, OWN_LAMPS, OWN_TUBES, PIT, PLACES, RING, SEEKERS, SHORES, SLIDES, STAIRS, STEPS, STOOD, SUITS, TANK, TOWER, TUBES, WATCHERS, WAYS, WHEELS, areaAt, floorHeight, floorOf, inSight, playAt, tankAt } from '../src/world/lab/layout.ts';
 import { answer, won } from '../src/world/lab/noughts.ts';
 
 type Id = keyof typeof AREAS;
@@ -118,6 +119,30 @@ describe('what is under the cellar', () => {
     expect(inSight(-28, 17.6, -40, 17.6)).toBe(true); expect(inSight(-28, 20.4, -40, 20.4)).toBe(false);
     expect(inSight(-42, 22, -58, 21)).toBe(true); expect(inSight(-42, 30, -58, 26)).toBe(false);
     expect(inSight(-30, 36.9, -24, 36.9)).toBe(true); expect(inSight(-7, 30, -7, 36)).toBe(true); expect(inSight(-20, 27, -7, 24)).toBe(false);
+  });
+
+  it('has more behind the last cell than in all the others: a great room, a passage and somewhere to play', () => {
+    const own = ['cloak', 'trial', 'booth', 'drop', 'work', 'long', 'still', 'nest'] as const, size = (id: Id): number => (AREAS[id].x1 - AREAS[id].x0) * (AREAS[id].z1 - AREAS[id].z0);
+    expect(own.reduce((n, id) => n + size(id), 0)).toBeGreaterThan(900);
+    for (const id of own) expect(floorHeight((AREAS[id].x0 + AREAS[id].x1) / 2, (AREAS[id].z0 + AREAS[id].z1) / 2)).toBe(PIT);
+    for (const l of [...OWN_LAMPS, ...OWN_TUBES, ...FLOODS]) { const id = areaAt(l.x, l.z, 0.01); expect(own).toContain(id); expect(PIT + l.y).toBeLessThanOrEqual(AREAS[id!].top + 1e-6); }
+    expect(areaAt(LONE.x, LONE.z)).toBe('still'); expect(areaAt(TOWER.x, TOWER.z)).toBe('drop'); expect(PIT + TOWER.top).toBeLessThan(AREAS.drop.top); expect(areaAt(FRONT.x, FRONT.z)).toBe('trial');
+  });
+
+  it('has those who looked where they could see whoever sat there, and nothing else seen from it', () => {
+    expect(areaAt(STOOD.x, STOOD.z)).toBe('trial');
+    for (const w of WATCHERS) { expect(areaAt(w.x, w.z)).toBe('booth'); expect(inSight(STOOD.x, STOOD.z, w.x, w.z)).toBe(true); }
+    expect(inSight(GLASS.x - GLASS.half - 0.4, GLASS.z + 1, GLASS.x - GLASS.half - 0.4, GLASS.z - 1)).toBe(false);
+  });
+
+  it('has a passage that is the same again and again, with room behind its end wherever that is', () => {
+    const { long } = AREAS;
+    expect(long.x1 - long.x0).toBeGreaterThan(5 * LONG.every);
+    // As far off as it goes there is still room for its door to open.
+    expect(LONG.end - CONFIG.trial.long.most - long.x0).toBeGreaterThan(1.25);
+    // And as near as it comes it is not nearer than it was built by more than the rest of one of those lengths.
+    expect(LONG.every).toBeGreaterThan(CONFIG.trial.long.most); expect(CONFIG.trial.long.from).toBeLessThan(long.x1 - LONG.every);
+    expect(inSight(long.x1 + 2, WAYS.long.z, WAYS.still.x - 1, WAYS.still.z)).toBe(true);
   });
 
   it('has its lamps in their rooms', () => {

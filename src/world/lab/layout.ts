@@ -69,6 +69,15 @@ export const AREAS = {
   hush: { x0: -11.4, x1: -3, z0: 31.2, z1: 39.6, y: PIT, top: PIT + 4.2 },
   test: { x0: -37.4, x1: -27.2, z0: 32.8, z1: 41, y: PIT, top: PIT + 3.6 },
   fifth: { x0: -27, x1: -20.8, z0: 33, z1: 40.8, y: PIT, top: PIT + 3 },
+  // Behind the cell that was got ready for a fifth, and larger than all that was made for the other four.
+  cloak: { x0: -26.8, x1: -20.8, z0: 41, z1: 47, y: PIT, top: PIT + 3 },
+  trial: { x0: -34, x1: -14, z0: 47.2, z1: 63.2, y: PIT, top: PIT + 7 },
+  booth: { x0: -20.6, x1: -14, z0: 41, z1: 47, y: PIT, top: PIT + 2.8 },
+  drop: { x0: -13.8, x1: -6, z0: 47.2, z1: 55.2, y: PIT, top: PIT + 8 },
+  work: { x0: -13.8, x1: -4, z0: 55.4, z1: 63.2, y: PIT, top: PIT + 3.3 },
+  long: { x0: -66, x1: -34.2, z0: 51.6, z1: 54, y: PIT, top: PIT + 2.8 },
+  still: { x0: -84.2, x1: -66.2, z0: 44, z1: 62, y: PIT, top: PIT + 5.4 },
+  nest: { x0: -27, x1: -21, z0: 63.4, z1: 69.4, y: PIT, top: PIT + 2.6 },
 } as const satisfies Record<string, Area>;
 export type AreaId = keyof typeof AREAS;
 export const AREA_IDS = Object.keys(AREAS) as AreaId[];
@@ -108,7 +117,25 @@ export const WAYS = {
   // This one is glass, and what opens in it is only a part of it. And this one is never opened.
   fifth: { x: -27.1, z: 36.9, across: 'x', half: 1.55, h: 2.7, y: PIT },
   lift: { x: -51.1, z: 30.5, across: 'x', half: 0.8, h: 2.25, y: PIT },
+  cloak: { x: -22.3, z: 40.9, across: 'z', half: 0.5, h: 2.1, y: PIT },
+  trial: { x: -24.6, z: 47.1, across: 'z', half: 0.8, h: 2.25, y: PIT },
+  booth: { x: -15, z: 47.1, across: 'z', half: 0.5, h: 2.1, y: PIT },
+  drop: { x: -13.9, z: 51.2, across: 'x', half: 0.8, h: 2.25, y: PIT },
+  work: { x: -13.9, z: 59.4, across: 'x', half: 0.8, h: 2.25, y: PIT },
+  long: { x: -34.1, z: 52.8, across: 'x', half: 0.8, h: 2.25, y: PIT },
+  still: { x: -66.1, z: 52.8, across: 'x', half: 1.2, h: 2.8, y: PIT },
+  nest: { x: -24, z: 63.3, across: 'z', half: 0.5, h: 2.1, y: PIT },
 } as const satisfies Record<string, Way>;
+/**
+ * How the doors of where they lived are hung: at which end of their way (1 is towards +x or +z), and how far they
+ * go towards the - and the + side of the wall. Where there is wall to lie against they go all the way back to it,
+ * so that nobody comes in behind a door; elsewhere they stop square.
+ */
+export const HUNG = {
+  home: { end: 1, to: [1.5, 2.86] }, pass: { end: 1, to: [2.86, 2.86] }, galley: { end: -1, to: [2.86, 2.86] }, play: { end: 1, to: [1.5, 2.86] }, laundry: { end: 1, to: [2.86, 2.86] }, larder: { end: 1, to: [2.86, 2.86] },
+  diamonds: { end: -1, to: [1.5, 2.86] }, clubs: { end: -1, to: [1.5, 2.86] }, hearts: { end: -1, to: [1.5, 2.86] }, spades: { end: -1, to: [1.5, 2.86] },
+  bath: { end: 1, to: [2.86, 2.86] }, behind: { end: 1, to: [2.86, 1.5] }, garden: { end: -1, to: [1.5, 2.86] },
+} as const satisfies Partial<Record<keyof typeof WAYS, { end: 1 | -1; to: readonly [number, number] }>>;
 /** The ceiling of the hall has come down half way along, and whoever wants to go on has to go round. */
 export const FALL = { x: -27.2, half: 0.95 } as const;
 /** On the way out, past the last doors and before the stairs, from wall to wall: whoever steps here is not alone. */
@@ -144,6 +171,32 @@ export const SLIDES = {
   landing: { from: [4.75, HOLLOW + STEPS.count * STEPS.rise, 19.05], to: [8.75, HOLLOW + 0.3, 19.05] },
   fort: { from: [21.85, HOLLOW + 1.44, 10.9], to: [24.35, HOLLOW + 0.3, 10.9] },
 } as const;
+/** Whoever sat behind this looked at whoever stood in front of it. */
+export const GLASS: Way = { x: -18.2, z: 47.1, across: 'z', half: 1.7, h: 2.35, y: PIT };
+/** The front of a house, that stands by itself in a great room; and its door. */
+export const FRONT = { x: -24, z: 60, half: 5.4, h: 5.9, door: 0.5, high: 2.05 } as const;
+/** Where somebody was sat down in front of the glass; those who sat behind it. */
+export const STOOD = { x: -18.2, z: 50.7 } as const;
+export const WATCHERS: readonly { x: number; z: number }[] = [-19.6, -18.9, -18.2, -17.5, -16.8].map((x) => ({ x, z: 45.5 }));
+/** What a ball is let go from, how high, how high the room is over it, and where it lands. The lever is on this side of it. */
+export const TOWER = { x: -9, z: 51.2, y: 2.75, top: 7.3, tray: 0.62, lever: { x: -12.3, z: 50.3, y: 1.02 } } as const;
+/** The passage: the same again every so many metres, from here to there; and where its end is when it is where it was built. */
+export const LONG = { every: 4, from: -36, end: -61.6 } as const;
+/** One seat that hangs, and what is up on the wall there. */
+export const LONE = { x: -76.4, z: 53, y: 2.45 } as const;
+/** What there is to see by behind that cell. Heights over the floor; `on` as for the others. */
+export const OWN_LAMPS: readonly { x: number; z: number; y: number; yaw: number; power: number; on: 'wall' | 'cord' | 'cage' }[] = [
+  { x: -26.8, z: 44, y: 2.5, yaw: Math.PI / 2, power: 4.6, on: 'wall' }, { x: -20.8, z: 46.2, y: 2.2, yaw: -Math.PI / 2, power: 4.2, on: 'wall' }, { x: -14, z: 49.1, y: 2.4, yaw: -Math.PI / 2, power: 6, on: 'wall' }, { x: -14, z: 61.6, y: 2.4, yaw: -Math.PI / 2, power: 6, on: 'wall' }, { x: -34, z: 50.4, y: 2.4, yaw: Math.PI / 2, power: 6, on: 'wall' }, { x: -34, z: 58.6, y: 2.4, yaw: Math.PI / 2, power: 6, on: 'wall' }, { x: -27.6, z: 47.2, y: 2.4, yaw: 0, power: 5, on: 'wall' },
+  { x: -17.4, z: 43.6, y: 2, yaw: 0, power: 5.5, on: 'cord' }, { x: -10, z: 59.2, y: 2.15, yaw: 0, power: 13, on: 'cord' }, { x: -4, z: 58.6, y: 2.2, yaw: -Math.PI / 2, power: 5, on: 'wall' }, { x: -24.2, z: 66.6, y: 1.9, yaw: 0, power: 5, on: 'cord' },
+  { x: -13.8, z: 53.6, y: 2.3, yaw: Math.PI / 2, power: 5, on: 'wall' }, { x: -6, z: 48.6, y: 2.3, yaw: -Math.PI / 2, power: 5, on: 'wall' }, { x: -6, z: 53.8, y: 5.4, yaw: -Math.PI / 2, power: 5, on: 'wall' },
+];
+/** Its tubes: over the glass-watched floor, along the passage, and at the end of that. */
+export const OWN_TUBES: readonly { x: number; z: number; y: number; power: number }[] = [
+  ...[-29.4, -18.6].flatMap((x) => [51, 56.4].map((z) => ({ x, z, y: 5.2, power: 9 }))), ...Array.from({ length: 7 }, (_, i) => ({ x: LONG.from - 2 - LONG.every * i, z: 52.8, y: 2.8, power: 3.4 })),
+  ...[-70.6, -79.8].flatMap((x) => [48, 58].map((z) => ({ x, z, y: 5.4, power: 26 }))), { x: -9.9, z: 51.2, y: 7.9, power: 9 },
+];
+/** What was hung up there to be a day. */
+export const FLOODS: readonly { x: number; z: number; y: number }[] = [-29.2, -26, -22, -18.8].map((x) => ({ x, z: 53.4, y: 6 }));
 export type SlideId = keyof typeof SLIDES;
 /** What one climbs up on: its middle, half its deck, how high that is, and its steps, that come from -x. */
 export const FORT = { x: 20.8, z: 10.9, half: 0.95, y: 1.44, one: 0.28, rise: 0.18, count: 8 } as const;
@@ -155,9 +208,9 @@ export const DOME = { x: 23.8, z: 17, r: 1.6 } as const;
 export const PIPE = { x: 15.6, z: 21.6, long: 3.4, r: 0.62 } as const;
 /** A house for whoever is not tall yet: one can go in. Its door looks at -z. */
 export const COTTAGE = { x: 8.8, z: 22, half: 1.15 } as const;
-export const HORSES: readonly { x: number; z: number; yaw: number; kind: 'snail' | 'fish' | 'rocker' }[] = [{ x: 8.7, z: 10.2, yaw: 0.5, kind: 'snail' }, { x: 9.1, z: 12.3, yaw: 2.4, kind: 'fish' }, { x: 5.2, z: 23.6, yaw: 0.5, kind: 'rocker' }];
+export const HORSES: readonly { x: number; z: number; yaw: number; kind: 'snail' | 'fish' | 'rocker' }[] = [{ x: 8.7, z: 10.2, yaw: 0.5, kind: 'snail' }, { x: 9.1, z: 12.3, yaw: 2.4, kind: 'fish' }, { x: 3.9, z: 22.5, yaw: 0.5, kind: 'rocker' }];
 /** To sit on, and watch the others. `yaw`: the way one faces from there. */
-export const BENCHES: readonly { x: number; z: number; yaw: number }[] = ([[14.6, 19.3, Math.PI], [9.5, 8.35, 0], [15.6, 12.3, Math.PI], [19.2, 24.95, Math.PI], [22.4, 20.2, 0.6], [3.3, 14.6, Math.PI / 2]] as const).map(([x, z, yaw]) => ({ x, z, yaw }));
+export const BENCHES: readonly { x: number; z: number; yaw: number }[] = ([[14.6, 19.3, Math.PI], [9.5, 8.35, 0], [15.6, 12.3, Math.PI], [20.65, 25.38, Math.PI], [23.28, 19.94, -0.8], [3.3, 14.6, Math.PI / 2]] as const).map(([x, z, yaw]) => ({ x, z, yaw }));
 /** The mirror; what puts the sun out; the sun. */
 export const BASIN_AT = { x: 26.8, z: 20.3, y: 1.5 } as const;
 export const SUN_SWITCH = { x: 28.6, z: 31.2, y: 1.35 } as const;
@@ -177,7 +230,7 @@ export const RANGE = { x: -3.2, z: 11.4, w: 2.4, d: 1.1 } as const;
 export const HOME_LAMPS: readonly { x: number; z: number; y: number; on: 'cord' | 'wall' | 'post'; yaw?: number; power: number }[] = [
   ...[TABLE.z, ...SPARE].map((z, i) => ({ x: TABLE.x, z, y: i ? 2.2 : 1.95, on: 'cord' as const, power: i ? 7 : 11 })), { x: -8.4, z: 12.6, y: 2.2, on: 'wall', yaw: -Math.PI / 2, power: 3.4 },
   ...SUITS.flatMap((s) => [{ x: CELLS[s].x, z: 28.7, y: 2.15, on: 'cord' as const, power: 9 }, { x: CELLS[s].x - CELL.half, z: 30.9, y: 1.7, on: 'wall' as const, yaw: Math.PI / 2, power: 2.4 }]),
-  ...([[10.2, 19.6], [18.6, 19.9], [23.4, 13.9], [6.5, 14.7], [13.6, 23.7], [25.4, 21.7]] as const).map(([x, z]) => ({ x, z, y: 2.35, on: 'post' as const, power: 5 })),
+  ...([[10.7, 20.3], [18.6, 19.9], [23.4, 13.9], [6.5, 14.7], [13.6, 23.7], [25.4, 21.7]] as const).map(([x, z]) => ({ x, z, y: 2.35, on: 'post' as const, power: 5 })),
   { x: 28.6, z: 29, y: 1.95, on: 'wall', yaw: -Math.PI / 2, power: 2.6 },
 ];
 export const HOME_TUBES: readonly { x: number; z: number; y: number; power: number }[] = [
@@ -237,7 +290,7 @@ const inside = (a: Area, x: number, z: number, more: number): boolean => x >= a.
 export const areaAt = (x: number, z: number, more = 0): AreaId | null => { for (const id of AREA_IDS) if (inside(AREAS[id], x, z, more)) return id; return null; };
 const inWay = (w: Way, x: number, z: number): boolean => { const u = w.across === 'z' ? x - w.x : z - w.z, v = w.across === 'z' ? z - w.z : x - w.x; return Math.abs(u) < w.half && Math.abs(v) < 0.2; };
 /** Which room a point is in is asked hundreds of times over: the plan, drawn once on squares of 10 cm. 0 is wall. */
-const PLAN = { x0: -66, z0: -4, w: 1020, h: 480, at: null as Uint8Array | null };
+const PLAN = { x0: -86, z0: -4, w: 1220, h: 760, at: null as Uint8Array | null };
 const drawn = (): Uint8Array => {
   const { x0, z0, w, h } = PLAN, out = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = x0 + (i + 0.5) / 10, z = z0 + (j + 0.5) / 10; if (seeThrough(x, z)) out[j * w + i] = 1; }
@@ -246,7 +299,7 @@ const drawn = (): Uint8Array => {
 /** The passage of the bend, the part of it that is here. */
 const inBend = (x: number, z: number): boolean => ([LEGS.sill, LEGS.bend, lead] as const).some((l) => x > Math.min(l.from[0], l.to[0]) - l.w - 0.02 && x < Math.max(l.from[0], l.to[0]) + (l === lead ? 0.02 : l.w + 0.02) && z > Math.min(l.from[1], l.to[1]) - l.w - 0.02 && z < Math.max(l.from[1], l.to[1]) + l.w + 0.02);
 
-const seeThrough = (x: number, z: number): boolean => areaAt(x, z, -0.001) !== null || Object.values(WAYS).some((w) => inWay(w, x, z)) || (Math.abs(x - WINDOW.x) < 0.15 && Math.abs(z - WINDOW.z) < WINDOW.half) || Object.values(PANES).some((w) => inWay(w, x, z)) || inWay(HATCH, x, z) || inBend(x, z);
+const seeThrough = (x: number, z: number): boolean => areaAt(x, z, -0.001) !== null || Object.values(WAYS).some((w) => inWay(w, x, z)) || (Math.abs(x - WINDOW.x) < 0.15 && Math.abs(z - WINDOW.z) < WINDOW.half) || Object.values(PANES).some((w) => inWay(w, x, z)) || inWay(GLASS, x, z) || inWay(HATCH, x, z) || inBend(x, z);
 /** Nothing but air, or glass, between two points? */
 export const inSight = (ax: number, az: number, bx: number, bz: number): boolean => {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.12)), plan = (PLAN.at ??= drawn());
@@ -277,6 +330,6 @@ export const playAt = (x: number, z: number): number => {
 };
 /** What the rooms that lie around it stand on, and any other of where they lived. */
 export const floorOf = (id: AreaId): number => AREAS[id].y;
-const LOW: readonly AreaId[] = ['pit', 'ring', 'nave', 'plant', 'lift', 'stacks', 'map', 'hush', 'test', 'fifth'];
+const LOW: readonly AreaId[] = ['pit', 'ring', 'nave', 'plant', 'lift', 'stacks', 'map', 'hush', 'test', 'fifth', 'cloak', 'trial', 'booth', 'drop', 'work', 'long', 'still', 'nest'];
 /** What there is under somebody's feet, from the origin. */
 export const floorHeight = (x: number, z: number): number => { const id = areaAt(x, z) ?? areaAt(x, z, 0.3); return id === 'stairs' ? stairAt(x) : id === 'flight' ? flightAt(z) : id === 'tank' ? tankAt(x, z) : id === 'play' ? playAt(x, z) : id !== null && AREAS[id].y === HOLLOW ? HOLLOW : id !== null && LOW.includes(id) ? PIT : id === null && x > lead.to[0] ? 0 : DOWN; };

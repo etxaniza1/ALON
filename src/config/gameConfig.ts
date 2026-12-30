@@ -113,6 +113,23 @@ export const CONFIG = {
     /** How long somebody has to have been among the files, and how far from it, for one to be open. */
     stray: { after: 14, far: 3.5 },
   },
+  /** Behind the last cell, where nothing moves while it is looked at. Metres and seconds. */
+  trial: {
+    /** How far from straight ahead something may be and still be seen (its cosine); and how near one gets to the door without a handle. */
+    edge: 0.42, own: 2.1,
+    /** How much light there is behind the glass before anybody sits down in front of it. */
+    booth: { dim: 0.35 },
+    /** How long what was let go has to be looked at before anything is said about it, until there is another one; and for how long it has to have been seen before it goes, or otherwise waits. */
+    drop: { says: 3.4, next: 1.6, shown: 0.35, waits: 5 },
+    /** The passage: from where on its end keeps away, how far it may be from where it was built, how near one has to back up to it, and after how many times something is said. */
+    long: { from: -43, most: 3, near: 1.7, says: 2 },
+    /** How long nobody has to have looked for one of the five to turn, and how long that takes. */
+    stood: { waits: 0.7, turns: 0.6 },
+    /** What was hung up to be a day: when the first comes on, the next, and when the house opens. */
+    day: { first: 2, apart: 0.7, opens: 6 },
+    /** The seat that hangs: how widely by itself and with somebody on it, how far under its bar the eyes are; how near the ball comes, and how fast. */
+    lone: { wide: 0.32, sat: 0.24, eye: 1.18, near: 1.5, rolls: 1.3 },
+  },
   /** The wood. How many trees can be walked into at once, and from how far. */
   forest: { posts: 170, solid: 26 },
   /** A bell. Seconds until it is first heard in the wood, and then between one time and the next, there and out on the plain. */

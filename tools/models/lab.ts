@@ -191,7 +191,7 @@ export const buildLab = (): LabParts => {
   // --- where they were weighed and measured
   const { ward, archive, pit, ring } = lots, q = A.ward;
   hall.add(made('lining_hall'), WAYS.ward.x, WAYS.ward.z, S, Y, 'exact').add(made('lining_hall'), WAYS.back.x, WAYS.back.z, S, Y, 'exact');
-  ward.add(made('gurney'), -23.6, 9.4, 0.12, Y).add(made('trolley'), -22.1, 10.3, 0.5, Y).add(over(pitch(made('stool'), 1.35)), -24.7, 10.5, 0.7, Y);
+  ward.add(made('gurney'), -23.6, 9.4, 0.12, Y).add(made('trolley'), -22.1, 10.3, 0.5, Y).add(over(pitch(made('stool'), 1.35)), -25.1, 9.75, 0.7, Y);
   ward.add(made('lining_hall'), WAYS.home.x, WAYS.home.z, E, Y, 'exact').add(made('drawers'), q.x1 - 0.32, 10.5, W, Y).add(made('drawers_shut'), q.x1 - 0.32, 11, W, Y).add(T.lockers(3), -20, q.z1 - 0.21, N, Y);
   ward.add(made('deep_heights'), -23.45, q.z1, N, Y, false).add(T.hooks, q.x0, 9.6, E, Y, false).add(T.speaker, -19.8, q.z1, N, Y + 2.35, false).add(T.sideTable, -20.1, q.z0, S, Y).add(made('gown'), q.x0 + 0.7, 8.6, 2, Y, false).add(T.shelves(4), q.x0, 11, E, Y);
   ward.add(pitch(made('sheet_table'), E), -22.55, q.z0 + 0.012, S, Y + 1.45, false).add(made('lining_hall'), WAYS.gallery.x, WAYS.gallery.z, S, Y, 'exact');

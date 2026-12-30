@@ -1,4 +1,4 @@
-import { AREAS, BASIN_AT, BELONGS, BENCHES, CELL, CELLS, COTTAGE, DOME, DOWN, FORT, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, NOUGHTS, PANES, PIPE, PITCHER, PLACES, RANGE, ROUND, SANDBOX, SEESAW, SHAM_SUN, SKY_LIGHTS, SLIDES, SPARE, STALLS, STEPS, SUITS, SUN_SWITCH, SWINGS, TABLE, WAYS, areaAt, floorOf, type Suit, type Way } from '../../src/world/lab/layout.ts';
+import { AREAS, BASIN_AT, BELONGS, BENCHES, CELL, CELLS, COTTAGE, DOME, DOWN, FORT, HATCH, HOLLOW, HUNG, HOME_LAMPS, HOME_TUBES, HORSES, NOUGHTS, PANES, PIPE, PITCHER, PLACES, RANGE, ROUND, SANDBOX, SEESAW, SHAM_SUN, SKY_LIGHTS, SLIDES, SPARE, STALLS, STEPS, SUITS, SUN_SWITCH, SWINGS, TABLE, WAYS, areaAt, floorOf, type Suit, type Way } from '../../src/world/lab/layout.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
 import type { GlbNode } from './glb.ts';
@@ -16,7 +16,6 @@ export const softBall = made('soft_ball');
 const A = AREAS, Y = DOWN, G = HOLLOW;
 /** 40 a painted wall, 41 lino, 42 a painted day, 43 grass by the metre, 44 where they played: `kind` in src/rendering/corridorMaterial.ts */
 const wall = (color: string): Look => ({ color, pattern: 40 }), lino = (color: string): Look => ({ color, pattern: 41 }), DAY: Look = { color: '#ffffff', pattern: 42 }, LAWN: Look = { color: '#ffffff', pattern: 43 }, GROUND: Look = { color: '#ffffff', pattern: 44 }, DARK: Look = { color: '#2b2e30' };
-const PLANK: Look = { color: '#a87b4c', pattern: 16, gloss: 0.2 }, BAR: Look = { color: '#6d4a2d', pattern: 16, gloss: 0.2 };
 const OF: Readonly<Record<Suit, { wall: string; floor: string }>> = { diamonds: { wall: '#a86a58', floor: '#a59a86' }, clubs: { wall: '#7f9678', floor: '#98a08c' }, hearts: { wall: '#b88f88', floor: '#b3a594' }, spades: { wall: '#7d858c', floor: '#8e9292' } };
 export const HOME_ROOMS = ['mess', 'kitchen', 'lane', 'laundry', 'larder', 'play', ...SUITS, 'bath', 'behind', 'garden'] as const;
 export type HomeRoom = (typeof HOME_ROOMS)[number];
@@ -57,7 +56,7 @@ export const buildHome = (): HomeParts => {
   const block = (lot: Lot, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void => { lot.solid.push(brick(x0, x1, y0, y1, z0, z1, RAW, 0, 50)); };
   /** A pair of doors on a cupboard whose back is at (x, z): `w` wide each, `d` from its back. The game opens them. */
   const pair = (name: string, leaf: Mesh, x: number, y: number, z: number, yaw: number, w: number, d: number): void => {
-    const c = Math.cos(yaw), s = Math.sin(yaw), at = (u: number): [number, number] => [x + c * u + s * d, z - s * u + c * d], [ax, az] = at(-w), [bx, bz] = at(w), other: Mesh = { ...leaf, position: leaf.position.map((v, i) => (i % 3 === 0 ? -v : v)), normal: leaf.normal.map((v, i) => (i % 3 === 0 ? -v : v)), index: leaf.index.map((_, i, l) => (i % 3 === 0 ? l[i]! : i % 3 === 1 ? l[i + 1]! : l[i - 1]!)) };
+    const c = Math.cos(yaw), s = Math.sin(yaw), at = (u: number): [number, number] => [x + c * u + s * d, z - s * u + c * d], [ax, az] = at(-w), [bx, bz] = at(w), other = mirrored(leaf);
     move(`lid_${name}_a`, leaf, ax, y, az, yaw); move(`lid_${name}_b`, other, bx, y, bz, yaw);
   };
   // What the garden sees of the house: its other side.
@@ -65,8 +64,8 @@ export const buildHome = (): HomeParts => {
   garden.seen.push(back(STEP)); garden.solid.push(back(50));
 
   // --- the ways, and a door in most of them
-  const leaf = (id: string, w: Way, name: string): void => { const h = w.half - 0.012, y = w.y ?? Y; moving.push({ name: `leaf_${id}`, mesh: set(lab(name), w.x, w.z, w.across === 'x' ? E : S, y), pivot: w.across === 'x' ? [w.x, y, w.z - h] : [w.x + h, y, w.z], error: FAIR }); };
-  const lined = (id: keyof typeof WAYS, lot: Lot, broad: boolean, door = true): void => { const w: Way = WAYS[id]; lot.add(lab(broad ? 'lining_hall' : 'lining_watch'), w.x, w.z, w.across === 'x' ? E : S, w.y ?? Y, 'exact'); if (door) leaf(id, w, broad ? 'leaf_hall' : 'leaf_watch'); };
+  const leaf = (id: keyof typeof HUNG, w: Way, name: string): void => { const h = (w.half - 0.012) * HUNG[id].end, y = w.y ?? Y, as = (w.across === 'x' ? -1 : 1) === HUNG[id].end; moving.push({ name: `leaf_${id}`, mesh: set(as ? lab(name) : mirrored(lab(name)), w.x, w.z, w.across === 'x' ? E : S, y), pivot: w.across === 'x' ? [w.x, y, w.z + h] : [w.x + h, y, w.z], error: FAIR }); };
+  const lined = (id: keyof typeof WAYS, lot: Lot, broad: boolean, door = true): void => { const w: Way = WAYS[id]; lot.add(lab(broad ? 'lining_hall' : 'lining_watch'), w.x, w.z, w.across === 'x' ? E : S, w.y ?? Y, 'exact'); if (door) leaf(id as keyof typeof HUNG, w, broad ? 'leaf_hall' : 'leaf_watch'); };
   leaf('home', WAYS.home, 'leaf_hall');
   lined('pass', kitchen, true); lined('galley', lane, true); lined('mess', lane, true, false); lined('play', lane, true); lined('laundry', lane, false); lined('larder', lane, false);
   for (const id of SUITS) lined(id, play, false);
@@ -86,8 +85,8 @@ export const buildHome = (): HomeParts => {
   });
   mess.add(big('hatch_through'), HATCH.x, HATCH.z, E, Y, false); move('shutter', big('hatch_shutter'), HATCH.x, Y + 1, HATCH.z, E);
   block(mess, m.x1 - 0.36, A.kitchen.x0 + 0.36, Y, Y + 0.99, HATCH.z - 0.92, HATCH.z + 0.92);
-  mess.add(made('five_pegs'), m.x0, 11.9, E, Y, false).add(T.clock, -13.4, m.z0, S, Y + 2.6, false).add(T.speaker, -9.4, m.z0, S, Y + 2.6, false).add(T.radiator, -11, m.z1 - 0.1, N, Y + 0.02).add(T.radiator, -15.9, m.z0 + 0.1, S, Y + 0.02);
-  mess.add(T.made('piano'), m.x0 + 0.34, 14, E, Y).add(lab('stool'), m.x0 + 1.05, 14, W, Y).add(big('press'), -10.4, m.z0, S, Y).add(T.plant, -17.9, 8.15, 0.4, Y).add(T.plant, -8.9, 15.7, 2, Y).add(T.bin, -8.75, 13.3, 0, Y);
+  mess.add(made('five_pegs'), m.x0, 12.12, E, Y, false).add(T.clock, -13.4, m.z0, S, Y + 2.6, false).add(T.speaker, -9.4, m.z0, S, Y + 2.6, false).add(T.radiator, -11, m.z1 - 0.1, N, Y + 0.02).add(T.radiator, -15.9, m.z0 + 0.1, S, Y + 0.02);
+  mess.add(T.made('piano'), m.x0 + 0.34, 14, E, Y).add(lab('stool'), m.x0 + 1.05, 14, W, Y).add(big('press'), -10.4, m.z0, S, Y).add(T.plant, -17.9, 8.15, 0.4, Y).add(T.plant, -17.9, 15.95, 2, Y).add(T.bin, -8.75, 13.3, 0, Y);
   pair('press2', big('press_door'), -10.4, Y, m.z0, S, 0.647, 0.42);
   mess.add(T.frame('wide'), m.x0, 15.4, E, Y + 1.7, false).add(T.frame('big'), -12.6, m.z1, N, Y + 1.75, false).add(T.drawings, -14.7, m.z1, N, Y + 1.6, false).add(big('bunting'), TABLE.x, 10.2, 0, m.top - 0.25, false).add(big('bunting'), TABLE.x, 13, 0.05, m.top - 0.25, false);
 
@@ -96,31 +95,28 @@ export const buildHome = (): HomeParts => {
   kitchen.add(big('pot_big'), R.x - 0.78, R.z - 0.26, 0.4, Y + 0.95, false).add(big('pot_small'), R.x + 0.78, R.z + 0.26, 1.2, Y + 0.95, false).add(big('pan_flat'), R.x, R.z - 0.26, 2.2, Y + 0.95, false);
   kitchen.add(big('washup'), -3.2, k.z0, S, Y).add(big('worktable'), 0.4, 11.4, E, Y).add(big('worktable'), -5.6, k.z1 - 0.45, N, Y);
   for (const [i, z] of [9, 10.5].entries()) { kitchen.add(big('press'), k.x1, z, W, Y); pair(`press${i}`, big('press_door'), k.x1, Y, z, W, 0.647, 0.42); }
-  kitchen.add(big('worktable'), -6, k.z0 + 0.45, S, Y).add(lab('trolley'), -6.4, 12.9, 0.5, Y).add(T.bin, -1.4, k.z0 + 0.3, 0, Y).add(T.sideTable, 1.2, k.z1, N, Y).add(big('crate'), 1.95, 14.6, 0.1, Y).add(big('sacks'), 1.9, 13.3, W, Y).add(T.clock, k.x1, 12.6, W, Y + 2.3, false).add(lab('drain'), -1, 13.6, 0, Y, false).add(lab('duct'), R.x, 8.9, E, k.top - 0.25, false).add(T.extinguisher, 0.6, k.z1 - 0.1, N, Y);
+  kitchen.add(big('worktable'), -6, k.z0 + 0.45, S, Y).add(lab('trolley'), -7.72, 12.5, E, Y).add(T.bin, -1.4, k.z0 + 0.3, 0, Y).add(T.sideTable, 1.2, k.z1, N, Y).add(big('crate'), 1.95, 14.6, 0.1, Y).add(big('sacks'), 1.9, 13.3, W, Y).add(T.clock, k.x1, 12.6, W, Y + 2.3, false).add(lab('drain'), -1, 13.6, 0, Y, false).add(lab('duct'), R.x, 8.9, E, k.top - 0.25, false).add(T.extinguisher, 0.6, k.z1 - 0.1, N, Y);
   // Four of five have been washed.
   for (const [i, x] of [-4.62, -4.72, -4.82, -4.92].entries()) kitchen.add(pitch(made(`place_4`), -0.0), x, k.z0 + 0.3, E + 0.02 * i, Y + 0.93 + 0.028 * i, false);
 
   // --- the way between them
-  const l = A.lane; lane.add(lab('lamps'), l.x0, 17.5, E, Y + 2.05, false).add(T.speaker, -9.6, l.z1, N, Y + 2.35, false).add(T.extinguisher, -13.4, l.z0 + 0.1, S, Y).add(T.bench, -8.6, l.z0 + 0.18, S, Y).add(T.lockers(3), -15.8, l.z1 - 0.21, N, Y).add(T.made('board'), -8.4, l.z0, S, Y, false).add(T.fountain, 1.4, l.z1, N, Y, false);
+  const l = A.lane; lane.add(lab('lamps'), l.x0, 17.5, E, Y + 2.05, false).add(T.speaker, -9.6, l.z1, N, Y + 2.35, false).add(T.extinguisher, -13.4, l.z0 + 0.1, S, Y).add(T.bench, -8.6, l.z0 + 0.18, S, Y).add(T.lockers(3), -14.1, l.z1 - 0.21, N, Y).add(T.made('board'), -8.4, l.z0, S, Y, false).add(T.fountain, 1.4, l.z1, N, Y, false);
   for (const x of [-13, -6.8, -2.6]) lane.add(lab('cables'), x, l.z0, S, Y + 2.5, false);
-  lane.add(T.shoes('red'), -9.3, l.z0 + 0.42, 0.1, Y, false).add(T.shoes('grey'), -8.5, l.z0 + 0.46, 0.2, Y, false).add(T.shoes('blue'), -7.9, l.z0 + 0.42, 0, Y, false).add(T.drawings, -1.6, l.z1, N, Y + 1.6, false).add(T.plant, 1.9, l.z0 + 0.4, 1, Y).add(T.radiator, -7.4, l.z1 - 0.1, N, Y + 0.02);
+  lane.add(T.shoes('red'), -9.3, l.z0 + 0.42, 0.1, Y, false).add(T.shoes('grey'), -8.5, l.z0 + 0.46, 0.2, Y, false).add(T.shoes('blue'), -7.9, l.z0 + 0.42, 0, Y, false).add(T.drawings, -1.6, l.z1, N, Y + 1.6, false).add(T.plant, -3.2, l.z0 + 0.4, 1, Y).add(T.radiator, -7.4, l.z1 - 0.1, N, Y + 0.02);
   SUITS.forEach((s, i) => { moving.push({ name: `home_${s}`, mesh: set(lab(`lamp_${s}`), l.x0, 17.5 - (-0.45 + 0.3 * i), E, Y + 2.05) }); });
 
   // --- where it was washed and hung up, and where it was kept
   const y = A.laundry; for (const [i, x] of [-17.6, -16.45].entries()) { laundry.add(big('washer'), x, y.z1, N, Y); move(`drum_${i}`, big('washer_drum'), x, Y + 0.62, y.z1 - 0.734, N); move(`lid_wash${i}_a`, set(big('washer_glass'), 0.285, 0), x + 0.285, Y + 0.62, y.z1 - 0.745, N); }
-  laundry.add(big('line_a'), -13.9, 20.9, 0.05, Y, false).add(big('line_b'), -14.1, 19.9, 0, Y, false).add(big('line_b'), -13.6, 21.8, N, Y, false).add(big('line_a'), -10.4, 20.3, E + 0.08, Y, false);
-  laundry.add(big('basket'), -16.9, 20.9, 0.4, Y).add(big('basket'), -11.6, 21.7, 1.7, Y).add(T.sideTable, -17.6, y.z0, S, Y).add(half(big('linen'), 0.85), -9.4, y.z1 - 0.3, 0, Y + 0.755, false).add(made('mess_table'), -9.62, y.z1 - 0.52, 0, Y).add(lab('drain'), -15.6, 21.2, 0, Y, false).add(lab('cables'), -14, y.z1, N, Y + 2.4, false);
+  laundry.add(big('line_a'), -14.45, 20.75, 0.03, Y, false).add(big('line_b'), -14.5, 19.7, 0, Y, false).add(big('line_b'), -14.35, 21.7, N, Y, false).add(big('line_a'), -9.05, 20.4, E + 0.03, Y, false);
+  for (const z of [19.7, 20.75, 21.7]) block(laundry, -15.95, -12.95, Y + 0.4, Y + 2.1, z - 0.05, z + 0.05); block(laundry, -9.1, -9, Y + 0.4, Y + 2.1, 18.95, 21.9);
+  laundry.add(big('basket'), -17.7, 20.6, 0.4, Y).add(big('basket'), -11.6, 21.7, 1.7, Y).add(T.sideTable, -17.6, y.z0, S, Y).add(half(big('linen'), 0.85), -9.4, y.z1 - 0.3, 0, Y + 0.755, false).add(made('mess_table'), -9.62, y.z1 - 0.52, 0, Y).add(lab('drain'), -15.6, 21.2, 0, Y, false).add(lab('cables'), -14, y.z1, N, Y + 2.4, false);
   const c = A.larder; [...SUITS, 'fifth'].forEach((s, i) => larder.add(big(`rack_${s}`), c.x0 + 1.05 + 1.98 * i, c.z1, N, Y));
-  larder.add(big('sacks'), -7.4, c.z0 + 0.4, 0.3, Y).add(big('sacks'), -6.3, c.z0 + 0.35, -0.2, Y).add(big('crate'), -2.8, c.z0 + 0.35, 0.05, Y).add(big('crate'), -2.78, c.z0 + 0.35, -0.08, Y + 0.33, false).add(big('crate'), -2, c.z0 + 0.36, 0, Y).add(lab('stool'), 0.6, 19.9, 2.6, Y).add(lab('duct'), 1.2, 20.6, E, c.top - 0.25, false);
+  larder.add(big('sacks'), -7.4, c.z0 + 0.4, 0.3, Y).add(big('sacks'), -6.3, c.z0 + 0.35, -0.2, Y).add(big('crate'), -2.3, c.z0 + 0.35, 0.05, Y).add(big('crate'), -2.28, c.z0 + 0.35, -0.08, Y + 0.33, false).add(big('crate'), -1.6, c.z0 + 0.36, 0, Y).add(lab('stool'), 0.6, 19.9, 2.6, Y).add(lab('duct'), 1.2, 20.6, E, c.top - 0.25, false);
 
   // --- where they played: down from a landing, by steps as broad as a room, or by what is beside them
   const p = A.play, st = STEPS, la = st.landing; play.solid.push(brick(la.x0, la.x1, G, Y, la.z0, la.z1, RAW, 0, 50));
-  for (let i = 0; i < 6; i++) play.seen.push(brick(la.x0, la.x1 + 0.04, Y - 0.06, Y, la.z0 + 0.6667 * i + 0.003, la.z0 + 0.6667 * (i + 1) - 0.003, PLANK, 0.004));
-  for (let i = 0; i < st.count - 1; i++) {
-    const x = la.x1 + st.one * i, top = Y - st.rise * (i + 1); play.seen.push(brick(x, x + st.one + 0.03, top - 0.05, top, st.z0, st.z1, PLANK, 0.005), brick(x + 0.03, x + 0.05, top, top + st.rise - 0.05, st.z0, st.z1, BAR, 0)); block(play, x, x + st.one, G, top, st.z0, st.z1);
-  }
-  { const n = st.count - 1, x = la.x1 + st.one * n; play.seen.push(brick(x + 0.0, x + 0.02, G, G + st.rise - 0.05, st.z0, st.z1, BAR, 0)); }
-  for (const z of [st.z0, st.z1]) { const long = Math.hypot(st.one * 11.4, st.rise * 11.4), slope = Math.atan2(st.rise, st.one); play.seen.push(set(roll(brick(0, long, -0.3, 0.02, -0.03, 0.03, BAR, 0.004), -slope), la.x1, z, 0, Y)); }
+  play.add(big('landing'), (la.x0 + la.x1) / 2, (la.z0 + la.z1) / 2, 0, Y, false).add(big('stairway'), la.x1, (st.z0 + st.z1) / 2, 0, Y, false);
+  for (let i = 0; i < st.count - 1; i++) { const x = la.x1 + st.one * i, top = Y - st.rise * (i + 1); block(play, x, x + st.one, G, top, st.z0, st.z1); }
   const rail = (x: number, z: number, yaw: number, long: number): void => { const n = Math.max(1, Math.round(long)); for (let i = 0; i < n; i++) { const q = big('rail_board'); play.seen.push(set({ ...q, position: q.position.map((v, j) => (j % 3 === 0 && v > 0.06 ? 0.06 + ((v - 0.06) * (long / n - 0.06)) / 0.94 : v)) }, x + Math.cos(yaw) * (long / n) * i, z - Math.sin(yaw) * (long / n) * i, yaw, Y)); } };
   rail(la.x0 + 0.06, la.z0 + 0.05, 0, 1.94); rail(la.x0 + 0.06, la.z1 - 0.05, 0, 1.94); rail(la.x1 - 0.05, st.z0, E, 0.75); rail(la.x1 - 0.05, 18.74, E, 0.3); rail(la.x1 - 0.05, la.z1 - 0.05, E, 0.29);
   for (const [x0, x1, z0, z1] of [[la.x0, la.x1, la.z0, la.z0 + 0.1], [la.x0, la.x1, la.z1 - 0.1, la.z1], [la.x1 - 0.1, la.x1, la.z0, st.z0], [la.x1 - 0.1, la.x1, st.z1, 18.72], [la.x1 - 0.1, la.x1, 19.38, la.z1]] as const) block(play, x0, x1, Y, Y + 1.1, z0, z1);
@@ -148,9 +144,9 @@ export const buildHome = (): HomeParts => {
   // A corner for whoever would rather sit, by the wall; a board; and what threw balls.
   play.add(made('toys'), p.x0, 21.6, E, G).add(made('toys'), p.x0, 23.3, E, G).add(made('ring_rug'), 4.6, 22.5, 0.3, G + 0.004, false).add(T.made('blackboard'), NOUGHTS.x, p.z0, S, G, false).add(made('pitcher'), PITCHER.x + 0.02, PITCHER.z, W, G);
   for (let i = 0; i < 3; i++) moving.push({ name: `bulb_${i}`, mesh: set(made('pitcher_bulb'), PITCHER.x + 0.02, PITCHER.z + (-0.06 + 0.06 * i), W, G + 0.69) });
-  play.add(made('hop'), 20.6, 20.6, 0.25, G + 0.004, false).add(T.speaker, 14, p.z0, S, G + 3.4, false).add(T.clock, p.x0, 20.6, E, G + 3, false).add(T.fountain, p.x1, 20.4, W, G, false).add(T.bin, 13, 19.3, 0, G).add(T.bin, 25.9, 24.9, 0, G);
+  play.add(made('hop'), 20.6, 20.6, 0.25, G + 0.004, false).add(T.speaker, 14, p.z0, S, G + 3.4, false).add(T.clock, p.x0, 20.6, E, G + 3, false).add(T.fountain, p.x1, 20.4, W, G, false).add(T.bin, 13, 19.3, 0, G).add(T.bin, 26.25, 22.3, 0, G);
   for (const { x, z, yaw } of BENCHES) play.add(big('park_bench'), x, z, yaw, G);
-  for (const [x, z, a, kind] of [[3.7, 8.9, 0.2, 'a'], [17.4, 8.7, 1.1, 'b'], [25.5, 8.9, 0.7, 'a'], [10.4, 15.2, 2, 'b'], [19.8, 21.9, 0.4, 'a'], [12.9, 20.6, 1.6, 'b'], [6.2, 20.4, 0.9, 'b'], [25.4, 19.5, 2.3, 'b'], [20.4, 14.6, 0.1, 'b']] as const) { play.add(big(`tree_${kind}`), x, z, a, G, false); block(play, x - 0.12, x + 0.12, G, G + 1.8, z - 0.12, z + 0.12); }
+  for (const [x, z, a, kind] of [[3.7, 8.9, 0.2, 'a'], [17.4, 8.7, 1.1, 'b'], [25.5, 8.9, 0.7, 'a'], [3.5, 12.7, 2, 'b'], [19.8, 21.9, 0.4, 'a'], [13.3, 19.95, 1.6, 'b'], [6.2, 20.4, 0.9, 'b'], [25.4, 19.5, 2.3, 'b'], [22, 14.3, 0.1, 'b']] as const) { play.add(big(`tree_${kind}`), x, z, a, G, false); block(play, x - 0.12, x + 0.12, G, G + 1.8, z - 0.12, z + 0.12); }
   for (const [x, z, yaw] of [[8.3, 8.2, 0], [12.6, 8.1, 0], [14.8, 8.1, 0], [20.2, 8.1, 0], [22.4, 8.1, 0], [26.2, 16.2, W], [26.2, 18.2, W]] as const) play.add(made('pickets'), x, z, yaw, G);
   for (const [i, [x, z]] of ([[8.6, 8.45], [13.2, 8.4], [15.2, 8.45], [20.6, 8.45], [22.3, 8.4], [18, 21.2], [19.5, 23.1], [6.4, 19.2], [11.1, 20.9], [9.9, 16.2]] as const).entries()) play.add(big('clump'), x, z, i * 1.7, G, false);
   for (const [x, z, yaw] of [[9, 13.4, 0.35], [16.6, 11.6, -0.2], [16.2, 18.7, 0.1], [22.2, 15.6, 0.5], [9.6, 20.4, -0.35]] as const) play.add(big('bunting'), x, z, yaw, p.top - 0.45, false);
@@ -162,7 +158,7 @@ export const buildHome = (): HomeParts => {
     const { x } = CELLS[s], lot = lots[s], { home, left } = BELONGS[s], lies = roll(made(`own_${s}`), left.roll ?? 0), under = floorOf(areaAt(left.x, left.z, 0.05)!);
     lot.add(made(`cot_${s}`), x - 2.44, 31.3, E, G).add(made('bedside'), x - 1.72, CELL.z1 - 0.23, N, G).add(made('sham_window'), x, CELL.z1 + 0.1, S, G, false).add(big(`mat_${s}`), x - 0.1, 29.4, 0, G + 0.002, false);
     lot.add(big('wardrobe'), x - CELL.half, 28.3, E, G).add(big(`kept_shut_${s}`), x - CELL.half, 28.3, E, G, false); pair(s, big('wardrobe_door'), x - CELL.half, G, 28.3, E, 0.757, 0.6);
-    lot.add(T.desk, x - 1.9, CELL.z0 + 0.3, N, G).add(T.chair, x - 1.9, CELL.z0 + 0.8, N, G).add(T.radiator, x + 0.05, CELL.z1 - 0.1, N, G + 0.02);
+    lot.add(T.desk, x - 2.2, CELL.z0 + 0.3, N, G).add(T.chair, x - 2.2, CELL.z0 + 0.8, N, G).add(T.radiator, x + 0.05, CELL.z1 - 0.1, N, G + 0.02);
     if (s === 'hearts') lot.add(made('trace_hearts'), x - 2.44, CELL.z1 - 0.135, N, G + 0.545, false);
     else if (s === 'clubs') lot.add(made('trace_clubs'), home.x, home.z, N, G + 0.956, false);
     else lot.add(made(`trace_${s}`), home.x, home.z, home.yaw, G + home.y, false);
@@ -178,7 +174,7 @@ export const buildHome = (): HomeParts => {
   hearts.add(big('tent'), x('hearts') + 1.75, 27.5, 0.12, G, false).add(T.drawings, right('hearts'), 30.6, W, G + 1.6, false).add(T.drawings, x('hearts') + 1.9, floor, S, G + 1.75, false).add(T.drawings, right('hearts'), 27.6, W, G + 1.9, false).add(T.shelves(5), right('hearts'), 31.6, W, G).add(T.made('little_house'), x('hearts') + 1.6, 31.6, 2.6, G + 0.12).add(T.paper(), x('hearts') - 1.95, floor + 0.3, N, G, false).add(lab('deep_folded'), x('hearts') - 1.55, 30.6, 0.2, G, false).add(T.runner(0.7, 0.42), x('hearts') - 1.55, 30.4, 0, G, false);
   block(hearts, x('hearts') + 0.9, x('hearts') + 2.6, G, G + 1.2, 27, 28);
   // Out through the ceiling, one day.
-  spades.add(slabUp(), right('spades') - 0.33, 31.6, W, G).add(rubble(x('spades') + CUT.x, CUT.z), 0, 0, 0, G - Y, false).add(half(lab('cuts_a'), 0.8), right('spades'), 27.6, W, G + 0.1, false).add(half(lab('cuts_b'), 0.9), x('spades') + 1.8, floor, S, G, false).add(over(pitch(T.chair, -1.52)), x('spades') + 1.1, 31, 0.4, G).add(lab('cuffs'), x('spades') + 0.4, 30.6, 0.9, G, false).add(big('strung'), x('spades') + 1.75, 27.7, W, A.spades.top, false).add(T.lockers(5), x('spades') + 0.2 + 1.3, floor + 0.21, S, G);
+  spades.add(slabUp(), right('spades') - 0.33, 31.6, W, G).add(rubble(x('spades') + CUT.x, CUT.z), 0, 0, 0, G - Y, false).add(half(lab('cuts_a'), 0.8), right('spades'), 27.6, W, G + 0.1, false).add(half(lab('cuts_b'), 0.9), x('spades') + 1.8, floor, S, G, false).add(over(pitch(T.chair, -1.52)), x('spades') + 1.1, 31, 0.4, G).add(lab('cuffs'), x('spades') + 0.4, 30.6, 0.9, G, false).add(big('strung'), x('spades') + 1.75, 27.7, W, A.spades.top, false).add(T.lockers(3), x('spades') + 1.95, floor + 0.21, S, G);
   block(spades, x('spades') + 1.55, x('spades') + 1.95, G, G + 1.9, 27.5, 27.9);
 
   // --- where they washed: a row of basins, three places to stand under water, two to lie in it, and four to be alone
@@ -197,7 +193,7 @@ export const buildHome = (): HomeParts => {
   }
 
   // --- behind it all: a passage nobody was meant to find, what puts the sun out, and a chair to watch from
-  const q = A.behind; behind.add(search('box_switch'), SUN_SWITCH.x, SUN_SWITCH.z, W, G + SUN_SWITCH.y, false).add(T.shelves(1), q.x0, 28, E, G).add(T.shelves(4), q.x0, 29.4, E, G).add(lab('sheet_table'), q.x1 - 0.2, 27.2, 0.2, G, false).add(lab('duct'), 27.7, 27.4, 0, q.top - 0.26, false).add(lab('duct'), 27.7, 30.2, 0, q.top - 0.26, false).add(lab('stool'), 28.3, 30.2, 0, G);
+  const q = A.behind; behind.add(search('box_switch'), SUN_SWITCH.x, SUN_SWITCH.z, W, G + SUN_SWITCH.y, false).add(T.shelves(1), q.x0, 28, E, G).add(T.shelves(4), q.x0, 29.4, E, G).add(lab('sheet_table'), q.x1 - 0.2, 27.2, 0.2, G, false).add(half(lab('duct'), 0.6), 28.35, 27.4, 0, q.top - 0.17, false).add(half(lab('duct'), 0.6), 28.35, 29.4, 0, q.top - 0.17, false).add(lab('stool'), 28.3, 30.2, 0, G);
   behind.add(onWall(lab('sheet_table')), q.x1 - 0.012, 30.55, W, G + 1.45, false);
   moving.push({ name: 'sun_lever', mesh: set(search('lever'), SUN_SWITCH.x + 0.03, SUN_SWITCH.z, W, G + SUN_SWITCH.y), pivot: [SUN_SWITCH.x + 0.03, G + SUN_SWITCH.y, SUN_SWITCH.z] });
 
@@ -209,7 +205,7 @@ export const buildHome = (): HomeParts => {
   for (let i = 0; i < 9; i++) if (i % 4 !== 2) garden.add(made('pickets'), 7.6 + 2.2 * i, deep - 1, N, G);
   for (let i = 0; i < 16; i++) garden.add(big('clump'), 4 + 1.45 * i, 33.6 + 1.7 * random(i * 3), i * 2, G, false);
   // One could sit out there, and be seen from none of the four.
-  garden.add(lab('stool'), 27.6, 34.6, 0, G).add(lab('sheet_table'), 27.6, 34.6, 0.4, G + 0.552, false);
+  garden.add(lab('stool'), 26.5, 34.7, 0, G).add(lab('sheet_table'), 26.5, 34.7, 0.4, G + 0.552, false);
   const sun = SHAM_SUN; shine(sun.x, G + sun.y, sun.z - 0.35, 0.36, 22, 2);
   // It would not have reached the ends by itself.
   for (const at of [4.6, 8.6, 12.6, 20.4, 24.2, 27.4]) { garden.add(T.tubeLamp, at, g.z0 + 0.7, 0, g.top, false); shine(at, g.top - 0.2, g.z0 + 0.7, 0.3, 7, 2); }
@@ -232,5 +228,7 @@ export const buildHome = (): HomeParts => {
       { name: 'panes', mesh: merge(...SUITS.map((s) => boxed(brick(CELLS[s].x - 1.2, CELLS[s].x + 1.2, G + 0.95, G + 2.05, g.z0 - 0.13, g.z0 - 0.07, STEEL, 0))), boxed(brick(HATCH.x - 0.02, HATCH.x + 0.02, Y + 1, Y + HATCH.h, HATCH.z - HATCH.half, HATCH.z + HATCH.half, STEEL, 0))) }],
   };
 };
+/** The same, with its left where its right was. */
+function mirrored(m: Mesh): Mesh { return { ...m, position: m.position.map((v, i) => (i % 3 === 0 ? -v : v)), normal: m.normal.map((v, i) => (i % 3 === 0 ? -v : v)), index: m.index.map((_, i, l) => (i % 3 === 0 ? l[i]! : i % 3 === 1 ? l[i + 1]! : l[i - 1]!)) }; }
 /** What came down, stood against the wall. */
 function slabUp(): Mesh { return pitch(lift(slab(), CUT.long * 0.97), -0.2); }

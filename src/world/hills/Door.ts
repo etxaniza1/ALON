@@ -17,6 +17,9 @@ export interface DoorOptions {
   bus: Bus;
   /** Half the thickness of the leaf, for one that opens inside a frame. */
   leaf?: number;
+  /** How far it goes when it opens against the sense of `swing`, and with it, where that is not the same both ways; and how far from the middle of the wall its face is: it comes out that far on its hinges, and can lie back against it. */
+  to?: readonly [number, number];
+  out?: number;
   /** How generously it can be aimed at. */
   size?: number;
 }
@@ -86,7 +89,7 @@ export class Door implements Interactable {
     if (open === this.isOpen) return;
     this.target = open ? 1 : 0;
     // Which way is only decided with the leaf in its frame.
-    if (open && this.amount < 0.02) this.swing = byPlayer ? this.away(this.player) : this.o.swing;
+    if (open && this.amount < 0.02) this.swing = byPlayer ? this.away(this.player) : this.angle(1);
     if (audible) this.audio.play(open ? 'door_open' : 'door_close', { bus: this.o.bus, position: this.position, near: 2.2, volume: byPlayer ? 0.7 : 0.9, echo: 0.5 });
     this.events.emit('door:moved', { id: this.o.id, open, byPlayer });
   }
@@ -94,12 +97,15 @@ export class Door implements Interactable {
   /** The angle that opens it towards the side where `p` is not. */
   private away(p: Vector3): number {
     const { along, swing } = this.o, side = (p.x - this.base.x) * along.z - (p.z - this.base.z) * along.x;
-    return side > 0 ? -Math.abs(swing) : Math.abs(swing);
+    return this.angle(side > 0 === swing > 0 ? -1 : 1);
   }
+
+  /** How far it goes with the sense of `swing`, or against it. */
+  private angle(sense: 1 | -1): number { const { swing, to } = this.o; return sense * Math.sign(swing) * (to ? to[sense > 0 ? 1 : 0] : Math.abs(swing)); }
 
   /** Put it somewhere at once, unseen. Below 0, open the other way from usual. */
   set(amount: number): void {
-    this.swing = amount < 0 ? -this.o.swing : this.o.swing;
+    this.swing = this.angle(amount < 0 ? -1 : 1);
     this.amount = clamp(Math.abs(amount), 0, 1);
     this.target = this.amount;
     this.place();
@@ -141,8 +147,8 @@ export class Door implements Interactable {
     this.node.quaternion.copy(this.q);
     if (this.o.leaf) {
       // It turns about the corner of the leaf that is on the side it opens to, as on a real hinge, and stays out of its frame.
-      const { along, leaf } = this.o, { swing } = this, k = Math.sign(swing) * leaf, a = this.amount * swing, px = along.z * k, pz = -along.x * k;
-      this.node.position.set(this.rest.x + px - (px * Math.cos(a) + pz * Math.sin(a)), this.rest.y, this.rest.z + pz - (pz * Math.cos(a) - px * Math.sin(a)));
+      const { along, leaf, out = 0 } = this.o, { swing } = this, k = Math.sign(swing) * leaf, a = this.amount * swing, px = along.z * k, pz = -along.x * k, far = (out / leaf) * Math.sin(Math.min(1, Math.abs(a) / 1.4) * Math.PI / 2);
+      this.node.position.set(this.rest.x + px * (1 + far) - (px * Math.cos(a) + pz * Math.sin(a)), this.rest.y, this.rest.z + pz * (1 + far) - (pz * Math.cos(a) - px * Math.sin(a)));
     }
     this.physics.rotate(this.body, this.q);
     // Wide open it is out of the way. Nobody is ever caught between it and a wall.

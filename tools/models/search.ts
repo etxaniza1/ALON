@@ -45,7 +45,7 @@ const shells = (step: number): Record<Room, Mesh> => {
     lift: merge(room(A.lift, BLACK, RAW, { x1: [gap(w.lift)] }, step, BLACK), jamb(w.lift, A.lift.x1, A.nave.x0)),
     stacks: room(A.stacks, FLOOR, WALL, { x0: [gap(w.stacks)], x1: [gap(w.map)] }, step, RAW), map: room(A.map, FLOOR, WALL, { x0: [gap(w.map)], z1: [gap(w.hush)] }, step, RAW),
     hush: room(A.hush, RAW, RAW, { z0: [gap(w.hush)] }, step * 2, RAW), test: room(A.test, FLOOR, WALL, { z0: [gap(w.test)], x1: [front] }, step, RAW),
-    fifth: merge(room(A.fifth, FLOOR, WALL, { x0: [front] }, step, RAW), jamb(w.fifth, A.test.x1, A.fifth.x0)),
+    fifth: merge(room(A.fifth, FLOOR, WALL, { x0: [front], z1: [{ a0: w.cloak.x - w.cloak.half, a1: w.cloak.x + w.cloak.half, y0: Y, y1: Y + w.cloak.h }] }, step, RAW), jamb(w.fifth, A.test.x1, A.fifth.x0)),
   };
 };
 
@@ -143,7 +143,7 @@ export const buildSearch = (): SearchParts => {
   // --- all they wrote down
   const k = A.stacks, bank = made('bank'), row = (z: number, yaw: number, from: number, to: number): void => { for (let x = from; x <= to + 1e-6; x += 1.94) stacks.add(bank, x, z, yaw, Y); };
   row(k.z0 + 0.3, S, -23.7, -12.9); row(k.z1 - 0.3, N, -23.7, -14.1);
-  row(24.7, N, -21.9, -14.1); row(25.28, S, -21.9, -14.1); row(28.6, N, -21.9, -14.1); row(29.18, S, -21.9, -14.1);
+  row(24.7, N, -21.9, -14.1); row(25.28, S, -21.9, -14.1); row(28.6, N, -21.9, -16); row(29.18, S, -21.9, -16);
   stacks.add(T.teacherDesk, -12.95, 25.2, W, Y).add(T.chair, -13.8, 25.3, E + 0.4, Y).add(lab('reels'), -12.72, 25.55, W, Y + 0.77, false);
   moving.push({ name: 'sheet_search', mesh: set(lab('sheet_table'), -13.02, 24.85, W + 0.1, Y + 0.771) });
   // One of them comes out. It is the last of its row.

@@ -11,22 +11,25 @@ import { seat, type Station } from '../../interactions/Station.ts';
 import type { PhysicsWorld } from '../../physics/PhysicsWorld.ts';
 import { LabLighting, createCorridorMaterial } from '../../rendering/corridorMaterial.ts';
 import { createPaneMaterial } from '../../rendering/paneMaterial.ts';
+import { fetchSkins } from '../../rendering/skins.ts';
 import { LEGS } from '../corridor/layout.ts';
 import { Door } from '../hills/Door.ts';
 import type { Television } from '../hills/Television.ts';
 import type { Loose, Thrower } from '../Thrown.ts';
 import type { Passage, Surface, Zone } from '../Zone.ts';
-import { AREAS, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, PANES, PIT, RING, SEAT, SHAM_SUN, SKY_LIGHTS, SUITS, TUBES, WAYS, areaAt, floorHeight, floorOf, inSight, type AreaId, type Suit, type Way } from './layout.ts';
+import { AREAS, DEEP_LAMPS, DEEP_TUBES, DOWN, FAR_LAMPS, FAR_TUBES, GLASS, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, LAB_Y, LAMPS, OWN_LAMPS, OWN_TUBES, PANES, PIT, RING, SEAT, SHAM_SUN, SKY_LIGHTS, SUITS, TUBES, WAYS, areaAt, floorHeight, floorOf, inSight, type AreaId, type Suit, type Way } from './layout.ts';
 import { Home, roomOf } from './Home.ts';
 import { DEEP_WAYS, Search, type Visitor } from './Search.ts';
+import { Trial } from './Trial.ts';
 
 export interface LabServices { scene: Scene; assets: AssetLoader; audio: AudioEngine; events: EventBus; physics: PhysicsWorld; interactions: InteractionSystem; toss(what: Loose, from: Vector3, to: Vector3, speed: number, by: Thrower): void }
 
-const FLOOR = LAB_Y + DOWN, OPENINGS = { ...WAYS, ...PANES, hatch: HATCH } as const;
+const FLOOR = LAB_Y + DOWN, OPENINGS = { ...WAYS, ...PANES, hatch: HATCH, glass: GLASS } as const;
 /** The rooms behind the hall, by what stands in them, and the ways one sees them by. */
 const WINGS = {
   ward: ['ward', 'gallery', 'home'], archive: ['back', 'archive'], pit: ['gallery', 'archive', 'ring', 'nave'], ring: ['ring', 'stacks'],
-  nave: ['nave', 'plant', 'tank', 'test'], plant: ['plant'], tank: ['tank'], lift: ['lift'], stacks: ['stacks', 'map'], map: ['map', 'hush'], hush: ['hush'], test: ['test', 'fifth'], fifth: ['fifth'],
+  nave: ['nave', 'plant', 'tank', 'test'], plant: ['plant'], tank: ['tank'], lift: ['lift'], stacks: ['stacks', 'map'], map: ['map', 'hush'], hush: ['hush'], test: ['test', 'fifth'], fifth: ['fifth', 'cloak'],
+  cloak: ['cloak', 'trial'], trial: ['trial', 'glass', 'booth', 'drop', 'work', 'long', 'nest'], booth: ['glass', 'booth'], drop: ['drop'], work: ['work'], long: ['long', 'still'], still: ['still'], nest: ['nest'],
   mess: ['home', 'pass', 'hatch', 'mess'], kitchen: ['pass', 'hatch', 'galley'], lane: ['mess', 'galley', 'laundry', 'larder', 'play'], laundry: ['laundry'], larder: ['larder'], play: ['play', ...SUITS, 'bath'], diamonds: ['diamonds', 'pane_diamonds'], clubs: ['clubs', 'pane_clubs'], hearts: ['hearts', 'pane_hearts'], spades: ['spades', 'pane_spades'],
   bath: ['bath', 'behind'], behind: ['behind', 'garden'], garden: ['garden', 'pane_diamonds', 'pane_clubs', 'pane_hearts', 'pane_spades'],
 } as const satisfies Partial<Record<AreaId, readonly (keyof typeof OPENINGS)[]>>;
@@ -34,6 +37,13 @@ type Wing = keyof typeof WINGS;
 const wingOf = (id: AreaId | null): Wing | null => (id === 'gallery' || id === 'flight' ? 'pit' : id !== null && id in WINGS ? (id as Wing) : null);
 /** Those that belong to the second of the two models, with light of their own. */
 const LOW: readonly Wing[] = ['nave', 'plant', 'tank', 'lift', 'stacks', 'map', 'hush', 'test', 'fifth'];
+/** And to the third, which has its own as well. */
+const OWN: readonly Wing[] = ['cloak', 'trial', 'booth', 'drop', 'work', 'long', 'still', 'nest'];
+const TRIED = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
+  if (name.startsWith('leaf_')) return 'leaves';
+  const known: Partial<Record<string, Wing>> = { front: 'trial', count: 'trial', gown: 'cloak', viewer: 'work', exam: 'work', watcher: 'booth', booth: 'trial', long: 'long', lone: 'still' }, [kind = '', which = ''] = name.split('_'), id = kind === 'sheet' ? which : name === 'ball_back' ? 'nest' : kind === 'ball' ? 'drop' : kind === 'drop' ? 'drop' : known[kind] ?? areaAt(p.x, p.z, 0.05);
+  return id !== null && id in WINGS ? (id as Wing) : undefined;
+};
 /** Which of the rooms down there each thing that moves is in. */
 const PLACED = (name: string, p: Vector3): Wing | 'leaves' | undefined => {
   if (name.startsWith('leaf_')) return 'leaves';
@@ -74,11 +84,14 @@ export class LabZone implements Zone {
   onOpen: () => void = () => {};
   search: Search | null = null;
   home: Home | null = null;
+  trial: Trial | null = null;
   say: (line: LineId) => void = () => {};
   /** Of what is further down: its tubes wait for the engine. */
   readonly low = new LabLighting();
   /** And of where they lived: outside is what was put up there for a sun. */
   readonly lived = new LabLighting();
+  /** And of what is behind the last cell: outside is what was hung up there for a day, beyond what there is behind the glass. */
+  readonly tried = new LabLighting();
   private readonly s: LabServices;
   private readonly deep = new Group();
   private readonly near = new Group();
@@ -92,6 +105,7 @@ export class LabZone implements Zone {
   private readonly far: Voice[] = [];
   private readonly bright = { tubes: this.light.tubes.clone(), outside: this.light.outside.clone(), beyond: this.light.beyond.clone() };
   private readonly day: Color;
+  private readonly noon: Color;
   private beat = 0;
   /** What there is to hear by the ring has been heard, this time down here. */
   private rung = false;
@@ -101,7 +115,7 @@ export class LabZone implements Zone {
   private blink = 0;
   private job: Promise<boolean> | null = null;
 
-  constructor(s: LabServices) { this.s = s; this.lived.outside.setRGB(1.5, 1.2, 0.72); this.day = this.lived.outside.clone(); }
+  constructor(s: LabServices) { this.s = s; this.lived.outside.setRGB(1.5, 1.2, 0.72); this.tried.outside.setRGB(1.12, 1.03, 0.84); this.tried.beyond.copy(this.tried.lamps); this.noon = this.tried.outside.clone(); this.day = this.lived.outside.clone(); }
 
   /** Fetch and build. Asking twice is asking once; false means it could not be done, for now. */
   prepare(): Promise<boolean> {
@@ -109,7 +123,7 @@ export class LabZone implements Zone {
     return (this.job ??= this.come().finally(() => { this.job = null; }));
   }
   private async come(): Promise<boolean> {
-    try { await Promise.all([this.s.assets.fetch('lab'), this.s.assets.fetch('search'), this.s.assets.fetch('home')]); } catch (e) {
+    try { await Promise.all([this.s.assets.fetch('lab'), this.s.assets.fetch('search'), this.s.assets.fetch('home'), this.s.assets.fetch('trial'), fetchSkins()]); } catch (e) {
       // Without a connection the blue door simply does not open.
       console.info('What is behind the blue door could not be loaded:', e);
       return false;
@@ -120,19 +134,19 @@ export class LabZone implements Zone {
   }
 
   private build(): void {
-    const { assets, physics, audio, events, interactions } = this.s, at = new Vector3(0, LAB_Y, 0), passage = createCorridorMaterial(this.light, at), material = createCorridorMaterial(this.light, at, 'lab'), below = createCorridorMaterial(this.low, at, 'lab'), lived = createCorridorMaterial(this.lived, at, 'lab'), glass = createPaneMaterial();
+    const { assets, physics, audio, events, interactions } = this.s, at = new Vector3(0, LAB_Y, 0), passage = createCorridorMaterial(this.light, at), material = createCorridorMaterial(this.light, at, 'lab'), below = createCorridorMaterial(this.low, at, 'lab'), lived = createCorridorMaterial(this.lived, at, 'lab'), tried = createCorridorMaterial(this.tried, at, 'lab'), glass = createPaneMaterial();
     this.root.position.copy(at);
     const solid = (m: Mesh): Collider => { const g = m.geometry as BufferGeometry; return physics.addMesh(Float32Array.from(g.attributes.position!.array), Uint32Array.from(g.index!.array), at); };
-    for (const model of ['gate', 'lab', 'search', 'home'] as const) for (const name of assets.names(model)) {
+    for (const model of ['gate', 'lab', 'search', 'home', 'trial'] as const) for (const name of assets.names(model)) {
       // The stairs belong to both worlds, and neither builds them alone.
       if (name.endsWith('climb')) continue;
       const source = assets.mesh(model, name);
       if (name.startsWith('collider_')) { solid(source); continue; }
-      const m = source.clone(), clear = /^(window_glass|fifth_pane|fifth_glass)$/.test(name);
-      m.material = model === 'gate' ? passage : clear ? glass : model === 'search' ? below : model === 'home' ? lived : material;
+      const m = source.clone(), clear = /^(window_glass|fifth_pane|fifth_glass|booth_glass)$/.test(name);
+      m.material = model === 'gate' ? passage : clear ? glass : model === 'search' ? below : model === 'home' ? lived : model === 'trial' ? tried : material;
       if (clear) m.renderOrder = 2;
       // What is behind the first door is not drawn from the stairs while it is shut, nor the room of the window from the far end.
-      const wing = /^(?:set|shell)_([a-z]+)$/.exec(name)?.[1], mine = wing && wing in WINGS ? (wing as Wing) : model === 'home' ? LIVED(name, m.position) : model === 'search' ? PLACED(name, m.position) : /^seek_[123]$/.test(name) ? (['hall', 'hall', 'pit'] as const)[Number(name.at(-1)) - 1] : undefined;
+      const wing = /^(?:set|shell)_([a-z]+)$/.exec(name)?.[1], mine = wing && wing in WINGS ? (wing as Wing) : model === 'home' ? LIVED(name, m.position) : model === 'search' ? PLACED(name, m.position) : model === 'trial' ? TRIED(name, m.position) : /^seek_[123]$/.test(name) ? (['hall', 'hall', 'pit'] as const)[Number(name.at(-1)) - 1] : undefined;
       (mine === 'inner' ? this.inner : mine === 'leaves' ? this.leaves : mine && mine !== 'hall' ? this.wings[mine] : model === 'gate' || /stairs|leaf_watch/.test(name) ? this.root : /watch$|sheet/.test(name) ? this.near : this.deep).add(m);
     }
     this.root.add(this.near, this.deep, this.leaves, this.inner, ...Object.values(this.wings));
@@ -151,7 +165,11 @@ export class LabZone implements Zone {
     for (const st of this.search.stations) this.stations.set(st.id, st);
     this.search.say = (line) => this.say(line);
     this.search.onLamp = (suit) => { this.lamps[suit].visible = true; };
-    this.search.onArmed = () => this.count();
+    this.trial = new Trial(part, this.s);
+    for (const st of this.trial.stations) this.stations.set(st.id, st);
+    this.trial.say = (line) => this.say(line);
+    this.trial.free = () => this.search?.armed === true;
+    this.trial.onOver = () => this.count();
     this.lamps = Object.fromEntries(SUITS.map((id) => [id, part(`lamp_${id}`)])) as Record<Suit, Mesh>;
     this.last = part('far_spades');
     this.home = new Home(part, this.s);
@@ -172,7 +190,7 @@ export class LabZone implements Zone {
   /** The other three, as what is down there has them. */
   private told(): void { const { search } = this; if (!search) return; this.lamps.diamonds.visible = search.power; this.lamps.clubs.visible = search.clubs; this.lamps.hearts.visible = search.hearts; }
   /** What was down there, and what was theirs. In whatever order. */
-  private count(): void { if (!this.open && this.search?.armed && this.home?.done) { this.open = true; this.onOpen(); this.release(); } }
+  private count(): void { if (!this.open && this.trial?.over && this.home?.done) { this.open = true; this.onOpen(); this.release(); } }
   /** The way out can only be tried. */
   private bar(): void {
     if (!this.doors) return;
@@ -201,6 +219,7 @@ export class LabZone implements Zone {
     const { watch, hall, left, right } = this.doors;
     Object.assign(into, { 'lab:over': +this.open, 'lab:watch': watch.state, 'lab:hall': hall.state, 'lab:left': left.state, 'lab:right': right.state });
     this.search?.save(into);
+    this.trial?.save(into);
     this.home?.save(into);
   }
   restore(from: Readonly<Record<string, number>>): void {
@@ -209,6 +228,7 @@ export class LabZone implements Zone {
     this.doors.watch.set(from['lab:watch'] ?? 0);
     this.doors.hall.set(from['lab:hall'] ?? 0);
     this.search?.restore(from, from['lab:over'] === 1);
+    this.trial?.restore(from, from['lab:over'] === 1);
     this.home?.restore(from, from['lab:over'] === 1);
     this.told();
     if (from['lab:over'] !== 1) return;
@@ -222,6 +242,7 @@ export class LabZone implements Zone {
   reset(): void {
     this.open = false;
     this.search?.reset();
+    this.trial?.reset();
     this.home?.reset();
     this.told();
     this.doors?.watch.set(0);
@@ -241,6 +262,7 @@ export class LabZone implements Zone {
     add('room', RING.x, PIT - DOWN + 1, RING.z, 0.7, 0.42, 6);
     // The tubes of the other half only hum once they give any light.
     for (const t of [FAR_TUBES[1]!, FAR_TUBES[4]!, FAR_TUBES[8]!, FAR_TUBES[10]!, FAR_TUBES[13]!]) this.far.push(this.s.audio.play('hum', { bus: 'indoor', group: 'ambience', loop: true, position: { x: t.x, y: LAB_Y + t.y, z: t.z }, volume: 0, near: 2.6, rate: 1.45 }));
+    OWN_TUBES.forEach((t, i) => { if (i % 3 === 0) add('hum', t.x, PIT - DOWN + t.y, t.z, 0.16, 1.5 + 0.04 * i, 2.4); });
     this.search?.enter();
     this.rung = false;
   }
@@ -267,34 +289,37 @@ export class LabZone implements Zone {
   }
 
   attend(dt: number, who: Visitor): void {
-    const { search, home, low, lived, bright } = this, { feet: player } = who;
-    if (!search || !home) return;
+    const { search, home, trial, low, lived, tried, bright } = this, { feet: player } = who;
+    if (!search || !home || !trial) return;
     search.attend(dt, who);
+    trial.attend(dt, who);
     home.attend(dt, who);
     this.pulse(dt, player);
     // Half of it has been done, and it says so.
-    if (!this.open && (search.armed || home.done)) { this.blink = (this.blink + dt) % 1.6; this.lamp(this.blink < 0.8); }
-    if (search.armed && !home.done && player.y > FLOOR - 0.5) this.say('labRooms');
+    if (!this.open && (trial.over || home.done)) { this.blink = (this.blink + dt) % 1.6; this.lamp(this.blink < 0.8); }
+    if (trial.over && !home.done && player.y > FLOOR - 0.5) this.say('labRooms');
     low.tubes.copy(bright.tubes).multiplyScalar(search.light.tubes);
     low.outside.copy(bright.outside).multiplyScalar(player.x > SEAT.x - 6 ? search.light.hush : search.light.fifth);
     lived.outside.copy(this.day).multiplyScalar(0.03 + 0.97 * home.sun);
+    tried.outside.copy(this.noon).multiplyScalar(trial.light.floods);
+    tried.beyond.copy(tried.lamps).multiplyScalar(trial.light.booth);
     for (const v of this.far) v.setVolume(0.16 * search.light.tubes, 0.2);
     // From where there is only a wall: a bell, a long way off, that has nothing to do with this place.
     if (!this.rung && areaAt(player.x, player.z) === 'ring' && Math.hypot(player.x - RING.x, player.z - RING.z) < 2.6) { this.rung = true; this.s.audio.play('jingle', { bus: 'indoor', group: 'effects', position: { x: RING.x, y: LAB_Y + PIT + 1.4, z: RING.z + 6 }, volume: 0.3, near: 3, echo: 1, rate: 0.94 }); }
   }
 
-  update(dt: number, player: Vector3): void { if (this.doors) for (const d of Object.values(this.doors)) d.update(dt, player); this.search?.update(dt, player); this.home?.update(dt, player); }
+  update(dt: number, player: Vector3): void { if (this.doors) for (const d of Object.values(this.doors)) d.update(dt, player); this.search?.update(dt, player); this.home?.update(dt, player); this.trial?.update(dt, player); }
 
   updateView(eye: Vector3): void {
     if (!this.doors) return;
     this.near.visible = eye.x < INSIDE + 0.3 && eye.x > AREAS.hall.x0 - 1 || this.doors.watch.amount > 0;
     this.deep.visible = eye.x < INSIDE + 0.3 || this.doors.watch.amount > 0;
     // Nor is any room behind the hall that cannot be seen into, nor the hall from down in the hole.
-    if (Math.hypot(eye.x - this.looked.x, eye.z - this.looked.z) > 0.05 || this.home?.moving || DEEP_WAYS.some((id) => this.search?.moves(id))) {
+    if (Math.hypot(eye.x - this.looked.x, eye.z - this.looked.z) > 0.05 || this.home?.moving || this.trial?.moving || DEEP_WAYS.some((id) => this.search?.moves(id))) {
       this.looked.copy(eye);
       const at = areaAt(eye.x, eye.z, 0.15), mine = wingOf(at);
       for (const id of Object.keys(WINGS) as Wing[]) this.wings[id].visible = mine === id || (at !== null && at !== 'stairs' && WINGS[id].some((way) => {
-        if (this.search?.ajar(way) === false || this.home?.ajar(way) === false) return false;
+        if (this.search?.ajar(way) === false || this.home?.ajar(way) === false || this.trial?.ajar(way) === false) return false;
         // Through a window, only from the room it is in, or from out there, or with its door open.
         if (way.startsWith('pane_') && at !== 'garden' && at !== way.slice(5) && this.home?.ajar(way.slice(5)) === false) return false;
         const w: Way = OPENINGS[way], n = 6;
@@ -321,6 +346,13 @@ export class LabZone implements Zone {
       if (id === 'test') add(low.outside, 0.3 * near(WAYS.fifth.x, WAYS.fifth.z, 4));
       return out;
     }
+    if (OWN.includes(id as Wing)) {
+      const { tried } = this, tubes = OWN_TUBES.filter((t) => areaAt(t.x, t.z, 0.1) === id), glows = OWN_LAMPS.filter((l) => areaAt(l.x, l.z, 0.1) === id);
+      if (tubes.length) add(tried.tubes, 0.12 + 0.3 * Math.max(...tubes.map((t) => near(t.x, t.z, 6.5))));
+      if (glows.length) add(id === 'booth' ? tried.beyond : tried.lamps, 0.05 + 0.36 * Math.max(...glows.map((l) => near(l.x, l.z, 4.5))));
+      if (id === 'trial') add(tried.outside, 0.3 + 0.35 * near(-24, 57, 7));
+      return out;
+    }
     if (roomOf(id)) {
       const { lived } = this, lamps = HOME_LAMPS.filter((l) => areaAt(l.x, l.z, 0.05) === id), tubes = HOME_TUBES.filter((t) => areaAt(t.x, t.z, 0.05) === id), window = SUITS.find((s) => s === id);
       if (lamps.length) add(lived.lamps, 0.08 + 0.36 * Math.max(...lamps.map((l) => near(l.x, l.z, 4.5))));
@@ -337,10 +369,10 @@ export class LabZone implements Zone {
     else add(light.tubes, 0.12 + 0.42 * Math.max(...TUBES.slice(1).map((t) => near(t.x, t.z, 4.5))));
     return out;
   }
-  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' || id === 'larder' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : id === 'play' ? (p.y > LAB_Y + HOLLOW + 0.4 ? 'wood' : 'grass') : 'tile'; }
+  surfaceAt(p: Vector3): Surface { const id = areaAt(p.x, p.z, 0.2); return id === null ? 'wood' : id === 'stairs' || id === 'out' || id === 'gallery' || id === 'pit' || id === 'flight' || id === 'ring' || id === 'plant' || id === 'tank' || id === 'lift' || id === 'behind' || id === 'larder' || id === 'drop' ? 'stone' : id === 'hush' ? 'carpet' : id === 'garden' ? 'grass' : id === 'still' ? 'sand' : id === 'trial' && Math.abs(p.x + 24) < 6 && p.z > 52.45 && p.z < 60 ? 'grass' : id === 'play' ? (p.y > LAB_Y + HOLLOW + 0.4 ? 'wood' : 'grass') : 'tile'; }
   enclosure(): number { return 1; }
   opening(): number { return 0; }
-  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' || id === 'play' ? 1 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
+  size(p: Vector3): number { const id = areaAt(p.x, p.z, 0.3); return id === 'gallery' || id === 'pit' || id === 'flight' || id === 'nave' || id === 'tank' || id === 'play' || id === 'trial' || id === 'still' ? 1 : id === 'drop' ? 0.85 : id === 'long' ? 0.7 : id === 'hush' ? 0 : id === 'hall' ? 0.85 : id === 'ring' ? 0.7 : id === 'stairs' || id === 'out' ? 0.4 : id === null ? 0.1 : 0.3; }
   placeAt(p: Vector3): string | null { const id = areaAt(p.x, p.z, 0.1); return id ? `lab:${id}` : 'lab:passage'; }
   floorAt(x: number, z: number): number { return LAB_Y + floorHeight(x, z); }
   clear(a: Vector3, b: Vector3): boolean { return inSight(a.x, a.z, b.x, b.z); }
@@ -350,5 +382,5 @@ export class LabZone implements Zone {
   reaches(eye: Vector3, at: Vector3): boolean { const dx = at.x - eye.x, dz = at.z - eye.z, l = Math.hypot(dx, dz), k = Math.max(0, 1 - 0.32 / Math.max(l, 0.33)); return inSight(eye.x, eye.z, eye.x + dx * k, eye.z + dz * k); }
   station(id: string): Station | null { return this.stations.get(id) ?? null; }
   picture(): HTMLCanvasElement | null { return null; }
-  wrap(): null { return null; }
+  wrap(feet: Vector3): { dx: number; dz: number } | null { const dx = this.trial?.wrap(feet) ?? 0; return dx ? { dx, dz: 0 } : null; }
 }
