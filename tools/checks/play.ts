@@ -237,7 +237,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await start(page, true);
     await page.evaluate('alon.beyond()');
     const r = await run<Record<string, unknown>>(page, `const out = {}, heard = [], w = (id) => { g.context.time = g.time; return g.director.pool.find((e) => e.id === id).weight(g.context); }, play = g.audio.play.bind(g.audio); g.audio.play = (id, o) => { heard.push(id + ' ' + (o?.position ? o.position.x.toFixed(0) + ',' + o.position.z.toFixed(0) : '')); return play(id, o); }; g.time = 500;
-      alon.at('school', -54.5, 47, Math.PI); g.input.moveY = 0.7; alon.run(5); out.walk = w('across_yard') > 0; heard.length = 0; out.across = alon.force('across_yard'); alon.run(1.5); g.input.moveY = 0; alon.run(1.3); out.far = heard.some((h) => /^step_tile -3[5-7]/.test(h)); alon.run(3); out.stops = g.director.current === null;
+      alon.at('school', -54.5, 47, Math.PI); g.input.moveY = 0.7; alon.run(5); out.walk = w('across_yard') > 0; heard.length = 0; g.director.stop(g.context); out.across = alon.force('across_yard'); alon.run(1.5); g.input.moveY = 0; alon.run(1.3); out.far = heard.some((h) => /^step_tile -3[5-7]/.test(h)); alon.run(3); out.stops = g.director.current === null;
       alon.at('school', -60, 49.5, 0); alon.run(3); out.speaker = w('loudspeaker') > 0; heard.length = 0; out.loud = alon.force('loudspeaker'); alon.run(6); out.said = heard.filter((h) => /^(switch|breath) -61,47/.test(h)).length === 3; out.above = w('overhead') > 0; heard.length = 0; out.over = alon.force('overhead'); alon.run(12); out.chairs = heard.filter((h) => h.startsWith('scrape')).length >= 3 && g.director.current === null; g.audio.play = play; return out`);
     for (const [k, v] of Object.entries(r)) check(k, v === true, v);
   },
@@ -1189,6 +1189,14 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   },
 
   /** Who is in the glass of the bathroom, seen in the other one. */
+  async basin(page) {
+    await start(page);
+    const first = await run<Record<string, unknown>>(page, `const R = g.renderer, { programs } = R.gl.info, names = () => new Set(programs.map((p) => p.cacheKey)); await g.reflection.warm(R, () => g.world.current); alon.go(0.05, -4.4, Math.PI, 0, 9.15); alon.run(0.1); alon.draw(); const was = names(), before = g.reflection.glass.visible; alon.go(1.8, -2.4, -0.6, 0, 9.15); alon.draw(); alon.draw(); const more = [...names()].filter((k) => !was.has(k)); return { before, there: g.reflection.glass.visible, more: more.map((k) => k.slice(-60)), known: was.size }`);
+    check('coming up to the glass above the basin for the first time leaves nothing to be made ready', first.before === false && first.there === true && (first.more as string[]).length === 0, first);
+    const held = await run<{ off: number[]; low: number[] }>(page, `g.tools.take('mirror'); g.tools.hold('mirror'); const off = [], low = [], V = f.constructor, at = [0.015, -0.144, 0.022]; for (const use of [false, true]) for (const pitch of [-0.7, 0, 0.6]) for (const crouch of [false, true]) { alon.go(2.9, -2.5, 0, pitch, 9.15); g.input.crouch = crouch; if (g.tools.mirror.busy !== use) g.tools.use(); alon.run(1); const thing = g.tools.inHand().thing, grip = new V(...at).applyQuaternion(thing.quaternion).add(thing.position), wrist = g.body.rightArm.wrist; wrist.updateWorldMatrix(true, false); off.push(grip.distanceTo(new V().setFromMatrixPosition(wrist.matrixWorld))); low.push(g.renderer.camera.position.y - thing.position.y); } g.input.crouch = false; return { off, low }`);
+    check('what they carry is in their hand in a mirror, however they stand', held.off.every((d) => Math.abs(d - 0.0534) < 0.004), held);
+  },
+
   async twice(page) {
     await start(page);
     // Nothing is drawn while time is stepped, only when a picture is to be compared.
