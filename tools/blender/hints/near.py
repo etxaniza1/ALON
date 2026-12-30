@@ -9,8 +9,6 @@ trunk = timber('trunk', ('#3d3127', '#66564a', '#8c7c6a', '#2a1d14', '#93877a'),
 old = timber('old', GREY, moss=.8)
 board = timber('board', GREY, paint=('#ece7d8', '#d3ccb8', '#a79f88'), gone=.545, moss=.45)
 pale = timber('pale', ('#6d5a43', '#a08a6b', '#c4b08f', '#4c3825', '#b5a78f'), paint=('#d9d3bf', '#bdb59c', '#978c72'), gone=.44, moss=.3)
-sawn = timber('sawn', ('#7a6446', '#b29a72', '#d0ba92', '#553f28', '#b7ab93'), moss=.25)
-red = timber('red', ('#7a6446', '#b29a72', '#d0ba92', '#553f28', '#b7ab93'), paint=('#b8321f', '#9c2c1c', '#7c2a1d'), gone=.60, moss=0)
 zinc = metal('zinc', ('#6f7678', '#8a9192', '#a3aaaa'), rust=.47)
 iron = metal('iron', ('#4a4b4b', '#5d5d5b', '#6d6b67'), rust=.62, gloss=.3, flakes=False)
 enamel = metal('enamel', ('#55524c', '#6c675f', '#7c766c'), rust=.5, paint=('#ece8da', '#dcd6c3', '#ab9f82'), chips=.655, gloss=.6, flakes=False)
@@ -21,8 +19,6 @@ cutface = stone('cutface', ('#8b877b', '#a5a092', '#b7b2a4'), broken=True, moss=
 china = plain('china', '#e6ebe4', '#cfd8cf', .12, 14, .0001, .5)
 bakelite = plain('bakelite', '#141316', '#1f1c1d', .16, 60, .00012, .25, '#4a413b')
 cloth = plain('cloth', '#2b2622', '#45392e', .85, 400, .0006)
-card = plain('card', '#e3d8b8', '#cbbc94', .9, 24, .0004)
-hemp = plain('hemp', '#b7a37c', '#8f7c58', .95, 300, .0006)
 dark = plain('dark', '#050506', '#08080a', .95)
 bolt = lambda r=.011, h=.008: lathe([(r * 1.7, 0), (r * 1.7, h * .3), (r, h * .3), (r, h), (r * .8, h * 1.2), (0, h * 1.25)], 6)
 
@@ -121,15 +117,6 @@ flue(t, turn=(0, 0, TAU / 4 - .055), at=(1.12, -.215, .55), about=(0, .4, 0), y0
 slab = lambda y0, y1: box(-.262, .262, y0, y1, -.262, .262)
 t.add(slab(0, .17), cutface, bevel=.0015, seg=1, turn=(0, .2, .34), at=(-.86, .04, .36)); t.add(box(-.2615, .2615, .168, .1722, -.2615, .2615), poured, bevel=.001, seg=1, turn=(0, .2, .34), at=(-.86, .04, .36))
 for i in range(9): k = rng.uniform(.012, .034); p, f = box(-k, k, -k * .7, k * .7, -k * .8, k * .8); p = np.array(p) * rng.uniform(.6, 1.2, (8, 3)); t.add((p, f), poured, bevel=k * .2, seg=1, turn=tuple(rng.uniform(0, 6, 3)), at=(rng.uniform(-.95, .95), k * .4, rng.uniform(.5, .82) * rng.choice([-1, 1])))
-
-# ---------------------------------------------------------------- stakes, and what hangs from one of them
-t = Piece('stake', 640); H = .62; p, f = box(-.0215, .0215, -.25, H - .075, -.0165, .0165); t.add((p, f), sawn, 'y', .003, 1, warp=.0015, cut=.25)
-t.add(loft([level(rect(a, b, .004, 1), y) for a, b, y in ((.0215, .0165, H - .075), (.0222, .0172, H - .02), (.0255, .0205, H - .006), (.023, .018, H), (.014, .01, H + .002))]), red, sharp=50, dense=1.2)
-t.add(tube([(.026 * math.cos(a), H - .1 + .0035 * math.sin(a * 2) + k * .005, .021 * math.sin(a)) for k in range(2) for a in np.linspace(0, TAU, 11)], .0024, 5), hemp)
-t = Piece('label', 1500)
-t.add(sheet(lambda u, v: ((u - .5) * .11, -.17 + v * .17, .0008 + .004 * math.sin(u * 3.3 + .4) * (1 - v) ** 2 * 0 + .0), 4, 6, .0016), card, 'y')
-t.add(moved(lathe([(.0075, 0), (.0072, .0012), (.0042, .0014), (.0038, .0002)], 14), turn=(TAU / 4, 0, 0)), brass, at=(0, -.013, .0009))
-t.add(tube(curve([(-.001, -.013, .0035), (.006, .008, .006), (.004, .04, .001), (0, .055, -.02)], 5), .0014, 5), hemp); t.add(tube(curve([(.001, -.013, -.003), (-.006, .012, .0), (-.003, .042, -.004), (0, .055, -.02)], 5), .0014, 5), hemp)
 
 # ---------------------------------------------------------------- the telephone: a cast box on the side of a post, under a hood, with its two bells
 t = Piece('box', 950); w, y0, y1 = .125, -.205, .19

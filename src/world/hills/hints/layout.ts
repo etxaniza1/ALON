@@ -1,6 +1,6 @@
 import { smoothstep } from '../../../core/math.ts';
 import { SUITS, type Suit } from '../../lab/layout.ts';
-import { START, WORLD_SIZE } from '../HeightField.ts';
+import { WORLD_SIZE } from '../HeightField.ts';
 import { HOUSE, WAY_ON } from '../houseSite.ts';
 
 /** Where the few things stand that are to be found round the house. Pure data and functions. */
@@ -20,16 +20,6 @@ export const SIGN = { x: -1.5, z: 92, half: 0.95, y0: 0.95, y1: 2.05 } as const;
 
 /** Where the television has always been looking from. */
 export const CHAIR = { x: 10, z: 32.2, seat: 0.45 } as const;
-
-/** Stakes round where somebody was lying, and a string. It is open where they went. */
-export const STAKES = { x: START.x, z: START.z, r: 3.3, n: 8, h: 0.62, /** Half as wide as the way out, in radians. */ open: 0.85 } as const;
-export const stakeAt = (i: number): { x: number; z: number; a: number } => {
-  // From one side of the way out, round by the back, to the other. The house is that way.
-  const out = Math.atan2(-STAKES.x, -STAKES.z), a = out + STAKES.open + ((Math.PI * 2 - STAKES.open * 2) * i) / (STAKES.n - 1), r = STAKES.r + 0.22 * Math.sin(i * 4.1);
-  return { x: STAKES.x + Math.sin(a) * r, z: STAKES.z + Math.cos(a) * r, a };
-};
-/** The one with the label. */
-export const LABELLED = 4;
 
 /** Four of them come up out of the ground behind the house, one for each. */
 export const VENTS: readonly { suit: Suit; x: number; z: number }[] = SUITS.map((suit, i) => ({ suit, x: WAY_ON.x - 20.9 - 4.2 * i, z: WAY_ON.z - 1 }));
