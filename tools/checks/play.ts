@@ -1034,10 +1034,6 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     await start(page);
     const p = await run<Record<string, unknown>>(page, `const H = g.hills.hints, I = g.interactions, S = [], label = () => I.focus?.label() ?? null; alon.go(-1.5, 93.7, 0, -0.18); alon.run(0.5); const first = label(); for (let i = 0; i < 3; i++) { if (label() === 'lift') I.use(); alon.run(0.8); S.push(H.lifted); } const none = label(); alon.run(11); const fell = H.lifted, flat = Math.max(...H.plates.map((q) => Math.abs(q.rotation.x))); alon.go(-1.5, 90.6, Math.PI, -0.18); alon.run(0.5); return { first, S, none, fell, flat, behind: label() };`);
     check('the numbers on the sign are lifted one by one, from the front, and all fall back', p.first === 'lift' && JSON.stringify(p.S) === '[1,2,3]' && p.none !== 'lift' && p.fell === 0 && (p.flat as number) < 0.05 && p.behind !== 'lift', p);
-    const l = await run<Record<string, unknown>>(page, `const I = g.interactions, got = []; g.events.on('letter:read', (e) => got.push(e.lines.join('|'))); const q = [...I.items].find((k) => k.size === 0.2 && Math.hypot(k.position.x - 11, k.position.z - 122) < 5); const T = q.position, dx = 11 - T.x, dz = 122 - T.z, n = Math.hypot(dx, dz); alon.go(T.x + dx / n * 1.1, T.z + dz / n * 1.1, 0, 0); alon.run(0.3); const e = g.renderer.camera.position; g.rig.face(Math.atan2(e.x - T.x, e.z - T.z), Math.atan2(T.y - e.y, Math.hypot(e.x - T.x, e.z - T.z))); alon.run(0.3); const focus = I.focus === q; I.use(); alon.run(0.5); return { focus, got };`);
-    check('there is a label where somebody was lying, and it can be read', l.focus === true && JSON.stringify(l.got) === '["Here.||Do not wake."]', l);
-    await page.keyboard.press('KeyE');
-    await run(page, 'g.letter?.close?.(); alon.run(1)');
     const seat = await run<Record<string, unknown>>(page, `const H = g.hills.hints, tv = g.hills.house.television, s = H.chair; if (tv.on) tv.set(false, false); alon.go(s.position.x + 1, s.position.z + 1, 0, 0); alon.run(0.5); s.use(); alon.run(4); const early = tv.on, sat = g.context.station; alon.run(5); const on = tv.on, live = tv.live; g.input.moveY = 1; alon.run(0.1); g.input.moveY = 0; alon.run(1); const up = g.context.station; alon.go(-0.6, 1.8, 0, 0); alon.run(1); const inside = [tv.on, tv.live]; alon.go(0, 14, 0, 0); alon.run(1); return { early, sat, on, live, up, inside, after: tv.on };`);
     check('whoever sits out there sees the set come on, and it shows what is seen from there until they go', JSON.stringify(seat) === '{"early":false,"sat":"lawn_chair","on":true,"live":false,"up":null,"inside":[true,true],"after":false}', seat);
     const ph = await run<Record<string, unknown>>(page, `const P = g.hills.hints.phone, T = P.position, said = [], play = g.audio.play.bind(g.audio); g.audio.play = (n, o) => { said.push(n); return play(n, o); }; const near = (d) => { alon.go(T.x, T.z + d, 0, 0); alon.run(0.3); }, count = (n) => said.filter((k) => k === n).length;
@@ -1049,10 +1045,10 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('it rings nine times and gives up', r.began === true && r.n === 9 && r.quiet === true, r);
     const w = await run<Record<string, unknown>>(page, `const P = g.hills.hints.posts, m = new (f.constructor)(), near = (x) => { alon.go(x, -10, 0, 0); alon.run(0.3); const e = [...P.posts.instanceMatrix.array, ...P.rest.instanceMatrix.array]; let best = 1e9, left = 0, right = 0; for (let i = 0; i < 32; i++) { const d = e[i * 16 + 12] - f.x; best = Math.min(best, Math.abs(d)); if (d < 0) left++; else right++; } return [best <= 33, Math.abs(left - right) <= 2]; }; return { all: [-1000, -500, 0, 500, 1000].map(near) };`);
     check('the line has no end wherever one goes along it', JSON.stringify(w.all) === JSON.stringify(Array(5).fill([true, true])), w);
-    const n = await run<Record<string, unknown>>(page, `const H = g.hills.horizon; g.give(true); alon.go(11, 122, Math.PI, 0); alon.run(12); const lit = H.lit, lamp = H.lamp.visible; if (lit < 0) return { lit }; const e = g.renderer.camera.position, T = H.lamp.position, face = () => g.rig.face(Math.atan2(-T.x, -T.z), Math.atan2(T.y - e.y, Math.hypot(T.x, T.z))); alon.run(20, 1 / 30); const stays = H.lit === lit; face(); alon.run(1); const seen = H.lamp.visible; face(); alon.run(3); const gone = H.lamp.visible; alon.run(20, 1 / 30); const still = H.lit; g.rig.face(Math.PI, 0); alon.run(70, 1 / 30); return { lit, lamp, stays, seen, gone, still, again: H.lit >= 0 };`);
-    check('at night there is a window far away, until it is looked at', (n.lit as number) >= 0 && n.lamp === true && n.stays === true && n.seen === true && n.gone === false && n.still === -1 && n.again === true, n);
-    const h = await run<Record<string, unknown>>(page, `const H = g.hills.horizon, at = []; for (const [x, z] of [[0, 60], [-300, 400], [900, -700]]) { alon.go(x, z, 0, 0); alon.run(0.1); const e = g.renderer.camera.position; at.push(Math.hypot(H.group.position.x - e.x, H.group.position.z - e.z) < 0.5); } const before = H.whole; H.grow(2); const two = H.whole; H.grow(40); return { at, before, two, most: H.whole, of: H.homes.length };`);
-    check('what is far away is never nearer, and there is more of it each time', JSON.stringify(h.at) === '[true,true,true]' && h.two === 5 && (h.most as number) < (h.of as number), h);
+    const h = await run<Record<string, unknown>>(page, `const H = g.hills.horizon, at = []; for (const [x, z] of [[0, 60], [-300, 400], [900, -700]]) { alon.go(x, z, 0, 0); alon.run(0.1); const e = g.renderer.camera.position; at.push(Math.hypot(H.group.position.x - e.x, H.group.position.z - e.z) < 0.5); } return { at, things: H.group.children.length };`);
+    check('what is far away is never nearer: hills, a stair, and nothing else', JSON.stringify(h) === '{"at":[true,true,true],"things":2}', h);
+    const s = await run<string[]>(page, `const got = [], v = new (f.constructor)(); alon.go(11, 122, 0, 0); alon.run(0.3); g.hills.group.updateMatrixWorld(true); g.hills.hints.group.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; o.getWorldPosition(v); if (Math.hypot(v.x - 11, v.z - 122) < 12) got.push(o.name || 'mesh'); }); for (const i of g.interactions.items) if (Math.hypot(i.position.x - 11, i.position.z - 122) < 12) got.push(i.label?.() ?? 'item'); return got;`);
+    check('there is nothing round where they wake up but the letter', JSON.stringify(s) === '["read"]', s);
   },
 
   async seats(page) {
@@ -1114,34 +1110,15 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('erasing takes it away', await run<number>(page, `return g.contamination.total`) === 0);
   },
 
-  /** Nobody in the window, then a face at the edge of the eye, and only the sun once it has been looked at. */
+  /** From the windows of the house there is a sky with its sun, in its place, for as long as one looks. */
   async sun(page) {
     await start(page);
     // Before they have met him, while there still is a sun.
-    await run(page, `g.given = false; window.S = { home: g.sky.sunAt.clone(), w: g.windowSun, off: () => g.sky.sunAt.distanceTo(S.home), tick: (n = 1) => alon.run(n / 60, 1 / 60),
-      at: (x, z, yaw, y = 6.25) => { alon.go(x, z, yaw, 0.02, y); alon.run(0.3); S.w.reset(); }, until: (f, most) => { let t = 0; while (!f() && t < most) { S.tick(); t += 1 / 60; } return t; },
-      look: () => { const d = g.sky.sunAt; g.rig.face(Math.atan2(-d.x, -d.z), Math.asin(d.y)); } }`);
-    const dark = await run<{ out: number; phase: string }>(page, `g.given = true; S.at(-3.2, 1, Math.PI); alon.run(1.8, 1 / 60); g.rig.face(Math.PI + 0.45, 0.02); alon.run(4, 1 / 60); const r = { out: S.off(), phase: S.w.phase }; g.given = false; alon.run(0.1); return r`);
-    check('nobody looks in at night', dark.phase === 'away' && dark.out < 1e-6, dark);
-    const outside = await run<{ phase: string; off: number }>(page, `alon.go(0, 30, 0); alon.run(1); S.look(); alon.run(1); return { phase: S.w.phase, off: S.off() }`);
-    check('outdoors the sun is where it should be, without a face', outside.phase === 'away' && outside.off < 1e-6, outside);
+    await run(page, `g.given = false; window.S = { home: g.sky.sunAt.clone(), most: 0, off: () => g.sky.sunAt.distanceTo(S.home) }`);
     for (const [where, x, z, yaw, y = 6.25] of [['front window', -3.2, 1, Math.PI], ['west window', -3, 1.8, Math.PI / 2], ['kitchen window', 3.2, 1.7, Math.PI], ['east window', 3.4, 1.8, -Math.PI / 2], ['study window', -2.3, -2.9, 0], ['bedroom window', -2.3, -2.9, 0, 9.15], ['long room', -3, 1.4, Math.PI, 9.15]] as const) {
-      const r = await run<Record<string, number | boolean | string>>(page, `S.at(${x}, ${z}, ${yaw}, ${y}); alon.run(1.8, 1 / 60); const empty = S.w.phase === 'away' && S.off() < 1e-6;
-        g.rig.face(${yaw} + 0.45, 0.02); S.until(() => g.sky.face, 3); const hidden = S.w.share(g.context, true); S.until(() => S.w.out === 1, 2); const shown = S.w.share(g.context, true), waiting = g.sky.face; const at = g.sky.sunAt.clone();
-        S.look(); const lasts = S.until(() => !g.sky.face, 3); const same = at.distanceTo(g.sky.sunAt) < 0.02; alon.run(4, 1 / 20); const stays = S.w.phase === 'sun';
-        g.rig.face(${yaw} + Math.PI, 0); alon.run(2, 1 / 20); return { empty, hidden, shown, waiting, lasts, same, stays, gone: S.w.phase === 'away' && S.off() < 1e-6 };`);
-      check(`${where}: empty, then a face leans in unseen, and it is the sun when looked at`, r.empty === true && r.hidden === 0 && (r.shown as number) > 0.3 && r.waiting === true && (r.lasts as number) < 0.3 && r.same === true && r.stays === true && r.gone === true, r);
+      const most = await run<number>(page, `S.most = 0; alon.go(${x}, ${z}, ${yaw}, 0.02, ${y}); for (const turn of [0, 0.45, -0.45, 0]) { g.rig.face(${yaw} + turn, 0.02); for (let i = 0; i < 12; i++) { alon.run(0.25, 1 / 20); S.most = Math.max(S.most, S.off()); } } return S.most`);
+      check(`${where}: nobody looks in`, most < 1e-6, most);
     }
-    const stare = await run<{ came: number; lasts: number }>(page, `S.at(-3.2, 1, Math.atan2(-0.3, -3.2)); const came = S.until(() => g.sky.face, 9); return { came, lasts: S.until(() => !g.sky.face, 3) }`);
-    check('staring at the empty window, it comes at last and does not last', stare.came > 3 && stare.came < 6 && stare.lasts > 0.1 && stare.lasts < 0.8, stare);
-    const edge = await run<{ lasts: number }>(page, `S.at(-3.2, 1, ${Math.PI}); alon.run(2.3, 1 / 60); g.rig.face(${Math.PI} + 0.62, 0.02); S.until(() => S.w.out === 1, 3); return { lasts: S.until(() => !g.sky.face, 6) }`);
-    check('at the very edge of the eye it stays longer', edge.lasts > 0.6, edge);
-    const back = await run<{ soon: boolean; later: boolean }>(page, `S.at(-3.2, 1, ${Math.PI}); S.until(() => S.w.phase === 'sun', 12); g.rig.face(0, 0); alon.run(2, 1 / 20); g.rig.face(${Math.PI}, 0.02); alon.run(8, 1 / 20); const soon = S.w.phase !== 'away'; S.w.rest += 90; S.until(() => g.sky.face, 9); return { soon, later: g.sky.face }`);
-    check('it does not come back at once, and it does come back', !back.soon && back.later, back);
-    const left = await run<{ phase: string; off: number }>(page, `S.at(-3.2, 1, ${Math.PI}); alon.run(2.3, 1 / 60); g.rig.face(${Math.PI} + 0.45, 0.02); S.until(() => g.sky.face, 3); alon.go(0, 12, 0); alon.run(2, 1 / 20); return { phase: S.w.phase, off: S.off() }`);
-    check('out of the house it is in its place again', left.phase === 'away' && left.off < 1e-6, left);
-    const calm = await run<boolean>(page, `g.settings.calmVisuals = true; g.applyComfort(); S.at(-3.2, 1, ${Math.PI}); alon.run(8, 1 / 30); const face = g.sky.face; g.settings.calmVisuals = false; g.applyComfort(); return face || S.w.phase !== 'away'`);
-    check('without intense moments nobody looks in', !calm);
   },
 
   /** Who is in the glass of the bathroom, seen in the other one. */

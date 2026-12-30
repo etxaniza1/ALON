@@ -83,7 +83,7 @@ export class HillsZone implements Zone {
     this.passages = [{ id: 'blue', to: 'corridor', position: new Vector3(WAY_ON.x, SITE.base + HOUSE.cellar + 1, WAY_ON.z) }];
     this.unseen = new Unseen(s.assets, s.field);
     this.hints = new Hints(s);
-    this.horizon = new Horizon(s.field, s.rng, s.assets);
+    this.horizon = new Horizon(s.assets);
     this.outdoors.add(this.unseen.group, this.letter.mesh, this.hints.group, this.horizon.group);
     this.root.add(this.outdoors, this.house.group);
     this.setQuality(s.quality);
@@ -123,17 +123,14 @@ export class HillsZone implements Zone {
     this.hints.phone.reset();
   }
 
-  /** As it is at the beginning, for whoever has begun here so many times before. */
-  begin(runs: number): void {
+  /** As it is at the beginning. */
+  begin(): void {
     this.hints.reset();
-    this.horizon.reset();
-    this.horizon.grow(runs);
   }
 
   /** What there is out there minds what they do. */
   attend(dt: number, station: string | null, o: Observer): void {
     this.hints.attend(dt, station, o.indoors, this.house.television);
-    this.horizon.attend(dt, o);
   }
 
   /** Off the graphics card, but not out of memory: it is all sent there again on the way back. */

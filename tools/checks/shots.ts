@@ -45,13 +45,13 @@ const SHOTS: Record<string, string> = {
   title: `alon.run(2)`,
   // What there is round the house, and further off than anybody gets.
   hint_sign: `${begin} alon.go(-0.6, 95.2, 0.15, -0.05)`, hint_plates: `${begin} alon.go(-1.5, 93.7, 0, -0.18); alon.run(0.3); alon.game.interactions.use(); alon.run(1.2)`, hint_plates3: `${begin} alon.go(-1.5, 93.7, 0, -0.18); alon.run(0.3); for (let i = 0; i < 3; i++) { alon.game.interactions.use(); alon.run(0.8); }`, hint_signback: `${begin} alon.go(-1.2, 89.6, Math.PI, -0.05); alon.run(3)`,
-  hint_stakes: `${begin} alon.go(11.3, 121, 3.0, -0.35)`, hint_label: `${begin} { const p = alon.game.interactions; alon.go(12, 124.3, 3.5, -0.55); alon.run(0.3); }`, hint_chair: `${begin} alon.go(12, 35.6, 0.5, -0.12)`, hint_sat: `${begin} alon.game.events.emit('station:taken', { id: 'lawn_chair' }); alon.run(9)`,
+  // Where they wake up, ahead and behind.
+  hint_wake: `${begin} alon.go(11, 122, 0.09, 0)`, hint_wakeback: `${begin} alon.go(11, 122, 3.23, -0.1)`, hint_far: `${begin} alon.go(30, 60, -0.74, 0.05)`, hint_chair: `${begin} alon.go(12, 35.6, 0.5, -0.12)`, hint_sat: `${begin} alon.game.events.emit('station:taken', { id: 'lawn_chair' }); alon.run(9)`,
   hint_vents: `${begin} alon.go(-13.5, 1.5, 1.35, -0.12)`, hint_vent: `${begin} alon.go(-24.6, -0.4, 0.05, -0.5)`, hint_opened: `${begin} alon.go(-32.6, -0.2, 0.2, -0.5)`, hint_phone: `${begin} alon.go(72.3, -10.4, -0.05, -0.02)`, hint_line: `${begin} alon.go(20, -8, -1.45, 0.05)`, hint_number: `${begin} alon.go(70.6, -14, -1.7, 0)`,
-  hint_drop: `${begin} alon.go(16, -22, 2.4, 0.2)`, far_stair: `${begin} alon.go(-20, 40, 0.62, 0.1)`, far_town: `${begin} alon.go(30, 60, -0.74, 0.05)`, far_zoom: `${begin} alon.go(30, 60, -0.74, 0.03); alon.run(0.1); alon.game.rig.zoom = 16; alon.run(0.5)`,
+  hint_drop: `${begin} alon.go(16, -22, 2.4, 0.2)`, far_stair: `${begin} alon.go(-20, 40, 0.62, 0.1)`,
   // As near as one gets.
-  near_phone: `${begin} alon.go(72.62, -10.55, 0.16, -0.1); alon.run(0.6)`, near_number: `${begin} alon.go(7.2, -13, -1.57, 0.05); alon.run(0.6)`, near_chair: `${begin} alon.go(10.9, 33.4, 0.62, -0.75); alon.run(0.6)`, near_label: `${begin} { const q = [...alon.game.interactions.items].find((k) => k.size === 0.2 && Math.hypot(k.position.x - 11, k.position.z - 122) < 5).position, dx = 11 - q.x, dz = 122 - q.z, n = Math.hypot(dx, dz); alon.go(q.x + dx / n * 0.8, q.z + dz / n * 0.8, Math.atan2(dx, dz), -1); alon.game.input.crouch = true; alon.run(1); }`,
+  near_phone: `${begin} alon.go(72.62, -10.55, 0.16, -0.1); alon.run(0.6)`, near_number: `${begin} alon.go(7.2, -13, -1.57, 0.05); alon.run(0.6)`, near_chair: `${begin} alon.go(10.9, 33.4, 0.62, -0.75); alon.run(0.6)`,
   far_stairs: `${begin} alon.go(-20, 40, 0.68, 0.12); alon.run(0.1); alon.game.rig.zoom = 16; alon.run(0.5)`,
-  far_night: `${begin} alon.game.give(true); alon.go(11, 122, Math.PI, 0); alon.run(12); { const g = alon.game, T = g.hills.horizon.lamp.position; g.rig.face(Math.atan2(-T.x, -T.z) - 0.12, 0.02); } alon.run(0.3)`,
   wake11: `alon.game.begin(); alon.run(11.4)`, wake15: `alon.game.begin(); alon.run(15.2)`, wake16: `alon.game.begin(); alon.run(16.6)`,
   body: `${begin} alon.go(20, 100, 0.7, -0.75); alon.run(0.6)`, bodydown: `${begin} alon.go(20, 100, 0.7, -1.5); alon.run(0.6)`,
   bodywalk: `${begin} alon.go(20, 100, 0.7, -0.95); alon.game.input.moveY = 1; alon.run(1.5)`, bodyrun: `${begin} alon.go(20, 100, 0.7, -0.8); alon.game.input.moveY = 1; alon.game.input.run = true; alon.run(2.1)`,
@@ -98,9 +98,9 @@ const SHOTS: Record<string, string> = {
   h_fork: `${begin} alon.go(2.95, 3.02, 0, -0.95, 6.25); alon.game.input.crouch = true; alon.run(1)`,
   h_coat: `${begin} alon.go(-0.4, 3.1, -1.9, -0.2, 6.25)`,
   livingback: `${begin} alon.go(-4.6, 0.3, -2.5, -0.1, 6.25)`,
-  // The sun in the windows: nobody there, leaning in at the edge of the eye, and a moment after being looked at.
-  ...Object.fromEntries((Object.entries({ living: [-2.9, 1.4], kitchen: [3.2, 1.7], west: [-3, 1.8, Math.PI / 2] }) as [string, number[]][]).flatMap(([k, [x, z, turn = Math.PI]]) => ['before', '', 'after'].map((n) =>
-    [`sun_${k}${n}`, `${begin} { const g = alon.game; alon.go(${x}, ${z}, ${turn}, 0.02, 6.25); g.windowSun.reset(); alon.run(2); ${n === 'before' ? '' : `g.rig.face(${turn} + 0.42, 0.02); for (let i = 0; i < 90 && g.windowSun.out < 1; i++) alon.run(1 / 60, 1 / 60);`} ${n === 'after' ? `g.rig.face(${turn}, 0.02); alon.run(0.5);` : ''} } alon.draw()`]))),
+  // What is seen from the windows.
+  ...Object.fromEntries((Object.entries({ living: [-2.9, 1.4], kitchen: [3.2, 1.7], west: [-3, 1.8, Math.PI / 2] }) as [string, number[]][]).map(([k, [x, z, turn = Math.PI]]) =>
+    [`window_${k}`, `${begin} alon.go(${x}, ${z}, ${turn}, 0.02, 6.25); alon.run(2); alon.game.rig.face(${turn} + 0.42, 0.02); alon.run(3); alon.draw()`])),
   sofa: `${begin} alon.game.events.emit('station:taken', { id: 'sofa' }); alon.run(1)`,
   kitchen: `${begin} alon.go(0.9, 1.6, -1.57, -0.12, 6.25)`,
   kitchenin: `${begin} alon.go(1.9, 3.5, -0.85, -0.2, 6.25)`,

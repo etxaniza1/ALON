@@ -34,16 +34,15 @@ Los valores están en `CONFIG.director` y `RARITY`.
 
 ## Lo que hay por The Hills (`src/world/hills/hints/`)
 
-Encargo del autor (2026-12-29): The Hills es mucho más que la casa. Lo demás no se puede visitar, pero se tiene que notar que está. Cada cosa deja una pregunta y ninguna se contesta. Qué cosas son lo eligió Claude; el autor aún no ha dado su opinión.
+Encargo del autor (2026-12-29): The Hills es mucho más que la casa. Lo demás no se puede visitar, pero se tiene que notar que está. Cada cosa deja una pregunta y ninguna se contesta. Qué cosas son lo eligió Claude. El 2026-12-30 el autor mandó quitar las casas a medio hacer del horizonte, las estacas de donde se despierta y el sol con cara que se asomaba a las ventanas: no se vuelven a poner sin preguntar.
 
 | Qué | Dónde | Qué se puede hacer |
 |---|---|---|
 | Un cartel con la población. El número va en una chapa, y debajo hay otras | De camino a la casa | Levantarlas una a una; al rato caen solas. Detrás del cartel hay algo escrito |
-| Ocho estacas y una cuerda alrededor de donde se despierta, abiertas hacia la casa | El punto de partida | Leer la etiqueta que cuelga de una |
 | Una silla de cara a la casa, sin hierba debajo | El prado, delante | Sentarse. A los 7 s se enciende el televisor de la casa, y dentro muestra lo que se ve desde la silla |
 | Cuatro respiraderos, uno con cada palo, en fila. Uno está cortado | Al oeste de la casa | Mirar. De los otros tres sale aire |
 | Una línea de postes numerados que no empieza ni acaba, y da luz a la casa | De un lado a otro del mundo | Seguirla. En el poste siguiente al de la casa hay un teléfono: «Descolgar» y «Colgar» |
-| Una escalera enorme sin terminar y un pueblo de casas iguales a medio hacer | En el horizonte | Nada: no se acercan nunca. Cada partida hay una casa terminada más. De noche hay una ventana encendida, que se apaga si se la mira fijamente |
+| Una escalera enorme sin terminar | En el horizonte | Nada: no se acerca nunca |
 
 - Al teléfono no hay nadie. Solo si se coge cuando suena se oye algo: la primera vez, alguien que no llega a decir la palabra; la segunda, pasos en la hierba. El cable es corto.
 - Los respiraderos están donde estaban las celdas que hubo debajo. Ya no salen de `lab/layout.ts`.
@@ -62,19 +61,6 @@ Encargo del autor (2026-12-29): The Hills es mucho más que la casa. Lo demás n
 | `overhead` | Arrastran sillas en el piso de arriba, donde sobre el comedor no hay ninguno | Quedarse quieto en el aula o el comedor del instituto | 2 |
 
 Fuera del director, una vez por partida, suena a lo lejos un timbre al que le falta la última nota. Y las lámparas se apagan detrás.
-
-## El sol de las ventanas (`src/horror/WindowSun.ts`)
-
-Al mirar por una ventana desde dentro de la casa no hay nadie. Después una cara se asoma desde detrás del marco, por el lado que el jugador no está mirando. En cuanto la ve de verdad, es el sol. No lo decide el director: pasa siempre.
-
-- **Primero, la ventana vacía.** Tiene que haber estado en pantalla 2,2 s. Entonces espera a que un lado quede a más de 15° de donde se mira, y sale por ese. Si el jugador se queda mirándola fijamente, sale a los 5 s.
-- **Se asoma en 0,4 s**, con la cabeza ladeada, y solo cuando ese lado está en pantalla. Se queda pegada al marco aunque el jugador se mueva.
-- **Verla de verdad** es un cálculo: qué parte del disco se ve por el cristal y a qué distancia está del centro de la vista. De frente dura una o dos décimas; por el rabillo del ojo, segundos. El cambio es de un fotograma al siguiente, en el mismo sitio.
-- Se va cuando nadie la mira y tarda entre 40 y 90 s en volver.
-- Sirve cualquier ventana de `WINDOWS`, de cualquier piso. La luz y las sombras no cambian. Fuera de la casa el sol está en su sitio.
-- Con «Evitar momentos visuales intensos», no se asoma nadie.
-
-Los números están en `CONFIG.windowSun`; la imagen, original, en `public/textures/sun.webp`.
 
 ## El doble reflejo del baño (`src/entities/jester/`, `src/tools/uses/twice.ts`)
 
@@ -103,7 +89,7 @@ La primera vez que se le ve, el juego toma el mando algo menos de dos minutos (`
 8. El protagonista despierta en el suelo del baño. Fuera es de noche. Se levanta, y ahí acaba (`WAKING`; las cámaras son las del despertar del principio, en `player/Opening.ts`).
 
 - El negro es una capa de dibujo (`VOID_LAYER`): la cámara y el espejo de mano solo ven esa y el cuerpo del protagonista. Nadie se mueve del baño.
-- Desde la escena, en The Hills no hay sol ni día: cielo negro, y dentro de la casa solo lámparas. Dura hasta que se vence al sol del bosque, que es quien falta en el cielo (`Game.dark`, `NIGHT` en `rendering/shared.ts`). Mientras tanto no se asoma nadie a las ventanas.
+- Desde la escena, en The Hills no hay sol ni día: cielo negro, y dentro de la casa solo lámparas. Dura hasta que se vence al sol del bosque, que es quien falta en el cielo (`Game.dark`, `NIGHT` en `rendering/shared.ts`).
 - El bufón no se ríe ni enseña los dientes sin hablar. Cada frase tiene su postura y su cara (`acts` en `config/gift.ts`; cómo es cada una, en `entities/jester/acting.ts`). Lo que siente el protagonista se le ve en los espejos (`feels`).
 - La marca no es una pica ni ningún otro palo, por encargo del autor (2026-12-26). Qué tienen que ver quien la da y quien la recibe no se dice en ninguna parte: ni en una frase ni en un objeto. El dibujo está en un solo sitio, `src/rendering/joker.ts`.
 - Es obligatoria: sin ella la llave no abre la puerta azul, que solo se puede probar. Las dos pistas son ese gorro, pequeño, dibujado en esa puerta y junto al espejo del baño. Nadie dice qué significan.
