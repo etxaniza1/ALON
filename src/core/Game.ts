@@ -307,7 +307,7 @@ export class Game {
     const mark = pip(0.075, '#1a2740', 0.62);
     mark.position.set(MIRROR.x + 0.42, MIRROR.y + 0.12, ROOMS.bathroom[2] + 0.004);
     this.hills.house.group.add(mark);
-    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.lab.prepare()]).then(() => undefined);
+    this.company = Promise.all([this.embody(p.assets).then(() => this.invite(p.assets)), this.learnLines(), this.lab.prepare()]).then(() => this.reflection.warm(this.renderer, () => this.world.current));
     this.connect();
     this.applyComfort();
     this.audio.fadeMaster(0, 0.01);
@@ -592,6 +592,8 @@ export class Game {
       this.hills.setQuality(q);
       this.forest.setQuality(q);
       this.school.setQuality(q);
+      // Other grass, which the glass above the basin has not seen yet.
+      if (this.body) void this.reflection.warm(this.renderer, () => this.world.current);
     }
   }
 
