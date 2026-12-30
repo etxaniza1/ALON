@@ -378,18 +378,25 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
   if (first) { first.colorSpace = SRGBColorSpace; first.anisotropy = 4; }
   return wood(`sun-${face}-${last !== null}-${first !== null}`, new MeshLambertMaterial({ map, ...(source.normalMap && { normalMap: source.normalMap, normalScale: source.normalScale }), side: face ? DoubleSide : source.side }), { uGlow: glow, uGold: { value: new Color(1, 0.62, 0.2) }, uWorn: state.worn, uBurn: state.burn, ...(last && { uLast: { value: last } }), ...(first && { uFirst: { value: first }, uKind: state.kind, uEyes: state.eyes }) }, (s) => {
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-      float burning = 0.0, looks = 0.0, plain = 0.0;
+      float burning = 0.0, looks = 0.0, plain = 0.0, lit_ = 0.0;
       { const vec3 L = vec3(0.3, 0.6, 0.1); float lum = dot(diffuseColor.rgb, L);
       ${last ? /* glsl */ `
         // Spot for spot the same painting: where the last one is dark and this is not, it has cracked, and that goes first.
         vec2 at = vec2(vMapUv.x, 1.0 - vMapUv.y); vec3 end = texture2D(uLast, at).rgb;
-        ${first ? /* glsl */ `// To begin with there is nothing on it but a mouth. Then two slits, that go round, and a nose between them.
-        vec3 none = texture2D(uFirst, at).rgb; vec2 e1 = vMapUv - vec2(0.359, 0.418), e2 = vMapUv - vec2(0.648, 0.389), wide = vec2(1.0, mix(4.5, 1.0, smoothstep(0.15, 0.75, uEyes)));
-        float there = smoothstep(0.36, 0.3, distance(vMapUv, vec2(0.5, 0.42))), blank = uEyes >= 1.0 ? 0.0 : (1.0 - smoothstep(0.75, 1.0, uEyes)) * (1.0 - smoothstep(-0.02, 0.0, uEyes * 0.17 - 0.012 - min(length(e1 * wide), length(e2 * wide))) * step(1e-4, uEyes)) * there; plain = max(blank, uKind * there);
-        diffuseColor.rgb = mix(diffuseColor.rgb, none, max(uKind, blank)); lum = dot(diffuseColor.rgb, L); end = mix(end, none * vec3(0.62, 0.58, 0.55), blank);` : ''} float dark = dot(end, L);
+        ${first ? /* glsl */ `// To begin with there is nothing on it but a mouth. Then two holes, as wide as what has made them and no rounder, what runs down out of them, and a nose between them.
+        vec3 none = texture2D(uFirst, at).rgb; vec2 e1 = vMapUv - vec2(0.359, 0.418), e2 = vMapUv - vec2(0.648, 0.389);
+        float r1 = length(e1), r2 = length(e2), torn = 0.003 * (r1 < r2 ? sin(atan(e1.y, e1.x) * 5.0 + 1.0) + 0.6 * sin(atan(e1.y, e1.x) * 2.0) : sin(atan(e2.y, e2.x) * 4.0) + 0.7 * sin(atan(e2.y, e2.x) * 3.0 + 2.0)) * smoothstep(0.0, 0.2, uEyes);
+        float there = smoothstep(0.36, 0.3, distance(vMapUv, vec2(0.5, 0.42))), blank = uEyes >= 1.0 ? 0.0 : (1.0 - smoothstep(0.75, 1.0, uEyes)) * (1.0 - smoothstep(-0.006, 0.0, uEyes * 0.125 - 0.002 + torn - min(r1, r2)) * step(1e-4, uEyes)) * there; plain = max(blank, uKind * there);
+        diffuseColor.rgb = mix(diffuseColor.rgb, none, max(uKind, blank)); lum = dot(diffuseColor.rgb, L); end = mix(end, none * vec3(0.62, 0.58, 0.55), blank);
+        // Round the edge of them, while it is new, it still burns; and it has run down its face ever since.
+        float hole = uEyes * 0.125 + torn, fresh = step(1e-4, uEyes) * (1.0 - smoothstep(0.7, 1.0, uEyes)), rim = exp(-pow((min(r1, r2) - hole) / 0.006, 2.0)) * fresh, runs = 0.0;
+        for (int i = 0; i < 5; i++) { float k = float(i); vec2 from = i < 3 ? e1 + vec2(0.021 - 0.02 * k, 0.0) : e2 + vec2(0.012 - 0.022 * (k - 3.0), 0.0); from.x += 0.004 * sin(from.y * 60.0 + k * 2.0);
+          float far = (0.07 + 0.05 * fract(k * 0.62 + 0.3)) * smoothstep(0.12, 0.95, uEyes - 0.06 * fract(k * 0.37)); runs = max(runs, smoothstep(0.0052, 0.0024, abs(from.x) + 0.0018 * step(far * 0.9, from.y)) * step(0.0, from.y) * smoothstep(far, far - 0.006, from.y)); }
+        runs *= (1.0 - uKind) * there * smoothstep(0.6, 1.0, min(r1, r2) / min(hole, 0.03));` : ''} float dark = dot(end, L);
         burning = smoothstep(0.075, 0.012, dark) * smoothstep(0.05, 0.2, lum) * smoothstep(0.1, 0.2, dot(texture2D(uLast, at, 4.0).rgb, L));
         diffuseColor.rgb = mix(diffuseColor.rgb, end, clamp(uWorn * (1.0 + 0.9 * burning), 0.0, 1.0));
-        // All of the inside of the mouth is one spot in the dark of an eye, and that one does not look.
+        ${first ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.009, 0.005), runs * 0.92); lit_ = rim; diffuseColor.rgb *= mix(0.03, 1.0, step(1e-6, length(fwidth(vMapUv))));' : ''}
+        // All of the inside of the mouth is one spot in the dark of an eye: it is dark before there is one, and it does not look.
         // However far off, they are never too small to be made out.
         float eye_ = max(0.0075, 1.3 * min(0.03, length(fwidth(vMapUv)))); looks = smoothstep(eye_, eye_ * 0.47, min(distance(vMapUv, vec2(0.359, 0.418)), distance(vMapUv, vec2(0.648, 0.389)))) * smoothstep(0.6, 1.0, uWorn) * step(1e-6, length(fwidth(vMapUv)));`
     : /* glsl */ `
@@ -413,7 +420,7 @@ export const createSunSkin = (source: MeshStandardMaterial | MeshLambertMaterial
         vec3 n = inverseTransformDirection(normal, viewMatrix), toEye = normalize(cameraPosition - vWorld);
         outgoingLight += diffuseColor.rgb * mix(vec3(1.0, 0.94, 0.84), vec3(0.95, 1.0, 1.04), uWorn) * uGlow * (0.25 + 1.05 * max(0.0, dot(n, normalize(toEye + vec3(-0.35, 0.55, 0.1)))));
         outgoingLight += diffuseColor.rgb * uGold * uGlow * (1.0 - uWorn) * ${face ? '0.5 * gold' : '1.6 * gold * smoothstep(0.0, 0.12, lum)'};
-        outgoingLight += vec3(1.5, 0.34, 0.04) * burning * uBurn * (0.75 + 0.25 * sin(uTime * 2.1 + vWorld.y * 3.0)) + looks * 1.6; }
+        outgoingLight += vec3(1.5, 0.34, 0.04) * (burning * uBurn + lit_ * 1.4) * (0.75 + 0.25 * sin(uTime * 2.1 + vWorld.y * 3.0)) + looks * 1.6; }
       outgoingLight = woodAir(`);
   });
 };

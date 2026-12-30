@@ -11,5 +11,5 @@ for (const t of R.listTextures()) {
   console.log(t.getName(), t.getImage().length);
 }
 d.createExtension(EXTTextureWebP).setRequired(true);
-await d.transform(resample({ tolerance: 2e-4 }), prune({ keepLeaves: true }), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+await d.transform(resample({ tolerance: 8e-4 }), prune({ keepLeaves: true }), dedup(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 await io.write(out, d);

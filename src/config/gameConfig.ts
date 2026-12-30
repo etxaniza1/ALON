@@ -24,7 +24,7 @@ export const CONFIG = {
     /** Slower than walking: a thumb that barely pushes. */
     stroll: 1.19,
   },
-  camera: { smoothing: 38, mouse: 0.0021, touch: 0.0052, /** Their eyes go after the one in the wood: how quickly, how long after they have looked elsewhere by hand, and not if it is further round than this. */ follows: { quick: 4.2, waits: 0.7, side: 1.7, far: 24 } },
+  camera: { smoothing: 38, mouse: 0.0021, touch: 0.0052, /** Their eyes go after the one in the wood: how quickly, how long after they have looked elsewhere by hand, and not if it is further round than this. */ follows: { quick: 4.2, waits: 0.7, side: 2.6, far: 24 } },
   interaction: { reach: 2.3, cone: 0.9 },
   director: {
     /** Nothing at all happens before this much play time. */
@@ -127,13 +127,16 @@ export const CONFIG = {
      * much of the light is left and `air` what colour that leaves the sky, `tall` how much longer it is, `rate` how
      * much quicker, `side` how fast it goes from side to side. `twice`: how often it does the same again at once, `holds` how many seconds it keeps one back at
      * the most while they have their finger up, `bats` how often it sends back what comes back to it and `rallies` how
-     * many times running, `fan` how often it throws three.
+     * many times running, `fan` how often it throws three, `taunt` how often it does nothing for a while but show off. `leaps`: how often it goes over in one instead of
+     * turning round, `flies` how often it throws while it does, `dodges` how often it gets out of the way of what comes
+     * back, and `slips` how many times running. The one after that it gets. `quits`: how often it runs at whoever has had their finger up all
+     * the time that it held one back, instead of throwing it. Never twice running.
      */
     each: 3,
     phases: [
-      { worn: 0.34, burn: 0.7, glow: 0.52, day: 0.8, air: [0.95, 0.82, 0.64], tall: 1, rate: 1.05, side: 1.7, speed: 12, wait: [0.7, 1.5], twice: 0.2, holds: 2, bats: 0, rallies: 0, fan: 0 },
-      { worn: 0.66, burn: 1, glow: 0.5, day: 0.56, air: [0.72, 0.5, 0.31], tall: 1.06, rate: 1.2, side: 2.3, speed: 13.5, wait: [0.4, 1.1], twice: 0.35, holds: 3, bats: 0.5, rallies: 1, fan: 0.35 },
-      { worn: 1, burn: 0, glow: 0.5, day: 0.015, air: [0.0095, 0.0102, 0.0125], tall: 1.16, rate: 1.35, side: 2.6, speed: 14.5, wait: [0.3, 0.9], twice: 0.45, holds: 3, bats: 0.6, rallies: 2, fan: 0.3 },
+      { worn: 0.34, burn: 0.7, glow: 0.52, day: 0.8, air: [0.95, 0.82, 0.64], tall: 1, rate: 1.05, side: 1.7, speed: 12, wait: [0.7, 1.5], twice: 0.2, holds: 2, bats: 0, rallies: 0, fan: 0, taunt: 0.3, leaps: 0.6, flies: 0.45, quits: 0.35, dodges: 0.7, slips: 1 },
+      { worn: 0.66, burn: 1, glow: 0.5, day: 0.56, air: [0.72, 0.5, 0.31], tall: 1.06, rate: 1.2, side: 3.3, speed: 13.5, wait: [0.4, 1.1], twice: 0.35, holds: 3, bats: 0.5, rallies: 1, fan: 0.35, taunt: 0.2, leaps: 0.75, flies: 0.5, quits: 0.45, dodges: 0.8, slips: 1 },
+      { worn: 1, burn: 0, glow: 0.5, day: 0.015, air: [0.0095, 0.0102, 0.0125], tall: 1.16, rate: 1.35, side: 3.4, speed: 14.5, wait: [0.3, 0.9], twice: 0.35, holds: 3, bats: 0.45, rallies: 1, fan: 0.3, taunt: 0, leaps: 0.25, flies: 0.45, quits: 0.25, dodges: 0.6, slips: 1 },
     ],
     /**
      * While it only wants company. From how far off it waves; how long into saying hello it gets up; how near it
@@ -141,9 +144,13 @@ export const CONFIG = {
      * how far off they are leaving, and for how long until that is a no. Then how long it hides its face, from when on
      * it is not that face any more, and how much of the light goes with it.
      */
-    kind: { waves: 26, stands: 3.4, near: 6.4, bored: 7, speed: 6, plays: 2, tries: 5, by: 4.2, far: 15, leaves: 6, hides: 5.6, turns: 2.4, dims: 0.4, side: 1.15, /** From when on after it has shown its face its eyes open, and how long that takes. */ opens: 1.2, eyes: 2.4 },
+    kind: { waves: 26, stands: 3.4, near: 6.4, bored: 7, speed: 6, plays: 2, tries: 5, by: 4.2, far: 15, leaves: 6, hides: 5.6, turns: 2.4, dims: 0.4, /** And how much is left while its fingers are in there; and from no further off than this is any of that worth doing for them. */ digs: 0.14, sees: 24, side: 1.15, /** From when on after it has shown its face its eyes open, and how long that takes. */ opens: 1.2, eyes: 2.4 },
     /** It does not keep still: for how long it goes one way, while it is glad and after, and how near it lets a tree get. */
-    sways: { glad: [1.3, 2.6] as const, angry: [0.6, 1.5] as const, room: 0.55 },
+    sways: { glad: [1.3, 2.6] as const, angry: [0.35, 1.15] as const, room: 0.55, /** How much of its speed it may go at, once it is angry, and how far over it leans, in radians. */ paces: [0.4, 1, 1, 1.3], lean: 0.2, /** Between how near and how far it keeps then, and how fast it comes to be there. */ near: [7.5, 9.2] as const, closes: 1.4 },
+    /** Over to one side: how many metres each way of doing that takes it, no nearer than this to them, and how long before it is there it gets out of the way. */
+    over: { leap: 3.2, dodge: 2.5, flies: 3.4, from: 4.5, before: 0.36 },
+    /** It only shows off from so far away, and this often when it has just hurt them. */
+    taunts: { from: 5, gloats: 0.6 },
     /** Where one comes down: how many can burn at once, how wide and tall, how long that takes and lasts, how often it hurts, and how far it gives light. */
     fires: { most: 5, wide: 0.95, tall: 1.5, takes: 0.5, lasts: 7, every: 0.7, reach: 2.6 },
     /**
