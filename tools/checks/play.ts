@@ -697,13 +697,13 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       const goes = (clip, act, t0) => { meet(0); S.side = clip.endsWith('I') ? 1 : -1; S.go(act, S.length[clip]); S.play(clip, 0); S.done = act === 'dodge'; const x0 = S.at.x, z0 = S.at.z; let through = 0; for (let t = 0; t < t0; t += 1 / 30) { alon.run(1 / 30, 1 / 30); for (const c of g.forest.around) if (Math.hypot(c.x - S.at.x, c.z - S.at.z) < c.r + 0.1) through++; } return { x: S.at.x - x0, went: Math.hypot(S.at.x - x0, S.at.z - z0), through }; };
       out.over = ['BrincoI', 'BrincoD'].map((c) => goes(c, 'leap', 0.75)); out.flies = ['AlVueloI', 'AlVueloD'].map((c) => goes(c, 'throw', 1.85));
       meet(0); S.go('throw', S.length.LanzarAmago); S.play('LanzarAmago', 0); let lets = 0; for (let t = 0; t < 3 && !lets; t += 1 / 60) { alon.run(1 / 60, 1 / 60); if (g.thrown.all.length) lets = S.playing.time; } out.lets = lets;
-      const held = (n) => { let runs = 0; for (let i = 0; i < n; i++) { meet(6); S.ran = false; g.settings.calmVisuals = true; g.applySettings(); S.throws(); if (!g.power.busy) g.power.press(); let t = 0; for (; t < 6 && S.act === 'throw' && !S.done; t += 1 / 20) { aim(); alon.run(1 / 20, 1 / 20); } if (S.act === 'charge') runs++; } g.settings.calmVisuals = false; g.applySettings(); return runs; };
-      out.runs = held(14); S.reset(); return out;`);
+      const held = (ran) => { meet(3); S.ran = ran; const is = S.is, quits = is.quits; is.quits = 1; S.throws(); if (!g.power.busy) g.power.press(); let t = 0; for (; t < 7 && S.act === 'throw' && !S.done; t += 1 / 20) { aim(); alon.run(1 / 20, 1 / 20); } is.quits = quits; return S.act; };
+      out.runs = [held(false), held(true)]; S.reset(); return out;`);
     check('what comes back to it finds nobody there, once', r.first.hits === 0 && /^Esquiva/.test(r.first.dodged) && r.first.went > 1.8, r.first);
     check('but the next one does, and so does one that it gets as it comes down', r.second.hits === 1 && r.down.hits === 1 && !r.second.dodged && !r.down.dodged, r);
     check('over it goes, to either side, and through nothing', [...r.over, ...r.flies].every((o: any) => o.through === 0 && o.went > 1.5) && r.over[0].x * r.over[1].x < 0 && r.flies[0].x * r.flies[1].x < 0, r);
     check('it lets go when its hand does, also the time after it has only pretended to', Math.abs(r.lets - 2.36) < 0.08, r.lets);
-    check('whoever has their finger up all along is sometimes run at instead', r.runs >= 2 && r.runs <= 12, r.runs);
+    check('whoever has their finger up all along can be run at instead, never twice running', r.runs[0] === 'charge' && r.runs[1] === 'throw', r.runs);
   },
 
   /** Without the mirror it can only hurt. Nobody loses anything by it. */
