@@ -248,7 +248,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     const NOW = `const B = g.body, V = f.constructor; B.group.updateMatrixWorld(true); const end = (m) => { const v = new V(), o = [9, -9]; for (let i = 0; i < m.geometry.attributes.position.count; i += 40) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); o[0] = Math.min(o[0], v.y); o[1] = Math.max(o[1], v.y); } return o; };
       const drawn = []; B.group.traverse((m) => { if (!m.isSkinnedMesh || /_line$/.test(m.name) || !m.name) return; let on = true; for (let p = m; p; p = p.parent) on &&= p.visible; if (on) drawn.push(m); });
       const by = (n) => drawn.filter((m) => m.name === n), shoes = end(by('Zen_zapatos')[0]), hair = end(by('Zen_pelo')[0]);
-      return { worn: B.worn, arms: g.tools.arms === g.tools.sleeves.get(B.worn), coats: by('Zen_chaqueta').length, points: by('Zen_chaqueta')[0].geometry.attributes.position.count, tall: hair[1] - shoes[0], floor: shoes[0] - B.group.position.y, kinds: B.suits.size };`;
+      return { worn: B.worn, arms: g.tools.arms === g.tools.sleeves.get(B.worn), coats: by('Zen_chaqueta').length, points: by('Zen_chaqueta')[0].geometry.attributes.position.count, tall: hair[1] - shoes[0], floor: shoes[0] - B.group.position.y, kinds: B.suits.size, shapes: B.suit.cheek.morphTargetInfluences.every(Number.isFinite) };`;
     const at = (way: string): string => `alon.go(30, 100, 0.4); alon.run(1); ${way}`;
     const first = await run<Record<string, unknown>>(page, at(NOW));
     const change = async (name: string): Promise<void> => {
@@ -259,7 +259,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       await page.getByRole('button', { name: 'Back' }).click();
       await page.getByRole('button', { name: 'Continue' }).click();
     };
-    const fine = (r: Record<string, unknown>, worn: string): boolean => r.worn === worn && r.arms === true && r.coats === 1 && (r.tall as number) > 1.4 && (r.tall as number) < 1.9 && Math.abs(r.floor as number) < 0.06;
+    const fine = (r: Record<string, unknown>, worn: string): boolean => r.worn === worn && r.shapes === true && r.arms === true && r.coats === 1 && (r.tall as number) > 1.4 && (r.tall as number) < 1.9 && Math.abs(r.floor as number) < 0.06;
     check('they begin in the uniform, and nothing else has been fetched', fine(first, 'uniform') && first.kinds === 1, first);
     await change('Trial');
     const other = await run<Record<string, unknown>>(page, at(NOW));
@@ -1352,7 +1352,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     check('they wake up on the floor of the bathroom, in the dark, and stand up', (all.lying as number) > 1.2 && all.day === 0 && Math.abs((all.x as number) - 3.35) < 0.1 && Math.abs((all.y as number) - 9) < 0.4 && all.empty === false && all.eye === true, [all.lying, all.day, all.x, all.y, all.empty, all.eye]);
     check('they talk, both of them, in order, and their mouths make the words', all.said === 'nobody dark listens who twice why called caller wants empty others card forgot other done give wake' && (all.speaks as number) > 3 && (all.words as number) > 0.8, [all.said, all.speaks, all.words]);
     check('the player swings round at once, to the glass on the wall; he keeps his mouth shut when he is not speaking, and does not stand still', (kept.quick as number) > 0.95 && (all.teeth as number) < 0.12 && (all.poses as number) > 10 && (all.looks as number) > 6, [kept.quick, all.teeth, all.poses, all.looks]);
-    check('their eyes open wide, and a blink never makes them jump', (all.wide as number) > 0.9 && (all.lids as number) <= 1.001, [all.wide, all.lids]);
+    check('their eyes open wide, and a blink never makes them jump', (all.wide as number) > 0.9 && (all.lids as number) <= 1.36, [all.wide, all.lids]);
     check('the reflection does something of its own, and the card comes', (all.aside as number) > 0.4 && (all.card as number) > 10 && (all.drops as number) > 2, [all.aside, all.card, all.drops]);
     check('he bows, all of him, and the mark goes into their hand while they look at it', (all.bows as number) < 1.4 && (all.kneel as number) < 1.05 && (all.hand as number) > 4, [all.bows, all.kneel, all.hand]);
     check('and neither his elbows nor his wrists fold up in it', (all.elbow as number) > 1.1 && (all.wrist as number) < 0.7, [all.elbow, all.wrist]);

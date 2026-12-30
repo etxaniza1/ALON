@@ -91,7 +91,7 @@ export class Body {
       const source = o.material as MeshStandardMaterial;
       let m = skins.get(source);
       if (!m) {
-        m = createBodyMaterial(source, this.light, null, null, CEL.trio);
+        m = createBodyMaterial(source, this.light, null, CEL.trio);
         m.side = 0;
         m.normalMap = source.normalMap;
         if (source.name === 'Porcelana') glaze(m, 'glazed'); else if (source.name === 'Ojo') glaze(m, 'wet');
