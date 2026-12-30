@@ -127,6 +127,19 @@ export class Renderer {
     }
   }
 
+  /**
+   * Everything there is, made ready to be drawn into a picture instead of on the screen: it is compiled
+   * apart for that, and whoever came up to a mirror for the first time stopped until it was done.
+   */
+  async readyFor(target: WebGLRenderTarget): Promise<void> {
+    const { gl, scene, camera } = this;
+    gl.setRenderTarget(target);
+    // Where it cannot be done on the side it is done at once, which still is better now than later.
+    const done = gl.extensions.has('KHR_parallel_shader_compile') ? gl.compileAsync(scene, camera) : gl.compile(scene, camera);
+    gl.setRenderTarget(null);
+    await Promise.resolve(done).catch(() => undefined);
+  }
+
   /** Hand the card all the shapes of something big, hidden or not, a little in each frame: all at once, whoever is playing stops. */
   async stock(all: readonly Object3D[]): Promise<void> {
     const { gl, camera } = this, dock = new Scene(), one = new Mesh<BufferGeometry, MeshBasicMaterial>(undefined, new MeshBasicMaterial({ colorWrite: false, depthWrite: false })), shapes = new Set<BufferGeometry>();

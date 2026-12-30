@@ -1,4 +1,4 @@
-import { HalfFloatType, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, WebGLRenderTarget, type Vector3 } from 'three';
+import { HalfFloatType, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, WebGLRenderTarget, Vector3 } from 'three';
 import { MIRROR } from '../world/hills/houseSite.ts';
 import { SITE } from '../world/hills/site.ts';
 import type { CameraRig } from '../player/CameraRig.ts';
@@ -43,6 +43,15 @@ export class Reflection {
     // Out of the glass and into the room.
     this.eye.rotation.y = Math.PI;
   }
+
+  /** Before anybody comes near it: nothing of what it shows is left to be made ready then. */
+  async warm(renderer: Renderer, zone: () => Zone): Promise<void> {
+    await renderer.readyFor(this.target);
+    if (zone().id !== 'hills' || this.glass.visible) return;
+    this.paint(this.first.set(MIRROR.x, SITE.base + MIRROR.y, MIRROR.z + 1.2), this.target, renderer, zone());
+    renderer.warm(this.glass);
+  }
+  private readonly first = new Vector3();
 
   /** `rig` is null when there is nobody to look into it. */
   update(rig: CameraRig | null, renderer: Renderer, zone: Zone): void {

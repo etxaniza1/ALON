@@ -108,6 +108,8 @@ export class Toolbox {
     renderer.near.add(...roots);
     renderer.warmNear();
     for (const root of roots) root.visible = false;
+    // Only mirrors show these, so nothing else would make them ready.
+    for (const id of IN_PLAY) this.double(id).visible = false;
   }
 
   /** The light on the hands. */
@@ -129,7 +131,7 @@ export class Toolbox {
     }
     if (!id) return null;
     // A little lower than it looks, or in a mirror it would be held up to the chin. Lower still the mirror, not to hide the face it shows.
-    at.copy(this.hand.position).setY(this.hand.position.y - (id === 'mirror' ? 0.5 : 0.1)).applyQuaternion(eye.quaternion).add(eye.position);
+    at.copy(this.hand.position).setY(this.hand.position.y - (id === 'mirror' ? 0.42 : 0.1)).applyQuaternion(eye.quaternion).add(eye.position);
     turn.copy(eye.quaternion).multiply(this.hand.quaternion);
     return { grip: GRIPS[id], at, turn, thing: this.double(id) };
   }

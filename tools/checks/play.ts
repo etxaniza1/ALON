@@ -1145,6 +1145,14 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
   },
 
   /** Who is in the glass of the bathroom, seen in the other one. */
+  async basin(page) {
+    await start(page);
+    const first = await run<Record<string, unknown>>(page, `const R = g.renderer, { programs } = R.gl.info, names = () => new Set(programs.map((p) => p.cacheKey)); await g.reflection.warm(R, () => g.world.current); alon.go(0.05, -4.4, Math.PI, 0, 9.15); alon.run(0.1); alon.draw(); const was = names(), before = g.reflection.glass.visible; alon.go(1.8, -2.4, -0.6, 0, 9.15); alon.draw(); alon.draw(); const more = [...names()].filter((k) => !was.has(k)); return { before, there: g.reflection.glass.visible, more: more.map((k) => k.slice(-60)), known: was.size }`);
+    check('coming up to the glass above the basin for the first time leaves nothing to be made ready', first.before === false && first.there === true && (first.more as string[]).length === 0, first);
+    const held = await run<{ off: number[]; low: number[] }>(page, `g.tools.take('mirror'); g.tools.hold('mirror'); const off = [], low = [], V = f.constructor, at = [0.015, -0.144, 0.022]; for (const use of [false, true]) for (const pitch of [-0.7, 0, 0.6]) for (const crouch of [false, true]) { alon.go(2.9, -2.5, 0, pitch, 9.15); g.input.crouch = crouch; if (g.tools.mirror.busy !== use) g.tools.use(); alon.run(1); const thing = g.tools.inHand().thing, grip = new V(...at).applyQuaternion(thing.quaternion).add(thing.position), wrist = g.body.rightArm.wrist; wrist.updateWorldMatrix(true, false); off.push(grip.distanceTo(new V().setFromMatrixPosition(wrist.matrixWorld))); low.push(g.renderer.camera.position.y - thing.position.y); } g.input.crouch = false; return { off, low }`);
+    check('what they carry is in their hand in a mirror, however they stand', held.off.every((d) => Math.abs(d - 0.0534) < 0.004), held);
+  },
+
   async twice(page) {
     await start(page);
     // Nothing is drawn while time is stepped, only when a picture is to be compared.
