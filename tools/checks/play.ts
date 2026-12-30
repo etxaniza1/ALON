@@ -242,6 +242,43 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
     for (const [k, v] of Object.entries(r)) check(k, v === true, v);
   },
 
+  /** What they have on is changed from the settings, in the middle of a game, and lasts. */
+  async clothes(page) {
+    await start(page);
+    const NOW = `const B = g.body, V = f.constructor; B.group.updateMatrixWorld(true); const end = (m) => { const v = new V(), o = [9, -9]; for (let i = 0; i < m.geometry.attributes.position.count; i += 40) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); o[0] = Math.min(o[0], v.y); o[1] = Math.max(o[1], v.y); } return o; };
+      const drawn = []; B.group.traverse((m) => { if (!m.isSkinnedMesh || /_line$/.test(m.name) || !m.name) return; let on = true; for (let p = m; p; p = p.parent) on &&= p.visible; if (on) drawn.push(m); });
+      const by = (n) => drawn.filter((m) => m.name === n), shoes = end(by('Zen_zapatos')[0]), hair = end(by('Zen_pelo')[0]);
+      return { worn: B.worn, arms: g.tools.arms === g.tools.sleeves.get(B.worn), coats: by('Zen_chaqueta').length, points: by('Zen_chaqueta')[0].geometry.attributes.position.count, tall: hair[1] - shoes[0], floor: shoes[0] - B.group.position.y, kinds: B.suits.size };`;
+    const at = (way: string): string => `alon.go(30, 100, 0.4); alon.run(1); ${way}`;
+    const first = await run<Record<string, unknown>>(page, at(NOW));
+    const change = async (name: string): Promise<void> => {
+      await run(page, 'g.pause()');
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByRole('radio', { name, exact: true }).click();
+      await page.waitForFunction((w) => (window as any).alon.game.body.worn === w, name.toLowerCase(), { timeout: 30_000 });
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+    };
+    const fine = (r: Record<string, unknown>, worn: string): boolean => r.worn === worn && r.arms === true && r.coats === 1 && (r.tall as number) > 1.4 && (r.tall as number) < 1.9 && Math.abs(r.floor as number) < 0.06;
+    check('they begin in the uniform, and nothing else has been fetched', fine(first, 'uniform') && first.kinds === 1, first);
+    await change('Trial');
+    const other = await run<Record<string, unknown>>(page, at(NOW));
+    check('the settings change their clothes in the middle of a game', fine(other, 'trial') && other.points !== first.points && Math.abs((other.tall as number) - (first.tall as number)) < 0.05, other);
+    const hands = await run<Record<string, unknown>>(page, `g.given = true; g.learn(true); alon.run(0.2); g.power.raise(); alon.run(0.8); const { right } = g.tools.arms, all = [...g.tools.sleeves.values()]; return { up: right.root.visible, others: all.filter((a) => a.right !== right && a.right.root.visible).length }`);
+    check('and the hand that is held up is in the same clothes', hands.up === true && hands.others === 0, hands);
+    await change('Uniform');
+    const held = await run<Record<string, unknown>>(page, `alon.run(0.2); const { right } = g.tools.arms, all = [...g.tools.sleeves.values()]; return { up: right.root.visible, power: g.power.busy, others: all.filter((a) => a.right !== right && a.right.root.visible).length }`);
+    check('also when they are changed with the hand up', held.up === held.power && held.others === 0, held);
+    const back = await run<Record<string, unknown>>(page, at(NOW));
+    check('and back again, as they were', fine(back, 'uniform') && back.points === first.points, back);
+    await change('Trial');
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.waitForFunction(() => 'alon' in window, undefined, { timeout: 90_000 });
+    await page.waitForFunction(() => (window as any).alon.game.body?.worn === 'trial', undefined, { timeout: 30_000 });
+    check('and they are still in them the next time', true);
+  },
+
   /** What happens there on its own. */
   async corridorevents(page) {
     await start(page, true);
@@ -281,7 +318,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       by('torch'); r.torch = g.renderer && T.tools.torch.busy; by('binoculars'); r.zoom = g.renderer.camera.fov; r.glass = document.querySelector('.glass').classList.contains('on'); r.torchOff = !T.tools.torch.busy;
       by('camera'); alon.run(3); r.print = T.tools.camera.print.visible; by('radio'); r.radio = T.tools.radio.busy; r.fov = g.renderer.camera.fov; by('music'); alon.run(2); r.music = T.tools.music.busy; r.melody = g.contamination.levels.melody; by('mirror'); r.mirror = T.tools.mirror.busy;
       const c = T.tools.eraser.charge; by('eraser'); alon.run(2); r.kept = T.tools.eraser.charge === c; return r`);
-    const h = await run<Record<string, unknown>>(page, `const T = g.tools, out = {}, V = f.constructor, at = new V(), own = g.body.sleeve, eye = g.renderer.camera.layers; for (const id of T.owned) { T.hold(id); alon.run(1); const { right } = T.arms, tip = right.root.getObjectByName('Corazon3_R'); right.root.updateMatrixWorld(true); tip.getWorldPosition(at); let near = 1; T.hand.updateMatrixWorld(true); for (const m of T.hand.children) { m.geometry.computeBoundingBox(); near = Math.min(near, m.geometry.boundingBox.distanceToPoint(m.worldToLocal(at.clone()))); } out[id] = [+near.toFixed(3), right.root.visible, own.every((m) => !m.layers.test(eye)), T.doubles.get(id)?.visible]; } T.hold(null); alon.run(1); out.none = own.every((m) => m.layers.test(eye)); return out`);
+    const h = await run<Record<string, unknown>>(page, `const T = g.tools, out = {}, V = f.constructor, at = new V(), own = g.body.suit.sleeve, eye = g.renderer.camera.layers; for (const id of T.owned) { T.hold(id); alon.run(1); const { right } = T.arms, tip = right.root.getObjectByName('Corazon3_R'); right.root.updateMatrixWorld(true); tip.getWorldPosition(at); let near = 1; T.hand.updateMatrixWorld(true); for (const m of T.hand.children) { m.geometry.computeBoundingBox(); near = Math.min(near, m.geometry.boundingBox.distanceToPoint(m.worldToLocal(at.clone()))); } out[id] = [+near.toFixed(3), right.root.visible, own.every((m) => !m.layers.test(eye)), T.doubles.get(id)?.visible]; } T.hold(null); alon.run(1); out.none = own.every((m) => m.layers.test(eye)); return out`);
     check('a hand is round each of them, and their own arm is back afterwards', h.none === true && Object.values(h).filter((v) => Array.isArray(v) && v[0] < 0.03 && v[1] && v[2] && v[3]).length === 7, h);
     check('each does what it is for', u.torch === true && (u.zoom as number) < 15 && u.glass === true && u.torchOff === true && u.print === true && u.radio === true && (u.fov as number) > 40 && u.music === true && (u.melody as number) >= 1 && u.mirror === true && u.kept === true, u);
   },
@@ -1305,7 +1342,7 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
         // How far an upper arm has turned on itself, from how it hangs: too far, and the shoulder is wrung out.
         if (at > 6.5 && j.here) for (const s of ['Right', 'Left']) { const b = j.bones.get('mixamorig' + s + 'Arm'), q = j.own.get(b).clone().invert().multiply(b.quaternion), by = 2 * Math.atan2(q.y, q.w); seen.roll = Math.max(seen.roll, Math.min(Math.abs(by), 2 * Math.PI - Math.abs(by))); }
         const talks = g.speech.his.some((v) => v > 0); seen.quiet = talks ? 0 : seen.quiet + 1 / 30; if (j.here && seen.quiet > 0.2 && at > 9) seen.teeth = Math.max(seen.teeth, 1 - j.mouths[0].morphTargetInfluences[j.mouth.cierra]);
-        const zen = g.body.cheek, z = (n) => zen.morphTargetInfluences[zen.morphTargetDictionary[n]]; seen.lids = Math.max(seen.lids, z('parpadeo') + z('abiertos')); seen.wide = Math.max(seen.wide, z('abiertos')); if (g.speech.own[0] > 0.3 && z('abre') > 0.2) seen.words += 1 / 30; if (at > 0) { seen.poses.add(j.wanted); seen.looks.add(j.expression); }
+        const zen = g.body.suit.cheek, z = (n) => zen.morphTargetInfluences[zen.morphTargetDictionary[n]]; seen.lids = Math.max(seen.lids, z('parpadeo') + z('abiertos')); seen.wide = Math.max(seen.wide, z('abiertos')); if (g.speech.own[0] > 0.3 && z('abre') > 0.2) seen.words += 1 / 30; if (at > 0) { seen.poses.add(j.wanted); seen.looks.add(j.expression); }
         if (at > 0 && at < 5 && Math.cos(g.rig.yaw) > 0.98) { seen.turned = true; if (j.here) seen.alone = false; } if (j.here) seen.there += 1 / 30;
         if (g.speech.now && said.at(-1) !== g.speech.now && at > 0) said.push(g.speech.now); if (j.acting.lips[0] > 0.1) seen.speaks += 1 / 30; if (at > 0) seen.last = at; seen.aside = Math.max(seen.aside, Math.abs(g.gift.aside)); if (g.gift.card.group.visible) seen.card += 1 / 30; if (g.gift.ink.mesh.visible) seen.drops += 1 / 30;
         j.group.traverse((o) => { if (o.isMesh && j.here && o.layers.test(g.renderer.camera.layers)) { if (at < 8.95) seen.early = true; const s = j.group.position.clone().setY(f.y + 1.6).project(g.renderer.camera); if (at > 15 && Math.abs(s.x) < 0.6 && s.z < 1) seen.plain = true; } }); }

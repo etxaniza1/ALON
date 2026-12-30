@@ -1,5 +1,7 @@
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type Language = 'es' | 'en';
+/** What the player has on, while the author makes up their mind: the uniform, or what they were tried in. */
+export type Clothes = 'uniform' | 'trial';
 
 /** What the player can change. Stored in IndexedDB. */
 export interface Settings {
@@ -16,6 +18,7 @@ export interface Settings {
   effectsVolume: number;
   stepsVolume: number;
   voiceVolume: number;
+  clothes: Clothes;
   /** No swaying, dipping or gliding: the camera only goes where it is sent. */
   reduceMotion: boolean;
   /** No flashes or flicker; what would blink fades instead. */
@@ -48,6 +51,7 @@ export const defaultSettings = (): Settings => ({
   effectsVolume: 1,
   stepsVolume: 1,
   voiceVolume: 1,
+  clothes: 'uniform',
   reduceMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   reduceFlashes: false,
   calmVisuals: false,

@@ -14,7 +14,7 @@ export const MANIFEST = {
   later: {
     /** The player's own body: fetched behind the title, and kept. */
     zen: 'models/zen.glb',
-    /** The same body in other clothes, to compare: only fetched with `?clothes=trial`. */
+    /** The same body in other clothes, to compare: only fetched when the settings ask for it. */
     zenTrial: 'models/zen-trial.glb',
     /** Whoever is in the glass of the bathroom, seen in another glass. */
     jester: 'models/jester.glb',
