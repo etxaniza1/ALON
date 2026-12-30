@@ -18,7 +18,6 @@ import { EntityManager } from '../entities/Entity.ts';
 import { Jester } from '../entities/jester/Jester.ts';
 import { Second } from '../entities/second/Second.ts';
 import { Director } from '../horror/Director.ts';
-import { WindowSun } from '../horror/WindowSun.ts';
 import { EVENTS } from '../horror/events/index.ts';
 import type { HorrorContext } from '../horror/types.ts';
 import { InputState } from '../input/InputState.ts';
@@ -134,7 +133,6 @@ export class Game {
   /** Set by the debug tools: the loop then only advances when they say so. */
   manual = false;
   private readonly sky: SkyDome;
-  private readonly windowSun: WindowSun;
   private readonly sun: SunLight;
   private readonly hud: Hud;
   private readonly keys: KeyboardMouse;
@@ -195,9 +193,8 @@ export class Game {
     this.renderer.onLost = () => this.lost();
     this.renderer.onBack = () => this.back();
     const { scene, camera } = this.renderer;
-    this.sky = new SkyDome(p.assets.texture('clouds'), p.assets.texture('sun'));
+    this.sky = new SkyDome(p.assets.texture('clouds'));
     scene.add(this.sky.mesh);
-    this.windowSun = new WindowSun(this.sky);
     setMeadow(p.assets.texture('meadow'), p.assets.texture('lawn'), p.assets.texture('clouds'), touch ? 2 : 8);
     this.sun = new SunLight(scene, profile.shadowSize);
 
@@ -855,13 +852,13 @@ export class Game {
     this.lastEntity = -1e4;
     this.wallStale = true;
     this.sky.keep(null);
-    this.windowSun.reset();
+    this.sky.hang(null);
     this.hills.letter.write('first');
     this.director.stop(this.context);
     this.director.reset();
     this.entities.dismissAll();
     this.hills.house.reset();
-    this.hills.begin(this.save.memory.runs);
+    this.hills.begin();
     this.ambience.setWind(1, 0.2);
     this.visited.clear();
     this.trail.reset();
@@ -1002,7 +999,7 @@ export class Game {
     this.ambience.setWind(1, 1);
     for (const tv of this.hills.screens) tv.set(false, false);
     this.sky.keep(null);
-    this.windowSun.reset();
+    this.sky.hang(null);
     this.rise(false);
     this.hud.setEyelids(1);
     this.opening = null;
@@ -1228,7 +1225,6 @@ export class Game {
     this.recover(dt);
     if (c.zone === 'school') this.school.attend(dt, p.feet, c.station, this.observer);
     if (c.zone === 'corridor') this.corridor.attend(dt, p.feet, c.station, this.observer, this.rng);
-    if (!this.dark) this.windowSun.update(dt, c);
     this.thrown.update(dt, this.world.current, this.observer, this.guard);
     this.jester?.update(dt, this.tools.held === 'mirror' ? this.tools.mirror : null, this.world.current);
     this.director.update(dt, c);
@@ -1249,7 +1245,6 @@ export class Game {
     setNight(night);
     this.sun.darken(night);
     this.hills.night = night;
-    this.windowSun.reset();
   }
 
   private draw(dt: number): void {

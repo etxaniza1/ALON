@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { HeightField, START, WORLD_SIZE, nearestImage } from '../src/world/hills/HeightField.ts';
 import { CLIMB, HOUSE, ROOMS, STAIRS, WAY_ON, WINDOWS, climbHeight, rampHeight, roomAt, soil, underHouse } from '../src/world/hills/houseSite.ts';
 import { SUITS } from '../src/world/lab/layout.ts';
-import { CHAIR, LABELLED, POSTS, SIGN, SPACING, STAKES, VENTS, postAt, stakeAt, worn } from '../src/world/hills/hints/layout.ts';
+import { CHAIR, POSTS, SIGN, SPACING, VENTS, postAt, worn } from '../src/world/hills/hints/layout.ts';
 import { SITE, burrowFloor, moundHeight } from '../src/world/hills/site.ts';
 
 let field: HeightField;
@@ -81,11 +81,6 @@ describe('what is to be found round the house', () => {
     expect(POSTS * SPACING).toBe(WORLD_SIZE);
     const x = Array.from({ length: POSTS }, (_, i) => postAt(i).x).sort((a, b) => a - b);
     x.forEach((v, i) => { if (i) expect(v - x[i - 1]!).toBeCloseTo(SPACING, 6); });
-  });
-
-  it('leaves the way open from where they wake up to the house', () => {
-    for (let t = 0; t <= 1; t += 0.01) for (let i = 0; i < STAKES.n; i++) { const p = stakeAt(i); expect(Math.hypot(START.x * (1 - t) - p.x, START.z * (1 - t) - p.z)).toBeGreaterThan(1.2); }
-    expect(LABELLED).toBeLessThan(STAKES.n);
   });
 
   it('has a vent for each of the four, in a line over where they were kept', () => {
