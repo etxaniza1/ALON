@@ -9,7 +9,9 @@ import { Fires } from './Fires.ts';
 import { damp, smoothstep } from '../../core/math.ts';
 import { range, type Rng } from '../../core/rng.ts';
 import type { Speech } from '../../voice/Speech.ts';
-import { createSunSkin, ember } from '../../rendering/forestMaterial.ts';
+import { INK } from '../../config/cel.ts';
+import { inked } from '../../rendering/cel.ts';
+import { createSunSkin, createWoodInk, ember } from '../../rendering/forestMaterial.ts';
 import { smear } from '../../rendering/smear.ts';
 import type { Near } from '../../world/Near.ts';
 import type { Loose, Thrower } from '../../world/Thrown.ts';
@@ -218,6 +220,7 @@ export class Stalker implements Thrower {
   constructor(assets: AssetLoader, s: StalkerServices) {
     this.s = s;
     const figure = assets.figure('sunBody');
+    const drawn: Mesh[] = [];
     figure.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const source = o.material as MeshStandardMaterial, face = source.normalMap === null;
@@ -225,6 +228,7 @@ export class Stalker implements Thrower {
       o.castShadow = true;
       o.receiveShadow = false;
       o.frustumCulled = false;
+      drawn.push(o);
     });
     this.group.add(figure);
     this.group.visible = false;
@@ -248,6 +252,8 @@ export class Stalker implements Thrower {
       this.length[name] = c.duration;
     }
     this.ray(figure);
+    const line = createWoodInk(INK.sun);
+    for (const m of drawn) inked(m, INK.sun, line);
     this.halo = new Sprite(new SpriteMaterial({ map: smear(), depthWrite: false, fog: false, toneMapped: false }));
     this.halo.visible = false;
     this.play('Reposo', 0);

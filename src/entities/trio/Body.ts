@@ -2,7 +2,9 @@ import { AnimationMixer, Color, Euler, Group, LoopOnce, Mesh, Object3D, Quaterni
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CONFIG } from '../../config/gameConfig.ts';
 import { damp } from '../../core/math.ts';
+import { CEL, INK } from '../../config/cel.ts';
 import { createBodyMaterial, type BodyLighting } from '../../rendering/bodyMaterial.ts';
+import { inked } from '../../rendering/cel.ts';
 
 /** What each of them has: one its eyes, one its ears, one its mouth. */
 export const HEADS = ['ve', 'oye', 'habla'] as const;
@@ -20,8 +22,8 @@ const glaze = (m: MeshLambertMaterial, how: 'glazed' | 'wet'): MeshLambertMateri
     dress(s, gl);
     s.fragmentShader = s.fragmentShader.replace('outgoingLight = applyAir(', `
       vec3 toEye = normalize(cameraPosition - vWorld), way = reflect(-toEye, nWorld);
-      float edge = pow(1.0 - max(0.0, dot(nWorld, toEye)), 4.0), lamp = max(0.0, dot(way, normalize(vec3(-0.35, 0.85, 0.4)))), lamp2 = max(0.0, dot(way, normalize(vec3(0.7, 0.45, -0.5))));
-      outgoingLight += uAround * ${how === 'wet' ? '(0.10 * edge + 1.6 * pow(lamp, 60.0) + 0.7 * pow(lamp2, 90.0) + 0.05 * smoothstep(0.2, 0.5, way.y))' : '(0.10 * edge + 0.22 * pow(lamp, 16.0) + 0.10 * pow(lamp2, 10.0))'} * mix(0.6, 1.0, uIndoors);
+      float lamp = max(0.0, dot(way, normalize(vec3(-0.35, 0.85, 0.4)))), lamp2 = max(0.0, dot(way, normalize(vec3(0.7, 0.45, -0.5))));
+      outgoingLight += uAround * ${how === 'wet' ? '(1.3 * celStep(lamp, 0.975) + 0.6 * celStep(lamp2, 0.988))' : '(0.2 * celStep(lamp, 0.955) + 0.08 * celStep(lamp2, 0.94))'} * mix(0.6, 1.0, uIndoors);
       outgoingLight = applyAir(`);
   };
   m.customProgramCacheKey = () => `trio-${how}`;
@@ -81,7 +83,7 @@ export class Body {
     figure.traverse((o) => { if ((o as Bone).isBone) bones.push(o as Bone); });
     // The bone and the mesh of a head are called the same, and the loader puts a number after one of the two.
     const bone = (name: string): Bone => bones.find((b) => b.name === name || (b.name.startsWith(`${name}_`) && /^\d+$/.test(b.name.slice(name.length + 1))))!;
-    const skins = new Map<unknown, MeshLambertMaterial>(), out: Object3D[] = [];
+    const skins = new Map<unknown, MeshLambertMaterial>(), out: Object3D[] = [], drawn: Mesh[] = [];
     figure.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const of = `${o.parent?.name} ${o.name}`, head = HEADS.find((h) => of.includes(`Cabeza_${h}`)) ?? (of.includes('Ojo_') ? 've' : null);
@@ -89,7 +91,7 @@ export class Body {
       const source = o.material as MeshStandardMaterial;
       let m = skins.get(source);
       if (!m) {
-        m = createBodyMaterial(source, this.light);
+        m = createBodyMaterial(source, this.light, null, null, CEL.trio);
         m.side = 0;
         m.normalMap = source.normalMap;
         if (source.name === 'Porcelana') glaze(m, 'glazed'); else if (source.name === 'Ojo') glaze(m, 'wet');
@@ -98,8 +100,10 @@ export class Body {
       o.material = m;
       o.castShadow = o.receiveShadow = false;
       o.frustumCulled = false;
+      drawn.push(o);
     });
     for (const o of out) o.removeFromParent();
+    for (const m of drawn) inked(m, INK.trio);
     this.head = bone('Cabeza'); this.jaw = bone('Mandibula'); this.hand = bone('Agarre'); this.chest = bone('Pecho');
     this.necks = ['Cuello1', 'Cuello2', 'Cuello3'].map((n) => ({ bone: bone(n), own: new Quaternion() }));
     for (const h of this.kinds) {

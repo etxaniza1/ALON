@@ -88,8 +88,8 @@ const SCENES: Record<string, (page: Page) => Promise<void>> = {
       check(`${name}, the foot on the ground stays put and is heard landing`, r.n > 8 && r.slide < Math.max(0.35, r.v * (name === 'sideways' ? 0.25 : 0.16)) && r.high < 0.06 && r.steps > 5 && r.off < 0.2, r);
     }
     const eyes = await run<{ main: boolean; head: boolean; tv: boolean }>(page, `const c = g.renderer.camera.layers, h = [], o = []; g.body.group.traverse((m) => { if (m.isMesh && m.material.colorWrite) (/cabeza|ojos|pelo/.test(m.name) ? h : o).push(m); });
-      return { main: o.length === 8 && o.every((m) => m.layers.test(c)), head: h.length === 3 && h.every((m) => !m.layers.test(c)), tv: [...h, ...o].every((m) => !m.layers.test(b.television.camera.layers)) }`);
-    check('their eyes see the body and not their own head, and the television sees neither', eyes.main && eyes.head && eyes.tv, eyes);
+      return { main: o.length === 16 && o.every((m) => m.layers.test(c)), head: h.length === 5 && h.every((m) => !m.layers.test(c)), tv: [...h, ...o].every((m) => !m.layers.test(b.television.camera.layers)) }`);
+    check('their eyes see the body and not their own head, and the television sees neither, nor the line round either', eyes.main && eyes.head && eyes.tv, eyes);
     const back = await run<{ standing: number; after: number }>(page, `alon.go(30, 100, 0); alon.run(0.5); g.rig.face(0.6, 0); alon.run(1); const standing = g.body.yaw; g.rig.face(1.6, 0); alon.run(2); return { standing, after: g.body.yaw }`);
     check('standing, the feet only follow the eyes when these have turned far', Math.abs(back.standing) < 0.05 && Math.abs(back.after - 1.6) < 0.12, back);
     const sound = await run<boolean>(page, `let ok = true; const V = g.player.position.constructor, v = new V(); const look = () => { for (const [n, q] of Object.entries(g.body.bones)) { q.getWorldPosition(v); if (!Number.isFinite(v.x + v.y + v.z) || v.distanceTo(g.body.group.position) > 2.1) { ok = false; window.stray = n; } } };
