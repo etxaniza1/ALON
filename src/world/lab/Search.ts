@@ -22,20 +22,19 @@ export interface SearchServices { physics: PhysicsWorld; audio: AudioEngine; eve
 export interface Visitor { feet: Vector3; eye: Vector3; forward: Vector3; station: string | null }
 
 const S = CONFIG.search, FLOOR = LAB_Y + PIT;
-export const DEEP_WAYS = ['nave', 'plant', 'tank', 'stacks', 'hush', 'test'] as const;
+export const DEEP_WAYS = ['nave', 'plant', 'tank', 'stacks', 'hush', 'lock'] as const;
 export type DeepWay = (typeof DEEP_WAYS)[number];
 /** Which of them are shut until something has been done. */
-const SHUT: readonly DeepWay[] = ['tank', 'stacks', 'test'];
+const SHUT: readonly DeepWay[] = ['tank', 'stacks', 'lock'];
 /** Which way they go when nobody pushes them: 1 towards +x or +z. */
-const OPENS: Readonly<Record<DeepWay, 1 | -1>> = { nave: -1, plant: 1, tank: -1, stacks: 1, hush: 1, test: 1 };
+const OPENS: Readonly<Record<DeepWay, 1 | -1>> = { nave: -1, plant: 1, tank: -1, stacks: 1, hush: 1, lock: 1 };
 const HUSH = 'lab_hush';
 
 interface Part { mesh: Mesh; axis: Vector3; angle: number; goal: number }
 
 /**
  * What the rest of it was for. They were looking for somebody, and never knew that nobody of the four was the one. There is an engine that has to be
- * started, a tank to be emptied, a room to be quiet in, five cards, and a cell that was got ready and never
- * used; and needles that stop at whoever comes in. Whoever has been through all of it has
+ * started, a tank to be emptied, a room to be quiet in, five cards, and a cell that has held somebody; and needles that stop at whoever comes in. Whoever has been through all of it has
  * half of what the way out waits for. Nothing here says who it was, and there is nobody to be seen.
  */
 export class Search {
@@ -46,6 +45,8 @@ export class Search {
   /** One more lamp by the way out. */
   onLamp: (suit: Suit) => void = () => {};
   say: (line: LineId) => void = () => {};
+  /** What they look for instead, from the origin, once whoever is here has been found. */
+  elsewhere: Vector3 | null = null;
 
   fuel = false;
   power = false;
@@ -150,7 +151,7 @@ export class Search {
     for (let i = 0; i < 5; i++) thing(DEAL.x, PIT + DEAL.y, DEAL.z + (i - 2) * DEAL.step, 0.1, () => (this.dealt < 3 && !this.cards ? 'turnOver' : null), () => { this.cards = { pick: i, since: 0, round: this.dealt, heard: 0 }; });
     for (const [x, y, z, lines] of [[-41.4, 0.8, AREAS.plant.z0 + 0.46, ENGINE_LINES], [-13.02, 0.8, 24.85, SEARCH_LINES], [-29.4, 0.8, AREAS.test.z1 - 0.52, FIFTH_LINES], [-24.2, 0.8, AREAS.fifth.z1 - 0.52, DAYS_LINES]] as const) thing(x, PIT + y, z, 0.18, () => 'read', () => { audio.play('paper', { bus: 'player', volume: 0.6, echo: 0 }); events.emit('letter:read', { lines: [...lines], id: 'note' }); });
 
-    const chair = seat(events, HUSH, new Vector3(SEAT.x, FLOOR + 0.45, SEAT.z), Math.PI, FLOOR, 0.4), bunk = seat(events, 'lab_fifth', new Vector3(AREAS.fifth.x1 - 0.55, FLOOR + 0.49, 36.6), Math.PI / 2, FLOOR, 0.45);
+    const chair = seat(events, HUSH, new Vector3(SEAT.x, FLOOR + 0.45, SEAT.z), Math.PI, FLOOR, 0.4), bunk = seat(events, 'lab_fifth', new Vector3(AREAS.fifth.x1 - 0.55, FLOOR + 0.49, 51.6), Math.PI / 2, FLOOR, 0.45);
     this.stations = [chair, bunk];
     for (const st of this.stations) interactions.add(st);
     this.reset();
@@ -225,7 +226,7 @@ export class Search {
     for (const id of DEEP_WAYS) for (const d of this.doors[id]) { d.set(0); d.lock = SHUT.includes(id) && !this.free(id) ? this.bolt(id) : null; }
     this.pose();
   }
-  private free(id: DeepWay): boolean { return id === 'test' ? this.clubs && this.hearts : this.power; }
+  private free(id: DeepWay): boolean { return id === 'lock' ? this.clubs && this.hearts : this.power; }
   private bolt(id: DeepWay): Door['lock'] {
     const w = WAYS[id];
     return { label: () => 'attempt', use: () => { this.at('locked', w.x, 1.2, w.z, 1, 0.6, 2.4); this.s.events.emit('door:tried', { id: `lab:${id}` }); return false; } };
@@ -331,7 +332,7 @@ export class Search {
   private seek(dt: number, v: Visitor): void {
     const F = S.finder, l = Math.hypot(v.forward.x, v.forward.z) || 1;
     // Not quite at them. At what they have their back to.
-    const x = v.feet.x - (v.forward.x / l) * F.behind, z = v.feet.z - (v.forward.z / l) * F.behind, y = v.feet.y - LAB_Y + 1.35;
+    const other = this.elsewhere, x = other ? other.x : v.feet.x - (v.forward.x / l) * F.behind, z = other ? other.z : v.feet.z - (v.forward.z / l) * F.behind, y = other ? other.y : v.feet.y - LAB_Y + 1.35;
     const finder = this.part('finder'), dx = x - FINDER.x, dz = z - FINDER.z, awake = this.power && this.lit > 2.9, level = Math.max(0.7, Math.hypot(dx, dz));
     if (awake) {
       const since = this.lit - 2.9, to = Math.atan2(dx, dz);
@@ -344,7 +345,7 @@ export class Search {
         this.yaw += gap * (1 - Math.exp(-F.follows * dt));
         const seen = Math.abs(gap) < 0.12 && areaAt(v.feet.x, v.feet.z) === 'nave' && this.me.set(FINDER.x, LAB_Y + FINDER.y, FINDER.z).sub(v.eye).normalize().dot(v.forward) > 0.86;
         this.pointed = seen ? this.pointed + dt : 0;
-        if (this.pointed > F.seen) this.say('labPoints');
+        if (!other && this.pointed > F.seen) this.say('labPoints');
       }
       this.dip = damp(this.dip, Math.max(-0.5, Math.min(0.85, Math.atan2(FINDER.y - y, level))), 2.4, dt);
     }
@@ -395,7 +396,7 @@ export class Search {
     for (let i = 0; i < 6; i++) this.at('step_water', TANK.ledge + 0.3 + i * 0.5, 0.1, 27.4 - i * 0.7, 0.5 - i * 0.05, 0.92, 3, 3.2 + i * 0.62);
     this.further();
   }
-  private further(): void { if (this.clubs && this.hearts) this.unbolt('test', 2.4); }
+  private further(): void { if (this.clubs && this.hearts) this.unbolt('lock', 2.4); }
 
   // -------------------------------------------------------------- ♥
 
@@ -479,7 +480,7 @@ export class Search {
     if (this.opened < 0) return;
     const before = this.opened, fifth = WAYS.fifth;
     this.opened += dt;
-    if (before < 1 && this.opened >= 1) this.at('switch', -24.6, 2.8, 36.9, 1, 0.5, 6);
+    if (before < 1 && this.opened >= 1) this.at('switch', -24.6, 2.8, 51.9, 1, 0.5, 6);
     this.light.fifth = this.opened > 1 ? damp(this.light.fifth, 1, comfort.noFlashes ? 1.6 : 9, dt) : 0;
     if (before < 2.6 && this.opened >= 2.6) this.at('bus_doors', fifth.x, 1.3, fifth.z, 0.9, 1.1, 4);
     if (this.opened < 4) this.slide(smoothstep(2.6, 3.5, this.opened));
@@ -553,7 +554,6 @@ export class Search {
     this.deal(dt);
     this.rise(dt);
     this.files(dt, v);
-    if (areaAt(v.feet.x, v.feet.z) === 'fifth') this.say('labNever');
     // By hand, or by a spring.
     for (const p of this.turning) p.angle = damp(p.angle, p.goal, p.goal > 2 ? 1.4 : p === this.liftNeedle || p === this.meter ? 7 : 16, dt);
     this.pose();

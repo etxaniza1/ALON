@@ -10,7 +10,7 @@ import * as T from './schoolThings.ts';
 import { brick, pipe, pitch, roll, sheetY, wallFace, type Hole } from './solid.ts';
 
 /** Further down than the cells: a great room with a needle in it, and all that hangs on that. */
-const made = crafted('search.bin.gz');
+const made = crafted('search.bin.gz'), rift = crafted('rift.bin.gz');
 const FELT: Look = { color: '#5f7a4a', pattern: 17 }, STRING: Look = { color: '#e8e2d2' }, CHART: Look = { color: '#ffffff', pattern: 28 }, BLACK: Look = { color: '#08090a', gloss: 0.9 };
 const A = AREAS, Y = PIT;
 /** How far apart what holds the light is on a wall. */
@@ -40,7 +40,7 @@ const shells = (step: number): Record<Room, Mesh> => {
   /** The thickness of the walls, where nothing lines them. */
   const jamb = (way: Way, x0: number, x1: number): Mesh => { const a = way.z - way.half, b = way.z + way.half, top = Y + way.h; return merge(wallFace('x', a, 1, x0, x1, Y, top, RAW, [], step), wallFace('x', b, -1, x0, x1, Y, top, RAW, [], step), sheetY(x0, x1, a, b, Y, 1, RAW, step), sheetY(x0, x1, a, b, top, -1, RAW, step)); };
   return {
-    nave: room(A.nave, FLOOR, WALL, { x1: [gap(w.nave)], z1: [gap(w.plant), gap(w.test)], x0: [gap(w.tank), gap(w.lift)] }, step, RAW),
+    nave: room(A.nave, FLOOR, WALL, { x1: [gap(w.nave)], z1: [gap(w.plant), gap(w.lock)], x0: [gap(w.tank), gap(w.lift)] }, step, RAW),
     plant: room(A.plant, RAW, RAW, { z0: [gap(w.plant)] }, step, RAW), tank: basin(step),
     lift: merge(room(A.lift, BLACK, RAW, { x1: [gap(w.lift)] }, step, BLACK), jamb(w.lift, A.lift.x1, A.nave.x0)),
     stacks: room(A.stacks, FLOOR, WALL, { x0: [gap(w.stacks)], x1: [gap(w.map)] }, step, RAW), map: room(A.map, FLOOR, WALL, { x0: [gap(w.map)], z1: [gap(w.hush)] }, step, RAW),
@@ -77,14 +77,14 @@ export const buildSearch = (): SearchParts => {
   const onWall = (m: Mesh): Mesh => pitch(m, E);
 
   // --- the ways: all of them lined alike, and with two heavy leaves in all but one
-  const lined = (lot: Lot, id: 'nave' | 'plant' | 'tank' | 'stacks' | 'map' | 'hush' | 'test'): void => { const w = WAYS[id]; lot.add(lab('lining_out'), w.x, w.z, P(w), Y, 'exact'); };
-  lined(nave, 'nave'); lined(nave, 'plant'); lined(nave, 'tank'); lined(stacks, 'stacks'); lined(stacks, 'map'); lined(map, 'hush'); lined(nave, 'test');
-  for (const id of ['nave', 'plant', 'tank', 'stacks', 'hush', 'test'] as const) {
+  const lined = (lot: Lot, id: 'nave' | 'plant' | 'tank' | 'stacks' | 'map' | 'hush' | 'lock'): void => { const w = WAYS[id]; lot.add(lab('lining_out'), w.x, w.z, P(w), Y, 'exact'); };
+  lined(nave, 'nave'); lined(nave, 'plant'); lined(nave, 'tank'); lined(stacks, 'stacks'); lined(stacks, 'map'); lined(map, 'hush'); lined(nave, 'lock');
+  for (const id of ['nave', 'plant', 'tank', 'stacks', 'hush', 'lock'] as const) {
     const w: Way = WAYS[id], yaw = P(w);
     for (const [n, s] of [['out_a', -1], ['out_b', 1]] as const) { const x = w.across === 'x' ? w.x : w.x + s * w.half, z = w.across === 'x' ? w.z - s * w.half : w.z; moving.push({ name: `leaf_${id}_${n.at(-1)}`, mesh: set(lab(n), x, z, yaw, Y), pivot: [x, Y, z], error: FAIR }); }
   }
   const sign = (lot: Lot, m: Mesh, x: number, z: number, yaw: number, y = 2.72): void => { lot.add(m, x, z, yaw, Y + y, false); };
-  sign(nave, lab('sign_diamonds'), WAYS.plant.x, A.nave.z1, N); sign(nave, lab('sign_clubs'), A.nave.x0, WAYS.tank.z, E); sign(nave, made('sign_none'), WAYS.test.x, A.nave.z1, N);
+  sign(nave, lab('sign_diamonds'), WAYS.plant.x, A.nave.z1, N); sign(nave, lab('sign_clubs'), A.nave.x0, WAYS.tank.z, E); sign(nave, made('sign_none'), WAYS.lock.x, A.nave.z1, N);
 
   // --- the great room
   const n = A.nave, F = FINDER;
@@ -179,17 +179,20 @@ export const buildSearch = (): SearchParts => {
   // --- five cards on a table, and what is behind the glass
   const q = A.test; test.add(made('deal_table'), DEAL.x, DEAL.z, W, Y);
   for (let i = 0; i < 5; i++) for (const kind of ['cap', 'none'] as const) { const z = DEAL.z + (i - 2) * DEAL.step; moving.push({ name: `card_${i}_${kind}`, mesh: set(made(`plaque_${kind}`), DEAL.x, z, W, Y + DEAL.y - 0.034), pivot: [DEAL.x, Y + DEAL.y - 0.034, z] }); }
-  test.add(lab('drawers_shut'), -36.8, q.z1 - 0.32, N, Y).add(lab('drawers_shut'), -36.3, q.z1 - 0.32, N, Y).add(T.shelves(4), -33.5, q.z1, N, Y).add(T.shelves(5), -32.2, q.z1, N, Y).add(T.teacherDesk, -29, q.z1 - 0.5, N, Y).add(T.chair, -29.2, q.z1 - 1.25, 0.2, Y).add(lab('reels'), -28.6, q.z1 - 0.42, N, Y + 0.77, false).add(T.speaker, -31, q.z0, S, Y + 2.8, false).add(T.clock, q.x0, 38.4, E, Y + 2.4, false).add(lab('stool'), DEAL.x - 1.3, 38.2, 1, Y).add(T.board, -30.4, q.z0, S, Y + 1.6, false);
+  test.add(lab('drawers_shut'), -36.8, q.z1 - 0.32, N, Y).add(lab('drawers_shut'), -36.3, q.z1 - 0.32, N, Y).add(T.shelves(4), -33.5, q.z1, N, Y).add(T.shelves(5), -32.2, q.z1, N, Y).add(T.teacherDesk, -29, q.z1 - 0.5, N, Y).add(T.chair, -29.2, q.z1 - 1.25, 0.2, Y).add(lab('reels'), -28.6, q.z1 - 0.42, N, Y + 0.77, false).add(T.speaker, -31, q.z0, S, Y + 2.8, false).add(T.clock, q.x0, 53.4, E, Y + 2.4, false).add(lab('stool'), DEAL.x - 1.3, 53.2, 1, Y).add(T.board, -30.4, q.z0, S, Y + 1.6, false);
   // What they had dealt before.
-  for (let i = 0; i < 23; i++) { const r = (n_: number): number => random(i * 6.1 + n_ + 520); test.add(i % 3 ? made('plaque_none') : lab('sheet_table'), -34 + 3 * r(1), 39 + 1.2 * r(2), r(3) * 6, Y + 0.006 + 0.0006 * i, false); }
+  for (let i = 0; i < 23; i++) { const r = (n_: number): number => random(i * 6.1 + n_ + 520); test.add(i % 3 ? made('plaque_none') : lab('sheet_table'), -34 + 3 * r(1), 54 + 1.2 * r(2), r(3) * 6, Y + 0.006 + 0.0006 * i, false); }
   moving.push({ name: 'sheet_test', mesh: set(lab('sheet_table'), -29.4, q.z1 - 0.52, N + 0.1, Y + 0.771) });
   const v = A.fifth, wf = WAYS.fifth, local = (x: number): number => wf.z - x; fifth.add(lab('front'), wf.x, wf.z, E, Y, false);
   for (const [a, b, h] of [[-1.55, -1.49, 2.7], [0.42, 0.48, 2.7], [1.5, 1.55, 2.7], [-1.49, 0.42, 0.07]] as const) fifth.solid.push(brick(wf.x - 0.05, wf.x + 0.05, Y, Y + h, local(b), local(a), RAW, 0));
   const track = wf.x + 0.075, slide: [number, number, number] = [track, Y, local(0.45)];
   moving.push({ name: 'fifth_pane', mesh: set(pane(FIXED), wf.x, wf.z, E, Y) }, { name: 'fifth_slide', mesh: set(lab('slide'), slide[0], slide[2], E, Y), pivot: slide, error: FAIR }, { name: 'fifth_glass', mesh: set(pane([0.035, 1.025, 0.075, 2.565]), slide[0], slide[2], E, Y), pivot: slide });
-  // Everything as it is with the others, only that nobody has ever touched it.
-  fifth.add(lab('bunk'), v.x1 - 0.5, 36.9, W + Math.PI / 2 - Math.PI, Y).add(lab('deep_folded'), v.x1 - 0.55, 37.55, 0.2, Y + 0.49, false).add(T.teacherDesk, -24, v.z1 - 0.45, N, Y).add(T.chair, -24.1, v.z1 - 1.15, 0, Y).add(lab('drain'), -24.4, 36.2, 0, Y, false).add(T.speaker, v.x1, 34.4, W, Y + 2.4, false).add(lab('stool'), v.x1 - 0.5, 35.2, 0, Y);
-  fifth.add(made('sign_cap'), v.x1, 36.9, W, Y + 1.95, false).add(lab('cell_light'), -24.6, 36.9, E, v.top, false);
+  // As it is with the others, and all round that what it took for one of them to stay in it. None of it holds anything any more.
+  fifth.add(lab('bunk'), v.x1 - 0.5, 51.9, W + Math.PI / 2 - Math.PI, Y).add(lab('straps'), v.x1 - 0.5, 51.9, W + Math.PI / 2 - Math.PI, Y + 0.49, false).add(T.teacherDesk, -24, v.z1 - 0.45, N, Y).add(T.chair, -24.1, v.z1 - 1.15, 0, Y).add(lab('drain'), -23.9, 51.9, 0, Y, false).add(T.speaker, v.x1, 49.4, W, Y + 2.4, false).add(lab('stool'), v.x1 - 0.5, 50.2, 0, Y);
+  fifth.add(rift('restraint'), -23.9, 51.9, W, Y).add(rift('cage'), wf.x + 0.42, wf.z, E, Y, false); fifth.solid.push(brick(wf.x + 0.39, wf.x + 0.45, Y, Y + 2.7, local(0.42), local(-1.55), RAW, 0));
+  for (const [x, z, yaw, y] of [[-24.9, v.z0, S, 2.1], [-22.3, v.z0, S, 2.1], [v.x1, 53.3, W, 2.0], [v.x1, 54.5, W, 2.1]] as const) fifth.add(rift('chain_cut'), x, z, yaw, Y + y, false);
+  fifth.add(rift('nozzles'), -23.6, v.z0, S, Y + 2.6, false).add(rift('nozzles'), v.x1, 52, W, Y + 2.6, false).add(rift('watch_eye'), -26.2, v.z0, S, Y + 2.6, false).add(rift('watch_eye'), v.x1, 55.2, W, Y + 2.6, false).add(rift('watch_eye'), v.x1, 48.8, W, Y + 2.6, false).add(rift('watch_eye'), -26.3, v.z1, N, Y + 2.6, false);
+  fifth.add(made('sign_cap'), v.x1, 51.9, W, Y + 1.95, false).add(lab('cell_light'), -24.6, 51.9, E, v.top, false).add(set(lab('cuts_a'), 0, 0, 0, 0, 1.3), -24.8, v.z0, S, Y + 0.2, false);
   moving.push({ name: 'sheet_fifth', mesh: set(lab('sheet_table'), -24.2, v.z1 - 0.52, N, Y + 0.771) });
 
   // --- what there is to see by
@@ -197,7 +200,7 @@ export const buildSearch = (): SearchParts => {
   FAR_LAMPS.forEach((l) => { lotAt(l.x, l.z).add(lab('wall_lamp'), l.x, l.z, l.yaw, l.y, false); shine(l.x + 0.13 * Math.sin(l.yaw), l.y, l.z + 0.13 * Math.cos(l.yaw), 0.09, 5.4, 0); });
   FAR_TUBES.forEach((l) => { const lot = lotAt(l.x, l.z), a = AREAS.nave, top = l.x < a.x1 && l.x > a.x0 && l.z < a.z1 ? a.top : l.y + 0.7; lot.add(T.tubeLamp, l.x, l.z, 0, l.y, false); for (const dx of [-0.5, 0.5]) if (top - l.y > 0.05) lot.add(pipe([[l.x + dx, l.y, l.z], [l.x + dx, Math.min(top, top), l.z]], 0.006, STEEL, 5), 0, 0, 0, 0, false); shine(l.x, l.y - 0.24, l.z, 0.3, l.power, 1); });
   shine(SEAT.x, u.top - LONG - 0.14, SEAT.z + 0.4, 0.22, 15, 2);
-  for (const s of [-1, 1]) shine(-24.6, v.top - 0.1, 36.9 + s * 0.2, 0.25, 6.5, 2);
+  for (const s of [-1, 1]) shine(-24.6, v.top - 0.1, 51.9 + s * 0.2, 0.25, 6.5, 2);
   // What gets in by the ways from where one has come.
   shine(A.nave.x1 + 0.3, Y + 1.8, WAYS.nave.z, 0.4, 2.4, 0); shine(A.stacks.x0 - 0.3, Y + 1.8, WAYS.stacks.z, 0.4, 1.6, 0);
   SEEKERS.slice(ABOVE).forEach((w, i) => { lotAt(w.x, w.z).add(made('seek'), w.x, w.z, w.yaw, w.y, false); moving.push({ name: `seek_${i + ABOVE}`, mesh: set(made('seek_needle'), w.x, w.z, w.yaw, w.y), pivot: [w.x, w.y, w.z] }); });

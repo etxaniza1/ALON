@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config/gameConfig.ts';
 import { LEGS } from '../src/world/corridor/layout.ts';
-import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, FLOODS, FORT, FRONT, GLASS, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, LAMPS, LEVELS, LONE, LONG, OWN_LAMPS, OWN_TUBES, PIT, PLACES, RING, SEEKERS, SHORES, SLIDES, STAIRS, STEPS, STOOD, SUITS, TANK, TOWER, TUBES, WATCHERS, WAYS, WHEELS, areaAt, floorHeight, floorOf, inSight, playAt, tankAt } from '../src/world/lab/layout.ts';
+import { FLOATS } from '../src/world/lab/floats.ts';
+import { GROUND } from '../src/world/forest/layout.ts';
+import { ARENA, CORE, GATES, OWN_TARGET, PLINTH, START, STUDY, TARGETS } from '../src/world/lab/layout.ts';
+import { AREAS, BASIN, BELONGS, CELL, CELLS, DEEP_LAMPS, DEEP_TUBES, DOWN, FALL, FAR_LAMPS, FAR_TUBES, FINDER, FLIGHT, FLOODS, FORT, FRONT, GLASS, HATCH, HOLLOW, HOME_LAMPS, HOME_TUBES, HORSES, LAMPS, LEVELS, LONE, LONG, OWN_LAMPS, OWN_TUBES, PIT, PLACES, PORTAL, SEEKERS, SHORES, SLIDES, STAIRS, STEPS, STOOD, SUITS, TANK, TOWER, TUBES, WATCHERS, WAYS, WHEELS, areaAt, floorHeight, floorOf, inSight, playAt, tankAt } from '../src/world/lab/layout.ts';
 import { answer, won } from '../src/world/lab/noughts.ts';
 
 type Id = keyof typeof AREAS;
@@ -49,8 +52,34 @@ describe('what is under the cellar', () => {
     expect(inSight(CELLS.hearts.x, 37, CELLS.clubs.x, 28)).toBe(false);
   });
 
+  it('has a ring at the bottom of it all, down from a ledge, and somewhere to stand before it', () => {
+    expect(floorHeight(-29, 32)).toBe(PIT); expect(floorHeight(-29, 40)).toBe(CORE); expect(floorHeight(-14, 33)).toBe(PIT); expect(floorHeight(-14, 34.6)).toBe(CORE);
+    // Each step is one that can be taken.
+    for (let z = 33; z < 38; z += 0.05) expect(Math.abs(floorHeight(-29, z) - floorHeight(-29, z + 0.05))).toBeLessThan(0.2);
+    expect(inSight(-29, 28, -29, 34)).toBe(true); expect(areaAt(PLINTH.x, PLINTH.z)).toBe('core');
+    expect(CORE + PORTAL.y + PORTAL.r + 0.5).toBeLessThan(AREAS.core.top); expect(PORTAL.y - PORTAL.r).toBeGreaterThan(0.4);
+    for (const f of FLOATS) { expect(areaAt(f.x, f.z, -1)).toBe('core'); expect(f.y).toBeGreaterThan(2.7); }
+  });
+
+  it('has three gates and nothing else between the great room and the last cell', () => {
+    expect(inSight(GATES.x, 31, GATES.x, 50)).toBe(true); expect(inSight(-36.8, 31, -36.8, 34)).toBe(false);
+    for (const z of GATES.z) { expect(areaAt(GATES.x, z)).toBe('lock'); expect(z).toBeGreaterThan(AREAS.lock.z0 + 1); expect(z).toBeLessThan(AREAS.lock.z1 - 1); }
+    for (let z = 33; z < 47.5; z += 0.5) for (const x of [AREAS.lock.x0 - 0.2, AREAS.lock.x1 + 0.2]) expect(areaAt(x, z)).toBeNull();
+  });
+
+  it('has a floor to fight on under the wood, and four desks at the foot of the stairs', () => {
+    expect(floorHeight(-22.2, 2)).toBe(DOWN); expect(floorHeight(-22.2, -4)).toBe(ARENA); expect(floorHeight(-30, 2)).toBe(ARENA);
+    for (let z = 2.6; z > -3; z -= 0.05) expect(Math.abs(floorHeight(-22.2, z) - floorHeight(-22.2, z - 0.05))).toBeLessThan(0.2);
+    // Under the ground of the wood, wherever that is lowest.
+    expect(AREAS.field.top).toBeLessThan(GROUND - 0.4); expect(AREAS.core.top).toBeLessThan(GROUND - 0.4);
+    for (const t of [...TARGETS, OWN_TARGET, START]) expect(areaAt(t.x, t.z, -0.5)).toBe('field');
+    expect(STUDY.desks).toHaveLength(SUITS.length); for (const [x, z] of STUDY.desks) expect(areaAt(x, z, -1)).toBe('pit');
+  });
+
   it('is a plain corridor to the way out, with the way to where they lived behind it', () => {
-    for (const z of [2.8, 1, -2]) for (let x = AREAS.hall.x0; x < AREAS.hall.x1; x += 0.5) expect(areaAt(x, z)).toBeNull();
+    // On the other side of it there is one door, and no cell.
+    for (let x = AREAS.hall.x0; x < AREAS.hall.x1; x += 0.5) expect(['field', null]).toContain(areaAt(x, 1));
+    expect(inSight(WAYS.field.x, 4, WAYS.field.x, 0)).toBe(true); expect(inSight(WAYS.field.x - 1.2, 4, WAYS.field.x - 1.2, 0)).toBe(false);
     for (const [w, a, b] of [['home', 'ward', 'mess'], ['pass', 'mess', 'kitchen'], ['play', 'lane', 'play'], ['bath', 'play', 'bath']] as const) { expect(areaAt(WAYS[w].x - 0.5, WAYS[w].z)).toBe(a); expect(areaAt(WAYS[w].x + 0.5, WAYS[w].z)).toBe(b); }
     for (const l of [...HOME_LAMPS, ...HOME_TUBES]) { const id = areaAt(l.x, l.z, 0.01); expect(id).not.toBeNull(); expect(floorOf(id!) + l.y).toBeLessThanOrEqual(AREAS[id!].top + 1e-6); }
     expect(PLACES.length).toBe(SUITS.length + 1);
@@ -92,7 +121,7 @@ describe('what is under the cellar', () => {
     let before = DOWN;
     for (let z = 13.8; z < 22.3; z += 0.1) { const y = floorHeight(-21.7, z); expect(before - y).toBeLessThan(FLIGHT.rise + 1e-6); expect(y).toBeLessThanOrEqual(before); before = y; }
     expect(before).toBeCloseTo(PIT);
-    expect(floorHeight(-28, 14)).toBe(PIT); expect(floorHeight(-28, 13.7)).toBe(DOWN); expect(areaAt(RING.x, RING.z)).toBe('ring');
+    expect(floorHeight(-28, 14)).toBe(PIT); expect(floorHeight(-28, 13.7)).toBe(DOWN); expect(areaAt(PORTAL.x, PORTAL.z)).toBe('core');
     for (const l of [...DEEP_LAMPS, ...DEEP_TUBES]) expect(areaAt(l.x, l.z, 0.01)).not.toBeNull();
   });
 
@@ -118,7 +147,7 @@ describe('what is under the cellar', () => {
   it('shows nothing of one room of the lower half from another but through its ways', () => {
     expect(inSight(-28, 17.6, -40, 17.6)).toBe(true); expect(inSight(-28, 20.4, -40, 20.4)).toBe(false);
     expect(inSight(-42, 22, -58, 21)).toBe(true); expect(inSight(-42, 30, -58, 26)).toBe(false);
-    expect(inSight(-30, 36.9, -24, 36.9)).toBe(true); expect(inSight(-7, 30, -7, 36)).toBe(true); expect(inSight(-20, 27, -7, 24)).toBe(false);
+    expect(inSight(-30, 51.9, -24, 51.9)).toBe(true); expect(inSight(-7, 30, -7, 36)).toBe(true); expect(inSight(-20, 27, -7, 24)).toBe(false);
   });
 
   it('has more behind the last cell than in all the others: a great room, a passage and somewhere to play', () => {

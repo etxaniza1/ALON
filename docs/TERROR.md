@@ -157,7 +157,7 @@ Junto a la salida hay una caja con cuatro luces, una por palo, y otra igual al p
 2. **La aguja.** Con luz, la grande y las doce pequeñas de las paredes dan vueltas y se paran apuntando a quien juega, vaya donde vaya. En realidad apuntan un poco por detrás de su espalda.
 3. **♣, la balsa.** Tres ruedas la vacían por tramos, y cada una solo se alcanza cuando ha bajado el agua de la anterior. Debajo hay un gorro pintado en toda la pared y cuatro sillas. Mientras se está en el fondo, alguien sale mojado y se va hasta debajo de la aguja.
 4. **♥, la sala muda.** Se llega por los archivadores (119 búsquedas; en una, alguien se rio) y por una mesa con las colinas, donde todos los hilos van a la casa. Hay que sentarse y estarse quieto unos 25 s mientras algo se acerca por detrás. Mirar alrededor lo retrasa. A los 80 s acaba igual, y se puede uno levantar cuando quiera. Al volverse hay otra silla.
-5. **Las cinco cartas.** Con los dos anteriores se abre la puerta que no tiene nada en el letrero. Se levante la que se levante, siempre es la misma; la tercera vez lo son las cinco. Entonces se enciende la quinta celda, preparada y sin usar.
+5. **Las cinco cartas.** Con los dos anteriores se abre la puerta que no tiene nada en el letrero, y detrás están las rejas (más abajo, «Lo que no se podía dejar suelto»). Se levante la que se levante, siempre es la misma; la tercera vez lo son las cinco. Entonces se enciende la quinta celda, con lo que hizo falta para tenerla cerrada.
 6. **♠** es la otra mitad: lo de «Donde vivían».
 
 Hay cosas que pueden no verse: un cajón que se abre solo, una cinta con un chasquido que luego suena detrás, y un ascensor de cinco pisos que nunca llega. Los números están en `CONFIG.search`.
@@ -172,9 +172,27 @@ Encargo del autor (2026-12-30): esa zona, mucho más grande, con zonas de experi
 2. **Lo que está lejos** (`long`). Un pasillo que se repite cada cuatro metros: mirando al final no se llega nunca; de espaldas, sí. Al otro lado, un parque para uno solo.
 3. **Los que miraban** (`stood`). Una silla frente a un cristal, con cinco sillas vacías detrás. Cada vez que se aparta la vista, una se vuelve hacia quien está sentado.
 
-Con las tres se encienden los focos, uno a uno, y se abre la puerta de la casa. Dentro hay un cuarto pequeño donde alguien ha dormido. Entrar ahí es lo que ahora pide la salida por esta mitad. Una partida que ya tenía hechas las cartas lo conserva.
+Con las tres se encienden los focos, uno a uno, y se abre la puerta de la casa. Dentro hay un cuarto pequeño donde alguien ha dormido. Al entrar ahí las agujas dejan de señalar a quien juega: señalan al aro del pozo. Una partida que ya tenía hechas las cartas lo conserva.
 
 Zen da las pistas con lo que dice: «It won't fall while I'm looking», «I'm not getting any closer». Hay además una sala de trabajo que se puede dejar sin ver. Los números están en `CONFIG.trial`.
+
+### El aro (`Rift.ts`)
+
+Encargo del autor (2026-12-30): la sala del aro roto, mucho más grande y mejor, porque es de las partes más importantes. Qué pasa en ella lo eligió Claude, y no se explica.
+
+Desde el pie del pozo se baja por una escalinata a una nave con un aro reventado, trozos de cosas parados en el aire, algo que late en lo alto y, delante de todo, una tarima para una sola persona. Uno se puede subir cuando quiera. Antes de haber visto lo de detrás de la quinta celda, una de sus ocho luces lo intenta y se apaga. Después se encienden las ocho y el aro se abre; alguien viene andando desde el otro lado y, justo cuando llega, todo se apaga. En la oscuridad unos pasos pasan de largo, y al volver la luz hay huellas que salen. Bajarse antes lo corta, y se puede repetir. Esto es lo que ahora pide la salida por esta mitad. Los números están en `CONFIG.rift.portal`.
+
+### Lo que no se podía dejar suelto (`Rift.ts`)
+
+Encargo del autor (2026-12-30): que se note cuánto hizo falta para guardar lo que había en la quinta celda. Entre la nave de la aguja y las cartas hay tres rejas seguidas. Un botón abre la primera, que se cierra detrás de quien pasa. Junto a la segunda, un reloj dice cuántos hay ahí dentro: primero uno y luego dos. No abre hasta que vuelve a decir uno, y eso pasa al darse la vuelta y ver que no hay nadie. Quien no lo haga sale igual a los 34 s. La tercera la reventaron desde el otro lado. En la celda quedan los hierros, las cadenas cortadas y las cámaras. Los números están en `CONFIG.rift.lock`.
+
+### Donde se entrenaba (`Field.ts`)
+
+Encargo del autor (2026-12-30): un campo de batalla. Está detrás del pasillo de arriba, y nada depende de él. Un poste empieza tres rondas de pelotas que salen de tres cañones, con parapetos para cubrirse. No hacen daño; devolverle dos a un cañón lo para. Al acabar se apaga todo un momento: hay una silueta más, y todas miran a quien juega. En el marcador aparece una quinta fila. Los números están en `CONFIG.field`.
+
+### Donde se estudiaba (`Study.ts`)
+
+Encargo del autor (2026-12-30): al pie de las escaleras del pozo, delante de la sala del aro. Cuatro pupitres, en los que se puede uno sentar, y un proyector con seis imágenes. Tras la última, que está vacía, el proyector pone otra él solo: esa misma sala, ahora. Los números están en `CONFIG.study`.
 
 ## Quien hay en el bosque (`src/entities/sun/Stalker.ts`)
 

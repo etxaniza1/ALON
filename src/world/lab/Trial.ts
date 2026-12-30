@@ -22,7 +22,7 @@ export const TRIED = ['drop', 'long', 'stood'] as const;
 export type Tried = (typeof TRIED)[number];
 
 /**
- * Behind the cell that was got ready and never used. It says so, and yet all of this was made to be tried on one, and
+ * Behind the last cell, and past the three gates before it. All of this was made to be tried on one, and
  * has been worn by one. There is one rule to find out, and everything here keeps to it: nothing moves while whoever
  * is here is looking. Who it was all for is nowhere said.
  */
@@ -100,9 +100,9 @@ export class Trial {
     const { lever } = TOWER;
     thing(lever.x + 0.1, lever.y, lever.z, 0.16, () => (this.loose || this.lying >= 0 || this.ball > 2 ? null : 'turnOn'), () => this.release());
     thing(-10, 1.6, AREAS.work.z1 - 0.06, 0.34, () => (part('viewer_on').visible ? 'turnOff' : 'turnOn'), () => { const m = part('viewer_on'); m.visible = !m.visible; this.at('switch', -10, 1.6, AREAS.work.z1, 0.6, 1.2, 1.6); });
-    for (const [x, y, z, lines] of [[-17.62, 0.8, AREAS.booth.z1 - 0.47, BOOTH_LINES], [-11.1, 0.8, AREAS.drop.z1 - 0.22, DROP_LINES], [-6.35, 0.8, AREAS.work.z1 - 0.52, WORK_LINES], [-38, 0.8, AREAS.long.z0 + 0.22, LONG_LINES], [-21.5, 0.4, 64.6, LETTERS.bare]] as const) thing(x, y, z, 0.18, () => 'read', () => { audio.play('paper', { bus: 'player', volume: 0.6, echo: 0 }); events.emit('letter:read', { lines: [...lines], id: 'note' }); });
+    for (const [x, y, z, lines] of [[-17.62, 0.8, AREAS.booth.z1 - 0.47, BOOTH_LINES], [-11.1, 0.8, AREAS.drop.z1 - 0.22, DROP_LINES], [-6.35, 0.8, AREAS.work.z1 - 0.52, WORK_LINES], [-38, 0.8, AREAS.long.z0 + 0.22, LONG_LINES], [-21.5, 0.4, 79.6, LETTERS.bare]] as const) thing(x, y, z, 0.18, () => 'read', () => { audio.play('paper', { bus: 'player', volume: 0.6, echo: 0 }); events.emit('letter:read', { lines: [...lines], id: 'note' }); });
 
-    const stood = seat(events, 'lab_stood', new Vector3(STOOD.x, FLOOR + 0.45, STOOD.z), 0, FLOOR, 0.4), exam = seat(events, 'lab_exam', new Vector3(-9.7, FLOOR + 0.62, 59.3), -Math.PI / 2, FLOOR, 0.45), bed = seat(events, 'lab_nest', new Vector3(AREAS.nest.x0 + 0.5, FLOOR + 0.5, 67.4), -Math.PI / 2, FLOOR, 0.45);
+    const stood = seat(events, 'lab_stood', new Vector3(STOOD.x, FLOOR + 0.45, STOOD.z), 0, FLOOR, 0.4), exam = seat(events, 'lab_exam', new Vector3(-9.7, FLOOR + 0.62, 74.3), -Math.PI / 2, FLOOR, 0.45), bed = seat(events, 'lab_nest', new Vector3(AREAS.nest.x0 + 0.5, FLOOR + 0.5, 82.4), -Math.PI / 2, FLOOR, 0.45);
     // Whoever sits on something that moves goes along with it, and not only their eyes.
     const eye = (out: Vector3): void => { const a = this.angle() * (comfort.stillCamera ? 0.25 : 1), r = LONE.y - T.lone.eye; out.set(LONE.x, FLOOR + LONE.y - r * Math.cos(a), LONE.z - r * Math.sin(a)); };
     const lone = new Station(events, { id: 'lab_lone', label: 'sit', target: new Vector3(LONE.x, FLOOR + 0.62, LONE.z), size: 0.36, exit: new Vector3(LONE.x, FLOOR, LONE.z + 0.95), yaw: Math.PI, pitch: -0.05, eye, seat: () => { eye(this.under); this.under.y -= CONFIG.yard.seat; return this.under; } });
@@ -156,7 +156,7 @@ export class Trial {
     this.lying = -1;
     this.was = Number.NaN;
     this.swings = T.lone.wide;
-    this.rolls.set(-74.1, 0, 56.6);
+    this.rolls.set(-74.1, 0, 71.6);
     this.wide = done.long ? 1 : 0;
     this.turns = done.stood ? WATCHERS.length : 0;
     this.turned.fill(done.stood ? 1 : 0);
@@ -185,7 +185,7 @@ export class Trial {
     if (this.done[what]) return;
     this.done[what] = true;
     this.count();
-    this.at('switch', -16.6, 1.4, 56.9, 1, 0.7, 12);
+    this.at('switch', -16.6, 1.4, 71.9, 1, 0.7, 12);
     this.s.events.emit('horror:started', { id: `lab_${what}` });
     if (this.all) this.since = 0;
   }
@@ -330,7 +330,7 @@ export class Trial {
     const dx = v.feet.x - this.rolls.x, dz = v.feet.z - this.rolls.z, far = Math.hypot(dx, dz);
     if (far > L.near && !on && !this.sees(this.rolls.x, 0.15, this.rolls.z)) {
       const k = Math.min(far - L.near, dt * L.rolls) / far, x = this.rolls.x + dx * k, z = this.rolls.z + dz * k;
-      if (areaAt(x, z, -0.2) === 'still' && Math.hypot(x + 80.6, z - 48.2) > 0.5 && Math.hypot(x + 71.4, z - 58.4) > 1.5) { this.rolls.set(x, this.rolls.y + (dt * L.rolls) / 0.15, z); }
+      if (areaAt(x, z, -0.2) === 'still' && Math.hypot(x + 80.6, z - 63.2) > 0.5 && Math.hypot(x + 71.4, z - 73.4) > 1.5) { this.rolls.set(x, this.rolls.y + (dt * L.rolls) / 0.15, z); }
     }
   }
 
