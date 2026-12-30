@@ -9,21 +9,23 @@ import { damp, smoothstep } from '../../core/math.ts';
 import { Station } from '../../interactions/Station.ts';
 import { createRiftMaterial } from '../../rendering/riftMaterial.ts';
 import { FLOATS } from './floats.ts';
-import { AREAS, CORE, GATES, LAB_Y, PIT, PLINTH, PORTAL } from './layout.ts';
+import { AREAS, CORE, GATES, LAB_Y, PIT, PLINTH, PODS, PORTAL, SUITS, type Suit } from './layout.ts';
 import type { SearchServices, Visitor } from './Search.ts';
 
 const R = CONFIG.rift, FLOOR = LAB_Y + PIT, BASE = LAB_Y + CORE;
 export const PLINTH_ID = 'lab_plinth';
+/** What there is to hear of each of the four as it goes: what gives, and what is on the floor after their feet. */
+const WENT: Readonly<Record<Suit, readonly [SoundId, number, SoundId, number]>> = { diamonds: ['glass_crack', 0.6, 'splinter', 1.3], clubs: ['grind', 0.7, 'step_grass', 0.7], hearts: ['howl', 1.2, 'step_water', 0.5], spades: ['pierce', 0.6, 'snap', 0.8] };
 
 /**
- * What it was all built round: a ring that has burst, and in front of it somewhere for one to stand. It does not answer to just anybody, nor before
- * the rest has been seen. And beside it the only way to the last cell: three gates, and a dial that says how many there are
+ * What it was all built round: a ring that has burst, and in front of it somewhere for one to stand. Four more stood round that. It does not answer to just anybody, nor before
+ * the rest has been seen; and then it does what it did. And beside it the only way to the last cell: three gates, and a dial that says how many there are
  * between two of them. What it says is not wrong.
  */
 export class Rift {
   readonly station: Station;
   /** What there is to see by there; what comes out of the ring; and what beats. */
-  readonly light = { lamps: 1, portal: 0, heart: 1 };
+  readonly light = { lamps: 1, portal: 0, heart: 1, /** How fast that goes. */ rate: 1 };
   /** It has been on, and is not any more. */
   over = false;
   /** They have been let through between the gates. */
@@ -89,11 +91,12 @@ export class Rift {
     this.stood = this.scan = this.inside = -1;
     this.turned = this.shown = this.turning = this.drift = this.reads = 0;
     this.loose = this.over ? 1 : 0;
-    this.light.lamps = this.light.heart = 1;
+    this.light.lamps = this.light.heart = this.light.rate = 1;
     this.light.portal = 0;
     this.needle = this.dial(0);
     for (const g of this.gates) g.at = g.goal = +this.passed;
     for (let i = 0; i < 8; i++) this.part(`glow_${i}`).visible = false;
+    for (const k of SUITS) this.part(`pod_${k}`).visible = false;
     this.part('prints_out').visible = this.over;
     this.fence();
     this.pose();
@@ -115,8 +118,9 @@ export class Rift {
       if (!this.over && this.stood > T.first) this.at('far_metal', PORTAL.x, 1, PORTAL.z, 0.8, 0.6, 6);
       this.stood = -1;
       for (let i = 0; i < 8; i++) lamp(i, false);
+      for (const k of SUITS) part(`pod_${k}`).visible = false;
     }
-    let lamps = 1, open = 0, heart = 1, volume = 0;
+    let lamps = 1, open = 0, heart = 1, volume = 0, rate = 1;
     if (this.stood >= 0 && !this.over) {
       const before = this.stood, t = (this.stood += dt), when = (at: number, f: () => void): void => { if (before < at && t >= at) f(); };
       if (!this.free()) {
@@ -126,18 +130,25 @@ export class Rift {
         for (let i = 0; i < 8; i++) when(T.first + T.apart * i, () => lamp(i, true));
         when(T.opens - 1, () => this.at('intake', PORTAL.x, y, PORTAL.z, 0.9, 0.5, 7));
         when(T.opens, () => { this.s.events.emit('horror:started', { id: 'lab_rift' }); this.at('far_thud', PORTAL.x, y, PORTAL.z, 1, 0.6, 10); });
-        // What there is to hear is on the other side of it, and gets nearer.
-        when(T.opens + 3, () => this.at('jingle', PORTAL.x, y, PORTAL.z + 9, 0.5, 0.94, 4));
-        for (let i = 0; i < T.steps; i++) when(T.opens + 4.6 + i * T.stride, () => this.at('step_stone', PORTAL.x, y - 1.2, PORTAL.z + 8 - (i * 7.6) / T.steps, 0.55 + 0.06 * i, 0.86 + 0.02 * (i % 2), 3));
-        when(T.shuts - 0.9, () => this.at('breath', PORTAL.x, y - 1, PORTAL.z - 1.2, 0.8, 0.8, 3));
-        when(T.shuts, () => { for (let i = 0; i < 8; i++) part(`glow_${i}`).visible = false; this.at('shot', PORTAL.x, y, PORTAL.z, 0.8, 0.45, 9); this.at('far_metal', PORTAL.x - 3, 3, PORTAL.z - 4, 0.8, 0.7, 6, 0.5); });
-        // In the dark, past whoever is up there.
-        for (let i = 0; i < 4; i++) when(T.shuts + 1 + i * 0.62, () => this.at('step_water', PLINTH.x - 0.9 - i * 0.7, CORE - PIT + 0.1, PLINTH.z + 1.2 - i * 0.9, 0.6 - i * 0.06, 0.95, 2.4));
+        // The four round it, one after another: each comes on, holds, and does not hold.
+        SUITS.forEach((k, n) => {
+          const q = PODS[k], lit = part(`pod_${k}`), h = CORE - PIT;
+          when(T.first + T.apart * (2 * n + 0.5), () => { lit.visible = true; this.at('switch', q.x, h + 2.4, q.z, 0.7, 0.9, 5); });
+          when(T.goes[n]!, () => { lit.visible = false; this.at(WENT[k][0], q.x, h + 1.2, q.z, 1, WENT[k][1], 6); this.at('clank', q.x, h + 1, q.z, 0.7, 0.6, 5, 0.12); });
+          // In the dark, away from there, and not by the door.
+          for (let i = 0; i < 5; i++) { const u = i / 4, bare = i < 2; when(T.shuts + 1.1 + n * 0.28 + i * 0.52, () => this.at(bare ? 'step_water' : WENT[k][2], q.from[0] + u * (q.to[0] - q.from[0]), h + 0.1, q.from[1] + u * (q.to[1] - q.from[1]), 0.62, bare ? 0.95 : WENT[k][3], 3.4)); }
+        });
+        when(T.shuts, () => { for (let i = 0; i < 8; i++) part(`glow_${i}`).visible = false; this.at('shot', PORTAL.x, y, PORTAL.z, 0.8, 0.45, 9); this.at('glass_break', PORTAL.x, y, PORTAL.z, 0.7, 0.5, 8, 0.05); this.at('far_metal', PORTAL.x - 3, 3, PORTAL.z - 4, 0.8, 0.7, 6, 0.5); });
+        // And then there is only one that beats, and it is up there on it.
+        for (let i = 0; i < 3; i++) when(T.shuts + 4 + i * 0.95, () => { for (const d of [0, 0.28]) this.at('far_thud', v.eye.x, v.eye.y - FLOOR - 0.35, v.eye.z, d ? 0.55 : 0.8, 1.3, 1.5, d); });
         when(T.back, () => { this.over = true; part('prints_out').visible = true; this.at('switch', PLINTH.x, 3, PLINTH.z, 1, 0.5, 9); this.onOver(); });
         const gone = t >= T.shuts;
         lamps = gone ? 0 : 1 - 0.85 * smoothstep(T.first + 1, T.opens, t);
         heart = gone ? 0 : 1 + 0.6 * smoothstep(T.opens, T.shuts, t);
-        open = gone ? 0 : smoothstep(T.opens - 0.2, T.opens + 1.8, t) * (0.9 + 0.1 * Math.sin(t * 2.1));
+        rate = gone ? 0.6 : 1 + (T.races - 1) * smoothstep(T.first, T.goes[0]!, t);
+        // Each of them takes some of it along.
+        const lost = T.goes.reduce((sum, g) => sum + (t > g ? Math.exp(-(t - g) * 2.4) : 0), 0);
+        open = gone ? 0 : smoothstep(T.opens - 0.2, T.opens + 1.8, t) * (0.9 + 0.1 * Math.sin(t * 2.1)) * (1 - Math.min(0.8, (comfort.noFlashes ? 0.25 : 0.65) * lost));
         volume = gone ? 0 : 0.75 * smoothstep(T.first, T.opens + 1, t);
         this.loose = damp(this.loose, open > 0.1 ? 1 : 0, 0.6, dt);
       }
@@ -145,6 +156,7 @@ export class Rift {
     const soft = comfort.noFlashes ? 1.5 : 7;
     light.lamps = damp(light.lamps, lamps, lamps < light.lamps && lamps > 0 ? 1.2 : soft, dt);
     light.heart = damp(light.heart, heart, soft, dt);
+    light.rate = rate;
     light.portal = damp(light.portal, open + (this.stood >= 0 && !this.over && volume > 0 ? 0.06 * [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => part(`glow_${i}`).visible).length * (1 - open) : 0), open < 0.05 ? 14 : soft, dt);
     this.hum?.setVolume(volume, 0.3);
     this.turning += dt * (0.6 + 1.6 * open);

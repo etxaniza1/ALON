@@ -5,7 +5,7 @@ from joinery import plate_, ring, run
 from school_walls import mould, screw
 from park import PARK, ball
 from home import HOME
-from lab import PI, S as LAB, SUITS, flat, ink, rnd, stamp, suit
+from lab import PI, S as LAB, SUITS, crystal, flat, ink, rnd, stamp, suit, vine
 from search_rooms import ROOMS, bolt
 
 RIFT = {
@@ -312,6 +312,91 @@ t = pic(5); [sh(t, q) for q in ([(-.36, .30), (.36, .30), (.36, .36), (-.36, .36
 t = pic(6); sh(t, [(-1.0, -.66), (1.0, -.66), (.70, -.05), (-.70, -.05)], 'slide_grey'); sh(t, [(-.70, -.05), (.70, -.05), (.70, .60), (-.70, .60)], 'slide_green'); sh(t, [(-.10, .06), (.42, .06), (.42, .42), (-.10, .42)], 'beam_white', .0622)
 for x, y, k in ((-.36, -.22, .8), (.20, -.22, .8), (-.46, -.46, 1), (.22, -.46, 1)): sh(t, [(x - .13 * k, y), (x + .13 * k, y), (x + .11 * k, y + .08 * k), (x - .11 * k, y + .08 * k)], 'slide_ink', .0622)
 sh(t, [(.60 + a, -.52 + b) for a, b in ((-.05, 0), (.05, 0), (.05, .22), (.065, .36), (.022, .41), (.035, .47), (0, .51), (-.035, .47), (-.022, .41), (-.065, .36), (-.05, .22))], 'slide_ink', .0632)
+
+# ---------------------------------------------------------------- four that stood round it, each looking at the one in the middle: a shell with its back to -z, open to +z, 2.2 high. What was in each came out of it in its own way
+def shell_(t, a0, a1, lo, hi, st='hull_pale', k=1., th=.045, bend=None, nu=22, nv=18):
+    """Part of it, between two angles from the back, and from one height to another: `lo` and `hi` may go with x."""
+    def f(u, v, o=0.):
+        a = a0 + (a1 - a0) * u; x, z = (.50 * k + o) * math.sin(a), -(.40 * k + o) * math.cos(a); b, c = (q(x) if callable(q) else q for q in (lo, hi)); y = b + (c - b) * v; r = 1 - .55 * max(0, (y - 1.75) / .5) ** 2.2
+        p = (x * r, y, z * r); return bend(p) if bend else p
+    L = [[f(i / nu, j / nv, o) for o in (0,) for i in range(nu + 1)] + [f(i / nu, j / nv, th) for i in range(nu, -1, -1)] for j in range(nv + 1)]; t.add(loft(L), st, .006, 1, sharp=35)
+def pod(name, k, back=True):
+    t = new(name); t.add(loft([oct_(r * .82, y) for r, y in ((.98, 0), (.98, .08), (.88, .11), (.84, .16))]), 'hull', .006, 2, sharp=25, fine=.35); t.add(loft([oct_(.58, y) for y in (.155, .165)]), 'hull_edge', .002, 1, sharp=25)
+    for s in (-1, 1): t.add(moved(cushion(.052, .125, .008, (0, 0, 0), 2.6, 22, 5), (s * .13, .172, .06), (-PI / 2, 0, 0)), 'rubber_')
+    if back:
+        for y, h, w in ((.72, .20, .22), (1.18, .20, .25), (1.66, .14, .15)): t.add(moved(cushion(w, h, .05, (0, 0, 0), 3.6, 30, 8), (0, y, -.33 + .02 * (y > 1.5))), 'pad_hide', sharp=80)
+    for s in (-1, 1): t.add(tube([(s * .55, .16, -.12), (s * .55, 1.9, -.12), (s * .40, 2.16, -.12)], .028, 9), 'hull')
+    return t
+def plate_of(t, k, y=2.42):
+    """Over it, whose it was."""
+    t.add(tube([(0, 2.12, -.30), (0, y - .18, -.24)], .022, 8), 'hull'); q = Thing('_p'); q.add(loft([front(rect(.19, .19, .02, 3), v) for v in (0, .05)]), 'hull_pale', .005, 2); q.add(loft([front(suit(k, .135), v) for v in (.045, .0515)]), 'dark_glass', sharp=30); studs(q, [(a, b, .05) for a in (-.165, .165) for b in (-.165, .165)], r=.008); Thing.all.pop('_p'); t.put(q, (0, y, -.24), 0)
+    l = new(f'pod_lit_{k}'); l.add(loft([front(suit(k, .135), v, (0, y)) for v in (-.187, -.178)]), 'red_lamp', sharp=30)
+def hoops(t, open_=.5):
+    for s in (-1, 1):
+        for y in (.98, .42): t.add(tube([(s * .30 + .062 * math.cos(b), y, -.10 + .062 * math.sin(b)) for b in np.linspace(open_, TAU - open_, 18) + (PI / 2)], .012, 8), 'hull_edge'); t.add(tube(curve([(s * .47, y, -.22), (s * .40, y, -.18), (s * .355, y, -.12)], 4), .014, 8), 'hull_edge')
+H = 2.10; B0, B1 = -1.95, 1.95      # the back goes this far round; the rest is what shut it
+# diamonds: they grew in there until it would not hold them
+t = pod('pod_diamonds', 'diamonds'); shell_(t, B0, B1, .16, H, bend=lambda p: (p[0] * (1 + .16 * math.exp(-((p[1] - 1.1) / .4) ** 2)), p[1], p[2])); hoops(t, 1.2); plate_of(t, 'diamonds')
+for i in range(58):
+    a = (rnd(i * 3.1) - .5) * 2.7; y = .22 + 1.75 * rnd(i * 5.3); o = A(.40 * math.sin(a), y, -.31 * math.cos(a)); w = A(.35 * math.sin(a) + .6 * (rnd(i * 2.3) - .5), .35 + .8 * rnd(i * 7.1), .55 + .5 * rnd(i)); l = (.26 + .62 * rnd(i * 9.7) ** 1.3) * (1.1 - .3 * abs(y - 1.05)); crystal(t, o, w, l, .13 * l + .012, 300 + i * 11, 'crystal' if i % 3 else 'crystal_deep')
+for i in range(9): a = -1.9 + .47 * i; crystal(t, A(.55 * math.sin(a), .3 + 1.5 * rnd(i * 4.3), -.44 * math.cos(a)), A(math.sin(a), .3, -math.cos(a)), .16 + .16 * rnd(i), .03, 900 + 7 * i)      # and through its back
+for i in range(7):      # what shut it, in pieces before it
+    q = Thing('_q'); w, h = .10 + .13 * rnd(i * 3), .12 + .18 * rnd(i * 5); q.add(sheet(lambda u, v: ((u - .5) * 2 * w, .02 + .05 * math.sin(PI * u), (v - .5) * 2 * h * (.6 + .4 * u)), 6, 4, .035), 'hull_pale', .004, 1, sharp=40); Thing.all.pop('_q'); t.put(q, (-.75 + 1.5 * rnd(i * 7.7), 0, 1.0 + 1.1 * rnd(i * 2.9)), 6 * rnd(i * 1.3))
+# clubs: from under it, up through its floor, and what shut it hangs from there
+t = pod('pod_clubs', 'clubs'); shell_(t, B0, B1, .16, H, bend=lambda p: (p[0] + .10 * max(0, p[1] - .5) ** 1.5 * .5, p[1], p[2] - .05 * p[1])); hoops(t, .9); plate_of(t, 'clubs')
+def trunk(pts, r0, r1, seed):
+    p = curve(pts, 9); n = len(p); p = p + np.array([[.02 * math.sin(i * 1.1 + seed), 0, .02 * math.cos(i * 1.4 + seed)] for i in range(n)]); t.add(tube(p, [(r0 + (r1 - r0) * i / n) * (1 + .13 * math.sin(i * 1.9 + seed)) for i in range(n)], 9), 'root', sharp=80)
+for i, (pts, r0, r1) in enumerate((([(.05, .05, .1), (-.10, .6, -.02), (.12, 1.2, .02), (-.05, 1.8, .10), (.18, 2.45, .30)], .11, .035), ([(-.1, .05, .15), (.16, .5, .08), (-.16, 1.1, .12), (.12, 1.65, .16), (-.35, 2.3, .22)], .085, .025), ([(.1, .05, 0), (.28, .7, .10), (.02, 1.3, .20), (.42, 1.75, .30), (.75, 2.1, .35)], .07, .02),
+    ([(0, .10, .3), (.3, .16, .75), (.7, .05, 1.1), (1.2, .03, 1.2)], .07, .02), ([(0, .10, .3), (-.35, .18, .7), (-.6, .04, 1.2), (-.7, .03, 1.7)], .065, .018), ([(.05, .1, .3), (.02, .19, .8), (.15, .04, 1.3), (.05, .02, 1.9)], .06, .018))): trunk(pts, r0, r1, i * 3)
+for i, pts in enumerate(([(0, .4, .1), (-.2, 1.0, .25), (.2, 1.6, .28), (0, 2.3, .3)], [(.1, .3, .1), (.5, .9, .1), (.62, 1.5, -.1), (.4, 2.1, -.3)], [(-.1, .3, .1), (-.55, .8, .05), (-.62, 1.4, -.15), (-.3, 2.2, -.3)])): vine(t, pts, .016, 60, 2000 + 90 * i, (0, .15, 1))
+for i, pts in enumerate(([(0, .1, .3), (.5, .03, .9), (.9, .02, 1.5), (1.5, .015, 1.7)], [(0, .1, .3), (-.5, .03, .9), (-.9, .02, 1.4), (-.8, .015, 2.1)])): vine(t, pts, .016, 40, 2600 + 90 * i, (0, 1, 0))
+q = Thing('_l'); shell_(q, PI - .95, PI + .95, .0, 1.5, nu=12, nv=10, bend=lambda p: (p[0], p[1], p[2] + .10 * math.sin(p[1] * 3))); Thing.all.pop('_l')
+for p, n, f, m in q.parts:      # what shut it, over on its side among them
+    c, s = math.cos(1.25), math.sin(1.25); M = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); t.parts.append((p @ M.T + A(1.35, .12, .30), n @ M.T, f, m))
+# spades: once, from one side to the other, and as clean as paper. The upper half has slid down off the lower
+CUT = lambda d: (lambda x: 1.18 + .55 * x + d)
+t = pod('pod_spades', 'spades', False); shell_(t, B0, B1, .16, CUT(0.)); hoops(t, 1.); t.add(moved(cushion(.22, .20, .05, (0, 0, 0), 3.6, 30, 8), (0, .72, -.33)), 'pad_hide', sharp=80)
+t.parts = [q for q in t.parts if q[0][:, 1].max() < 1.6 or q[0][:, 1].min() > .3 or q[0].shape[0] > 400]      # the posts go with the rest: cut ones are put back
+for s in (-1, 1): t.add(tube([(s * .55, .16, -.12), (s * .55, 1.18 + .55 * s * .55, -.12)], .028, 9), 'hull')
+q = Thing('_u'); shell_(q, B0, B1, CUT(.004), H)
+for s in (-1, 1): q.add(tube([(s * .55, 1.185 + .55 * s * .55, -.12), (s * .55, 1.9, -.12), (s * .40, 2.16, -.12)], .028, 9), 'hull')
+q.add(moved(cushion(.15, .14, .05, (0, 0, 0), 3.6, 30, 8), (0, 1.66, -.31)), 'pad_hide', sharp=80); plate_of(q, 'spades'); Thing.all.pop('_u')
+def slid(v, n=False): c, s = math.cos(.50), math.sin(.50); M = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); return v @ M.T if n else (v - A(0, 1.18, 0)) @ M.T + A(-.62, .62, .06)
+for p, n, f, m in q.parts: t.parts.append((slid(p), slid(n, True), f, m))
+L_ = Thing.all['pod_lit_spades']; L_.parts = [(slid(p), slid(n, True), f, m) for p, n, f, m in L_.parts]
+q = Thing('_l'); shell_(q, PI - .95, PI + .95, .16, CUT(0.), nu=12, nv=10); r_ = Thing('_m'); shell_(r_, PI - .95, PI + .95, CUT(.004), H, nu=12, nv=8); [Thing.all.pop(i) for i in ('_l', '_m')]
+for w, at, yaw in ((q, (.5, .06, 1.5), .4), (r_, (-.55, .06, 2.0), -.9)):      # and what shut it, in two, on the floor
+    for p, n, f, m in w.parts: p, n = p - A(0, float(p[:, 1].mean()), .36), n; Q = np.c_[p[:, 0], p[:, 2], -p[:, 1]]; K = np.c_[n[:, 0], n[:, 2], -n[:, 1]]; c, s = math.cos(yaw), math.sin(yaw); M = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); t.parts.append((Q @ M.T + A(*at), K @ M.T, f, m))
+for i in range(5): y0 = .25 + .1 * i; flat(t, [(-1.9 + .3 * i, .9 + .35 * i), (-.2 + .4 * i, 1.35 + .30 * i), (-1.86 + .3 * i, .925 + .35 * i)], .002, .0035, 'scorch')
+# hearts: it has gone like water, and stopped
+def water(p, k=.075, c=A(0, 1.12, .35)): p = A(*p); d = p - c; r = float(np.linalg.norm(d)); return tuple(p + d / (r + 1e-6) * k * math.sin(r * 30) * math.exp(-r * .7) + A(0, 0, -.16 * math.exp(-(r / .75) ** 2)))
+t = pod('pod_hearts', 'hearts'); shell_(t, B0, B1, .16, H, bend=water, nu=64, nv=72); hoops(t, .9); plate_of(t, 'hearts'); P0 = t.parts[:]
+t.add(lathe([(1.30, .001)] + [(r, .002 + .035 * (.5 + .5 * math.cos(r * 26)) * (1 - (r / 1.3) ** 2)) for r in np.linspace(1.26, .02, 60)] + [(0, .035)], 56, (0, 0, 1.75)), 'ripple', sharp=60, one=(0, 1, 0))
+for i in range(6):      # some of it is still in the air, as drops are
+    t.add(ball(.022 + .045 * rnd(i * 3), (-.30 + .6 * rnd(i * 5.1), .75 + .9 * rnd(i * 2.7), .55 + .6 * rnd(i * 7.3)), 20), 'hull_pale', sharp=80)
+for i, l in enumerate((3.3, 4.8)):      # from each of them to the one in the middle, along the floor
+    t = new(f'pod_cable_{"ab"[i]}')
+    for j, (x, r, st) in enumerate(((-.12, .040, 'rubber_'), (.02, .030, 'cable_red'), (.13, .036, 'rubber_'))): t.add(tube(curve([(x, .12, .72), (x, r + .003, .95)] + [(x * (1 - .5 * v) + .07 * math.sin(v * 9 + j * 2), r + .003, .95 + (l - .1) * v) for v in np.linspace(.15, 1, 6)], 7), r, 8), st)
+    for v in (.3, .72): z = .95 + l * v; t.add(loft([[(x, y, z + q) for x, y in ((-.26, 0), (.26, 0), (.21, .09), (-.21, .09))] for q in (-.05, .05)]), 'hull_edge', .006, 1, sharp=30)
+
+# how each of them went from there. From z = 0 towards -z: at first with nothing on their feet, and then not with feet
+def foot(t, x, z, s, k=1., gone=0.):
+    """One of them. `gone`: how much is no longer a foot."""
+    g = 1 - gone; flat(t, [(x + s * (.032 + .008 * math.sin(b * 2)) * k * (1 - .35 * gone) * math.cos(b) - s * .012 * math.exp(-((math.sin(b)) / .3) ** 2) * (math.cos(b) < 0), -z + .088 * k * (1 + .5 * gone) * math.sin(b)) for b in np.arange(28) / 28 * TAU], .002, .0032, 'print')
+    for a, l, r in ((-.026, .100, .0125), (-.006, .108, .0085), (.009, .104, .0075), (.022, .096, .0068), (.033, .085, .006)):
+        if g > .35: flat(t, [(x + s * a + r * g * math.cos(b), -z + l * (1 + .5 * gone) + r * 1.25 * math.sin(b)) for b in np.arange(12) / 12 * TAU], .002, .0032, 'print')
+def trail(k, n, stride=.46):
+    t = new(f'trail_{k}')
+    for i in range(n):
+        s = 1 if i % 2 else -1; x, z, u = s * .085, -stride * i, i / (n - 1); gone = min(1, max(0, (u - .22) / .4))
+        if gone < .95: foot(t, x, z, s, gone=gone)
+        if gone <= 0: continue
+        if k == 'diamonds':
+            for j in range(2 + int(6 * gone)): a = rnd(i * 9 + j) * TAU; l = (.03 + .15 * gone) * (.5 + rnd(i * 5 + j * 3)); crystal(t, A(x + .05 * math.cos(a), 0, z + .08 * math.sin(a)), A(.5 * math.cos(a), 1, .5 * math.sin(a)), l, .11 * l + .006, i * 40 + j * 7, 'crystal' if j % 3 else 'crystal_deep')
+        elif k == 'clubs': vine(t, [(x - .05, .01, z + .08), (x + .06 * s, .02, z), (x + .16 * s * gone, .012, z - .12), (x + .30 * s * gone, .01, z - .16)], .005 + .007 * gone, 5 + int(16 * gone), 3000 + 50 * i, (0, 1, 0))
+        elif k == 'spades': w = .008 + .016 * gone; l = .10 + .42 * gone; a = s * (.12 + .5 * gone); c, q = math.cos(a), math.sin(a); flat(t, [(x + q * b + c * e, -z + c * b - q * e) for b, e in ((-l, 0), (-.2 * l, w), (l, 0), (-.1 * l, -w * .6))], .0034, .0046, 'soot')
+        else: R_ = .10 + .34 * gone; t.add(lathe([(R_, .001)] + [(r, .002 + .034 * gone * (.5 + .5 * math.cos(r * 42)) * (1 - (r / R_) ** 2)) for r in np.linspace(R_ * .97, .01, 26)] + [(0, .002 + .034 * gone)], 36, (x, .0002 * i, z)), 'ripple', sharp=60, one=(0, 1, 0))
+for k, n in (('diamonds', 9), ('clubs', 5), ('hearts', 12), ('spades', 10)): trail(k, n)
 
 NAMES = list(dict.fromkeys(made))
 if __name__ == '__main__':

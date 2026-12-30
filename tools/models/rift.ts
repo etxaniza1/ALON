@@ -1,4 +1,4 @@
-import { AREAS, ARENA, BROAD, CANNONS, CLASS_TUBES, CORE, DOWN, FIELD_FLOODS, FIELD_TUBES, GATES, HEART, OWN_TARGET, PIT, PLINTH, PORTAL, RIFT_LAMPS, SCORE, STAND, START, STUDY, SUITS, TARGETS, WAYS, areaAt, type Way } from '../../src/world/lab/layout.ts';
+import { AREAS, ARENA, BROAD, CANNONS, CLASS_TUBES, CORE, DOWN, FIELD_FLOODS, FIELD_TUBES, GATES, HEART, OWN_TARGET, PIT, PLINTH, PODS, PORTAL, RIFT_LAMPS, SCORE, STAND, START, STUDY, SUITS, TARGETS, WAYS, areaAt, type Way } from '../../src/world/lab/layout.ts';
 import { FLOATS } from '../../src/world/lab/floats.ts';
 import type { BakeLight } from './bake.ts';
 import { crafted } from './crafted.ts';
@@ -68,21 +68,26 @@ export const buildRift = (): RiftParts => {
   for (let i = 0; i < 8; i++) { const a = ((90 + 22 + i * 40.5) * Math.PI) / 180; move(`glow_${i}`, made('ring_lamp'), P.x + (P.r + 0.24) * Math.cos(a), CORE + P.y + (P.r + 0.24) * Math.sin(a), P.z, 0, 0); }
   // Both sides of it have them.
   core.add(made('plinth'), PLINTH.x, PLINTH.z, 0, CORE, false); block(core, PLINTH.x - 0.86, PLINTH.x + 0.86, CORE, CORE + PLINTH.h, PLINTH.z - 0.86, PLINTH.z + 0.86); for (const s of [-1, 1]) block(core, PLINTH.x + s * 0.56 - 0.07, PLINTH.x + s * 0.56 + 0.07, CORE, CORE + 1.75, PLINTH.z + 0.2, PLINTH.z + 0.4);
-  core.add(set(lab('deep_prints'), 0, 0, N), PLINTH.x - 3.3, PLINTH.z - 3.1, 0.82, CORE, false).add(lab('deep_folded'), PLINTH.x - 1.5, PLINTH.z - 0.5, 0.5, CORE, false);
-  // Whoever came out went away from it, and up the steps.
-  moving.push({ name: 'prints_out', mesh: merge(...[[PLINTH.x - 1.9, P.z - 1.4, 1.02], [PLINTH.x - 4.75, P.z - 4.0, 0.62]].map(([x, z, yaw]) => set(lab('deep_prints'), x!, z!, yaw!, CORE + 0.002))) });
+  // Four more were stood round it. None of these was opened by whoever had shut it.
+  for (const k of SUITS) {
+    const q = PODS[k], dx = PLINTH.x - q.x, dz = PLINTH.z - q.z, yaw = Math.atan2(dx, dz), wide = k === 'spades' || k === 'clubs' ? 0.86 : 0.7;
+    core.add(made(`pod_${k}`), q.x, q.z, yaw, CORE, false).add(made(`pod_cable_${Math.hypot(dx, dz) > 6 ? 'b' : 'a'}`), q.x, q.z, yaw, CORE, false); block(core, q.x - wide, q.x + wide, CORE, CORE + 2.3, q.z - wide, q.z + wide);
+    move(`pod_${k}`, made(`pod_lit_${k}`), q.x, CORE, q.z, yaw, 0);
+  }
+  // And each went its own way, by where there was none.
+  moving.push({ name: 'prints_out', mesh: merge(...SUITS.map((k) => { const { from: [x, z], to } = PODS[k]; return set(made(`trail_${k}`), x, z, Math.atan2(x - to[0], z - to[1]), CORE + 0.002); })) });
   core.add(made('gantry'), P.x - 0.4, P.z - 0.6, 0.12, CORE + 7.6, false).add(made('gantry'), P.x + 0.6, 36.2, -0.05, c.top - 1.15, false);
   core.add(made('heart_lamp'), HEART.x, HEART.z, 0, HEART.y, false).add(pipe([[HEART.x, HEART.y + 0.5, HEART.z], [HEART.x, c.top, HEART.z]], 0.024, STEEL, 8), 0, 0, 0, 0, false);
-  core.add(over(pitch(made('ring_piece'), 0.3)), -16.6, 40.4, 0.9, CORE).add(made('lump_4'), -14.4, 43.6, 0.4, CORE + 0.12).add(made('lump_1'), -17.8, 45.7, 2, CORE + 0.08).add(made('lump_2'), -15.8, 37.8, 1.1, CORE + 0.06, false);
+  core.add(over(pitch(made('ring_piece'), 0.3)), -13.5, 38.1, 0.9, CORE).add(made('lump_4'), -14.4, 43.6, 0.4, CORE + 0.12).add(made('lump_1'), -17.8, 45.7, 2, CORE + 0.08).add(made('lump_2'), -15.8, 37.8, 1.1, CORE + 0.06, false);
   FLOATS.forEach((f, i) => { move(`float_${i}`, set(f.kind === 'piece' ? made('ring_piece') : made(`lump_${f.kind}`), 0, 0, 0, 0, f.size), f.x, CORE + f.y, f.z, f.yaw); });
   // What holds the walls apart, what comes and goes along them, and where it has gone in.
   for (const x of [-30.4, -23, -17.4]) { core.add(brick(x - 0.26, x + 0.26, CORE, c.top, c.z1 - 0.34, c.z1, RAW, 0.015, 0.4), 0, 0, 0, 0); core.add(brick(x - 0.22, x + 0.22, c.top - 0.5, c.top, c.z0, c.z1, RAW, 0.015, 0.4), 0, 0, 0, 0, false); }
   for (const z of [38, 43.6]) for (const [x0, x1] of [[c.x0, c.x0 + 0.34], [c.x1 - 0.34, c.x1]] as const) core.add(brick(x0, x1, CORE, c.top, z - 0.26, z + 0.26, RAW, 0.015, 0.4), 0, 0, 0, 0);
   for (let x = c.x0 + 1; x < c.x1 - 0.5; x += 2) core.add(lab('duct'), x, c.z1 - 0.6, 0, CORE + 5.4, false).add(lab('cables'), x, c.z1, N, CORE + 4.3, false).add(lab('cables'), x, c.z0, S, PIT + 4.9, false);
-  core.add(set(lab('deep_ripple'), 0, 0, 0, 0, 1.5), -20.2, c.z1, N, CORE + 2.7, false).add(set(lab('deep_ripple'), 0, 0, 0, 0, 1.1), c.x1, 41, W, CORE + 2.2, false);
-  core.add(set(lab('vines'), 0, 0, 0, 0, 1.4), -26.6, c.z1, N, CORE, false).add(set(lab('vines'), 0, 0, 0, 0, 1.3), c.x1, 45.4, W, CORE, false).add(lab('heave'), -26.4, 46.4, 0.3, CORE, false).add(set(lab('crystals_a'), 0, 0, 0, 0, 1.8), -13, 46.3, 0.8, CORE).add(set(lab('crystals_b'), 0, 0, 0, 0, 1.6), -14.6, 46.8, 2, CORE).add(set(lab('crystals_a'), 0, 0, 0, 0, 1.4), -31.9, 46.6, 1.4, CORE).add(lab('crystals_c'), -16.2, 46.2, 1, CORE, false).add(lab('crystals_d'), -12.7, 44.4, 2, CORE, false).add(onWall(set(lab('crystals_b'), 0, 0, 0, 0, 1.5)), -14.2, c.z1, N, CORE + 2, false);
+  core.add(set(lab('deep_ripple'), 0, 0, 0, 0, 1.25), c.x1, 41.1, W, CORE + 1.5, false).add(set(lab('cuts_a'), 0, 0, 0, 0, 1.7), c.x0, 41.5, E, CORE - 0.1, false).add(set(lab('cuts_b'), 0, 0, 0, 0, 1.3), c.x0, 40.4, E, CORE - 0.2, false);
+  core.add(set(lab('vines'), 0, 0, 0, 0, 1.4), -26.6, c.z1, N, CORE, false).add(lab('heave'), -26.4, 46.4, 0.3, CORE, false).add(set(lab('crystals_a'), 0, 0, 0, 0, 1.8), -13, 46.3, 0.8, CORE).add(set(lab('crystals_b'), 0, 0, 0, 0, 1.6), -14.6, 46.8, 2, CORE).add(lab('crystals_c'), -16.2, 46.2, 1, CORE, false).add(lab('crystals_d'), -12.7, 44.4, 2, CORE, false).add(onWall(set(lab('crystals_b'), 0, 0, 0, 0, 1.5)), -14.2, c.z1, N, CORE + 2, false);
   for (const [x, z] of [[-28.4, 38.6], [-19.2, 36.8]] as const) core.add(lab('drain'), x, z, 0, CORE, false);
-  core.add(T.clock, c.x1, 33, W, PIT + 2.6, false).add(lab('gurney'), -31.8, 36.4, 0.06, CORE).add(lab('trolley'), -31.7, 39.6, 1.2, CORE);
+  core.add(T.clock, c.x1, 33, W, PIT + 2.6, false).add(lab('gurney'), -31.8, 36.4, 0.06, CORE).add(lab('trolley'), -31.6, 45.2, 1.2, CORE);
 
   // --- three gates
   const l = A.lock, G = GATES; for (const z of G.z) { lock.add(made('bulkhead'), G.x, z, 0, PIT, false); for (const [x0, x1] of [[l.x0, G.x - G.half], [G.x + G.half, l.x1]] as const) block(lock, x0, x1, PIT, l.top, z - 0.2, z + 0.2); }

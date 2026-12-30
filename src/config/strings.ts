@@ -95,7 +95,7 @@ export const LETTERS = {
 export type LetterId = keyof typeof LETTERS;
 
 /** The sheet on the desk under the cellar. */
-export const RECORD_LINES = ['♦  empty', '♣  empty', '♥  empty', '♠  empty'] as const;
+export const RECORD_LINES = ['♦  no pulse   eats', '♣  no pulse   sleeps', '♥  no pulse   hums', '♠  no pulse   counts'] as const;
 /** And two more, further in: on a wall by four beds, and on another desk. */
 export const NIGHT_LINES = ['♦  asleep', '♣  asleep', '♥  awake', '♠  asleep'] as const;
 export const HEART_LINES = ['♥', 'day 90   asks who the fifth chair is for', 'day 212   asks what is outside', 'day 213   does not ask'] as const;
@@ -109,7 +109,7 @@ export const WAVE_LINES = ['♦  waves', '♣  waves', '♥  waves', '♠  has s
 export const DAYS_LINES = ['day 1   one door', 'day 2   two doors', 'day 9   three', 'day 10   it says thank you'] as const;
 /** By the three gates before it, at the desk behind the shield, where they fought, and where they learned. */
 export const LOCK_LINES = ['one key is never enough', 'do not count out loud', 'if it laughs, leave', 'the other four have not been told'] as const;
-export const CORE_LINES = ['♦   0 s', '♣   0 s', '♥   4 s', '♠   0 s', '□   it did not want to close'] as const;
+export const CORE_LINES = ['♦   holds', '♣   holds', '♥   holds', '♠   holds', '□   214 a minute, and nobody is standing there'] as const;
 export const FIELD_LINES = ['♦   11 of 20', '♣   14 of 20', '♥   9 of 20', '♠   17 of 20', '20 of 20   whose is that?'] as const;
 export const STUDY_LINES = ['1   your name', '2   where you were taken from', '3   why you cannot go back', 'if they ask how many there are:   four'] as const;
 export const TASK_LINES = ['what do you remember from before?', '♦   a bus', '♣   a dog', '♥   a name', '♠   nothing, and I am not lying'] as const;

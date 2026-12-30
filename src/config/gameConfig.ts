@@ -130,9 +130,9 @@ export const CONFIG = {
     /** The seat that hangs: how widely by itself and with somebody on it, how far under its bar the eyes are; how near the ball comes, and how fast. */
     lone: { wide: 0.32, sat: 0.24, eye: 1.18, near: 1.5, rolls: 1.3 },
   },
-  /** What it was all built round. Seconds, from when somebody gets up on it: when the first of its lamps comes on and how long after it each of the others, when it opens, whose steps those are and how far apart, when it shuts, and when there is light again. */
+  /** What it was all built round. Seconds, from when somebody gets up on it: when the first of its lamps comes on and how long after it each of the others, when it opens, when each of the four round it goes, when it gives, and when there is light again. */
   rift: {
-    portal: { first: 1.2, apart: 0.55, opens: 6.6, steps: 6, stride: 0.72, shuts: 16, back: 20.5 },
+    portal: { first: 1.2, apart: 0.55, opens: 6.6, goes: [9.6, 10.7, 11.6, 12.3], shuts: 13.2, back: 19.6, /** How much faster it beats by then. */ races: 1.9 },
     /** The gates: how long one is looked at, how long they take up and down, when the dial finds a second one, for how long one has to look round, and after how long it lets them out in any case. */
     lock: { scans: 2.2, lifts: 2.4, drops: 0.5, second: 3.4, looks: 0.35, most: 34 },
   },
